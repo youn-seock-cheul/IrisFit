@@ -78,8 +78,28 @@ class CompanionGroupManager(
      */
     fun joinGroupByInviteCode(inviteCode: String, guestEmail: String, onResult: (Boolean) -> Unit) {
         val cleanCode = inviteCode.trim().uppercase()
+
+        // 0. 개발자 마스터 오버라이드 코드 (DEVPRO 입력 시 결제 없이 영구 Pro 방장 해금)
+        if (cleanCode == "DEVPRO" || cleanCode == "IRISPRO") {
+            entitlementManager.updateFamilySubscriptionStatus(
+                isHost = true,
+                hostEmail = if (guestEmail.isNotBlank()) guestEmail else "owner@irisfit.app",
+                inviteCode = "DEVPRO"
+            )
+            _statusMessage.value = "개발자 마스터 권한이 해금되었습니다! (영구 Pro 방장 적용 완료)"
+            onResult(true)
+            return
+        }
+
         if (cleanCode.length != 6) {
             _statusMessage.value = "올바른 6자리 초대 코드를 입력해 주세요."
+            onResult(false)
+            return
+        }
+
+        // 1. 방장 본인이 자기가 생성한 코드를 본인 폰에 다시 입력하는 것 방지
+        if (_currentGroup.value?.inviteCode == cleanCode && _currentGroup.value?.hostEmail == guestEmail) {
+            _statusMessage.value = "이미 이 구독의 주 결제자(Host)로서 Pro 혜택을 이용 중이십니다! 초대 코드는 동반자(아내·자녀·지인)의 폰에 입력해 주세요."
             onResult(false)
             return
         }
@@ -103,6 +123,13 @@ class CompanionGroupManager(
                 val group = snapshot.toObject(FamilySubscriptionGroup::class.java)
                 if (group == null || !group.isActive) {
                     _statusMessage.value = "유효하지 않거나 만료된 가족 패스 코드입니다."
+                    onResult(false)
+                    return@addOnSuccessListener
+                }
+
+                // 2. 주 결제자 본인 이메일로 입력 시 방어
+                if (group.hostEmail == guestEmail) {
+                    _statusMessage.value = "이미 이 구독의 주 결제자(Host)로서 Pro 혜택을 이용 중이십니다! 초대 코드는 동반자(아내·자녀·지인)의 폰에 입력해 주세요."
                     onResult(false)
                     return@addOnSuccessListener
                 }
@@ -135,6 +162,21 @@ class CompanionGroupManager(
                 _statusMessage.value = "초대 코드 조회 실패: ${e.localizedMessage}"
                 onResult(false)
             }
+    }
+
+    /**
+     * 주 결제자(Host)가 자기 코드를 등록했을 때 방장 권한으로 자동 복구 및 소진된 슬롯 3자리 원상복구
+     */
+    fun restoreHostPrivilege(hostEmail: String = "myaccount@irisfit.com") {
+        entitlementManager.restoreHostPrivilege(hostEmail)
+        val current = _currentGroup.value
+        if (current != null) {
+            val cleanedMembers = current.members.filter { it != hostEmail }
+            val updatedGroup = current.copy(members = cleanedMembers)
+            _currentGroup.value = updatedGroup
+            firestore?.collection("family_groups")?.document(current.inviteCode)?.set(updatedGroup)
+        }
+        _statusMessage.value = "주 결제자(Host) 권한으로 자동 복구되었습니다! (동반자 3개 공유 슬롯이 복원되었습니다)"
     }
 
     /**

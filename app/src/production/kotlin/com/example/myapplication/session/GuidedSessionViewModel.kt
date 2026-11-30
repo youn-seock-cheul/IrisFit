@@ -18,6 +18,7 @@ import com.example.myapplication.ui.theme.AppColorTone
 import com.example.myapplication.data.HealthConnectManager
 import com.example.myapplication.data.ScreenTimeManager
 import com.example.myapplication.data.ScreenTimeQueryResult
+import com.example.myapplication.data.GlobalCheerManager
 import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
@@ -152,15 +153,44 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
 
     val eyeBatteryStats: EyeBatteryStats
         get() {
+            val adminForced = com.example.myapplication.admin.AdminManager.forcedBatteryLevel
+            if (adminForced != null) {
+                return EyeBatteryStats(
+                    screenTimeMinutes = 180,
+                    screenTimeMeasured = true,
+                    restCount = 0,
+                    miniGameCount = 0,
+                    eyeHealthScore = adminForced,
+                    fatigueStatus = EyeFatigueStatus.fromScore(adminForced)
+                )
+            }
             val rests = records.count { it.completedLocalDate == today && it.routineId == "screen_rest" }
             val miniGames = records.count { it.completedLocalDate == today && (it.routineId == "eye_gym" || it.routineId == "smooth_pursuit") }
             val result = screenTimeResult
+            
+            // 시간에 따른 이벤트 기반의 정밀 피로도 시뮬레이션용 이벤트 배열 생성
+            val zone = java.time.ZoneId.systemDefault()
+            val recoveryEvents = records.filter { it.completedLocalDate == today }.mapNotNull {
+                val t = java.time.Instant.ofEpochMilli(it.completedAtEpochMillis).atZone(zone).toLocalTime()
+                val minOfDay = t.hour * 60 + t.minute
+                when (it.routineId) {
+                    "screen_rest" -> Pair(minOfDay, EyeBatteryEngine.REST_RECOVERY_PERCENT)
+                    "eye_gym", "smooth_pursuit" -> Pair(minOfDay, EyeBatteryEngine.TRAINING_RECOVERY_PERCENT)
+                    else -> null
+                }
+            }
+            val nowTime = java.time.LocalTime.now()
+            val currentMins = maxOf(1, nowTime.hour * 60 + nowTime.minute)
+
             if (result !is ScreenTimeQueryResult.Success) {
                 return EyeBatteryEngine.calculateBattery(
                     screenTimeMinutes = 0,
                     restCount = rests,
                     miniGameCount = miniGames,
-                    screenTimeMeasured = false
+                    screenTimeMeasured = false,
+                    recoveryEvents = recoveryEvents,
+                    currentTotalMinutes = currentMins,
+                    isVideoOrGameForeground = false
                 )
             }
             return EyeBatteryEngine.calculateBattery(
@@ -168,7 +198,10 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                 weightedScreenTimeMinutes = result.weightedMinutes,
                 restCount = rests,
                 miniGameCount = miniGames,
-                healthSignals = healthSignals
+                healthSignals = healthSignals,
+                recoveryEvents = recoveryEvents,
+                currentTotalMinutes = currentMins,
+                isVideoOrGameForeground = result.currentForegroundIsVideoOrGame
             )
         }
 
@@ -224,6 +257,26 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                 }
             }
             val stats = eyeBatteryStats
+            val currentStatus = stats.fatigueStatus
+            val lastStatusName = measurementPreferences.getString("last_fatigue_status", "") ?: ""
+            if (lastStatusName != currentStatus.name && lastStatusName.isNotEmpty()) {
+                if (lastStatusName == EyeFatigueStatus.CAUTION.name && currentStatus == EyeFatigueStatus.WARNING) {
+                    GlobalCheerManager.showFatigueAlertNotification(
+                        application,
+                        "눈 건강 배터리 경고 단계 진입",
+                        "오늘 화면을 꽤 오래 보셨네요. 잠시 스마트폰을 내려놓고 30초만 눈에게 휴식을 선물해 주세요.",
+                        "rest"
+                    )
+                } else if (lastStatusName == EyeFatigueStatus.WARNING.name && currentStatus == EyeFatigueStatus.DANGER) {
+                    GlobalCheerManager.showFatigueAlertNotification(
+                        application,
+                        "눈 건강 배터리 위험 단계 경보",
+                        "눈 배터리가 방전 직전입니다. 간단한 안구 운동으로 눈 건강을 충전해 주세요.",
+                        "gym"
+                    )
+                }
+            }
+            measurementPreferences.edit().putString("last_fatigue_status", currentStatus.name).apply()
             EyeBatterySnapshotStore.save(application, stats)
             com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(application)
         }

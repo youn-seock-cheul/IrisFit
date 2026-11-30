@@ -46,7 +46,9 @@ class AppLocalizationTest {
             "ko" to "휴식 습관이 좋습니다.",
             "en" to "Your rest habits look good.",
             "ja" to "休憩習慣は良好です。",
-            "es" to "Tus hábitos de descanso van bien."
+            "es" to "Tus hábitos de descanso van bien.",
+            "zh" to "眼部休息习惯良好。",
+            "fr" to "Bonnes habitudes de pause oculaire."
         )
         locales.forEach { (lang, strings) ->
             assertEquals(lang, shortTips.getValue(lang), strings.getValue("desc_optimal"))

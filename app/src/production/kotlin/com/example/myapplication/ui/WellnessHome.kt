@@ -16,9 +16,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
@@ -101,21 +104,56 @@ fun EyePedometerCard(
     }
     val stats = sessionModel.eyeBatteryStats
 
-    // 4-Tier Container Colors
-    val cardBgColor = when (stats.fatigueStatus) {
-        EyeFatigueStatus.OPTIMAL -> Color(0xFF1B3A2B) // 🟢 Dark Forest Green (85~100%)
-        EyeFatigueStatus.CAUTION -> Color(0xFF382B14) // 🟡 Dark Amber (65~84%)
-        EyeFatigueStatus.WARNING -> Color(0xFF3D2513) // 🟠 Dark Orange (45~64%)
-        EyeFatigueStatus.DANGER -> Color(0xFF3C1F1F)  // 🔴 Dark Rose Red (0~44%)
-        EyeFatigueStatus.UNMEASURED -> Color(0xFF262626) // ⚪ Neutral Grey
+    // 4-Tier Container Colors (CPO Light Mode Pastel White Tint & Dark Mode Separation)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val cardBgColor = if (isDark) {
+        when (stats.fatigueStatus) {
+            EyeFatigueStatus.OPTIMAL -> Color(0xFF1B3A2B)
+            EyeFatigueStatus.CAUTION -> Color(0xFF382B14)
+            EyeFatigueStatus.WARNING -> Color(0xFF3D2513)
+            EyeFatigueStatus.DANGER -> Color(0xFF3C1F1F)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFF262626)
+        }
+    } else {
+        when (stats.fatigueStatus) {
+            EyeFatigueStatus.OPTIMAL -> Color(0xFFF4FBF7)
+            EyeFatigueStatus.CAUTION -> Color(0xFFFEFDF5)
+            EyeFatigueStatus.WARNING -> Color(0xFFFFF8F3)
+            EyeFatigueStatus.DANGER -> Color(0xFFFFF5F5)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFFF8FAFC)
+        }
     }
-    val statusColor = when (stats.fatigueStatus) {
-        EyeFatigueStatus.OPTIMAL -> Color(0xFF00E676) // Bright Green
-        EyeFatigueStatus.CAUTION -> Color(0xFFFFC107) // Bright Yellow
-        EyeFatigueStatus.WARNING -> Color(0xFFFF9800) // Bright Orange
-        EyeFatigueStatus.DANGER -> Color(0xFFFF5252)  // Bright Red
-        EyeFatigueStatus.UNMEASURED -> Color(0xFFA0A0A0) // Neutral Silver/Grey
+
+    val cardBorderColor = if (isDark) null else {
+        when (stats.fatigueStatus) {
+            EyeFatigueStatus.OPTIMAL -> Color(0xFFA7F3D0)
+            EyeFatigueStatus.CAUTION -> Color(0xFFFDE68A)
+            EyeFatigueStatus.WARNING -> Color(0xFFFED7AA)
+            EyeFatigueStatus.DANGER -> Color(0xFFFECACA)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFFE2E8F0)
+        }
     }
+
+    val statusColor = if (isDark) {
+        when (stats.fatigueStatus) {
+            EyeFatigueStatus.OPTIMAL -> Color(0xFF00E676)
+            EyeFatigueStatus.CAUTION -> Color(0xFFFFC107)
+            EyeFatigueStatus.WARNING -> Color(0xFFFF9800)
+            EyeFatigueStatus.DANGER -> Color(0xFFFF5252)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFFA0A0A0)
+        }
+    } else {
+        when (stats.fatigueStatus) {
+            EyeFatigueStatus.OPTIMAL -> Color(0xFF059669)
+            EyeFatigueStatus.CAUTION -> Color(0xFFD97706)
+            EyeFatigueStatus.WARNING -> Color(0xFFEA580C)
+            EyeFatigueStatus.DANGER -> Color(0xFFDC2626)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFF64748B)
+        }
+    }
+
+    val textColor = if (isDark) Color.White else Color(0xFF0F172A)
+    val subtitleColor = if (isDark) Color.White.copy(alpha = 0.85f) else Color(0xFF475569)
 
     val isUnmeasured = stats.fatigueStatus == EyeFatigueStatus.UNMEASURED
 
@@ -134,10 +172,11 @@ fun EyePedometerCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = cardBgColor,
-            contentColor = Color.White
+            contentColor = textColor
         ),
         shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        border = if (cardBorderColor != null) BorderStroke(1.5.dp, cardBorderColor) else null,
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 4.dp else 1.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -159,27 +198,33 @@ fun EyePedometerCard(
                             .size(52.dp)
                             .graphicsLayer(scaleX = scale, scaleY = scale)
                             .clip(CircleShape)
-                            .background(Color(0xFF286452), CircleShape)
+                            .background(statusColor.copy(alpha = 0.12f), CircleShape)
                             .testTag("battery_card_launcher_icon"),
                         contentAlignment = Alignment.Center
                     ) {
-                        // App launcher icon: the 108dp adaptive foreground is cropped to its visible center.
-                        Image(
+                        // App launcher icon tinted dynamically to battery status color (Danger, Warning, Caution, Optimal)
+                        Icon(
                             painter = painterResource(id = R.drawable.ic_launcher_irisfit_foreground),
                             contentDescription = "IrisFit",
+                            tint = statusColor,
                             modifier = Modifier.size(78.dp)
                         )
                     }
                     Column {
                         Text(sessionModel.tr("battery_card_name"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        if (sessionModel.healthConnectLinked) {
-                            Text(
-                                sessionModel.tr("health_connect_linked"),
-                                modifier = Modifier.testTag("health_connect_linked"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFB8DAD3)
-                            )
+
+                        // [수정] 헬스커넥트 연동 여부에 따라 설명을 동적으로 전환
+                        val subtitleText = if (sessionModel.healthConnectEnabled) {
+                            sessionModel.tr("battery_card_sub") // "생체 정보 · 수면과 활동량으로 내 눈의 회복력을 계산합니다."
+                        } else {
+                            sessionModel.tr("battery_card_sub_no_health") // "화면 사용 시간을 측정하여 배터리량을 계산합니다. 생체 정보를 연동하면 더 정밀해 집니다."
                         }
+
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = subtitleColor
+                        )
                     }
                 }
 
@@ -261,13 +306,20 @@ fun EyePedometerCard(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    GaugeLegend(sessionModel.tr("legend_danger"), Color(0xFFFF5252), stats.fatigueStatus == EyeFatigueStatus.DANGER)
-                    GaugeLegend(sessionModel.tr("legend_warning"), Color(0xFFFF9800), stats.fatigueStatus == EyeFatigueStatus.WARNING)
-                    GaugeLegend(sessionModel.tr("legend_caution"), Color(0xFFFFC107), stats.fatigueStatus == EyeFatigueStatus.CAUTION)
-                    GaugeLegend(sessionModel.tr("legend_optimal"), Color(0xFF00E676), stats.fatigueStatus == EyeFatigueStatus.OPTIMAL)
+                    Box(modifier = Modifier.weight(0.44f), contentAlignment = Alignment.Center) {
+                        GaugeLegend(sessionModel.tr("legend_danger"), Color(0xFFFF5252), stats.fatigueStatus == EyeFatigueStatus.DANGER)
+                    }
+                    Box(modifier = Modifier.weight(0.20f), contentAlignment = Alignment.Center) {
+                        GaugeLegend(sessionModel.tr("legend_warning"), Color(0xFFFF9800), stats.fatigueStatus == EyeFatigueStatus.WARNING)
+                    }
+                    Box(modifier = Modifier.weight(0.20f), contentAlignment = Alignment.Center) {
+                        GaugeLegend(sessionModel.tr("legend_caution"), Color(0xFFFFC107), stats.fatigueStatus == EyeFatigueStatus.CAUTION)
+                    }
+                    Box(modifier = Modifier.weight(0.16f), contentAlignment = Alignment.Center) {
+                        GaugeLegend(sessionModel.tr("legend_optimal"), Color(0xFF00E676), stats.fatigueStatus == EyeFatigueStatus.OPTIMAL)
+                    }
                 }
             }
 
@@ -279,7 +331,7 @@ fun EyePedometerCard(
                 else -> null
             }
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = CardDefaults.cardColors(containerColor = if (isDark) MaterialTheme.colorScheme.surface else Color.White),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Row(
@@ -315,8 +367,9 @@ fun EyePedometerCard(
                         .weight(1f)
                         .testTag("home_rest_tile")
                         .clickable { sessionModel.prepare() },
-                    color = statusColor.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(12.dp)
+                    color = if (isDark) statusColor.copy(alpha = 0.15f) else Color.White,
+                    shape = RoundedCornerShape(12.dp),
+                    border = if (isDark) null else BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -324,7 +377,7 @@ fun EyePedometerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(painter = painterResource(id = R.drawable.ic_ms_self_improvement), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                        Text(sessionModel.tr("rest_completed"), style = MaterialTheme.typography.bodySmall, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
+                        Text(sessionModel.tr("rest_completed"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color.Gray else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
                         val restFmt = sessionModel.tr("fmt_rest_completed")
                         val restTxt = String.format(java.util.Locale.getDefault(), restFmt, stats.restCount, stats.restCount * 30)
                         Text(restTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
@@ -337,8 +390,9 @@ fun EyePedometerCard(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { onNavigateToGym() },
-                    color = statusColor.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(12.dp)
+                    color = if (isDark) statusColor.copy(alpha = 0.15f) else Color.White,
+                    shape = RoundedCornerShape(12.dp),
+                    border = if (isDark) null else BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -346,7 +400,7 @@ fun EyePedometerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
+                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color.Gray else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
                         Text(sessionModel.tr("home_card_focus"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
                         Text(gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
                     }
@@ -357,8 +411,9 @@ fun EyePedometerCard(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { onNavigateToPursuit() },
-                    color = statusColor.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(12.dp)
+                    color = if (isDark) statusColor.copy(alpha = 0.15f) else Color.White,
+                    shape = RoundedCornerShape(12.dp),
+                    border = if (isDark) null else BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -366,7 +421,7 @@ fun EyePedometerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
+                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color.Gray else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
                         Text(sessionModel.tr("home_card_pursuit"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
                         Text(gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
                     }

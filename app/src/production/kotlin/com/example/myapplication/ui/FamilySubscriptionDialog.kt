@@ -69,14 +69,20 @@ fun FamilySubscriptionDialog(
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = when (statusState.planType) {
-                                PlanType.HOST -> "👑 방장 (Host) - 정기 구독 결제 중"
-                                PlanType.FAMILY_MEMBER -> "👥 공유 멤버 (Guest) - Pro 이용 중"
-                                PlanType.TRIAL -> "🎁 3개월 무료 체험 진행 중 (${statusState.trialDaysRemaining}일 남음)"
-                                PlanType.FREE -> "🌱 무료 플랜 (기본 기능 제공)"
+                                PlanType.HOST -> "Pro 방장 (Host) - $4/월 정기 구독 중"
+                                PlanType.FAMILY_MEMBER -> "Pro 멤버 (Guest) - Pro 이용 중"
+                                PlanType.TRIAL -> "Pro 기능 90일 무료체험 중 (D-${statusState.trialDaysRemaining})"
+                                PlanType.FREE -> "기본 기능 평생 무료 (Pro 기능 전용 잠금)"
                             },
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "안심하세요! 눈 건강 배터리와 기본 휴식은 평생 무료입니다. 원근조절, 시선추적, 헬스연동, 색톤만 Pro 전용 기능입니다.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp)
                         )
 
                         if (statusState.planType == PlanType.HOST && statusState.inviteCode != null) {

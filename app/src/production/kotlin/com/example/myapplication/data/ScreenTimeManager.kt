@@ -16,7 +16,8 @@ sealed class ScreenTimeQueryResult {
     data class Success(
         val minutes: Int,
         val weightedMinutes: Int = minutes,
-        val weightingAvailable: Boolean = true
+        val weightingAvailable: Boolean = true,
+        val currentForegroundIsVideoOrGame: Boolean = false
     ) : ScreenTimeQueryResult()
     object PermissionDenied : ScreenTimeQueryResult()
     data class QueryError(val reason: String) : ScreenTimeQueryResult()
@@ -78,7 +79,7 @@ object ScreenTimeManager {
 
         val minutesSinceMidnight = ((now - startOfDay).coerceAtLeast(0L) / (1000 * 60)).toInt()
         val aggregateMinutes = (totalMs / (1000 * 60)).toInt().coerceAtMost(minutesSinceMidnight)
-        if (aggregateMinutes == 0) return ScreenTimeQueryResult.Success(0, 0)
+        if (aggregateMinutes == 0) return ScreenTimeQueryResult.Success(0, 0, false, false)
         val weightedUsage = queryWeightedForegroundUsage(
             context = context,
             usageStatsManager = usageStatsManager,
@@ -90,19 +91,25 @@ object ScreenTimeManager {
             ScreenTimeQueryResult.Success(
                 minutes = aggregateMinutes,
                 weightedMinutes = aggregateMinutes,
-                weightingAvailable = false
+                weightingAvailable = false,
+                currentForegroundIsVideoOrGame = weightedUsage?.currentForegroundIsVideoOrGame ?: false
             )
         } else {
             val multiplier = weightedUsage.weightedMinutes.toFloat() / weightedUsage.minutes
             ScreenTimeQueryResult.Success(
                 minutes = aggregateMinutes,
                 weightedMinutes = (aggregateMinutes * multiplier).roundToInt().coerceAtMost(minutesSinceMidnight * 2),
-                weightingAvailable = true
+                weightingAvailable = true,
+                currentForegroundIsVideoOrGame = weightedUsage.currentForegroundIsVideoOrGame
             )
         }
     }
 
-    private data class WeightedUsage(val minutes: Int, val weightedMinutes: Int)
+    private data class WeightedUsage(
+        val minutes: Int,
+        val weightedMinutes: Int,
+        val currentForegroundIsVideoOrGame: Boolean
+    )
 
     private fun queryWeightedForegroundUsage(
         context: Context,
@@ -169,10 +176,14 @@ object ScreenTimeManager {
                 }
             }
             if (screenInteractive) closeInterval(now)
+
+            val isVideoOrGameActive = activePackage?.let { packageMultiplier(context, it) > 1.0f } ?: false
+
             if (eventCount == 0) null
             else WeightedUsage(
                 minutes = (totalMs / 60_000L).toInt(),
-                weightedMinutes = (weightedMs / 60_000.0).toInt()
+                weightedMinutes = (weightedMs / 60_000.0).toInt(),
+                currentForegroundIsVideoOrGame = screenInteractive && isVideoOrGameActive
             )
         } catch (_: RuntimeException) {
             null

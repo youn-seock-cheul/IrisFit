@@ -24,18 +24,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
-import com.example.myapplication.data.RelayPreferences
+import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.session.GuidedSessionViewModel
 import kotlinx.coroutines.delay
 
 @Composable
 fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
     val context = LocalContext.current
-    var cheerCount by remember { mutableIntStateOf(RelayPreferences.getCheerCount(context)) }
+    val prefs = remember { PreferencesManager(context) }
+    val liveNick by com.example.myapplication.data.GlobalCheerManager.myNicknameState.collectAsState()
+
+    var cheerCount by remember { mutableIntStateOf(prefs.cheerCount) }
     var userCheered by remember { mutableStateOf(false) }
-    var userNickname by remember { mutableStateOf(RelayPreferences.getNickname(context)) }
-    var userEmoji by remember { mutableStateOf(RelayPreferences.getEmoji(context)) }
-    var userOneLineGoal by remember { mutableStateOf(RelayPreferences.getGoal(context)) }
+    val userNickname = liveNick.ifBlank { prefs.userNickname.ifBlank { "눈동자" } }
+    var editNicknameInput by remember(userNickname) { mutableStateOf(userNickname) }
+    var userEmoji by remember { mutableStateOf(prefs.userEmoji) }
+    var userOneLineGoal by remember { mutableStateOf(prefs.userOneLineGoal) }
 
     var isMyTurn by remember { mutableStateOf(true) }
     var showProfileDialog by remember { mutableStateOf(false) }
@@ -245,7 +249,7 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
                         Button(
                             onClick = {
                                 cheerCount++
-                                RelayPreferences.setCheerCount(context, cheerCount)
+                                prefs.cheerCount = cheerCount
                                 userCheered = true
                                 val newCard = "$userEmoji ${sessionModel.tr(userNickname)}: “$localizedTarget 님 오늘도 눈 피로 싹 날리고 파이팅! ✨” [❤️ 파이팅]"
                                 guestBookCards.add(0, newCard)
@@ -549,8 +553,8 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
                     }
 
                     OutlinedTextField(
-                        value = userNickname,
-                        onValueChange = { userNickname = it },
+                        value = editNicknameInput,
+                        onValueChange = { editNicknameInput = it },
                         label = { Text(sessionModel.tr("닉네임 입력")) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -568,9 +572,9 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
             confirmButton = {
                 Button(onClick = {
                     showProfileDialog = false
-                    RelayPreferences.setNickname(context, userNickname)
-                    RelayPreferences.setEmoji(context, userEmoji)
-                    RelayPreferences.setGoal(context, userOneLineGoal)
+                    prefs.userEmoji = userEmoji
+                    prefs.userOneLineGoal = userOneLineGoal
+                    com.example.myapplication.data.GlobalCheerManager.updateMyProfile(context, editNicknameInput, prefs.userTagCode)
                     Toast.makeText(context, sessionModel.tr("프로필이 성공적으로 저장되었습니다! ✨"), Toast.LENGTH_SHORT).show()
                 }) {
                     Text(sessionModel.tr("프로필 저장"))

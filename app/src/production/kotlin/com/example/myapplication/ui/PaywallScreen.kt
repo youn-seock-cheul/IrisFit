@@ -1,6 +1,8 @@
 package com.example.myapplication.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,31 +10,37 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.model.PlanType
+import com.example.myapplication.R
 import com.example.myapplication.model.SubscriptionState
+import com.example.myapplication.session.GuidedSessionViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaywallScreen(
+    sessionModel: GuidedSessionViewModel,
     subscriptionState: SubscriptionState,
     onSubscribeClicked: (String) -> Unit,
     onOpenCompanionGroupClicked: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var selectedPlanIsAnnual by remember { mutableStateOf(true) } // 연간 플랜 기본 선택 (Default Selected)
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("FamilySubscriptionSystem 넷플릭스형 유료 패스", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+                title = { Text(sessionModel.tr("pro_tab_title"), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.Default.Close, contentDescription = "닫기")
@@ -49,209 +57,250 @@ fun PaywallScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Status Banner
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = when (subscriptionState.planType) {
-                        PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> MaterialTheme.colorScheme.primaryContainer
-                        PlanType.FREE_TRIAL -> MaterialTheme.colorScheme.secondaryContainer
-                        PlanType.EXPIRED, PlanType.FREE -> MaterialTheme.colorScheme.errorContainer
-                    }
-                ),
-                shape = RoundedCornerShape(16.dp),
+            // ① HEADER: Value Proposition (가치 제안)
+            Text(
+                text = sessionModel.tr("paywall_headline_title"),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                lineHeight = 26.sp,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = sessionModel.tr("paywall_headline_sub"),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // ② 3 BIO-IMPACT HIGHLIGHTS (체감 효과 중심)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PaywallBioImpactRow(
+                    icon = R.drawable.ic_ms_light_mode,
+                    title = "🌙 ${sessionModel.tr("paywall_effect_1_title")}",
+                    description = sessionModel.tr("paywall_effect_1_sub")
+                )
+                PaywallBioImpactRow(
+                    icon = R.drawable.ic_ms_show_chart,
+                    title = "🧬 ${sessionModel.tr("paywall_effect_2_title")}",
+                    description = sessionModel.tr("paywall_effect_2_sub")
+                )
+                PaywallBioImpactRow(
+                    icon = R.drawable.ic_ms_public,
+                    title = "👨‍👩‍👧‍👦 ${sessionModel.tr("paywall_effect_3_title")}",
+                    description = sessionModel.tr("paywall_effect_3_sub")
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // ③ PRICING CARDS (연간 $39.99 패스 기본 선택 강조 + 월간 $3.99 패스)
+            Text(
+                text = sessionModel.tr("paywall_select_plan_header"),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // [추천 카드 - 기본 선택] Annual Pass ($39.99 / year)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { selectedPlanIsAnnual = true },
+                colors = CardDefaults.cardColors(
+                    containerColor = if (selectedPlanIsAnnual) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                ),
+                border = if (selectedPlanIsAnnual) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = sessionModel.tr("paywall_annual_badge"),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        RadioButton(
+                            selected = selectedPlanIsAnnual,
+                            onClick = { selectedPlanIsAnnual = true }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = sessionModel.tr("paywall_annual_title"),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        text = sessionModel.tr("paywall_annual_price"),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = sessionModel.tr("paywall_annual_sub"),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "✨ ${sessionModel.tr("paywall_annual_benefit")}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // [비교용 카드] Monthly Pass ($3.99 / month)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { selectedPlanIsAnnual = false },
+                colors = CardDefaults.cardColors(
+                    containerColor = if (!selectedPlanIsAnnual) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                ),
+                border = if (!selectedPlanIsAnnual) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(16.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = when (subscriptionState.planType) {
-                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> Icons.Default.CheckCircle
-                            PlanType.FREE_TRIAL -> Icons.Default.Schedule
-                            PlanType.EXPIRED, PlanType.FREE -> Icons.Default.Lock
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = when (subscriptionState.planType) {
-                                PlanType.FAMILY_HOST -> "가족 패스 방장(HOST) 구독 중 ($4/월)"
-                                PlanType.FAMILY_MEMBER -> "가족 패스 멤버(MEMBER) 이용 중"
-                                PlanType.FREE_TRIAL -> "3개월 무료 체험 진행 중"
-                                PlanType.EXPIRED, PlanType.FREE -> "무료 회원 (Pro 유료 잠금 중)"
-                            },
+                            text = sessionModel.tr("paywall_monthly_title"),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = 15.sp
                         )
                         Text(
-                            text = when (subscriptionState.planType) {
-                                PlanType.FAMILY_HOST -> "모든 Pro 기능 및 가족/연인 3명 공유 권한이 활성화되어 있습니다."
-                                PlanType.FAMILY_MEMBER -> "방장(${subscriptionState.hostEmail ?: "Host"}) 님의 상속 권한으로 모든 Pro 기능을 이용 중입니다."
-                                PlanType.FREE_TRIAL -> "설치 후 3개월(90일) 동안 모든 기능을 비용없이 사용 가능합니다. (남은 기한: ${subscriptionState.trialDaysRemaining}일)"
-                                PlanType.EXPIRED, PlanType.FREE -> "유료 결제 시 원근조절, 시선추적, 헬스연동 및 프리미엄 색톤이 해제됩니다."
-                            },
-                            fontSize = 13.sp,
+                            text = sessionModel.tr("paywall_monthly_price"),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = sessionModel.tr("paywall_monthly_sub"),
+                            fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "유료화 제공 4가지 Pro 핵심 기능",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            PaywallFeatureRow(
-                icon = Icons.Default.Visibility,
-                title = "1) 원근 조절 훈련 (Eye Gym Focus Shift)",
-                description = "수정체 모양체근 수축/이완을 유도하는 입체 3D 원근 조절 훈련"
-            )
-            PaywallFeatureRow(
-                icon = Icons.Default.Gesture,
-                title = "2) 시선 추적 훈련 (Smooth Pursuit)",
-                description = "안구 운동 근육 유연성과 가목성 추적 훈련"
-            )
-            PaywallFeatureRow(
-                icon = Icons.Default.Favorite,
-                title = "3) 설정 - 건강 데이터 연동 (Health Connect)",
-                description = "수면, 걸음 수, 체력 연동으로 시력 배터리 정밀 산식 제공"
-            )
-            PaywallFeatureRow(
-                icon = Icons.Default.Palette,
-                title = "4) 앱 색톤 전체 이용 (프리미엄 4종)",
-                description = "기본 색톤 외 다크/세라믹/티구안/바이올렛 프리미엄 색톤 선택"
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Pricing Options Box
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "월 $4.00 / 월간 패스 (또는 년 $40.00)",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "🎁 넷플릭스형 1:N 공유: 방장(Host) 1명 결제 시 가족/연인 멤버(Guest) 3명까지 무료 합류 (총 4명)",
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.Medium
+                    RadioButton(
+                        selected = !selectedPlanIsAnnual,
+                        onClick = { selectedPlanIsAnnual = false }
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Action Buttons
+            // ④ CTA BUTTON & REASSURANCE NOTE
             Button(
-                onClick = { onSubscribeClicked("family_pass_monthly") },
+                onClick = {
+                    val sku = if (selectedPlanIsAnnual) "family_pass_yearly" else "family_pass_monthly"
+                    onSubscribeClicked(sku)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp)
             ) {
-                Icon(Icons.Default.ShoppingCart, contentDescription = null)
+                Icon(Icons.Default.Star, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (subscriptionState.isUnlocked) "구독 관리 / 패밀리 패스" else "월간 패스 구독하기 ($4/월)",
+                    text = if (selectedPlanIsAnnual) sessionModel.tr("paywall_cta_btn") else sessionModel.tr("paywall_cta_monthly_btn"),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedButton(
-                onClick = { onSubscribeClicked("family_pass_yearly") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.Star, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "연간 패스 결제 ($40/년 - 2개월 할인)",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                text = sessionModel.tr("paywall_reassurance"),
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
+            // Companion Group Action Link
             OutlinedButton(
                 onClick = onOpenCompanionGroupClicked,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.GroupAdd, contentDescription = null)
+                Icon(painter = painterResource(id = R.drawable.ic_ms_public), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "가족 3명 초대 / 멤버 초대 코드 입력",
-                    fontSize = 15.sp,
+                    text = "동반자 3명 초대 / 멤버 초대 코드 입력",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
 @Composable
-private fun PaywallFeatureRow(
-    icon: ImageVector,
+private fun PaywallBioImpactRow(
+    icon: Int,
     title: String,
     description: String
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(id = icon),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
             )
         }
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(text = description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(text = description, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

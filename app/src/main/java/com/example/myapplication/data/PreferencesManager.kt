@@ -112,5 +112,41 @@ class PreferencesManager(context: Context) {
         private const val KEY_TRACK_MODE = "track_mode_index"
         private const val KEY_IS_DMS_ENABLED = "is_dms_enabled"
         private const val KEY_IS_EXERCISE_ENABLED = "is_exercise_enabled"
+
+        private const val KEY_USER_NICKNAME = "user_nickname"
+        private const val KEY_USER_TAG_CODE = "user_tag_code"
+        private const val KEY_IS_ONBOARDING_COMPLETED = "is_onboarding_completed"
+        private const val KEY_SHARE_BATTERY = "key_share_battery"
+        private const val KEY_USER_EMOJI = "user_emoji"
+        private const val KEY_USER_GOAL = "user_goal"
+        private const val KEY_USER_CHEER_COUNT = "user_cheer_count"
     }
+
+    var userNickname: String
+        get() = prefs.getString(KEY_USER_NICKNAME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_USER_NICKNAME, value).apply()
+
+    var userTagCode: String
+        get() = prefs.getString(KEY_USER_TAG_CODE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_USER_TAG_CODE, value).apply()
+
+    var isOnboardingCompleted: Boolean
+        get() = prefs.getBoolean(KEY_IS_ONBOARDING_COMPLETED, false)
+        set(value) = prefs.edit().putBoolean(KEY_IS_ONBOARDING_COMPLETED, value).apply()
+
+    var shareBattery: Boolean
+        get() = prefs.getBoolean(KEY_SHARE_BATTERY, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHARE_BATTERY, value).apply()
+
+    var userEmoji: String
+        get() = prefs.getString(KEY_USER_EMOJI, "🐰") ?: "🐰"
+        set(value) = prefs.edit().putString(KEY_USER_EMOJI, value).apply()
+
+    var userOneLineGoal: String
+        get() = prefs.getString(KEY_USER_GOAL, "하루 3회 30초 눈 휴식 완오! 🔥") ?: "하루 3회 30초 눈 휴식 완오! 🔥"
+        set(value) = prefs.edit().putString(KEY_USER_GOAL, value).apply()
+
+    var cheerCount: Int
+        get() = prefs.getInt(KEY_USER_CHEER_COUNT, 42)
+        set(value) = prefs.edit().putInt(KEY_USER_CHEER_COUNT, value).apply()
 }

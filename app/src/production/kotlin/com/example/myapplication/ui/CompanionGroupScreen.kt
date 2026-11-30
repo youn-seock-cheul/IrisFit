@@ -19,13 +19,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.billing.CompanionGroupManager
-import com.example.myapplication.model.CompanionGroup
+import com.example.myapplication.session.AppLocalization
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CompanionGroupScreen(
     companionGroupManager: CompanionGroupManager,
     onBack: () -> Unit,
+    lang: String = "",
+    isProHost: Boolean = false,
+    onOpenPaywall: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val currentGroup by companionGroupManager.currentGroup.collectAsState()
@@ -35,13 +38,15 @@ fun CompanionGroupScreen(
     var userEmailInput by remember { mutableStateOf("") }
     val clipboardManager = LocalClipboardManager.current
 
+    fun tr(key: String): String = AppLocalization.get(lang, key)
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("동반자 4명 공유 관리", fontWeight = FontWeight.Bold) },
+                title = { Text(tr("companion_screen_title"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "뒤로가기")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 }
             )
@@ -72,7 +77,7 @@ fun CompanionGroupScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Section 1: 결제자 전용 초대 코드 생성
+            // Section 1: 결제자 전용 초대 코드 생성 (Pro 호스트 유저만 생성 가능)
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -82,51 +87,74 @@ fun CompanionGroupScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Group, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("주 결제자: 동반자 초대 코드 생성", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(tr("companion_host_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "월 $4 결제자는 최대 4명의 가족/동반자에게 유료 기능을 공유할 수 있는 6자리 초대 코드를 생성할 수 있습니다.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
 
-                    val group = currentGroup
-                    if (group != null && group.inviteCode.isNotBlank()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "초대 코드: ${group.inviteCode}",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                IconButton(onClick = {
-                                    clipboardManager.setText(AnnotatedString(group.inviteCode))
-                                }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "복사")
-                                }
-                            }
-                        }
-                    } else {
+                    if (!isProHost) {
+                        // 비결제자 / 일반 유저 권한 제한 안내 및 구독 유도
+                        Text(
+                            text = tr("companion_host_only_notice"),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = {
-                                companionGroupManager.createOrFetchInviteGroup("myaccount@irisfit.com") {}
+                                onBack()
+                                onOpenPaywall()
                             },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("내 동반자 초대 코드 생성/조회")
+                            Text(tr("companion_host_subscribe_btn"), fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        // Pro 호스트 유저: 초대 코드 생성 및 조회
+                        Text(
+                            text = tr("companion_host_sub"),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        val group = currentGroup
+                        if (group != null && group.inviteCode.isNotBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${tr("companion_input_code_hint")}: ${group.inviteCode}",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    IconButton(onClick = {
+                                        clipboardManager.setText(AnnotatedString(group.inviteCode))
+                                    }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy")
+                                    }
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    companionGroupManager.createOrFetchInviteGroup("myaccount@irisfit.com") {}
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(tr("companion_host_btn"))
+                            }
                         }
                     }
                 }
@@ -144,11 +172,11 @@ fun CompanionGroupScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("동반자: 초대 코드 입력하기", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(tr("companion_guest_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "주 결제자에게 공유받은 6자리 초대 코드를 입력하면 동반자로 등록되어 유료 기능이 즉시 해제됩니다.",
+                        text = tr("companion_guest_sub"),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -157,7 +185,7 @@ fun CompanionGroupScreen(
                     OutlinedTextField(
                         value = inviteCodeInput,
                         onValueChange = { inviteCodeInput = it.take(6) },
-                        label = { Text("6자리 초대 코드 입력") },
+                        label = { Text(tr("companion_input_code_hint")) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -165,7 +193,7 @@ fun CompanionGroupScreen(
                     OutlinedTextField(
                         value = userEmailInput,
                         onValueChange = { userEmailInput = it },
-                        label = { Text("내 이메일 주소 (선택)") },
+                        label = { Text(tr("companion_input_email_hint")) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -181,7 +209,7 @@ fun CompanionGroupScreen(
                         enabled = inviteCodeInput.length == 6,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("동반자 연결 및 유료 기능 해제")
+                        Text(tr("companion_btn_redeem"))
                     }
                 }
             }

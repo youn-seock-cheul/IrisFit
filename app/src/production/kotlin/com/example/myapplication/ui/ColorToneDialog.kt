@@ -1,6 +1,7 @@
 package com.example.myapplication.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.session.GuidedSessionViewModel
@@ -68,13 +70,19 @@ fun ColorToneDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(selected = tone == model.colorTone, onClick = null, enabled = !model.colorToneBusy)
-                        Box(Modifier.size(24.dp).background(irisColorScheme(tone, dark).primary, CircleShape))
+                        val previewColor = if (tone == AppColorTone.WHITE) Color.White else irisColorScheme(tone, dark).primary
+                        Box(
+                            Modifier
+                                .size(24.dp)
+                                .background(previewColor, CircleShape)
+                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), CircleShape)
+                        )
                         Text(
-                            text = if (isUnlocked) model.tr(tone.labelKey) else "${model.tr(tone.labelKey)} 🔒",
+                            text = model.tr(tone.labelKey),
                             modifier = Modifier.weight(1f)
                         )
                         if (!isUnlocked) {
-                            Icon(Icons.Default.Lock, contentDescription = "유료 잠금", tint = MaterialTheme.colorScheme.outline)
+                            Icon(Icons.Default.Lock, contentDescription = "PRO 잠금", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp))
                         }
                     }
                 }

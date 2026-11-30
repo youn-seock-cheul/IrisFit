@@ -6,10 +6,8 @@ import java.io.IOException
 class ColorTonePreferences(private val storage: CompletionStorage) {
     fun read(): AppColorTone {
         val value = storage.read()
-        if (value.isEmpty()) return AppColorTone.GREEN
-        return requireNotNull(AppColorTone.entries.firstOrNull { value == "v1,${it.storageId}" }) {
-            "Invalid color tone preference"
-        }
+        if (value.isEmpty()) return AppColorTone.WHITE
+        return AppColorTone.entries.firstOrNull { value == "v1,${it.storageId}" } ?: AppColorTone.WHITE
     }
 
     fun save(tone: AppColorTone) {

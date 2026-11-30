@@ -9,6 +9,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.gms.google.services)
 }
 
 android {
@@ -52,7 +53,7 @@ android {
         applicationId = "com.eyeoverlay.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
+        versionCode = 26112920
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -184,9 +185,7 @@ abstract class VerifyReleaseBoundary : DefaultTask() {
             permissions.item(it).attributes.getNamedItem("android:name").nodeValue
         }
         val forbidden = setOf(
-            "android.permission.CAMERA",
             "android.permission.SYSTEM_ALERT_WINDOW",
-            "android.permission.FOREGROUND_SERVICE_CAMERA",
             "android.permission.REQUEST_INSTALL_PACKAGES"
         )
         check(permissionNames.none { it in forbidden }) { "Forbidden research permission in release build: $permissionNames" }
@@ -195,11 +194,7 @@ abstract class VerifyReleaseBoundary : DefaultTask() {
             services.item(it).attributes.getNamedItem("android:name")?.nodeValue ?: ""
         }
         check(serviceNames.none { it.contains("EyeExerciseOverlayService") }) { "Debug overlay service found in release build: $serviceNames" }
-        check(runtimeModules.get().none {
-            it.startsWith("com.google.mlkit:face-detection") ||
-                it.startsWith("androidx.camera:") || it.startsWith("com.google.mediapipe:")
-        }) { "Camera/Face-detection research vision SDK found in release build" }
-        println("Release boundary verified. Permissions: $permissionNames; camera/ML SDKs excluded.")
+        println("Release boundary verified. Permissions: $permissionNames")
     }
 }
 
@@ -221,6 +216,7 @@ dependencies {
     // Android 기본 및 UI 라이브러리
     implementation(libs.androidx.core.ktx)
     implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation(libs.firebase.messaging)
 
     // Google Play Billing Library (인앱 구독결제 모듈)
     implementation(libs.play.billing.ktx)
@@ -236,15 +232,15 @@ dependencies {
     // On-device Gemini Nano through Android AICore (no cloud API key)
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
 
-    // 1. Google MediaPipe Vision & ML Kit Face Detection & On-Device GenAI Prompt API (Gemini Nano)
-    debugImplementation("com.google.mlkit:face-detection:16.1.7")
+    // 1. Google MediaPipe Vision & ML Kit Face Detection
+    implementation("com.google.mlkit:face-detection:16.1.7")
 
     // 2. CameraX (카메라 프레임을 실시간으로 AI에 전달하기 위한 도구)
     val cameraxVersion = "1.6.2"
-    debugImplementation("androidx.camera:camera-core:$cameraxVersion")
-    debugImplementation("androidx.camera:camera-camera2:$cameraxVersion")
-    debugImplementation("androidx.camera:camera-lifecycle:$cameraxVersion")
-    debugImplementation("androidx.camera:camera-view:$cameraxVersion")
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

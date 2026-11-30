@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -98,18 +99,28 @@ fun MainScreen(
     onStartCameraSession: () -> Unit,
     onStopCameraSession: () -> Unit,
     onNavigateToExam: () -> Unit,
-    onNavigateToGym: () -> Unit,
+    onNavigateToGym: (Int) -> Unit = {},
     onNavigateToPursuit: () -> Unit,
     onNavigateToPursuitMode: (Int) -> Unit = {},
     onNavigateToPursuitRandom: () -> Unit = onNavigateToPursuit,
     onNavigateToWorkoutRandom: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showPaywall by remember { mutableStateOf(false) }
     var showCompanionGroup by remember { mutableStateOf(false) }
-    val activity = LocalContext.current as? android.app.Activity
+    var isOnboardingCompleted by remember {
+        mutableStateOf(com.example.myapplication.data.PreferencesManager(context).isOnboardingCompleted)
+    }
+    val activity = context as? android.app.Activity
 
-    Scaffold(
+    if (!isOnboardingCompleted) {
+        OnboardingScreen(
+            sessionModel = sessionModel,
+            onOnboardingFinished = { isOnboardingCompleted = true }
+        )
+    } else {
+        Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(
@@ -118,8 +129,9 @@ fun MainScreen(
             ) {
                 IrisNavItem(selectedTab == 0, R.drawable.ic_ms_home, R.drawable.ic_ms_home_fill, sessionModel.tr("nav_home")) { selectedTab = 0 }
                 IrisNavItem(selectedTab == 1, R.drawable.ic_ms_visibility, R.drawable.ic_ms_visibility_fill, sessionModel.tr("nav_gym")) { selectedTab = 1 }
-                IrisNavItem(selectedTab == 2, R.drawable.ic_ms_shield, R.drawable.ic_ms_shield_fill, sessionModel.tr("nav_eye_comfort")) { selectedTab = 2 }
-                IrisNavItem(selectedTab == 3, R.drawable.ic_ms_settings, R.drawable.ic_ms_settings_fill, sessionModel.tr("nav_settings")) { selectedTab = 3 }
+                IrisNavItem(selectedTab == 2, R.drawable.ic_ms_snowflake, R.drawable.ic_ms_snowflake, sessionModel.tr("nav_cheer")) { selectedTab = 2 }
+                IrisNavItem(selectedTab == 3, R.drawable.ic_ms_workspace_premium, R.drawable.ic_ms_workspace_premium, sessionModel.tr("nav_pro_lounge")) { selectedTab = 3 }
+                IrisNavItem(selectedTab == 4, R.drawable.ic_ms_settings, R.drawable.ic_ms_settings_fill, sessionModel.tr("nav_settings")) { selectedTab = 4 }
             }
         }
     ) { innerPadding ->
@@ -129,11 +141,12 @@ fun MainScreen(
                 sessionModel = sessionModel,
                 modifier = modifier,
                 onNavigateToGym = {
-                    if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym() else showPaywall = true
+                    if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym(0) else showPaywall = true
                 },
                 onNavigateToPursuit = {
                     if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) onNavigateToPursuitRandom() else showPaywall = true
                 },
+                onNavigateToPursuitMode = onNavigateToPursuitMode,
                 onOpenPaywall = { showPaywall = true }
             )
             1 -> GymAndExamTab(
@@ -144,8 +157,17 @@ fun MainScreen(
                 onNavigateToExam = onNavigateToExam,
                 onOpenPaywall = { showPaywall = true }
             )
-            2 -> EyeComfortSettingsTab(sessionModel, modifier)
-            3 -> SettingsTab(
+            2 -> CheerTab(
+                sessionModel = sessionModel,
+                modifier = modifier
+            )
+            3 -> ProSubscriptionTab(
+                sessionModel = sessionModel,
+                modifier = modifier,
+                onOpenPaywall = { showPaywall = true },
+                onOpenCompanionGroup = { showCompanionGroup = true }
+            )
+            4 -> SettingsTab(
                 sessionModel = sessionModel,
                 modifier = modifier,
                 onOpenPaywall = { showPaywall = true },
@@ -161,6 +183,7 @@ fun MainScreen(
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             PaywallScreen(
+                sessionModel = sessionModel,
                 subscriptionState = state,
                 onSubscribeClicked = { productId ->
                     activity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, productId) }
@@ -175,15 +198,20 @@ fun MainScreen(
     }
 
     if (showCompanionGroup) {
+        val subState by sessionModel.entitlementManager.subscriptionState.collectAsState()
         Dialog(
             onDismissRequest = { showCompanionGroup = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             CompanionGroupScreen(
                 companionGroupManager = sessionModel.companionGroupManager,
+                lang = sessionModel.currentLang,
+                isProHost = subState.planType == com.example.myapplication.model.PlanType.FAMILY_HOST,
+                onOpenPaywall = { showPaywall = true },
                 onBack = { showCompanionGroup = false }
             )
         }
+    }
     }
 }
 
@@ -247,56 +275,6 @@ fun CommunityCheerCard(sessionModel: GuidedSessionViewModel) {
 }
 
 @Composable
-fun GoalAchievementCard(sessionModel: GuidedSessionViewModel) {
-    val recordsAvailable = sessionModel.recordsReady && sessionModel.error == null
-    val restCount = sessionModel.todayRestCount
-    val stats = sessionModel.eyeBatteryStats
-    val isMeasured = recordsAvailable && stats.screenTimeMeasured
-    val batteryScore = stats.eyeHealthScore
-    val streak = com.example.myapplication.session.RestHistory.currentRestStreak(
-        sessionModel.records, java.time.LocalDate.parse(sessionModel.today)
-    )
-    val isGoal1Reached = isMeasured && batteryScore >= 85
-    val isGoal2Reached = recordsAvailable && restCount >= 3
-    val isGoal3Reached = recordsAvailable && streak >= 7
-    val batteryText = if (isMeasured && batteryScore >= 0) "${batteryScore}%" else sessionModel.tr("not_measured")
-
-    IrisCard {
-        IrisCardHeader(
-            icon = R.drawable.ic_ms_emoji_events,
-            title = sessionModel.tr("goals_header"),
-            subtitle = sessionModel.tr("goals_sub")
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GoalRow(
-                sessionModel = sessionModel,
-                icon = R.drawable.ic_ms_battery_saver,
-                title = sessionModel.tr("goal_1"),
-                detail = sessionModel.tr("goal_current_battery").format(batteryText),
-                reached = isGoal1Reached,
-                available = isMeasured
-            )
-            GoalRow(
-                sessionModel = sessionModel,
-                icon = R.drawable.ic_ms_timer,
-                title = sessionModel.tr("goal_2"),
-                detail = if (recordsAvailable) sessionModel.tr("goal_rest_progress").format(restCount) else sessionModel.tr("records_unavailable"),
-                reached = isGoal2Reached,
-                available = recordsAvailable
-            )
-            GoalRow(
-                sessionModel = sessionModel,
-                icon = R.drawable.ic_ms_local_fire_department,
-                title = sessionModel.tr("goal_3"),
-                detail = if (recordsAvailable) sessionModel.tr("goal_streak_progress").format(streak) else sessionModel.tr("records_unavailable"),
-                reached = isGoal3Reached,
-                available = recordsAvailable
-            )
-        }
-    }
-}
-
-@Composable
 private fun GoalRow(
     sessionModel: GuidedSessionViewModel,
     @DrawableRes icon: Int,
@@ -333,92 +311,7 @@ private fun GoalRow(
     }
 }
 
-@Composable
-fun GymAndExamTab(
-    sessionModel: GuidedSessionViewModel,
-    modifier: Modifier,
-    onNavigateToGym: () -> Unit,
-    onNavigateToPursuitMode: (Int) -> Unit = {},
-    onNavigateToExam: () -> Unit,
-    onOpenPaywall: () -> Unit = {}
-) {
-    val scrollState = rememberScrollState()
-    val isFocusUnlocked = sessionModel.entitlementManager.isFocusShiftUnlocked()
-    val isPursuitUnlocked = sessionModel.entitlementManager.isSmoothPursuitUnlocked()
 
-    Column(
-        modifier = modifier.padding(20.dp).verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        IrisScreenHeader(sessionModel.tr("gym_header"), sessionModel.tr("gym_sub"))
-
-        IrisInfoBanner(
-            icon = R.drawable.ic_ms_check_circle,
-            title = sessionModel.tr("gym_card_banner"),
-            text = sessionModel.tr("gym_card_banner_sub")
-        )
-
-        IrisCard {
-            IrisCardHeader(
-                icon = R.drawable.ic_ms_center_focus_strong,
-                title = if (isFocusUnlocked) sessionModel.tr("gym_focus_title") else "${sessionModel.tr("gym_focus_title")} 🔒",
-                subtitle = sessionModel.tr("gym_focus_meta")
-            )
-            IrisBodyText(sessionModel.tr("gym_focus_sub"))
-            IrisPrimaryButton(
-                text = if (isFocusUnlocked) sessionModel.tr("gym_focus_btn") else "${sessionModel.tr("gym_focus_btn")} (🔒 유료)",
-                icon = R.drawable.ic_ms_play_arrow,
-                onClick = {
-                    if (isFocusUnlocked) onNavigateToGym() else onOpenPaywall()
-                }
-            )
-        }
-
-        IrisCard {
-            IrisCardHeader(
-                icon = R.drawable.ic_ms_all_inclusive,
-                title = if (isPursuitUnlocked) sessionModel.tr("gym_pursuit_title") else "${sessionModel.tr("gym_pursuit_title")} 🔒",
-                subtitle = sessionModel.tr("gym_pursuit_meta")
-            )
-            IrisBodyText(sessionModel.tr("gym_pursuit_sub"))
-            val modes = listOf(
-                R.drawable.ic_ms_all_inclusive to "pursuit_mode_infinity",
-                R.drawable.ic_ms_gesture to "pursuit_mode_figure8",
-                R.drawable.ic_ms_radio_button_unchecked to "pursuit_mode_circle",
-                R.drawable.ic_ms_show_chart to "pursuit_mode_zigzag"
-            )
-            modes.chunked(2).forEachIndexed { rowIndex, pair ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEachIndexed { colIndex, (icon, key) ->
-                        val mode = rowIndex * 2 + colIndex
-                        IrisTonalButton(
-                            text = if (isPursuitUnlocked) sessionModel.tr(key) else "${sessionModel.tr(key)} 🔒",
-                            icon = icon,
-                            onClick = {
-                                if (isPursuitUnlocked) onNavigateToPursuitMode(mode) else onOpenPaywall()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
-
-        IrisCard {
-            IrisCardHeader(
-                icon = R.drawable.ic_ms_ophthalmology,
-                title = sessionModel.tr("gym_exam_title"),
-                subtitle = sessionModel.tr("gym_exam_meta")
-            )
-            IrisBodyText(sessionModel.tr("gym_exam_sub"))
-            IrisPrimaryButton(
-                text = sessionModel.tr("gym_exam_btn"),
-                icon = R.drawable.ic_ms_play_arrow,
-                onClick = onNavigateToExam
-            )
-        }
-    }
-}
 
 @Composable
 fun EyeComfortSettingsTab(sessionModel: GuidedSessionViewModel, modifier: Modifier) {
@@ -613,286 +506,7 @@ fun AiCoachTab(sessionModel: GuidedSessionViewModel, modifier: Modifier) {
 
 }
 
-@Composable
-fun SettingsTab(
-    sessionModel: GuidedSessionViewModel,
-    modifier: Modifier,
-    onOpenPaywall: () -> Unit = {},
-    onOpenCompanionGroup: () -> Unit = {}
-) {
-    val context = LocalContext.current
-    val scrollState = rememberScrollState()
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showPrivacyDialog by remember { mutableStateOf(false) }
-    var showColorToneDialog by remember { mutableStateOf(false) }
-    var showHealthConnectDisclosure by remember { mutableStateOf(false) }
-    var notificationsEnabled by remember {
-        mutableStateOf(com.example.myapplication.data.PreferencesManager(context).isNotificationsEnabled)
-    }
-    val healthPermissionLauncher = rememberLauncherForActivityResult(
-        HealthConnectManager.permissionRequestContract()
-    ) { granted ->
-        if (HealthConnectManager.hasAllPermissions(granted)) {
-            sessionModel.updateHealthConnectEnabled(true)
-        } else {
-            sessionModel.updateHealthConnectEnabled(false)
-            Toast.makeText(context, sessionModel.tr("health_permission_denied"), Toast.LENGTH_LONG).show()
-        }
-    }
 
-    val sysLang = java.util.Locale.getDefault().displayLanguage
-
-    Column(
-        modifier = modifier.padding(20.dp).verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        IrisScreenHeader(sessionModel.tr("settings_header"))
-
-        val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable { onOpenPaywall() },
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text("내 구독 상태", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = when (subscriptionState.planType) {
-                            com.example.myapplication.model.PlanType.FAMILY_HOST -> "가족 패스 방장 결제 중 (4명 공유)"
-                            com.example.myapplication.model.PlanType.FAMILY_MEMBER -> "방장 상속으로 모든 Pro 기능 이용 중"
-                            com.example.myapplication.model.PlanType.FREE_TRIAL -> "3개월 무료 체험 기간 (남은 기한: ${subscriptionState.trialDaysRemaining}일)"
-                            com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> "무료 이용 중 (Pro 유료 기능 잠금)"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall)
-            }
-        }
-
-        IrisSectionLabel("IrisFit 유료 구독 & 4명 동반자 공유")
-        IrisSettingsGroup {
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_workspace_premium,
-                title = "유료 구독 ($4/월 + 3개월 체험)",
-                subtitle = "원근조절, 시선추적, 헬스연동, 색톤 4종 & 동반자 공유",
-                onClick = onOpenPaywall,
-                trailing = { IrisChevron() }
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_shield,
-                title = "동반자 4명 공유 초대 코드",
-                subtitle = "초대 코드 생성 및 동반자 연결 관리",
-                onClick = onOpenCompanionGroup,
-                trailing = { IrisChevron() }
-            )
-        }
-
-        IrisSectionLabel(sessionModel.tr("settings_section_noti"))
-        IrisSettingsGroup {
-            CareReminderSettings(
-                isUnlocked = sessionModel.entitlementManager.isHealthConnectUnlocked(),
-                onOpenPaywall = onOpenPaywall
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_notifications_active,
-                title = sessionModel.tr("noti_settings_title"),
-                subtitle = sessionModel.tr("noti_settings_desc"),
-                trailing = {
-                    Switch(
-                        checked = notificationsEnabled,
-                        onCheckedChange = { checked ->
-                            notificationsEnabled = checked
-                            com.example.myapplication.data.PreferencesManager(context).isNotificationsEnabled = checked
-                            Toast.makeText(context, if (checked) sessionModel.tr("noti_on_toast") else sessionModel.tr("noti_off_toast"), Toast.LENGTH_SHORT).show()
-                        }
-                    )
-                }
-            )
-        }
-
-        IrisSectionLabel(sessionModel.tr("settings_section_general"))
-        IrisSettingsGroup {
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_translate,
-                title = sessionModel.tr("settings_lang_title"),
-                subtitle = sessionModel.tr("settings_lang_sub").format(sysLang),
-                trailing = { IrisTrailingText(sessionModel.tr("settings_lang_auto")) }
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_battery_saver,
-                title = sessionModel.tr("health_connect_settings_title"),
-                subtitle = sessionModel.tr("health_connect_settings_desc"),
-                trailing = {
-                    Switch(
-                        checked = sessionModel.healthConnectEnabled,
-                        onCheckedChange = { enabled ->
-                            if (!enabled) {
-                                sessionModel.updateHealthConnectEnabled(false)
-                            } else if (HealthConnectManager.isAvailable(context)) {
-                                showHealthConnectDisclosure = true
-                            } else {
-                                Toast.makeText(context, sessionModel.tr("health_connect_unavailable"), Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    )
-                }
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_light_mode,
-                title = sessionModel.tr("settings_color_tone"),
-                subtitle = sessionModel.tr(sessionModel.colorTone.labelKey),
-                onClick = { showColorToneDialog = true },
-                trailing = { IrisChevron() }
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_battery_saver,
-                title = sessionModel.tr("settings_battery_title"),
-                subtitle = sessionModel.tr("settings_battery_sub"),
-                onClick = {
-                    try {
-                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
-                        try {
-                            val intent2 = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                            context.startActivity(intent2)
-                        } catch (_: Exception) {
-                            Toast.makeText(context, sessionModel.tr("settings_battery_open_failed"), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                },
-                trailing = { IrisChevron() }
-            )
-        }
-
-        IrisSectionLabel(sessionModel.tr("settings_section_support"))
-        IrisSettingsGroup {
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_mail,
-                title = sessionModel.tr("settings_feedback_title"),
-                subtitle = sessionModel.tr("settings_feedback_sub"),
-                onClick = {
-                    try {
-                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@irisfit.app?subject=[IrisFit Bug Report / Feedback]&body=Device: ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE})\nFeedback: "))
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
-                        Toast.makeText(context, sessionModel.tr("settings_feedback_no_app"), Toast.LENGTH_LONG).show()
-                    }
-                },
-                trailing = { IrisChevron() }
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_privacy_tip,
-                title = sessionModel.tr("settings_privacy_row"),
-                onClick = { showPrivacyDialog = true },
-                trailing = { IrisChevron() }
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_info,
-                title = sessionModel.tr("settings_version_row"),
-                trailing = { IrisTrailingText(com.example.myapplication.BuildConfig.VERSION_NAME) }
-            )
-        }
-
-        IrisSectionLabel(sessionModel.tr("settings_section_data"))
-        IrisSettingsGroup {
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_delete,
-                title = sessionModel.tr("settings_delete_btn"),
-                subtitle = sessionModel.tr("settings_delete_sub"),
-                destructive = true,
-                onClick = { showDeleteDialog = true },
-                trailing = { IrisChevron() }
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-    }
-
-    if (showColorToneDialog) {
-        ColorToneDialog(
-            model = sessionModel,
-            onDismiss = { showColorToneDialog = false },
-            onOpenPaywall = {
-                showColorToneDialog = false
-                onOpenPaywall()
-            }
-        )
-    }
-    if (showHealthConnectDisclosure) {
-        AlertDialog(
-            onDismissRequest = { showHealthConnectDisclosure = false },
-            title = { Text(sessionModel.tr("health_connect_disclosure_title")) },
-            text = { Text(sessionModel.tr("health_connect_disclosure_body")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showHealthConnectDisclosure = false
-                    healthPermissionLauncher.launch(HealthConnectManager.requiredPermissions)
-                }) {
-                    Text(sessionModel.tr("usage_access_open_settings"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHealthConnectDisclosure = false }) {
-                    Text(sessionModel.tr("btn_cancel"))
-                }
-            }
-        )
-    }
-    if (showPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrivacyDialog = false },
-            icon = { Icon(painterResource(R.drawable.ic_ms_privacy_tip), contentDescription = null) },
-            title = { Text(sessionModel.tr("privacy_policy_title")) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(sessionModel.tr("privacy_usage"), fontSize = 12.sp)
-                    Text(sessionModel.tr("health_connect_disclosure_body"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_sensor"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_storage"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_ai"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_contact"), fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) { Text(sessionModel.tr("btn_ok")) }
-            }
-        )
-    }
-
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            icon = { Icon(painterResource(R.drawable.ic_ms_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(sessionModel.tr("settings_delete_dialog_title")) },
-            text = { Text(sessionModel.tr("settings_delete_dialog_body")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    sessionModel.clearAll { showDeleteDialog = false }
-                }) { Text(sessionModel.tr("btn_delete"), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(sessionModel.tr("btn_cancel")) }
-            }
-        )
-    }
-}
 
 @Composable
 fun PlanStatusBadge(
@@ -903,13 +517,13 @@ fun PlanStatusBadge(
     val state by sessionModel.entitlementManager.subscriptionState.collectAsState()
     val (label, containerColor, contentColor, icon) = when (state.planType) {
         com.example.myapplication.model.PlanType.FAMILY_HOST -> 
-            BadgeInfo("Pro 방장 👑", Color(0xFFFBC02D), Color(0xFF212121), Icons.Default.Star)
+            BadgeInfo(sessionModel.tr("badge_plan_host"), Color(0xFFFBC02D), Color(0xFF212121), Icons.Default.Star)
         com.example.myapplication.model.PlanType.FAMILY_MEMBER -> 
-            BadgeInfo("Pro 멤버 👥", Color(0xFF0288D1), Color.White, Icons.Default.Group)
+            BadgeInfo(sessionModel.tr("badge_plan_member"), Color(0xFF0288D1), Color.White, Icons.Default.Group)
         com.example.myapplication.model.PlanType.FREE_TRIAL -> 
-            BadgeInfo("무료체험 D-${state.trialDaysRemaining}", Color(0xFF2E7D32), Color.White, Icons.Default.Schedule)
+            BadgeInfo(sessionModel.tr("badge_plan_trial").format(state.trialDaysRemaining), Color(0xFF2E7D32), Color.White, Icons.Default.Schedule)
         com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> 
-            BadgeInfo("무료 플랜 🔒", Color(0xFF616161), Color.White, Icons.Default.Lock)
+            BadgeInfo(sessionModel.tr("badge_plan_free"), Color(0xFF616161), Color.White, Icons.Default.Lock)
     }
 
     Surface(
@@ -936,59 +550,4 @@ private data class BadgeInfo(
     val icon: androidx.compose.ui.graphics.vector.ImageVector
 )
 
-@Composable
-fun WellnessHomeTab(
-    sessionModel: GuidedSessionViewModel,
-    modifier: Modifier,
-    onNavigateToGym: () -> Unit = {},
-    onNavigateToPursuit: () -> Unit = {},
-    onOpenPaywall: () -> Unit = {}
-) {
-    val scrollState = rememberScrollState()
-    Column(
-        modifier = modifier.padding(20.dp).verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(sessionModel.tr("home_title"), style = MaterialTheme.typography.headlineMedium)
-            PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall)
-        }
 
-        val screenTime = sessionModel.screenTimeResult?.let {
-            ScreenTimeManager.formatScreenTime(it, sessionModel.currentLang)
-        } ?: sessionModel.tr("not_measured")
-        Text(
-            sessionModel.tr("screen_usage_today").format(screenTime),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        LegacyBatteryTheme {
-            EyePedometerCard(sessionModel, onNavigateToGym, onNavigateToPursuit)
-        }
-        RestHistoryCard(sessionModel)
-        GoalAchievementCard(sessionModel)
-    }
-
-    if (sessionModel.state.phase != com.example.myapplication.session.SessionPhase.HOME) {
-        Dialog(
-            onDismissRequest = {},
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(0.9f).wrapContentHeight(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
-                Box(modifier = Modifier.padding(20.dp)) {
-                    GuidedSessionCard(sessionModel)
-                }
-            }
-        }
-    }
-}

@@ -3,6 +3,168 @@ package com.example.myapplication.session
 object AppLocalization {
 
     internal val stringsKo = mapOf(
+        "cheer_msg_4" to "잠깐 눈 쉬어가자!",
+        "cooldown_step_1" to "따뜻한 눈송이를 띄워 보내는 중...",
+        "cooldown_step_2" to "잠깐 먼 곳을 바라보며 눈을 쉬어주세요",
+        "cooldown_step_3" to "곧 다음 눈송이를 보낼 수 있어요",
+
+        "gallery_title" to "스노우 갤러리 (아트토이 컬렉션)",
+        "gallery_badge_fmt" to "%d개 수집",
+        "gallery_archive_btn" to "갤러리에 보관하고 새 눈사람 시작",
+        "snowman_theme_01_title" to "No.01 포레스트 베리",
+        "snowman_theme_02_title" to "No.02 코지 캐시미어",
+        "snowman_theme_03_title" to "No.03 문라이트 펄",
+        "snowman_theme_04_title" to "No.04 미스티 라벤더",
+        "snowman_theme_05_title" to "No.05 딥 슬립 에디션",
+        "snowman_theme_06_title" to "No.06 오로라 크리스탈",
+        "gallery_archived_toast" to "🎉 눈사람이 스노우 갤러리에 영구 보관되었습니다!",
+
+        "cheer_receiving_title" to "눈송이 응원 메시지 수신 허용",
+        "cheer_receiving_sub" to "켜두면 친구들이 보낸 응원 및 실시간 푸시 알림을 받습니다.",
+        "cheer_receiving_on_toast" to "눈송이 응원 수신이 활성화되었습니다.",
+        "cheer_receiving_off_toast" to "눈송이 응원 수신이 비활성화되었습니다.",
+
+        "tone_white" to "화이트",
+        "history_card_title" to "눈 배터리 타임라인",
+        "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30분 단위 배터리 상태 추이",
+        "history_danger_callout_fmt" to "⚠️ %s 기준, 피로 단계가 %s 수준으로 경고됩니다. 휴식 시간(%s)을 늘려주세요!",
+        "metric_today_rest" to "오늘의 휴식",
+        "fmt_rests_exercises" to "%d회 (%d초)",
+        "metric_monthly_streak" to "연속 실천",
+        "fmt_streak_days" to "%d일 연속",
+        "metric_total_training" to "총 훈련",
+        "fmt_activities" to "%d회",
+        "goals_header" to "오늘의 눈 건강 10대 난이도 목표",
+        "goals_sub" to "저장된 완료 기록으로 진행 상황을 확인해요",
+        "goals_current_challenging_fmt" to "현재 도전 중인 목표 (%d개)",
+        "goal_view_all" to "전체 보기 →",
+        "goal_modal_title" to "오늘의 눈 건강 10대 난이도 목표",
+        "goal_achieved" to "달성",
+        "goal_status_in_progress" to "진행 중",
+        "goal_streak_progress" to "%d일 연속 · 오늘의 휴식 전 어제까지의 연속 기록",
+        "goal_lvl_1_title" to "Lv.1 입문: 눈 배터리 50% 이상 유지",
+        "goal_lvl_1_desc" to "오늘 눈 배터리를 50% 이상으로 유지하세요.",
+        "goal_lvl_2_title" to "Lv.2 기초: 하루 30초 눈 휴식 1회",
+        "goal_lvl_2_desc" to "오늘 30초간 눈 휴식을 최소 1회 달성하세요.",
+        "goal_lvl_3_title" to "Lv.3 초급: 3일 연속 눈 휴식 실천",
+        "goal_lvl_3_desc" to "3일 연속으로 매일 30초 이상 눈을 쉬어보세요.",
+        "goal_lvl_4_title" to "Lv.4 중급: 안구 운동 훈련 1회 완료",
+        "goal_lvl_4_desc" to "원근 조절 또는 시선 추적 훈련을 1회 완료하세요.",
+        "goal_lvl_5_title" to "Lv.5 실전: 눈 배터리 70% 이상 유지",
+        "goal_lvl_5_desc" to "오늘 하루 눈 배터리를 70% 이상 청정 상태로 유지하세요.",
+        "goal_lvl_6_title" to "Lv.6 숙련: 하루 30초 눈 휴식 3회",
+        "goal_lvl_6_desc" to "하루 동안 30초 눈 휴식을 총 3회 완주하세요.",
+        "goal_lvl_7_title" to "Lv.7 고수: 7일 연속 눈 휴식 완주",
+        "goal_lvl_7_desc" to "일주일(7일) 동안 빠짐없이 눈 휴식을 실천하세요.",
+        "goal_lvl_8_title" to "Lv.8 마스터: 안구 운동 훈련 3일 연속 완료",
+        "goal_lvl_8_desc" to "눈동자 훈련을 3일 연속으로 꾸준히 달성하세요.",
+        "goal_lvl_9_title" to "Lv.9 전문가: 눈 배터리 85% 이상(완충) 달성",
+        "goal_lvl_9_desc" to "오늘 눈 건강 배터리를 최상(완충) 상태로 끌어올리세요.",
+        "goal_lvl_10_title" to "Lv.10 챔피언: 30일 연속 눈 건강 웰니스 챌린지",
+        "goal_lvl_10_desc" to "한 달 동안 매일 눈 휴식과 훈련 습관을 유지하세요.",
+        "nav_cheer" to "눈송이 응원",
+        "nav_pro_lounge" to "Pro 라운지",
+        "smart_eye_care_subtitle" to "스마트 눈 피로도 케어 & 시력 보호",
+        "cheer_compact_progress" to "눈사람 성장 %d/5",
+        "cheer_badge_unread" to "새 응원 %d",
+        "cheer_btn_inbox_reply" to "받은 응원 · 답장",
+        "cheer_btn_send_modal" to "+ 응원 보내기",
+        "cheer_dialog_inbox_title" to "받은 응원 및 1탭 답장",
+        "cheer_dialog_send_title" to "따뜻한 눈송이 응원 보내기",
+        "cheer_card1_title" to "3D 눈사람 성장 카드",
+        "cheer_card1_guide_btn" to "5단계 안내",
+        "cheer_card2_title" to "받은 응원 · 1탭 답장",
+        "cheer_card3_title" to "따뜻한 응원 보내기",
+        "snowman_guide_title" to "자연물 3D 눈사람 5단계 성장 도감",
+        "snowman_guide_body" to "• 1단계 (시작): 뽀얀 눈 언덕 + 점선 가이드 / 배터리 +5% 즉시 충전\n• 2단계 (바닥): 굴려 뭉친 3D 하단 눈덩이 생성 / 배터리 +5% 즉시 충전\n• 3단계 (머리): 하단 눈덩이 위 머리 2단 적층 / 배터리 +5% 즉시 충전\n• 4단계 (얼굴): 까만 조약돌 눈·입 + 당근 코 + 나뭇가지 팔 / 배터리 +5% 즉시 충전\n• 5단계 (완전체): 솔방울·겨울 열매 장식 + 조약돌 단추 + 눈꽃 파티클 / 배터리 +15% 대보상 후 리셋!",
+        "cheer_inline_send_btn" to "따뜻한 눈송이 보내기",
+        "cheer_viral_share_btn" to "내 눈사람에 눈 보태주기 (친구 초대)",
+        "cheer_viral_share_msg" to "%s님의 눈사람이 %d%% 완성되었어요! ❄️ 눈송이를 보내 눈사람을 완성해 주세요",
+        "cheer_reaction_thanks" to "❤️ 고마워",
+        "cheer_reaction_rest" to "☕ 눈 쉴게",
+        "cheer_reaction_strength" to "💪 힘내자",
+        "cheer_reply_hint" to "따뜻한 한마디 답장하기 (최대 30자)...",
+        "cheer_mutual_reward_toast" to "🎉 눈사람 완성! 눈 건강 배터리 +15% 쌍방 보너스가 충전되었습니다!",
+        "cheer_share_my_link_btn" to "내 응원 초대 링크 공유하기",
+        "cheer_recent_friends_header" to "최근 응원한 친구:",
+        "cheer_search_prefix_hint" to "닉네임 입력 (태그# 없이 검색 가능)",
+        "cheer_btn_find_people" to "사람 찾기",
+        "cheer_app_users_header" to "추천 가입 유저:",
+        "cheer_target_label" to "선택된 응원 대상",
+        "cheer_target_none" to "미선택 (지인 태그/검색 필수)",
+        "onboarding_title" to "IrisFit에 오신 것을 환영합니다! 👁️✨",
+        "onboarding_sub" to "눈 건강 관리를 시작하기 전, 응원과 소통에 사용할 닉네임을 정해 주세요.",
+        "onboarding_input_hint" to "닉네임 입력 (2~12자)",
+        "onboarding_btn_start" to "IrisFit 시작하기",
+        "onboarding_error_length" to "닉네임은 2자 이상 12자 이하로 입력해 주세요.",
+        "settings_profile_row_title" to "내 프로필 관리",
+        "settings_profile_row_sub" to "현재 닉네임: %s · 고유 태그 코드 확인 및 수정",
+        "profile_dialog_title" to "내 프로필 및 고유 코드 관리",
+        "profile_copy_code_btn" to "내 ID 복사 (%s)",
+        "profile_copied_toast" to "내 ID (%s)가 클립보드에 복사되었습니다!",
+        "profile_btn_save" to "프로필 저장",
+        "battery_share_toggle" to "내 눈 배터리 상태 친구에게 공유",
+        "battery_private_label" to "비공개",
+        "battery_offline_label" to "미접속",
+        "cheer_btn_select_user" to "선택",
+        "cheer_slot_fmt" to "슬롯 %d",
+        "tag_tokyo_yuki" to "#도쿄_유키",
+        "tag_seoul_minsu" to "#서울_민수",
+        "tag_ny_sam" to "#NY_Sam",
+        "pro_feat_focus_title" to "원근 조절 안구 훈련 (모양체 초점 이완)",
+        "pro_feat_focus_sub" to "굳어진 눈 초점 조절 근육(모양체근)을 유연하게 풀어주는 안구 체조",
+        "pro_feat_pursuit_title" to "3D 위성 시선 추적 (외안근 스트레칭)",
+        "pro_feat_pursuit_sub" to "지구·목성·토성 3D 궤도 추적으로 안구 운동 근육(외안근) 피로 해소",
+        "camera_exam_card_title" to "랜드로트 C 시표 안과 자가 측정 (40cm)",
+        "camera_exam_card_desc" to "전면 카메라 40cm 정밀 거리 측정 및 10단계 랜드로트 C 시표 반응형 테스트.",
+        "inbox_empty" to "아직 도착한 응원이 없어요. 친구에게 눈송이를 보내보세요!",
+        "cheer_card_sub" to "지인과 따뜻한 눈송이 응원을 주고받아요",
+        "fatigue_popup_title" to "눈 건강 배터리 충전 필요",
+        "fatigue_popup_sub" to "경고 · 방전 임박 단계",
+        "fatigue_popup_body" to "오늘 스마트폰 사용으로 눈이 많이 지쳐있습니다. 상쾌한 안구 운동으로 눈 건강 배터리를 충전해 보세요.",
+        "fatigue_btn_gym" to "원근 조절 훈련 시작",
+        "fatigue_btn_pursuit" to "시선 추적 훈련 시작",
+        "settings_pro_banner_title" to "Pro 혜택 가이드",
+        "settings_pro_banner_row1_title" to "IrisFit Pro 회원권 & 혜택 안내",
+        "settings_pro_banner_row1_sub" to "원근 조절, 시선 추적, 건강 데이터 연동 등 모든 Pro 전용 혜택",
+        "settings_pro_banner_row2_title" to "Pro 1:3 동반자 공유 시스템",
+        "settings_pro_banner_row2_sub" to "본인 포함 총 4명(호스트 1명 + 동반자 3명)까지 Pro 기능을 함께 공유하세요",
+        "pro_companion_locked_toast" to "Pro 1:3 동반자 공유 시스템은 Pro 유료 구독자 전용 혜택입니다.",
+        "care_settings_title" to "눈 건강 배터리 상태 알림",
+        "care_settings_description" to "눈 건강 배터리 단계가 바뀌면 알려 드려요",
+        "care_interval" to "알림 간격",
+        "care_minutes" to "%d분",
+        "care_hours" to "알림 수신 시간대",
+        "care_hours_default" to "매일, 08:00 ~ 22:00",
+        "care_hours_workday" to "평일, 09:00 ~ 18:00",
+        "care_hours_all" to "항상 수신",
+        "pro_status_header" to "Pro 구독 현황",
+        "pro_host_active" to "Pro 호스트 활성",
+        "badge_plan_host" to "호스트 뱃지",
+        "pro_sub_desc_host" to "모든 프리미엄 기능을 사용하고 있습니다.",
+        "pro_features_title" to "Pro 독점 혜택",
+        "pro_feat_health_title" to "건강 데이터 정밀 분석",
+        "pro_feat_health_sub" to "수면과 걸음 수를 배터리 회복에 반영",
+        "pro_feat_tone_title" to "개인화 컬러 톤 적용",
+        "pro_feat_tone_sub" to "앱 전체 테마를 나만의 색상으로 변경",
+        "pro_share_system_title" to "Pro 1:4 가족 공유 시스템",
+        "pro_share_card_title" to "동반자 초대",
+        "pro_share_card_sub" to "최대 4명의 친구나 가족과 Pro 기능을 공유하세요",
+        "cheer_msg_1" to "응원해!",
+        "cheer_msg_2" to "파이팅!",
+        "cheer_msg_3" to "잘하고 있어!",
+        "companion_screen_title" to "Pro 1:3 동반자 공유 관리",
+        "companion_host_title" to "주 결제자(호스트): 초대 코드 생성",
+        "companion_host_sub" to "Pro 유료 구독자(호스트)는 최대 3명의 동반자(본인 포함 총 4명)에게 Pro 기능을 공유할 수 있는 6자리 초대 코드를 생성할 수 있습니다.",
+        "companion_host_btn" to "내 동반자 초대 코드 생성/조회",
+        "companion_guest_title" to "동반자(멤버): 초대 코드 입력하기",
+        "companion_guest_sub" to "주 결제자(호스트)에게 전달받은 6자리 초대 코드를 입력하면 동반자로 연동되어 Pro 기능이 즉시 활성화됩니다.",
+        "companion_input_code_hint" to "6자리 초대 코드",
+        "companion_input_email_hint" to "내 이메일 주소",
+        "companion_btn_redeem" to "동반자 연결 및 Pro 기능 해제",
+        "companion_host_only_notice" to "🔒 Pro 주 결제자(호스트) 구독 후 동반자 초대 코드를 생성할 수 있습니다.",
+        "companion_host_subscribe_btn" to "Pro 호스트 구독하러 가기",
+
         "duration_hours_minutes" to "%d시간 %d분",
         "duration_minutes" to "%d분",
         "settings_color_tone" to "앱 색톤",
@@ -346,6 +508,169 @@ object AppLocalization {
     )
 
     internal val stringsEn = mapOf(
+        "cheer_msg_4" to "Take a quick eye rest!",
+        "cooldown_step_1" to "Sending a warm snowflake...",
+        "cooldown_step_2" to "Look away and rest your eyes briefly",
+        "cooldown_step_3" to "Almost ready for the next snowflake",
+
+        "gallery_title" to "Snow Gallery (Art Toy Collection)",
+        "gallery_badge_fmt" to "%d Collected",
+        "gallery_archive_btn" to "Archive to Gallery & Start New Snowman",
+        "snowman_theme_01_title" to "No.01 Forest Berry",
+        "snowman_theme_02_title" to "No.02 Cozy Cashmere",
+        "snowman_theme_03_title" to "No.03 Moonlight Pearl",
+        "snowman_theme_04_title" to "No.04 Misty Lavender",
+        "snowman_theme_05_title" to "No.05 Deep Sleep Edition",
+        "snowman_theme_06_title" to "No.06 Aurora Crystal",
+        "gallery_archived_toast" to "🎉 Snowman archived to Snow Gallery!",
+
+        "cheer_receiving_title" to "Allow Snowflake Cheer Messages",
+        "cheer_receiving_sub" to "Receive cheers and real-time push notifications from friends.",
+        "cheer_receiving_on_toast" to "Cheer notifications turned on",
+        "cheer_receiving_off_toast" to "Cheer notifications turned off",
+
+        "tone_white" to "White",
+        "history_card_title" to "Eye Health Timeline",
+        "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30-min trend",
+        "history_danger_callout_fmt" to "⚠️ At %s, fatigue is %s. Increase rest (%s)!",
+        "metric_today_rest" to "Today's Rest",
+        "metric_monthly_streak" to "Streak",
+        "metric_total_training" to "Total Gym",
+        "fmt_rests_exercises" to "%d times (%ds)",
+        "fmt_streak_days" to "%d days",
+        "fmt_activities" to "%d times",
+        "goals_header" to "Today's Eye Health Goals",
+        "goals_sub" to "Progress based on saved completion records",
+        "goals_current_challenging_fmt" to "Current goals (%d)",
+        "goal_view_all" to "View All →",
+        "goal_modal_title" to "Today's Eye Health Goals",
+        "goal_achieved" to "Achieved",
+        "goal_status_in_progress" to "In Progress",
+        "goal_streak_progress" to "%d consecutive days",
+        "goal_lvl_1_title" to "Lv.1 Intro: Maintain Eye Battery 50%+",
+        "goal_lvl_1_desc" to "Keep your eye health battery at 50% or higher today.",
+        "goal_lvl_2_title" to "Lv.2 Basic: 1 Eye Rest Today (30s)",
+        "goal_lvl_2_desc" to "Complete at least one 30-second eye rest today.",
+        "goal_lvl_3_title" to "Lv.3 Beginner: 3-Day Rest Streak",
+        "goal_lvl_3_desc" to "Take 30s eye rests 3 days in a row.",
+        "goal_lvl_4_title" to "Lv.4 Intermediate: Eye Training 1x",
+        "goal_lvl_4_desc" to "Complete Focus Shift or Smooth Pursuit training once.",
+        "goal_lvl_5_title" to "Lv.5 Advanced: Keep Eye Battery 70%+",
+        "goal_lvl_5_desc" to "Maintain a fresh 70%+ eye battery today.",
+        "goal_lvl_6_title" to "Lv.6 Skilled: 3 Eye Rests Today",
+        "goal_lvl_6_desc" to "Complete three 30s eye rests today.",
+        "goal_lvl_7_title" to "Lv.7 Master: 7-Day Rest Streak",
+        "goal_lvl_7_desc" to "Maintain your eye rest streak for a full week.",
+        "goal_lvl_8_title" to "Lv.8 Expert: 3-Day Training Streak",
+        "goal_lvl_8_desc" to "Complete eye training 3 days in a row.",
+        "goal_lvl_9_title" to "Lv.9 Professional: Reach 85%+ Eye Battery",
+        "goal_lvl_9_desc" to "Bring your eye health battery to optimal condition.",
+        "goal_lvl_10_title" to "Lv.10 Champion: 30-Day Wellness Challenge",
+        "goal_lvl_10_desc" to "Maintain eye rest and training habits for a full month.",
+        "nav_cheer" to "Cheer",
+        "nav_pro_lounge" to "Pro Lounge",
+        "smart_eye_care_subtitle" to "Smart Eye Fatigue Care & Vision Protection",
+        "cheer_compact_progress" to "Snowman %d/5",
+        "cheer_badge_unread" to "New %d",
+        "cheer_btn_inbox_reply" to "Inbox & Reply",
+        "cheer_btn_send_modal" to "+ Send Cheer",
+        "cheer_dialog_inbox_title" to "Received Cheer & Quick Reply",
+        "cheer_dialog_send_title" to "Send Warm Snowflake Cheer",
+        "cheer_card1_title" to "3D Snowman Builder",
+        "cheer_card1_guide_btn" to "Stage Guide",
+        "cheer_card2_title" to "Received Cheer & Quick Reply",
+        "cheer_card3_title" to "Send Warm Cheer",
+        "snowman_guide_title" to "3D Snowman 5-Stage Guide",
+        "snowman_guide_body" to "• Stage 1 (Start): Snowy hill + Dotted guide / +5% Battery bonus\n• Stage 2 (Base): Rolled 3D bottom snowball / +5% Battery bonus\n• Stage 3 (Head): 2-tier stacked head snowball / +5% Battery bonus\n• Stage 4 (Face): Pebble eyes & mouth + Carrot nose + Twig arms / +5% Battery bonus\n• Stage 5 (Complete): Pinecone/berry crown + Pebble buttons + Particles / +15% Grand bonus & Reset!",
+        "cheer_inline_send_btn" to "Send Snowflake Cheer",
+        "cheer_viral_share_btn" to "Help Build My Snowman (Invite)",
+        "cheer_viral_share_msg" to "%s's snowman is %d%% complete! ❄️ Send a snowflake to help finish it",
+        "cheer_reaction_thanks" to "❤️ Thanks",
+        "cheer_reaction_rest" to "☕ Resting",
+        "cheer_reaction_strength" to "💪 Stay Strong",
+        "cheer_reply_hint" to "Quick reply (max 30 chars)...",
+        "cheer_mutual_reward_toast" to "🎉 Snowman completed! Eye Health Battery +15% bonus charged for both you and your friend!",
+        "cheer_share_my_link_btn" to "Share My Cheer Invite Link",
+        "cheer_recent_friends_header" to "Recent Cheer Friends:",
+        "cheer_search_prefix_hint" to "Enter nickname (no #tag needed)",
+        "cheer_btn_find_people" to "Find People",
+        "cheer_app_users_header" to "Recommended Users:",
+        "cheer_target_label" to "Selected Target",
+        "cheer_target_none" to "None (Please select or type target)",
+        "onboarding_title" to "Welcome to IrisFit! 👁️✨",
+        "onboarding_sub" to "Before managing your eye health, set a nickname for cheers and connection.",
+        "onboarding_input_hint" to "Enter nickname (2-12 chars)",
+        "onboarding_btn_start" to "Get Started with IrisFit",
+        "onboarding_error_length" to "Please enter a nickname between 2 and 12 characters.",
+        "settings_profile_row_title" to "My Profile Management",
+        "settings_profile_row_sub" to "Current: %s · View & edit your unique ID tag",
+        "profile_dialog_title" to "Manage Profile & Unique ID",
+        "profile_copy_code_btn" to "Copy My ID (%s)",
+        "profile_copied_toast" to "My ID (%s) copied to clipboard!",
+        "profile_btn_save" to "Save Profile",
+        "battery_share_toggle" to "Share My Eye Battery with Friends",
+        "battery_private_label" to "Private",
+        "battery_offline_label" to "Offline",
+        "cheer_btn_select_user" to "Select",
+        "cheer_slot_fmt" to "Slot %d",
+        "tag_tokyo_yuki" to "#Tokyo_Yuki",
+        "tag_seoul_minsu" to "#Seoul_Minsu",
+        "tag_ny_sam" to "#NY_Sam",
+        "pro_feat_focus_title" to "Focus Shift & Accommodation (Ciliary Muscle)",
+        "pro_feat_focus_sub" to "Ophthalmological accommodation exercises to relax tense ciliary muscles",
+        "pro_feat_pursuit_title" to "3D Orbital Smooth Pursuit (Extraocular Muscle)",
+        "pro_feat_pursuit_sub" to "Extraocular muscle stretching along 3D orbits of Earth, Jupiter, and Saturn",
+        "camera_exam_card_title" to "Landolt C Optotype Distance Self-Check (40cm)",
+        "camera_exam_card_desc" to "40cm distance calibration via front camera with 10-level Landolt C optotype visual test.",
+        "inbox_empty" to "No cheers received yet. Send a snowflake to a friend!",
+        "cheer_card_sub" to "Exchange warm snowflake cheers with friends",
+        "tone_white" to "White",
+        "fatigue_popup_title" to "Eye Health Battery Recharge Needed",
+        "fatigue_popup_sub" to "Warning · Critical Battery Level",
+        "fatigue_popup_body" to "Your eyes are fatigued from screen use today. Recharge your eye health battery with refreshing eye exercises.",
+        "fatigue_btn_gym" to "Start Focus Shift Training",
+        "fatigue_btn_pursuit" to "Start Smooth Pursuit Training",
+        "settings_pro_banner_title" to "Pro Benefits Guide",
+        "settings_pro_banner_row1_title" to "IrisFit Pro Membership & Benefits",
+        "settings_pro_banner_row1_sub" to "Unlock all Pro features including Focus Shift, Smooth Pursuit and Health Analytics",
+        "settings_pro_banner_row2_title" to "Pro 1:3 Companion Sharing System",
+        "settings_pro_banner_row2_sub" to "Share Pro features with up to 3 companions (4 total)",
+        "pro_companion_locked_toast" to "Pro 1:3 Companion Sharing System is an exclusive Pro benefit.",
+        "care_settings_title" to "Eye Battery Alerts",
+        "care_settings_description" to "Get notified when your Eye Battery tier changes",
+        "care_interval" to "Alert Interval",
+        "care_minutes" to "%d min",
+        "care_hours" to "Alert Hours",
+        "care_hours_default" to "Every day, 08:00–22:00",
+        "care_hours_workday" to "Weekdays, 09:00–18:00",
+        "care_hours_all" to "Always on",
+        "pro_status_header" to "Pro Status",
+        "pro_host_active" to "Pro Active (Host)",
+        "badge_plan_host" to "Host Badge",
+        "pro_sub_desc_host" to "You have access to all premium features.",
+        "pro_features_title" to "Pro Exclusive Benefits",
+        "pro_feat_health_title" to "Health Data Analytics",
+        "pro_feat_health_sub" to "Sync sleep & steps to battery recovery",
+        "pro_feat_tone_title" to "Personalized Color Tones",
+        "pro_feat_tone_sub" to "Change the entire app theme to your color",
+        "pro_share_system_title" to "Pro 1:4 Family Sharing",
+        "pro_share_card_title" to "Invite Companions",
+        "pro_share_card_sub" to "Share Pro features with up to 4 friends or family",
+        "cheer_msg_1" to "Cheering for you!",
+        "cheer_msg_2" to "You got this!",
+        "cheer_msg_3" to "Doing great!",
+        "companion_screen_title" to "Pro Companion Sharing Management",
+        "companion_host_title" to "Pro Host: Generate Invite Code",
+        "companion_host_sub" to "Pro Hosts can generate a 6-digit invite code to share Pro features with up to 3 companions (4 total).",
+        "companion_host_btn" to "Generate / View Invite Code",
+        "companion_guest_title" to "Companion Member: Redeem Invite Code",
+        "companion_guest_sub" to "Enter the 6-digit code received from the Pro Host to unlock Pro features instantly.",
+        "companion_input_code_hint" to "6-Digit Invite Code",
+        "companion_input_email_hint" to "My Email Address",
+        "companion_btn_redeem" to "Connect Companion & Unlock Pro",
+        "companion_host_only_notice" to "🔒 Pro Host subscription required to generate invite codes.",
+        "companion_host_subscribe_btn" to "Subscribe as Pro Host",
+
         "duration_hours_minutes" to "%d h %d min",
         "duration_minutes" to "%d min",
         "settings_color_tone" to "App color tone",
@@ -689,6 +1014,169 @@ object AppLocalization {
     )
 
     internal val stringsJa = mapOf(
+        "cheer_msg_4" to "Take a quick eye rest!",
+        "cooldown_step_1" to "Sending a warm snowflake...",
+        "cooldown_step_2" to "Look away and rest your eyes briefly",
+        "cooldown_step_3" to "Almost ready for the next snowflake",
+
+        "gallery_title" to "Snow Gallery (Art Toy Collection)",
+        "gallery_badge_fmt" to "%d Collected",
+        "gallery_archive_btn" to "Archive to Gallery & Start New Snowman",
+        "snowman_theme_01_title" to "No.01 Forest Berry",
+        "snowman_theme_02_title" to "No.02 Cozy Cashmere",
+        "snowman_theme_03_title" to "No.03 Moonlight Pearl",
+        "snowman_theme_04_title" to "No.04 Misty Lavender",
+        "snowman_theme_05_title" to "No.05 Deep Sleep Edition",
+        "snowman_theme_06_title" to "No.06 Aurora Crystal",
+        "gallery_archived_toast" to "🎉 Snowman archived to Snow Gallery!",
+
+        "cheer_receiving_title" to "Allow Snowflake Cheer Messages",
+        "cheer_receiving_sub" to "Receive cheers and real-time push notifications from friends.",
+        "cheer_receiving_on_toast" to "Cheer notifications turned on",
+        "cheer_receiving_off_toast" to "Cheer notifications turned off",
+
+        "tone_white" to "White",
+        "history_card_title" to "Eye Health Timeline",
+        "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30-min trend",
+        "history_danger_callout_fmt" to "⚠️ At %s, fatigue is %s. Increase rest (%s)!",
+        "metric_today_rest" to "Today's Rest",
+        "metric_monthly_streak" to "Streak",
+        "metric_total_training" to "Total Gym",
+        "fmt_rests_exercises" to "%d times (%ds)",
+        "fmt_streak_days" to "%d days",
+        "fmt_activities" to "%d times",
+        "goals_header" to "Today's Eye Health Goals",
+        "goals_sub" to "Progress based on saved completion records",
+        "goals_current_challenging_fmt" to "Current goals (%d)",
+        "goal_view_all" to "View All →",
+        "goal_modal_title" to "Today's Eye Health Goals",
+        "goal_achieved" to "Achieved",
+        "goal_status_in_progress" to "In Progress",
+        "goal_streak_progress" to "%d consecutive days",
+        "goal_lvl_1_title" to "Lv.1 Intro: Maintain Eye Battery 50%+",
+        "goal_lvl_1_desc" to "Keep your eye health battery at 50% or higher today.",
+        "goal_lvl_2_title" to "Lv.2 Basic: 1 Eye Rest Today (30s)",
+        "goal_lvl_2_desc" to "Complete at least one 30-second eye rest today.",
+        "goal_lvl_3_title" to "Lv.3 Beginner: 3-Day Rest Streak",
+        "goal_lvl_3_desc" to "Take 30s eye rests 3 days in a row.",
+        "goal_lvl_4_title" to "Lv.4 Intermediate: Eye Training 1x",
+        "goal_lvl_4_desc" to "Complete Focus Shift or Smooth Pursuit training once.",
+        "goal_lvl_5_title" to "Lv.5 Advanced: Keep Eye Battery 70%+",
+        "goal_lvl_5_desc" to "Maintain a fresh 70%+ eye battery today.",
+        "goal_lvl_6_title" to "Lv.6 Skilled: 3 Eye Rests Today",
+        "goal_lvl_6_desc" to "Complete three 30s eye rests today.",
+        "goal_lvl_7_title" to "Lv.7 Master: 7-Day Rest Streak",
+        "goal_lvl_7_desc" to "Maintain your eye rest streak for a full week.",
+        "goal_lvl_8_title" to "Lv.8 Expert: 3-Day Training Streak",
+        "goal_lvl_8_desc" to "Complete eye training 3 days in a row.",
+        "goal_lvl_9_title" to "Lv.9 Professional: Reach 85%+ Eye Battery",
+        "goal_lvl_9_desc" to "Bring your eye health battery to optimal condition.",
+        "goal_lvl_10_title" to "Lv.10 Champion: 30-Day Wellness Challenge",
+        "goal_lvl_10_desc" to "Maintain eye rest and training habits for a full month.",
+        "nav_cheer" to "Cheer",
+        "nav_pro_lounge" to "Pro Lounge",
+        "smart_eye_care_subtitle" to "Smart Eye Fatigue Care & Vision Protection",
+        "cheer_compact_progress" to "Snowman %d/5",
+        "cheer_badge_unread" to "New %d",
+        "cheer_btn_inbox_reply" to "Inbox & Reply",
+        "cheer_btn_send_modal" to "+ Send Cheer",
+        "cheer_dialog_inbox_title" to "Received Cheer & Quick Reply",
+        "cheer_dialog_send_title" to "Send Warm Snowflake Cheer",
+        "cheer_card1_title" to "3D Snowman Builder",
+        "cheer_card1_guide_btn" to "Stage Guide",
+        "cheer_card2_title" to "Received Cheer & Quick Reply",
+        "cheer_card3_title" to "Send Warm Cheer",
+        "snowman_guide_title" to "3D Snowman 5-Stage Guide",
+        "snowman_guide_body" to "• Stage 1 (Start): Snowy hill + Dotted guide / +5% Battery bonus\n• Stage 2 (Base): Rolled 3D bottom snowball / +5% Battery bonus\n• Stage 3 (Head): 2-tier stacked head snowball / +5% Battery bonus\n• Stage 4 (Face): Pebble eyes & mouth + Carrot nose + Twig arms / +5% Battery bonus\n• Stage 5 (Complete): Pinecone/berry crown + Pebble buttons + Particles / +15% Grand bonus & Reset!",
+        "cheer_inline_send_btn" to "Send Snowflake Cheer",
+        "cheer_viral_share_btn" to "Help Build My Snowman (Invite)",
+        "cheer_viral_share_msg" to "%s's snowman is %d%% complete! ❄️ Send a snowflake to help finish it",
+        "cheer_reaction_thanks" to "❤️ Thanks",
+        "cheer_reaction_rest" to "☕ Resting",
+        "cheer_reaction_strength" to "💪 Stay Strong",
+        "cheer_reply_hint" to "Quick reply (max 30 chars)...",
+        "cheer_mutual_reward_toast" to "🎉 Snowman completed! Eye Health Battery +15% bonus charged for both you and your friend!",
+        "cheer_share_my_link_btn" to "Share My Cheer Invite Link",
+        "cheer_recent_friends_header" to "Recent Cheer Friends:",
+        "cheer_search_prefix_hint" to "Enter nickname (no #tag needed)",
+        "cheer_btn_find_people" to "Find People",
+        "cheer_app_users_header" to "Recommended Users:",
+        "cheer_target_label" to "Selected Target",
+        "cheer_target_none" to "None (Please select or type target)",
+        "onboarding_title" to "Welcome to IrisFit! 👁️✨",
+        "onboarding_sub" to "Before managing your eye health, set a nickname for cheers and connection.",
+        "onboarding_input_hint" to "Enter nickname (2-12 chars)",
+        "onboarding_btn_start" to "Get Started with IrisFit",
+        "onboarding_error_length" to "Please enter a nickname between 2 and 12 characters.",
+        "settings_profile_row_title" to "My Profile Management",
+        "settings_profile_row_sub" to "Current: %s · View & edit your unique ID tag",
+        "profile_dialog_title" to "Manage Profile & Unique ID",
+        "profile_copy_code_btn" to "Copy My ID (%s)",
+        "profile_copied_toast" to "My ID (%s) copied to clipboard!",
+        "profile_btn_save" to "Save Profile",
+        "battery_share_toggle" to "Share My Eye Battery with Friends",
+        "battery_private_label" to "Private",
+        "battery_offline_label" to "Offline",
+        "cheer_btn_select_user" to "Select",
+        "cheer_slot_fmt" to "Slot %d",
+        "tag_tokyo_yuki" to "#Tokyo_Yuki",
+        "tag_seoul_minsu" to "#Seoul_Minsu",
+        "tag_ny_sam" to "#NY_Sam",
+        "pro_feat_focus_title" to "Focus Shift & Accommodation (Ciliary Muscle)",
+        "pro_feat_focus_sub" to "Ophthalmological accommodation exercises to relax tense ciliary muscles",
+        "pro_feat_pursuit_title" to "3D Orbital Smooth Pursuit (Extraocular Muscle)",
+        "pro_feat_pursuit_sub" to "Extraocular muscle stretching along 3D orbits of Earth, Jupiter, and Saturn",
+        "camera_exam_card_title" to "Landolt C Optotype Distance Self-Check (40cm)",
+        "camera_exam_card_desc" to "40cm distance calibration via front camera with 10-level Landolt C optotype visual test.",
+        "inbox_empty" to "No cheers received yet. Send a snowflake to a friend!",
+        "cheer_card_sub" to "Exchange warm snowflake cheers with friends",
+        "tone_white" to "White",
+        "fatigue_popup_title" to "Eye Health Battery Recharge Needed",
+        "fatigue_popup_sub" to "Warning · Critical Battery Level",
+        "fatigue_popup_body" to "Your eyes are fatigued from screen use today. Recharge your eye health battery with refreshing eye exercises.",
+        "fatigue_btn_gym" to "Start Focus Shift Training",
+        "fatigue_btn_pursuit" to "Start Smooth Pursuit Training",
+        "settings_pro_banner_title" to "Pro Benefits Guide",
+        "settings_pro_banner_row1_title" to "IrisFit Pro Membership & Benefits",
+        "settings_pro_banner_row1_sub" to "Unlock all Pro features including Focus Shift, Smooth Pursuit and Health Analytics",
+        "settings_pro_banner_row2_title" to "Pro 1:3 Companion Sharing System",
+        "settings_pro_banner_row2_sub" to "Share Pro features with up to 3 companions (4 total)",
+        "pro_companion_locked_toast" to "Pro 1:3 Companion Sharing System is an exclusive Pro benefit.",
+        "care_settings_title" to "Eye Battery Alerts",
+        "care_settings_description" to "Get notified when your Eye Battery tier changes",
+        "care_interval" to "Alert Interval",
+        "care_minutes" to "%d min",
+        "care_hours" to "Alert Hours",
+        "care_hours_default" to "Every day, 08:00–22:00",
+        "care_hours_workday" to "Weekdays, 09:00–18:00",
+        "care_hours_all" to "Always on",
+        "pro_status_header" to "Pro Status",
+        "pro_host_active" to "Pro Active (Host)",
+        "badge_plan_host" to "Host Badge",
+        "pro_sub_desc_host" to "You have access to all premium features.",
+        "pro_features_title" to "Pro Exclusive Benefits",
+        "pro_feat_health_title" to "Health Data Analytics",
+        "pro_feat_health_sub" to "Sync sleep & steps to battery recovery",
+        "pro_feat_tone_title" to "Personalized Color Tones",
+        "pro_feat_tone_sub" to "Change the entire app theme to your color",
+        "pro_share_system_title" to "Pro 1:4 Family Sharing",
+        "pro_share_card_title" to "Invite Companions",
+        "pro_share_card_sub" to "Share Pro features with up to 4 friends or family",
+        "cheer_msg_1" to "Cheering for you!",
+        "cheer_msg_2" to "You got this!",
+        "cheer_msg_3" to "Doing great!",
+        "companion_screen_title" to "Pro Companion Sharing Management",
+        "companion_host_title" to "Pro Host: Generate Invite Code",
+        "companion_host_sub" to "Pro Hosts can generate a 6-digit invite code to share Pro features with up to 3 companions (4 total).",
+        "companion_host_btn" to "Generate / View Invite Code",
+        "companion_guest_title" to "Companion Member: Redeem Invite Code",
+        "companion_guest_sub" to "Enter the 6-digit code received from the Pro Host to unlock Pro features instantly.",
+        "companion_input_code_hint" to "6-Digit Invite Code",
+        "companion_input_email_hint" to "My Email Address",
+        "companion_btn_redeem" to "Connect Companion & Unlock Pro",
+        "companion_host_only_notice" to "🔒 Pro Host subscription required to generate invite codes.",
+        "companion_host_subscribe_btn" to "Subscribe as Pro Host",
+
         "duration_hours_minutes" to "%d時間%d分",
         "duration_minutes" to "%d分",
         "settings_color_tone" to "アプリの色",
@@ -1018,6 +1506,169 @@ object AppLocalization {
     )
 
     internal val stringsEs = mapOf(
+        "cheer_msg_4" to "Take a quick eye rest!",
+        "cooldown_step_1" to "Sending a warm snowflake...",
+        "cooldown_step_2" to "Look away and rest your eyes briefly",
+        "cooldown_step_3" to "Almost ready for the next snowflake",
+
+        "gallery_title" to "Snow Gallery (Art Toy Collection)",
+        "gallery_badge_fmt" to "%d Collected",
+        "gallery_archive_btn" to "Archive to Gallery & Start New Snowman",
+        "snowman_theme_01_title" to "No.01 Forest Berry",
+        "snowman_theme_02_title" to "No.02 Cozy Cashmere",
+        "snowman_theme_03_title" to "No.03 Moonlight Pearl",
+        "snowman_theme_04_title" to "No.04 Misty Lavender",
+        "snowman_theme_05_title" to "No.05 Deep Sleep Edition",
+        "snowman_theme_06_title" to "No.06 Aurora Crystal",
+        "gallery_archived_toast" to "🎉 Snowman archived to Snow Gallery!",
+
+        "cheer_receiving_title" to "Allow Snowflake Cheer Messages",
+        "cheer_receiving_sub" to "Receive cheers and real-time push notifications from friends.",
+        "cheer_receiving_on_toast" to "Cheer notifications turned on",
+        "cheer_receiving_off_toast" to "Cheer notifications turned off",
+
+        "tone_white" to "White",
+        "history_card_title" to "Eye Health Timeline",
+        "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30-min trend",
+        "history_danger_callout_fmt" to "⚠️ At %s, fatigue is %s. Increase rest (%s)!",
+        "metric_today_rest" to "Today's Rest",
+        "metric_monthly_streak" to "Streak",
+        "metric_total_training" to "Total Gym",
+        "fmt_rests_exercises" to "%d times (%ds)",
+        "fmt_streak_days" to "%d days",
+        "fmt_activities" to "%d times",
+        "goals_header" to "Today's Eye Health Goals",
+        "goals_sub" to "Progress based on saved completion records",
+        "goals_current_challenging_fmt" to "Current goals (%d)",
+        "goal_view_all" to "View All →",
+        "goal_modal_title" to "Today's Eye Health Goals",
+        "goal_achieved" to "Achieved",
+        "goal_status_in_progress" to "In Progress",
+        "goal_streak_progress" to "%d consecutive days",
+        "goal_lvl_1_title" to "Lv.1 Intro: Maintain Eye Battery 50%+",
+        "goal_lvl_1_desc" to "Keep your eye health battery at 50% or higher today.",
+        "goal_lvl_2_title" to "Lv.2 Basic: 1 Eye Rest Today (30s)",
+        "goal_lvl_2_desc" to "Complete at least one 30-second eye rest today.",
+        "goal_lvl_3_title" to "Lv.3 Beginner: 3-Day Rest Streak",
+        "goal_lvl_3_desc" to "Take 30s eye rests 3 days in a row.",
+        "goal_lvl_4_title" to "Lv.4 Intermediate: Eye Training 1x",
+        "goal_lvl_4_desc" to "Complete Focus Shift or Smooth Pursuit training once.",
+        "goal_lvl_5_title" to "Lv.5 Advanced: Keep Eye Battery 70%+",
+        "goal_lvl_5_desc" to "Maintain a fresh 70%+ eye battery today.",
+        "goal_lvl_6_title" to "Lv.6 Skilled: 3 Eye Rests Today",
+        "goal_lvl_6_desc" to "Complete three 30s eye rests today.",
+        "goal_lvl_7_title" to "Lv.7 Master: 7-Day Rest Streak",
+        "goal_lvl_7_desc" to "Maintain your eye rest streak for a full week.",
+        "goal_lvl_8_title" to "Lv.8 Expert: 3-Day Training Streak",
+        "goal_lvl_8_desc" to "Complete eye training 3 days in a row.",
+        "goal_lvl_9_title" to "Lv.9 Professional: Reach 85%+ Eye Battery",
+        "goal_lvl_9_desc" to "Bring your eye health battery to optimal condition.",
+        "goal_lvl_10_title" to "Lv.10 Champion: 30-Day Wellness Challenge",
+        "goal_lvl_10_desc" to "Maintain eye rest and training habits for a full month.",
+        "nav_cheer" to "Cheer",
+        "nav_pro_lounge" to "Pro Lounge",
+        "smart_eye_care_subtitle" to "Smart Eye Fatigue Care & Vision Protection",
+        "cheer_compact_progress" to "Snowman %d/5",
+        "cheer_badge_unread" to "New %d",
+        "cheer_btn_inbox_reply" to "Inbox & Reply",
+        "cheer_btn_send_modal" to "+ Send Cheer",
+        "cheer_dialog_inbox_title" to "Received Cheer & Quick Reply",
+        "cheer_dialog_send_title" to "Send Warm Snowflake Cheer",
+        "cheer_card1_title" to "3D Snowman Builder",
+        "cheer_card1_guide_btn" to "Stage Guide",
+        "cheer_card2_title" to "Received Cheer & Quick Reply",
+        "cheer_card3_title" to "Send Warm Cheer",
+        "snowman_guide_title" to "3D Snowman 5-Stage Guide",
+        "snowman_guide_body" to "• Stage 1 (Start): Snowy hill + Dotted guide / +5% Battery bonus\n• Stage 2 (Base): Rolled 3D bottom snowball / +5% Battery bonus\n• Stage 3 (Head): 2-tier stacked head snowball / +5% Battery bonus\n• Stage 4 (Face): Pebble eyes & mouth + Carrot nose + Twig arms / +5% Battery bonus\n• Stage 5 (Complete): Pinecone/berry crown + Pebble buttons + Particles / +15% Grand bonus & Reset!",
+        "cheer_inline_send_btn" to "Send Snowflake Cheer",
+        "cheer_viral_share_btn" to "Help Build My Snowman (Invite)",
+        "cheer_viral_share_msg" to "%s's snowman is %d%% complete! ❄️ Send a snowflake to help finish it",
+        "cheer_reaction_thanks" to "❤️ Thanks",
+        "cheer_reaction_rest" to "☕ Resting",
+        "cheer_reaction_strength" to "💪 Stay Strong",
+        "cheer_reply_hint" to "Quick reply (max 30 chars)...",
+        "cheer_mutual_reward_toast" to "🎉 Snowman completed! Eye Health Battery +15% bonus charged for both you and your friend!",
+        "cheer_share_my_link_btn" to "Share My Cheer Invite Link",
+        "cheer_recent_friends_header" to "Recent Cheer Friends:",
+        "cheer_search_prefix_hint" to "Enter nickname (no #tag needed)",
+        "cheer_btn_find_people" to "Find People",
+        "cheer_app_users_header" to "Recommended Users:",
+        "cheer_target_label" to "Selected Target",
+        "cheer_target_none" to "None (Please select or type target)",
+        "onboarding_title" to "Welcome to IrisFit! 👁️✨",
+        "onboarding_sub" to "Before managing your eye health, set a nickname for cheers and connection.",
+        "onboarding_input_hint" to "Enter nickname (2-12 chars)",
+        "onboarding_btn_start" to "Get Started with IrisFit",
+        "onboarding_error_length" to "Please enter a nickname between 2 and 12 characters.",
+        "settings_profile_row_title" to "My Profile Management",
+        "settings_profile_row_sub" to "Current: %s · View & edit your unique ID tag",
+        "profile_dialog_title" to "Manage Profile & Unique ID",
+        "profile_copy_code_btn" to "Copy My ID (%s)",
+        "profile_copied_toast" to "My ID (%s) copied to clipboard!",
+        "profile_btn_save" to "Save Profile",
+        "battery_share_toggle" to "Share My Eye Battery with Friends",
+        "battery_private_label" to "Private",
+        "battery_offline_label" to "Offline",
+        "cheer_btn_select_user" to "Select",
+        "cheer_slot_fmt" to "Slot %d",
+        "tag_tokyo_yuki" to "#Tokyo_Yuki",
+        "tag_seoul_minsu" to "#Seoul_Minsu",
+        "tag_ny_sam" to "#NY_Sam",
+        "pro_feat_focus_title" to "Focus Shift & Accommodation (Ciliary Muscle)",
+        "pro_feat_focus_sub" to "Ophthalmological accommodation exercises to relax tense ciliary muscles",
+        "pro_feat_pursuit_title" to "3D Orbital Smooth Pursuit (Extraocular Muscle)",
+        "pro_feat_pursuit_sub" to "Extraocular muscle stretching along 3D orbits of Earth, Jupiter, and Saturn",
+        "camera_exam_card_title" to "Landolt C Optotype Distance Self-Check (40cm)",
+        "camera_exam_card_desc" to "40cm distance calibration via front camera with 10-level Landolt C optotype visual test.",
+        "inbox_empty" to "No cheers received yet. Send a snowflake to a friend!",
+        "cheer_card_sub" to "Exchange warm snowflake cheers with friends",
+        "tone_white" to "White",
+        "fatigue_popup_title" to "Eye Health Battery Recharge Needed",
+        "fatigue_popup_sub" to "Warning · Critical Battery Level",
+        "fatigue_popup_body" to "Your eyes are fatigued from screen use today. Recharge your eye health battery with refreshing eye exercises.",
+        "fatigue_btn_gym" to "Start Focus Shift Training",
+        "fatigue_btn_pursuit" to "Start Smooth Pursuit Training",
+        "settings_pro_banner_title" to "Pro Benefits Guide",
+        "settings_pro_banner_row1_title" to "IrisFit Pro Membership & Benefits",
+        "settings_pro_banner_row1_sub" to "Unlock all Pro features including Focus Shift, Smooth Pursuit and Health Analytics",
+        "settings_pro_banner_row2_title" to "Pro 1:3 Companion Sharing System",
+        "settings_pro_banner_row2_sub" to "Share Pro features with up to 3 companions (4 total)",
+        "pro_companion_locked_toast" to "Pro 1:3 Companion Sharing System is an exclusive Pro benefit.",
+        "care_settings_title" to "Eye Battery Alerts",
+        "care_settings_description" to "Get notified when your Eye Battery tier changes",
+        "care_interval" to "Alert Interval",
+        "care_minutes" to "%d min",
+        "care_hours" to "Alert Hours",
+        "care_hours_default" to "Every day, 08:00–22:00",
+        "care_hours_workday" to "Weekdays, 09:00–18:00",
+        "care_hours_all" to "Always on",
+        "pro_status_header" to "Pro Status",
+        "pro_host_active" to "Pro Active (Host)",
+        "badge_plan_host" to "Host Badge",
+        "pro_sub_desc_host" to "You have access to all premium features.",
+        "pro_features_title" to "Pro Exclusive Benefits",
+        "pro_feat_health_title" to "Health Data Analytics",
+        "pro_feat_health_sub" to "Sync sleep & steps to battery recovery",
+        "pro_feat_tone_title" to "Personalized Color Tones",
+        "pro_feat_tone_sub" to "Change the entire app theme to your color",
+        "pro_share_system_title" to "Pro 1:4 Family Sharing",
+        "pro_share_card_title" to "Invite Companions",
+        "pro_share_card_sub" to "Share Pro features with up to 4 friends or family",
+        "cheer_msg_1" to "Cheering for you!",
+        "cheer_msg_2" to "You got this!",
+        "cheer_msg_3" to "Doing great!",
+        "companion_screen_title" to "Pro Companion Sharing Management",
+        "companion_host_title" to "Pro Host: Generate Invite Code",
+        "companion_host_sub" to "Pro Hosts can generate a 6-digit invite code to share Pro features with up to 3 companions (4 total).",
+        "companion_host_btn" to "Generate / View Invite Code",
+        "companion_guest_title" to "Companion Member: Redeem Invite Code",
+        "companion_guest_sub" to "Enter the 6-digit code received from the Pro Host to unlock Pro features instantly.",
+        "companion_input_code_hint" to "6-Digit Invite Code",
+        "companion_input_email_hint" to "My Email Address",
+        "companion_btn_redeem" to "Connect Companion & Unlock Pro",
+        "companion_host_only_notice" to "🔒 Pro Host subscription required to generate invite codes.",
+        "companion_host_subscribe_btn" to "Subscribe as Pro Host",
+
         "duration_hours_minutes" to "%d h %d min",
         "duration_minutes" to "%d min",
         "settings_color_tone" to "Tono de la app",
@@ -1358,216 +2009,11 @@ object AppLocalization {
         val tag = primaryLocale.toLanguageTag().lowercase()
 
         return when {
-            sysLang.startsWith("en") || tag.startsWith("en") -> "en"
+            sysLang.startsWith("ko") || tag.startsWith("ko") -> "ko"
             sysLang.startsWith("ja") || tag.startsWith("ja") -> "ja"
             sysLang.startsWith("es") || tag.startsWith("es") -> "es"
-            else -> "ko"
+            else -> "en" // 🌐 글로벌 미지원 언어(베트남어 등 제7의 언어) 구동 시 영어를 Default로 제공
         }
-    }
-
-    /**
-     * Universal Automatic Pattern & Suffix Auto-Translator Engine
-     * Dynamically translates unmapped dynamic Korean strings into target language in real-time.
-     */
-    fun autoTranslate(text: String, targetLang: String): String {
-        if (targetLang == "ko" || text.isEmpty()) return text
-
-        var result = text
-
-        when (targetLang) {
-            "en" -> {
-                result = result
-                    // Home & Battery
-                    .replace("IrisFit 눈 건강 배터리", "IrisFit Eye Health Battery")
-                    .replace("실시간 안구 피로도 측정 및 맞춤 휴식 가이드", "A wellness habit indicator; not a medical measurement")
-                    .replace("오늘 화면 응시 시간", "Today's Screen Time")
-                    .replace("실제 실측", "Live Measured")
-                    .replace("권한 필요", "Permission Required")
-                    .replace("미측정", "Not Measured")
-                    .replace("휴식 완료", "Rest Completed")
-                    .replace("눈 운동", "Eye Training")
-                    .replace("탭하여 30초 휴식", "Tap for 30s rest")
-                    .replace("탭하여 궤적 훈련", "Tap to train")
-                    .replace("위험", "Danger")
-                    .replace("경고", "Warning")
-                    .replace("주의", "Caution")
-                    .replace("최상", "Optimal")
-                    .replace("행복", "Happy")
-                    .replace("졸림", "Sleepy")
-                    .replace("불안", "Anxious")
-                    .replace("패닉", "Panicked")
-                    .replace("완벽하게 안전하고 좋은 상태입니다", "Completely safe and optimal condition")
-                    .replace("주의 깊게 관찰해야 하는 초기 신호입니다", "Early signal needing careful observation")
-                    .replace("위험으로 번지기 직전의 고조된 상태입니다", "Elevated state right before risk")
-                    .replace("즉각적인 조치가 필요한 비상 상태입니다!", "Emergency state needing immediate action!")
-                    .replace("손에 쥐고 사용", "Handheld Use")
-                    .replace("책상 위 놓임", "On Desk")
-                    .replace("폰 뒤집힘", "Phone Face Down")
-
-                    .replace("달성", "Achieved")
-
-                    .replace("안과 전문 시표 검사 & 리포트", "Professional Visual Chart Exam & Report")
-                    .replace("란돌트 환, 크로스 실린더 난시, 적녹 다이크롬 검사 수행.", "Perform Landolt C, Cross Cylinder Astigmatism, and Red-Green exams.")
-                    .replace("전문 시표 검사 시작하기", "Start Professional Exam")
-
-
-                    // Eye Comfort Settings
-                    .replace("휴대폰 화면 편안하게 보기", "Phone display comfort")
-                    .replace("휴대폰 디스플레이 설정", "Phone display settings")
-                    .replace("휴대폰에 내장된 화면 색상 및 색온도 설정을 이용할 수 있습니다. IrisFit은 화면 필터를 직접 적용하지 않습니다.", "Use the screen color and color-temperature options built into your phone. IrisFit does not apply its own screen filter.")
-                    .replace("설정 화면에서 기기에 제공되는 편안하게 화면 보기, 블루라이트 감소 또는 야간 모드 기능을 직접 켜고 조절하세요. 메뉴 이름과 제공 기능은 제조사 및 Android 버전에 따라 다를 수 있습니다.", "Enable or adjust Eye Comfort, blue-light reduction, or Night mode in your phone settings if available. Names and options vary by manufacturer and Android version.")
-                    .replace("휴대폰 디스플레이 설정 열기", "Open phone display settings")
-                    .replace("디스플레이 설정을 열 수 없습니다.", "Could not open display settings.")
-
-                    // AI Coach
-                    .replace("IrisFit AI 습관 코치", "IrisFit AI Habit Coach")
-                    .replace("현재 내 눈 건강 배터리 잔량과 실제 화면 사용 시간을 바탕으로 맞춤 진단을 제공합니다.", "A habit summary based on rest records and permitted screen-time statistics. Not a medical diagnosis.")
-                    .replace("실제 화면 사용 & 배터리 분석", "Screen Time & Battery Analysis")
-                    .replace("오늘 실제 화면 응시 시간", "Today's Actual Screen Time")
-                    .replace("눈 건강 배터리 잔량", "Eye Battery Remaining")
-                    .replace("휴식 패턴 실측 준수율", "Rest Pattern Compliance Rate")
-                    .replace("실제 화면 사용 시간 측정 권한 허용하기", "Allow Screen Time Permission")
-                    .replace("IrisFit PRO 차세대 유료 플랜 혜택", "IrisFit PRO Next-Gen Benefits")
-                    .replace("시선 추적(Gaze Tracking) 기술 기반의 독보적인 프리미엄 기능:", "Exclusive premium features powered by Gaze Tracking technology:")
-                    .replace("1. Gaze-Nav 시선 스크롤 지도", "1. Gaze-Nav Hands-Free Map Scroll")
-                    .replace("손대지 않고 눈동자 이동만으로 지도 스크롤 & 확대/축소", "Scroll & zoom maps hands-free with eye movements alone")
-                    .replace("시선 스크롤 체험하기", "Try Gaze Scroll Demo")
-                    .replace("2. Eye-Blink 힐링 사운드", "2. Eye-Blink Healing Sound")
-                    .replace("내 깜빡임 주기와 동기화되어 안구 근육을 이완시키는 오디오", "Synchronized ASMR audio relaxing eye muscles to your blink rate")
-                    .replace("힐링 사운드 체험하기", "Try Healing Sound Demo")
-                    .replace("3. Gaze-AI 머무름 감지 요약", "3. Gaze-AI Dwell Detection Summary")
-                    .replace("오랫동안 쳐다보는 화면 영역을 LLM이 실시간 감지 및 브리핑", "LLM detects dwell areas in real-time and provides smart summaries")
-                    .replace("AI 머무름 요약 테스트", "Test AI Dwell Summary")
-                    .replace("PRO 7일 무료 체험 시작하기", "PRO is not currently available")
-
-                    // Settings & CS & Battery Optimization
-                    .replace("스마트폰 언어 자동 연동", "Auto Phone Language Sync")
-                    .replace("현재 스마트폰 시스템 언어", "Current Phone System Language")
-                    .replace("실시간 자동 번역 중", "Live Auto-Translating")
-                    .replace("상태 변경 알림 수신", "Status Change Push Notifications")
-                    .replace("유저 피드백 & 버그 제보 (CS 센터)", "User Feedback & Bug CS Center")
-                    .replace("앱 사용 중 버그가 발생하거나 개선 아이디어가 있으시면 언제든지 의견을 남겨주세요!", "If you encounter bugs or have suggestions, please leave your feedback anytime!")
-                    .replace("개발자에게 피드백 보내기 (Email)", "Send Email Feedback to Developer")
-                    .replace("백그라운드 강제종료 방지 (배터리 최적화 예외)", "Background Termination Protection (Battery Exemption)")
-                    .replace("삼성, 샤오미 등 일부 기기에서 백그라운드 실시간 눈 건강 모니터링이 멈추지 않도록 [배터리 최적화 예외 앱]으로 등록해 주세요.", "Register as [Battery Optimization Exempted App] to ensure background eye monitoring runs uninterrupted on Samsung/Xiaomi devices.")
-                    .replace("배터리 최적화 예외 설정 열기", "Open Battery Optimization Settings")
-                    .replace("앱 정보 및 버전", "App Info & Version")
-                    .replace("개인정보 및 데이터 관리", "Privacy & Data Management")
-                    .replace("기기의 앱 기록 전체 삭제", "Delete All Local Records")
-                    .replace("개인정보 처리방침 및 이용약관", "Privacy Policy & Terms of Use")
-                    .replace("구글 플레이 스토어 등록 필수 법적 문서 및 로컬 데이터 보호 정책", "Mandatory Google Play legal documents & local data protection policy")
-                    .replace("개인정보 처리방침 전문 보기", "View Full Privacy Policy")
-
-                    // Relay & Challenge
-                    .replace("개)", ")")
-                    .replace("개", " Relays")
-                    .replace("명 참여 중", " Participants")
-                    .replace("명", " Members")
-                    .replace("하기", "")
-                    .replace("눈 휴식", "Eye Rest")
-                    .replace("진행 중인 릴레이", "Ongoing Relays")
-                    .replace("진행 중", "In Progress")
-                    .replace("주간공식", "Weekly Official")
-                    .replace("스트릭", "Streak")
-                    .replace("릴레이", "Relay")
-                    .replace("바통", "Baton")
-                    .replace("소지", "Holder")
-                    .replace("차례입니다", "'s turn")
-                    .replace("차례", "'s turn")
-                    .replace("응원 보드에 응원 메시지를 남겼습니다!", "Cheer message added!")
-                    .replace("님에게 응원을 전달했습니다!", " cheer sent!")
-                    .replace("#오늘도30초휴식 공개 챌린지", "#30sRestEveryday Public Challenge")
-                    .replace("공개 글로벌 릴레이", "Public Global Challenge")
-                    .replace("참여하기", "Join")
-                    .replace("참여 완료", "Joined")
-                    .replace("참여 중", "Active")
-                    .replace("하루 3회 30초 눈 휴식 완오!", "Complete 30s Eye Rest 3 times daily!")
-                    .replace("완오!", "Done!")
-                    .replace("탭하여 즉시 동참 및 보상 받기", "Tap to join & get reward")
-                    .replace("나의 기여: 눈 휴식 4회 완료 (달성률 80%)", "My Contribution: 4 Eye Rests (80%)")
-                    .replace("공개 챌린지 참여를 취소했습니다.", "Cancelled public challenge participation.")
-                    .replace("공개 챌린지", "Public Challenge")
-                    .replace("나의 기여", "My Contribution")
-                    .replace("달성률", "Achievement")
-                    .replace("완료", "Completed")
-                    .replace("파이팅", "Cheers")
-                    .replace("맑은눈토끼", "Clear Eye Rabbit")
-                    .replace("체리공주", "Cherry Princess")
-                    .replace("벚꽃요정", "Blossom Fairy")
-                    .replace("곰돌이버디", "Bear Buddy")
-                    .replace("민트여우", "Mint Fox")
-            }
-            "ja" -> {
-                result = result
-                    .replace("미측정", "未測定")
-                    .replace("IrisFit 눈 건강 배터리", "IrisFit 目の健康バッテリー")
-                    .replace("오늘 화면 응시 시간", "本日の画面注視時間")
-                    .replace("휴식 완료", "休憩完了")
-                    .replace("눈 운동", "目のトレーニング")
-                    .replace("위험", "危険")
-                    .replace("경고", "警告")
-                    .replace("주의", "注意")
-                    .replace("최상", "最適")
-                    .replace("설정 및 관리", "設定と管理")
-                    .replace("개)", "個)")
-                    .replace("개", "個")
-                    .replace("명 참여 중", "人参加中")
-                    .replace("명", "人")
-                    .replace("하기", "する")
-                    .replace("눈 휴식", "目の休憩")
-                    .replace("진행 중인 릴레이", "進行中のリレー")
-                    .replace("진행 중", "進行中")
-                    .replace("주간공식", "週間公式")
-                    .replace("스트릭", "ストリーク")
-                    .replace("릴레이", "リレー")
-                    .replace("바통", "バトン")
-                    .replace("소지", "所持")
-                    .replace("차례입니다", "さんの番です")
-                    .replace("차례", "さんの番")
-                    .replace("눈 피로가 쌓여 30초 눈 감기 휴식이 필요한 단계입니다", "目の疲労が蓄積し、30秒間の目閉じ休憩が必要な段階です")
-                    .replace("장시간 화면 사용으로 눈 휴식 및 안구 운동이 필요한 단계입니다", "長時間の画面使用により目の休憩および眼球運動が必要な段階です")
-                    .replace("눈 습관 컨디션이 매우 활기차고 좋은 상태입니다", "目の習慣コンディションがとても良好な状態です")
-                    .replace("화면 응시 시간이 누적되어 휴식이 권장되는 단계입니다", "画面注視時間が蓄積し、休憩が推奨される段階です")
-                    .replace("공개 챌린지", "公開チャレンジ")
-                    .replace("탭하여 즉시 동참 및 보상 받기", "タップして即座に参加 & 報酬獲得")
-                    .replace("나의 기여", "私の貢献")
-                    .replace("달성률", "達成率")
-                    .replace("완료", "完了")
-                    .replace("파이팅", "ファイト")
-            }
-            "es" -> {
-                result = result
-                    .replace("미측정", "Sin medir")
-                    .replace("IrisFit 눈 건강 배터리", "Batería Ocular IrisFit")
-                    .replace("오늘 화면 응시 시간", "Tiempo de pantalla hoy")
-                    .replace("휴식 완료", "Descanso completado")
-                    .replace("눈 운동", "Entrenamiento ocular")
-                    .replace("위험", "Peligro")
-                    .replace("경고", "Advertencia")
-                    .replace("주의", "Precaución")
-                    .replace("최상", "Óptimo")
-                    .replace("설정 및 관리", "Ajustes y gestión")
-                    .replace("개)", ")")
-                    .replace("개", " Relevos")
-                    .replace("명 참여 중", " Participantes")
-                    .replace("명", " Personas")
-                    .replace("하기", "")
-                    .replace("눈 휴식", "Descanso Ocular")
-                    .replace("진행 중인 릴레이", "Relevos en Curso")
-                    .replace("진행 중", "En Curso")
-                    .replace("주간공식", "Oficial Semanal")
-                    .replace("스트릭", "Racha")
-                    .replace("릴레이", "Relevo")
-                    .replace("바통", "Testigo")
-                    .replace("소지", "Portador")
-                    .replace("차례입니다", "es su turno")
-                    .replace("공개 챌린지", "Desafío Público")
-                    .replace("탭하여 즉시 동참 및 보상 받기", "Toca para unirte y obtener recompensa")
-                    .replace("완료", "Completado")
-                    .replace("파이팅", "¡Ánimo!")
-            }
-        }
-        return result
     }
 
     fun get(langCode: String, key: String): String {
@@ -1578,6 +2024,6 @@ object AppLocalization {
             "es" -> stringsEs[key]
             else -> stringsKo[key]
         }
-        return translated ?: autoTranslate(stringsKo[key] ?: key, effectiveLang)
+        return translated ?: stringsEn[key] ?: stringsKo[key] ?: key.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 }

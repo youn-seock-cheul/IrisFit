@@ -33,7 +33,18 @@ object HealthBatterySummaryFormatter {
         }
         return buildList {
             add(sleepSummary)
-            if (signals.steps > 0 || signals.outdoorActivityMinutes > 0) {
+            val hrText = if (signals.heartRateBpm != null) {
+                when (language) {
+                    "en" -> " · HR ${signals.heartRateBpm}bpm"
+                    "ja" -> " · 心拍数 ${signals.heartRateBpm}bpm"
+                    "es" -> " · FC ${signals.heartRateBpm} lpm"
+                    "zh" -> " · 心率 ${signals.heartRateBpm}bpm"
+                    "fr" -> " · Pouls ${signals.heartRateBpm} bpm"
+                    else -> " · 심박 ${signals.heartRateBpm}bpm"
+                }
+            } else ""
+
+            if (signals.steps > 0 || signals.outdoorActivityMinutes > 0 || signals.heartRateBpm != null) {
                 add(
                     localized(
                         language,
@@ -44,7 +55,7 @@ object HealthBatterySummaryFormatter {
                             signals.steps,
                             signals.outdoorActivityMinutes
                         )
-                    )
+                    ) + hrText
                 )
             }
         }

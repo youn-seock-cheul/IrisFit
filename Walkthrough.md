@@ -2,6 +2,31 @@
 
 이 파일은 저장소에서 제품 로드맵과 구현 이력을 함께 확인하는 진입점입니다. **현재 기준 문서는 [`task/IrisFit_PM_User_Walkthrough.md`](task/IrisFit_PM_User_Walkthrough.md)**이며, 이 문서에 제품 상태, 전체 로드맵, 주요 개발 이력, QA 근거와 결정이 통합되어 있습니다.
 
+---
+
+## 🔗 개발 문서 추적 체계 (Walkthrough ➔ 기능 정의 ➔ 상세 설계 ➔ 개발 구조)
+
+모든 신규 기능 및 수정 내역은 아래 4단계 표준 추적 체계에 따라 상호 연결 및 추적됩니다:
+
+1. 📌 **진입점 & 로드맵 (Walkthrough)**: [`Walkthrough.md`](Walkthrough.md) & [`task/IrisFit_PM_User_Walkthrough.md`](task/IrisFit_PM_User_Walkthrough.md)
+2. 📄 **기능 정의서 (Feature Definition)**: 
+   - [`task/IrisFit_Feature_Definition_Shared_Subscription.md`](task/IrisFit_Feature_Definition_Shared_Subscription.md) (`FEAT-SUB-01` - 1:4 공유 구독)
+   - [`task/IrisFit_Feature_Definition_Global_Cheer_Shorts.md`](task/IrisFit_Feature_Definition_Global_Cheer_Shorts.md) (`FEAT-CHEER-01` - 무료 소셜 응원 & 쇼츠 연동)
+3. 📐 **상세 설계서 및 QA 리포트 (Detailed Design & QA)**: 
+   - [`task/IrisFit_Detailed_Design_Shared_Subscription.md`](task/IrisFit_Detailed_Design_Shared_Subscription.md) (`DES-SUB-01`)
+   - [`task/IrisFit_Detailed_Design_PoseDelta_Battery.md`](task/IrisFit_Detailed_Design_PoseDelta_Battery.md) (`DES-BATTERY-POSE-01` - 자세 보정치 및 24시간 10종 시나리오 QA 리포트)
+   - [`task/IrisFit_Detailed_Design_Fatigue_Alert_Scenarios.md`](task/IrisFit_Detailed_Design_Fatigue_Alert_Scenarios.md) (`DES-ALERT-01` - 피로도 단계 전환 알림 및 홈 팝업)
+   - [`task/IrisFit_Detailed_Design_Health_Connect_Pro_Expansion.md`](task/IrisFit_Detailed_Design_Health_Connect_Pro_Expansion.md) (`DES-HEALTH-PRO-02` - 헬스 커넥트 수분 및 심박수 프로 확장)
+   - [`task/IrisFit_Detailed_Design_Cheer_Receiving_System.md`](task/IrisFit_Detailed_Design_Cheer_Receiving_System.md) (`DES-CHEER-RECEIVE-01` - 정식 응원 수신 파이프라인 및 대기열 리필 시스템)
+   - [`task/IrisFit_Detailed_Design_Daily_Snow_Cheer_Production.md`](task/IrisFit_Detailed_Design_Daily_Snow_Cheer_Production.md) (`DES-CHEER-PRODUCTION-01` - 오늘의 눈송이 응원 상용 정식 스펙)
+   - [`task/IrisFit_Detailed_Design_Admin_Mode.md`](task/IrisFit_Detailed_Design_Admin_Mode.md) (`DES-ADMIN-MODE-01` - 히든 관리자 모드 보안 및 구글 심사 가이드)
+   - [`task/IrisFit_Detailed_Design_I18n_Audit_Remediation.md`](task/IrisFit_Detailed_Design_I18n_Audit_Remediation.md) (`DES-I18N-AUDIT-01` - 다국어 전수 감사 및 하드코딩 제거 상세 설계)
+   - [`task/IrisFit_Detailed_Design_User_Directory.md`](task/IrisFit_Detailed_Design_User_Directory.md) (`DES-USER-DIRECTORY-01` - 서버 기반 프로필 등록 및 사람 찾기 유저 디렉토리)
+   - [`task/IrisFit_Master_Requirements_Index.md`](task/IrisFit_Master_Requirements_Index.md) (`REQ-MASTER-01` - 전체 신규 기능 및 설계서 링크 마스터 집계표)
+4. 🏗️ **개발 구조서 (Architecture & Code Structure)**: [`task/IrisFit_Architecture_Code_Structure_Shared_Subscription.md`](task/IrisFit_Architecture_Code_Structure_Shared_Subscription.md) (`ARCH-SUB-01`)
+
+---
+
 ## 후속 개발 — 2026-11-18~19
 
 승인된 UI 후속 수정과 설정의 5종 색톤 선택을 구현했다. 2026-11-19에는 눈 운동 중단 후 재시작 때 세션 ID가 남던 두 훈련의 공통 결함을 수정하고, 빠른 점멸·파동 리플 및 4가지 3D 위성 궤도를 구현했다. 무한대·8자·원형·부드러운 S자 모드를 각각 지구·목성·토성·금성으로 구분하고, 패널 없는 작은 자연 위성과 표면 패턴의 행성 자전을 추가했다. 지그재그의 급격한 방향 전환은 부드러운 S자 곡선으로 교체했다. 관련 JVM 테스트와 Debug/AndroidTest APK 조립이 통과했고, Galaxy S23(Android 16)에서 재시작 UI 회귀와 위성 표시 테스트가 통과했다. 상세 구현·검증 한계는 [후속 개발 기록](task/IrisFit_UI_Followup_2026-11-18.md)에 남겼다. 현재 변경은 미커밋이며 아래 제품/출시 보류 상태는 유지한다.

@@ -38,7 +38,9 @@ object EyeBatteryCalculator {
         miniGameCount: Int,
         screenTimeMeasured: Boolean = true,
         weightedScreenTimeMinutes: Int = screenTimeMinutes,
-        healthSignals: HealthBatterySignals = HealthBatterySignals()
+        healthSignals: HealthBatterySignals = HealthBatterySignals(),
+        recoveryEvents: List<Pair<Int, Int>>? = null,
+        currentTotalMinutes: Int = 1
     ): EyeBatteryStats {
         return EyeBatteryEngine.calculateBattery(
             screenTimeMinutes = screenTimeMinutes,
@@ -46,7 +48,9 @@ object EyeBatteryCalculator {
             restCount = restCount,
             miniGameCount = miniGameCount,
             healthSignals = healthSignals,
-            screenTimeMeasured = screenTimeMeasured
+            screenTimeMeasured = screenTimeMeasured,
+            recoveryEvents = recoveryEvents,
+            currentTotalMinutes = currentTotalMinutes
         )
     }
 }

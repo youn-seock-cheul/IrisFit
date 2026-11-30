@@ -12,6 +12,19 @@
 
 저장소 루트 `Walkthrough.md`는 이 통합 문서로 연결되는 진입점이다. 제품 로드맵과 현재 상태는 여기에서, 개발·QA의 자세한 근거는 연결된 작업 보고서 및 문서 인덱스에서 확인한다. 오래된 기술 메모는 이력으로 보존하되 최신 검증 상태와 혼동하지 않는다.
 
+---
+
+### 🔗 개발 문서 표준 추적 체계 (Walkthrough ➔ 기능 정의 ➔ 상세 설계 ➔ 개발 구조)
+
+모든 신규 기능(공유 구독, 90일 무료체험 등)은 아래 4단계 추적 체계로 연동되어 이력 및 설계가 관리됩니다:
+
+1. 📌 **진입점 & 로드맵 (Walkthrough)**: [`Walkthrough.md`](../Walkthrough.md) & 본 문서
+2. 📄 **기능 정의서 (Feature Definition)**: [`IrisFit_Feature_Definition_Shared_Subscription.md`](IrisFit_Feature_Definition_Shared_Subscription.md) (`FEAT-SUB-01`)
+3. 📐 **상세 설계서 (Detailed Design)**: [`IrisFit_Detailed_Design_Shared_Subscription.md`](IrisFit_Detailed_Design_Shared_Subscription.md) (`DES-SUB-01`)
+4. 🏗️ **개발 구조서 (Architecture & Code Structure)**: [`IrisFit_Architecture_Code_Structure_Shared_Subscription.md`](IrisFit_Architecture_Code_Structure_Shared_Subscription.md) (`ARCH-SUB-01`)
+
+---
+
 ## 진행 지도
 
 **현재 상태 감사 → 베타 범위·수용 기준 승인 → 개발·자체 검증 → QA 검수 → PM 완료/고정 판정 → 내부 테스트 승인·실행 → 제한 베타 → 정식 출시 심의·별도 승인 → 출시 후 개선**

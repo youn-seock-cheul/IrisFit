@@ -62,6 +62,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ProcessStartReminderRecovery.observe(this)
+
+        // Android 13+ 상단 알림 권한 자동 요청 (앱 종료 시에도 휴대폰 상단 푸시 알림 수신 필수)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            androidx.core.app.ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+        }
+
+        // 앱 구동 즉시 Firestore 실시간 응원 수신 리스너 등록 (홈/설정 등 어떤 탭에 있든 상시 수신)
+        val prefs = com.example.myapplication.data.PreferencesManager(this)
+        val myNickname = prefs.userNickname.ifBlank { "눈동자" }
+        com.example.myapplication.data.GlobalCheerManager.startListeningForUserCheers(this, myNickname)
+
         val initialScreen = intent?.getStringExtra("target_screen") ?: "home"
         
         try {

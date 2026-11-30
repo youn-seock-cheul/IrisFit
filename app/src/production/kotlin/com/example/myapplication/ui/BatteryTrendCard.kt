@@ -241,23 +241,26 @@ fun DailyStockChartView(sessionModel: GuidedSessionViewModel) {
                 ((sessionModel.eyeBatteryStats.screenTimeMinutes * totalM) / currentTotalMinutes).coerceAtLeast(0)
             } else 0
 
-            val cumulativeRests = records.count {
-                it.completedLocalDate == today &&
-                        (it.completedAtEpochMillis % 86400000) / 60000 <= totalM &&
-                        it.routineId == "screen_rest"
-            }
-
-            val cumulativeGames = records.count {
-                it.completedLocalDate == today &&
-                        (it.completedAtEpochMillis % 86400000) / 60000 <= totalM &&
-                        (it.routineId == "eye_gym" || it.routineId == "smooth_pursuit")
+            val zone = java.time.ZoneId.systemDefault()
+            val eventsInSlot = records.filter { it.completedLocalDate == today }.mapNotNull {
+                val t = java.time.Instant.ofEpochMilli(it.completedAtEpochMillis).atZone(zone).toLocalTime()
+                val minOfDay = t.hour * 60 + t.minute
+                if (minOfDay <= totalM) {
+                    when (it.routineId) {
+                        "screen_rest" -> Pair(minOfDay, com.example.myapplication.session.EyeBatteryEngine.REST_RECOVERY_PERCENT)
+                        "eye_gym", "smooth_pursuit" -> Pair(minOfDay, com.example.myapplication.session.EyeBatteryEngine.TRAINING_RECOVERY_PERCENT)
+                        else -> null
+                    }
+                } else null
             }
 
             val statsAtHour = com.example.myapplication.session.EyeBatteryCalculator.calculateBattery(
                 screenTimeMinutes = cumulativeScreenTime,
-                restCount = cumulativeRests,
-                miniGameCount = cumulativeGames,
-                screenTimeMeasured = sessionModel.eyeBatteryStats.screenTimeMeasured
+                restCount = 0,
+                miniGameCount = 0,
+                screenTimeMeasured = sessionModel.eyeBatteryStats.screenTimeMeasured,
+                recoveryEvents = eventsInSlot,
+                currentTotalMinutes = totalM
             )
 
             val finalScore = if (h == currentHour) currentScore else statsAtHour.eyeHealthScore

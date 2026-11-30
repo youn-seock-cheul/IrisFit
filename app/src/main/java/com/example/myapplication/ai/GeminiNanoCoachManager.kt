@@ -98,6 +98,38 @@ object GeminiNanoCoachManager {
         }
     }
 
+    suspend fun generate24hFatigueReport(
+        context: Context,
+        dangerMinutes: Int,
+        warningMinutes: Int,
+        cautionMinutes: Int,
+        optimalMinutes: Int,
+        currentBattery: Int
+    ): String {
+        val activeModel = model ?: return "오늘 하루 🔴 위험 구간에 ${dangerMinutes / 60}시간 ${dangerMinutes % 60}분 동안 노출되었습니다. 저녁 시간대 블루라이트를 줄이고 20분마다 20초간 먼 곳을 바라보며 눈 근육의 긴장을 풀어보세요! 내일은 1회 더 휴식을 챙겨봅시다! 🌿"
+        val prompt = """
+            당신은 IrisFit Pro의 온디바이스 AI(Gemini Nano) 24시간 눈 피로 분석 코치입니다.
+            오늘 유저의 24시간 피로도 분포 데이터:
+            - 🔴 위험 구간 (0~44%): ${dangerMinutes / 60}시간 ${dangerMinutes % 60}분
+            - 🟠 경고 구간 (45~64%): ${warningMinutes / 60}시간 ${warningMinutes % 60}분
+            - 🟡 주의 구간 (65~84%): ${cautionMinutes / 60}시간 ${cautionMinutes % 60}분
+            - 🟢 최상 구간 (85~100%): ${optimalMinutes / 60}시간 ${optimalMinutes % 60}분
+            - 현재 눈 건강 배터리: $currentBattery%
+
+            다음 구조로 친근하고 명확하게 한국어로 4문장 이내 24시간 피로 분석 리포트를 작성하세요:
+            1) 오늘 총 피로 분포 요약 (위험 구간 노출 중심 분석)
+            2) 눈 건강을 보호하기 위한 맞춤형 실행 팁 2가지 (예: 휴식 시간, 조명/화면 거리, 눈 운동)
+            3) 내일의 눈 건강 다짐 응원 메시지
+        """.trimIndent()
+        return try {
+            val response = activeModel.generateContent(prompt)
+            response.candidates.firstOrNull()?.text?.trim()?.takeIf { it.isNotBlank() }
+                ?: "오늘 하루 🔴 위험 구간에 ${dangerMinutes / 60}시간 ${dangerMinutes % 60}분 동안 노출되었습니다. 저녁 시간대 블루라이트를 줄이고 20분마다 20초간 먼 곳을 바라보며 눈 근육의 긴장을 풀어보세요! 내일은 1회 더 휴식을 챙겨봅시다! 🌿"
+        } catch (_: Exception) {
+            "오늘 하루 🔴 위험 구간에 ${dangerMinutes / 60}시간 ${dangerMinutes % 60}분 동안 노출되었습니다. 저녁 시간대 블루라이트를 줄이고 20분마다 20초간 먼 곳을 바라보며 눈 근육의 긴장을 풀어보세요! 내일은 1회 더 휴식을 챙겨봅시다! 🌿"
+        }
+    }
+
     fun currentState(): ModelState = state
 
     @Synchronized

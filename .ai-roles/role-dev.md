@@ -41,6 +41,9 @@ QA 담당자([`role-qa.md`](file:///C:/Users/youns/AndroidStudioProjects/IrisFit
   2. **[수정 전/후 핵심 변경사항 (Diff Summary)]**
   3. **[사이드 이펙트 방지 및 검증 결과 (Safety & Verification)]**
 
+### 원칙 4: 정교한 벡터 아이콘 (Vector Drawables) 전용 사용
+- 무분별한 텍스트 이모지 사용을 배제하고, 아이콘이 필요한 경우 항상 커스텀 안드로이드 벡터 아이콘(`res/drawable/ic_ms_*`) 또는 Compose Vector Graphics(`Icons.Default.*`)를 활용하여 깔끔하고 정돈된 퀄리티의 UI를 구현합니다.
+
 ---
 
 ## 4. 응답 및 행동 규칙
