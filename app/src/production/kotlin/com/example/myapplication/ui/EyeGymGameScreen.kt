@@ -1,6 +1,15 @@
 package com.example.myapplication.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -132,6 +141,14 @@ fun EyeGymGameScreen(
         ) {
             when (gameState) {
                 "READY" -> {
+                    data class GymRxReadyItem(val iconRes: Int, val titleKey: String, val descKey: String, val badgeKey: String, val badgeVector: ImageVector)
+                    val rxModes = listOf(
+                        GymRxReadyItem(R.drawable.ic_ms_all_inclusive, "gym_focus_rx_1_title", "gym_focus_rx_1_desc", "gym_focus_rx_1_badge", Icons.Rounded.DesktopWindows),
+                        GymRxReadyItem(R.drawable.ic_ms_bolt, "gym_focus_rx_2_title", "gym_focus_rx_2_desc", "gym_focus_rx_2_badge", Icons.Rounded.CenterFocusStrong),
+                        GymRxReadyItem(R.drawable.ic_ms_radio_button_unchecked, "gym_focus_rx_3_title", "gym_focus_rx_3_desc", "gym_focus_rx_3_badge", Icons.Rounded.Spa),
+                        GymRxReadyItem(R.drawable.ic_ms_target, "gym_focus_rx_4_title", "gym_focus_rx_4_desc", "gym_focus_rx_4_badge", Icons.Rounded.Smartphone)
+                    )
+
                     IrisCard {
                         Column(
                             modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -142,27 +159,102 @@ fun EyeGymGameScreen(
                                 title = sessionModel.tr("gym_ready_title"),
                                 subtitle = sessionModel.tr("gym_focus_meta")
                             )
-                            IrisBodyText(sessionModel.tr("gym_ready_desc"))
+                            IrisBodyText(sessionModel.tr("gym_focus_prescription_guide"))
 
-                            Text(sessionModel.tr("training_mode_select"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                modeNames.forEachIndexed { idx, name ->
-                                    IrisModeOption(
-                                        icon = modeIcons[idx],
-                                        label = name,
-                                        selected = selectedMode == idx,
-                                        onClick = { selectedMode = idx }
-                                    )
+                            Text(sessionModel.tr("training_mode_select"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rxModes.forEachIndexed { index, modeItem ->
+                                    val isSelected = selectedMode == index
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { selectedMode = index },
+                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(
+                                            if (isSelected) 2.dp else 1.dp,
+                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(id = modeItem.iconRes),
+                                                        contentDescription = null,
+                                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                    Text(
+                                                        text = sessionModel.tr(modeItem.titleKey),
+                                                        fontSize = 14.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Surface(
+                                                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
+                                                        shape = RoundedCornerShape(6.dp)
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = modeItem.badgeVector,
+                                                                contentDescription = null,
+                                                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(13.dp)
+                                                            )
+                                                            Text(
+                                                                text = sessionModel.tr(modeItem.badgeKey),
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                    }
+
+                                                    if (isSelected) {
+                                                        Icon(
+                                                            painter = painterResource(id = R.drawable.ic_ms_check_circle),
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            Text(
+                                                text = sessionModel.tr(modeItem.descKey),
+                                                fontSize = 11.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(start = 30.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                            if (selectedMode == 1 || selectedMode == 2) {
-                                IrisBodyText(sessionModel.tr(if (selectedMode == 1) "focus_mode_flash_desc" else "focus_mode_wave_desc"))
-                            }
 
-                            IrisPrimaryButton(
-                                text = if (isUnlocked) sessionModel.tr("gym_start") else "${sessionModel.tr("gym_start")} 🔒",
-                                icon = R.drawable.ic_ms_play_arrow,
-                                enabled = sessionModel.recordsReady && !sessionModel.busy,
+                            Button(
                                 onClick = {
                                     if (isUnlocked) {
                                         workoutId = sessionModel.prepareWorkoutSession("eye_gym")
@@ -171,8 +263,35 @@ fun EyeGymGameScreen(
                                     } else {
                                         onOpenPaywall()
                                     }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                enabled = sessionModel.recordsReady && !sessionModel.busy
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_ms_play_arrow),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = if (isUnlocked) sessionModel.tr("gym_start") else "${sessionModel.tr("gym_start")} 🔒",
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }

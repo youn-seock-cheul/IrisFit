@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +88,9 @@ fun CheerTab(
         )
 
         // =========================================================================
-        // CARD 1: [눈사람 성장 카드] + [ℹ️ 5단계 안내] + [🔗 내 눈사람에 눈 보태주기 공유] (길게 누르면 0단 초기화)
+        // =========================================================================
+        // =========================================================================
+        // CARD 1: [눈사람 성장 카드] + [ℹ️ 5단계 안내] (길게 누르면 0단 초기화)
         // =========================================================================
         IrisCard(
             modifier = Modifier.pointerInput(Unit) {
@@ -98,6 +102,13 @@ fun CheerTab(
                 )
             }
         ) {
+            val prefs = remember { PreferencesManager(context) }
+            val liveNick by GlobalCheerManager.myNicknameState.collectAsState()
+            val liveTag by GlobalCheerManager.myTagCodeState.collectAsState()
+            val myNick = liveNick.ifBlank { prefs.userNickname.ifBlank { "눈동자" } }
+            val myTag = liveTag.ifBlank { prefs.userTagCode.ifBlank { "4821" } }
+            val myHandle = "${myNick}#${myTag}"
+
             // 1. 카드 상단 헤더 영역 (Header Row): 라벨 (좌) + [⛄ N개 수집] & [ℹ️ 5단계 안내] 버튼 그룹 (우)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -166,6 +177,8 @@ fun CheerTab(
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
             // 2. 중앙 본문 영역 (Content Row): 좌측 3D 눈사람 Canvas + 우측 넓은 공간 (타이틀/보너스설명/테마뱃지)
             val currentCycle = com.example.myapplication.data.SnowmanGalleryManager.getCompletedCycleCount(context) + 1
             val currentThemeIdx = ((currentCycle - 1) % 6) + 1
@@ -207,29 +220,66 @@ fun CheerTab(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                         )
                     }
+
+                    if (snowmanStage < 5) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val shareTitle = sessionModel.tr("cheer_viral_share_btn")
+                                val shareMsg = sessionModel.tr("cheer_viral_share_msg").format(myNick, snowmanStage * 20)
+                                val inviteUrl = "https://irisfit.app/cheer?handle=${java.net.URLEncoder.encode(myHandle, "UTF-8")}"
+                                val sendIntent = Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    putExtra(Intent.EXTRA_TEXT, "$shareMsg ❄️\n\n링크를 눌러 눈사람 완성하기:\n$inviteUrl")
+                                    type = "text/plain"
+                                }
+                                val shareIntent = Intent.createChooser(sendIntent, shareTitle).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                try {
+                                    context.startActivity(shareIntent)
+                                    GlobalCheerManager.recordShareCooldown(context)
+                                } catch (_: Exception) {}
+                            },
+                            modifier = Modifier.height(28.dp),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_ms_share),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = "친구 초대",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
+            // 5단계 완성 시 [✨ 갤러리에 보관하고 새 눈사람 시작] 수동 보관 버튼
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 하단 액션 버튼 그룹 (완성 상태에 따라 동적 전환)
-            val prefs = remember { PreferencesManager(context) }
-            val liveNick by GlobalCheerManager.myNicknameState.collectAsState()
-            val liveTag by GlobalCheerManager.myTagCodeState.collectAsState()
-            val myNick = liveNick.ifBlank { prefs.userNickname.ifBlank { "눈동자" } }
-            val myTag = liveTag.ifBlank { prefs.userTagCode.ifBlank { "4821" } }
-            val myHandle = "${myNick}#${myTag}"
-
+            // 하단 전폭 액션 버튼 (미완성 시: [🔗 내 눈사람에 눈 보태주기 (친구 초대)], 5단계 완성 시: [✨ 갤러리에 보관하고 새 눈사람 시작])
             if (snowmanStage == 5) {
-                // 완성 시: 수동 보관 전용 버튼 (더욱 돋보이게 앰비언트 그라데이션)
                 Button(
                     onClick = {
-                        val item = com.example.myapplication.data.SnowmanGalleryManager.archiveCurrentSnowman(context, recentFriends)
+                        com.example.myapplication.data.SnowmanGalleryManager.archiveCurrentSnowman(context, recentFriends)
                         Toast.makeText(context, sessionModel.tr("gallery_archived_toast"), Toast.LENGTH_LONG).show()
                         GlobalCheerManager.resetSentCountForTesting(context)
                         GlobalCheerManager.consumePendingCheerAfterArchive(context)
                     },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
@@ -243,11 +293,10 @@ fun CheerTab(
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(sessionModel.tr("gallery_archive_btn"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(sessionModel.tr("gallery_archive_btn"), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                     }
                 }
             } else {
-                // 미완성 시: 바이럴 공유 버튼 ([⛄ 내 눈사람 함께 만들기 공유])
                 Button(
                     onClick = {
                         val shareTitle = sessionModel.tr("cheer_viral_share_btn")
@@ -264,135 +313,118 @@ fun CheerTab(
                         try {
                             context.startActivity(shareIntent)
                             GlobalCheerManager.recordShareCooldown(context)
-                        } catch (_: Exception) {
-                            Toast.makeText(context, "공유하기를 실행할 수 없습니다.", Toast.LENGTH_SHORT).show()
-                        }
+                        } catch (_: Exception) {}
                     },
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_ms_share),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSecondary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = sessionModel.tr("cheer_viral_share_btn"),
-                            fontSize = 12.5.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSecondary
-                    )
+                        )
+                    }
                 }
             }
         }
 
         // =========================================================================
-        // CARD 2: [받은 응원 · 1탭 답장 카드] (인라인 직관화)
+        // CARD 2: [받은 응원 · 1탭 답장 카드] (1줄 슬림 배너 or 2단 글래스모피즘 압축)
         // =========================================================================
-        IrisCard {
-            // [시각적 확인용 샘플 미리보기] QA 테스트 트리거 (개발용)
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-                Surface(
-                    onClick = {
-                        GlobalCheerManager.injectMockReceivedCheer()
-                    },
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(bottom = 8.dp)
-                ) {
-                    Text(
-                        text = "샘플 1건 주입 (디자인 QA용)",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        if (receivedCheersList.isEmpty()) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = sessionModel.tr("cheer_card2_title"),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                if (receivedCheersList.isNotEmpty()) {
-                    Surface(
-                        color = Color(0xFF00E676),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = sessionModel.tr("cheer_badge_unread").format(receivedCheersList.size),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            if (receivedCheersList.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = sessionModel.tr("inbox_empty"),
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.outline
                     )
                 }
-            } else {
+            }
+        } else {
+            IrisCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = sessionModel.tr("cheer_card2_title"),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    val qSize = GlobalCheerManager.getPendingQueueSize()
+                    if (qSize > 0) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = androidx.compose.foundation.shape.CircleShape
+                        ) {
+                            Text(
+                                text = "+$qSize 대기중",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     receivedCheersList.forEach { item ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF7DD3FC).copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(1.dp, Color(0xFF7DD3FC).copy(alpha = 0.25f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                // 1단: 발신자 & 메시지 한 줄로 합침 (50% 높이 압축)
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Surface(
-                                        color = Color(0xFF00E676).copy(alpha = 0.2f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text(
-                                            text = "75% · ${item.maskedUserId}",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF00E676),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Text(text = item.timeAgo, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.outline)
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_ms_snowflake),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "${item.maskedUserId} · ${item.message}",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
 
-                                Text(
-                                    text = item.message,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-
-                                // 1탭 이모지 빠른 답장 버튼 3종 (❤️ 고마워, ☕ 눈 쉴게, 💪 힘내자)
+                                // 2단: 알약형 반투명 3칩
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -402,17 +434,24 @@ fun CheerTab(
                                         sessionModel.tr("cheer_reaction_rest"),
                                         sessionModel.tr("cheer_reaction_strength")
                                     ).forEach { reaction ->
-                                        OutlinedButton(
+                                        Surface(
                                             onClick = {
-                                                GlobalCheerManager.sendThankReplyAndClearSlot(item.id) { _, feedback ->
+                                                GlobalCheerManager.sendThankReplyAndClearSlot(context, item.id) { _, feedback ->
                                                     Toast.makeText(context, "$reaction! $feedback", Toast.LENGTH_SHORT).show()
                                                 }
                                             },
-                                            modifier = Modifier.weight(1f).height(32.dp),
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(0.dp)
+                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                            modifier = Modifier.weight(1f).height(32.dp)
                                         ) {
-                                            Text(text = reaction, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = reaction,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -423,7 +462,6 @@ fun CheerTab(
             }
         }
 
-        // =========================================================================
         // CARD 3: [따뜻한 응원 보내기 카드] (팝업 없이 즉시 발송)
         // =========================================================================
         IrisCard {
@@ -461,7 +499,7 @@ fun CheerTab(
                     }
                 }
 
-                // 닉네임 부분 검색 (#태그 없이 2자 이상 검색)
+                // 닉네임 부분 검색 (#태그 없이 2자 이상 검색) - 타이핑 중일 때는 ✕ 지우기, 확정 시에는 ✓ 뱃지 표시
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = {
@@ -469,6 +507,37 @@ fun CheerTab(
                         if (it.isNotBlank()) selectedHashtag = null
                     },
                     placeholder = { Text(sessionModel.tr("cheer_search_prefix_hint"), fontSize = 11.5.sp) },
+                    trailingIcon = {
+                        if (selectedHashtag != null) {
+                            // 대상 최종 확정 시: ✓ 선택됨 뱃지 및 X 해제 버튼
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(end = 8.dp)
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = "✓ $selectedHashtag",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                IconButton(onClick = { selectedHashtag = null }, modifier = Modifier.size(20.dp)) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        } else if (searchQuery.isNotBlank()) {
+                            // 타이핑 중일 때: ✕ 지우기 아이콘
+                            IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(20.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp)
@@ -599,5 +668,4 @@ fun CheerTab(
             onDismissRequest = { showSnowmanGalleryDialog = false }
         )
     }
-}
 }

@@ -88,14 +88,14 @@ fun SnowmanBuilderCanvas(
 
     Box(
         modifier = modifier
-            .size(108.dp)
+            .size(88.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { triggerTouchBounce() },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(100.dp)) {
+        Canvas(modifier = Modifier.size(82.dp)) {
             translate(top = floatOffset) {
                 val centerX = size.width / 2f
 

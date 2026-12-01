@@ -17,6 +17,7 @@ import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.EndSignalPlayer
 import com.example.myapplication.reminder.ProcessStartReminderRecovery
 import com.example.myapplication.ui.MainScreen
+import com.example.myapplication.ui.PursuitOrbitSelectScreen
 import com.example.myapplication.ui.EyeExamScreen
 import com.example.myapplication.ui.EyeGymGameScreen
 import com.example.myapplication.ui.SmoothPursuitGameScreen
@@ -113,6 +114,14 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
+                        "pursuit_orbit_select" -> PursuitOrbitSelectScreen(
+                            sessionModel = sessionModel,
+                            onSelectMode = { modeIdx ->
+                                pursuitModeIdx = modeIdx
+                                currentScreen = "pursuit"
+                            },
+                            onBack = { currentScreen = "home" }
+                        )
                         else -> MainScreen(
                             sessionModel = sessionModel,
                             onStartCameraSession = { startCameraResearch() },
@@ -133,6 +142,13 @@ class MainActivity : ComponentActivity() {
                             onNavigateToPursuit = {
                                 pursuitModeIdx = (0..3).random()
                                 currentScreen = "pursuit"
+                            },
+                            onNavigateToPursuitSelect = {
+                                if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) {
+                                    currentScreen = "pursuit_orbit_select"
+                                } else {
+                                    currentScreen = "home"
+                                }
                             },
                             onNavigateToPursuitMode = { modeIdx ->
                                 pursuitModeIdx = modeIdx

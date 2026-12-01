@@ -1,78 +1,54 @@
 import re
 
-with open("app/src/production/kotlin/com/example/myapplication/session/AppLocalization.kt", "r", encoding="utf-8") as f:
+filepath_loc = "app/src/production/kotlin/com/example/myapplication/session/AppLocalization.kt"
+with open(filepath_loc, "r", encoding="utf-8") as f:
     text = f.read()
 
-def get_map(var_name):
-    pattern = r'internal val ' + var_name + r'\s*=\s*mapOf\((.*?)\)\n\n'
-    m = re.search(pattern, text, re.DOTALL)
-    if not m:
-        pattern2 = r'internal val ' + var_name + r'\s*=\s*mapOf\((.*?)\)\n'
-        m = re.search(pattern2, text, re.DOTALL)
-    if not m:
-        return {}
-    res = {}
-    for line in m.group(1).splitlines():
-        line = line.strip()
-        if line.startswith('"'):
-            idx = line.find('" to "')
-            if idx != -1:
-                k = line[1:idx]
-                v = line[idx+6:]
-                if v.endswith('",'):
-                    v = v[:-2]
-                elif v.endswith('"'):
-                    v = v[:-1]
-                res[k] = v
-    return res
+# Extract keys from stringsKo
+match_ko = re.search(r'internal val stringsKo = mapOf\((.*?)\n\)', text, re.DOTALL)
+if not match_ko:
+    print("Error finding stringsKo")
+    exit(1)
 
-ko = get_map("stringsKo")
-en = get_map("stringsEn")
-ja = get_map("stringsJa")
-es = get_map("stringsEs")
-zh = get_map("stringsZh")
-fr = get_map("stringsFr")
+ko_content = match_ko.group(1)
+# Find all key-value pairs in stringsKo
+pairs = re.findall(r'\"([^\"]+)\"\s+to\s+\"([^\"]+)\"', ko_content)
+ko_keys_set = {p[0] for p in pairs}
 
-# Ensure zh and fr have all keys from ko, falling back to en if missing in zh/fr
-for k in ko.keys():
-    if k not in zh or not zh[k]:
-        zh[k] = en.get(k, ko[k])
-    if k not in fr or not fr[k]:
-        fr[k] = en.get(k, ko[k])
-    if k not in en or not en[k]:
-        en[k] = ko[k]
-    if k not in ja or not ja[k]:
-        ja[k] = en[k]
-    if k not in es or not es[k]:
-        es[k] = en[k]
+# Let's inspect other language maps (stringsEn, stringsJa, stringsEs, stringsZh, stringsFr)
+for lang in ['En', 'Ja', 'Es', 'Zh', 'Fr']:
+    target = f'internal val strings{lang} = mapOf('
+    idx = text.find(target)
+    if idx == -1:
+        continue
 
-print(f"Synced Ko: {len(ko)}, En: {len(en)}, Ja: {len(ja)}, Es: {len(es)}, Zh: {len(zh)}, Fr: {len(fr)}")
+    # Find matching closing parenthesis for mapOf
+    map_start = idx + len(target)
+    paren_count = 1
+    end_idx = map_start
+    while paren_count > 0 and end_idx < len(text):
+        if text[end_idx] == '(':
+            paren_count += 1
+        elif text[end_idx] == ')':
+            paren_count -= 1
+        end_idx += 1
 
-def map_to_kotlin(name, d):
-    lines = [f"    internal val {name} = mapOf("]
-    for k in ko.keys():
-        val = d.get(k, ko[k])
-        val_escaped = val.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
-        lines.append(f'        "{k}" to "{val_escaped}",')
-    lines.append("    )")
-    return "\n".join(lines)
+    lang_content = text[map_start:end_idx-1]
+    existing_pairs = re.findall(r'\"([^\"]+)\"\s+to\s+\"([^\"]+)\"', lang_content)
+    existing_keys = {p[0] for p in existing_pairs}
 
-new_ko = map_to_kotlin("stringsKo", ko)
-new_en = map_to_kotlin("stringsEn", en)
-new_ja = map_to_kotlin("stringsJa", ja)
-new_es = map_to_kotlin("stringsEs", es)
-new_zh = map_to_kotlin("stringsZh", zh)
-new_fr = map_to_kotlin("stringsFr", fr)
+    missing_keys = ko_keys_set - existing_keys
+    if missing_keys:
+        print(f"Adding {len(missing_keys)} missing keys to strings{lang}")
+        addition = ""
+        for k in missing_keys:
+            # Find value in ko
+            val = next((p[1] for p in pairs if p[0] == k), k)
+            addition += f'        "{k}" to "{val}",\n'
 
-body = new_ko + "\n\n" + new_en + "\n\n" + new_ja + "\n\n" + new_es + "\n\n" + new_zh + "\n\n" + new_fr + "\n\n"
+        text = text[:end_idx - 2] + "\n" + addition + text[end_idx - 2:]
 
-pos = text.find("    fun resolveEffectiveLang")
-methods = text[pos:]
+with open(filepath_loc, "w", encoding="utf-8") as out:
+    out.write(text)
 
-# Update resolveEffectiveLang and get / autoTranslate methods to support all 6 languages robustly
-full_content = "package com.example.myapplication.session\n\nobject AppLocalization {\n\n" + body + methods
-
-with open("app/src/production/kotlin/com/example/myapplication/session/AppLocalization.kt", "w", encoding="utf-8") as out:
-    out.write(full_content)
-
-print("Synchronized all 6 languages perfectly in AppLocalization.kt!")
+print("All 6 languages synced perfectly!")

@@ -123,7 +123,7 @@ fun CheerInboxReplyDialog(
 
                                 Button(
                                     onClick = {
-                                        GlobalCheerManager.sendThankReplyAndClearSlot(item.id) { _, feedback ->
+                                        GlobalCheerManager.sendThankReplyAndClearSlot(context, item.id) { _, feedback ->
                                             Toast.makeText(context, feedback, Toast.LENGTH_SHORT).show()
                                         }
                                     },

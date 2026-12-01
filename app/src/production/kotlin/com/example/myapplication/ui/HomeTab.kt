@@ -100,13 +100,14 @@ fun WellnessHomeTab(
     modifier: Modifier,
     onNavigateToGym: (Int) -> Unit = {},
     onNavigateToPursuit: () -> Unit = {},
+    onNavigateToPursuitSelect: () -> Unit = {},
     onNavigateToPursuitMode: (Int) -> Unit = {},
     onOpenPaywall: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     val stats = sessionModel.eyeBatteryStats
     var showFatigueStartupDialog by remember { mutableStateOf(false) }
-    var showPursuitOrbitDialog by remember { mutableStateOf(false) }
+    
     var hasShownStartupPopup by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(stats.fatigueStatus) {
@@ -195,7 +196,7 @@ fun WellnessHomeTab(
                         Button(
                             onClick = {
                                 showFatigueStartupDialog = false
-                                onNavigateToPursuit()
+                                onNavigateToPursuitSelect()
                             },
                             modifier = Modifier.fillMaxWidth().height(48.dp),
                             shape = RoundedCornerShape(12.dp),
@@ -269,27 +270,14 @@ fun WellnessHomeTab(
             )
 
             LegacyBatteryTheme {
-                EyePedometerCard(sessionModel, { onNavigateToGym(0) }, { showPursuitOrbitDialog = true })
+                EyePedometerCard(sessionModel, { onNavigateToGym(0) }, onNavigateToPursuitSelect)
             }
             RestHistoryCard(sessionModel, onOpenPaywall = onOpenPaywall)
             GoalAchievementCard(sessionModel)
         }
     }
 
-    if (showPursuitOrbitDialog) {
-        PursuitOrbitSelectDialog(
-            sessionModel = sessionModel,
-            onSelectMode = { chosenMode ->
-                showPursuitOrbitDialog = false
-                if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) {
-                    onNavigateToPursuitMode(chosenMode)
-                } else {
-                    onOpenPaywall()
-                }
-            },
-            onDismissRequest = { showPursuitOrbitDialog = false }
-        )
-    }
+
 
     if (sessionModel.state.phase != com.example.myapplication.session.SessionPhase.HOME) {
         Dialog(

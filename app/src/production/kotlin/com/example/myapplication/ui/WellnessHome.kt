@@ -367,9 +367,9 @@ fun EyePedometerCard(
                         .weight(1f)
                         .testTag("home_rest_tile")
                         .clickable { sessionModel.prepare() },
-                    color = if (isDark) statusColor.copy(alpha = 0.15f) else Color.White,
+                    color = if (isDark) Color(0xFF222732) else Color.White,
                     shape = RoundedCornerShape(12.dp),
-                    border = if (isDark) null else BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = if (isDark) 0.4f else 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -377,11 +377,11 @@ fun EyePedometerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(painter = painterResource(id = R.drawable.ic_ms_self_improvement), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                        Text(sessionModel.tr("rest_completed"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color.Gray else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
+                        Text(sessionModel.tr("rest_completed"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
                         val restFmt = sessionModel.tr("fmt_rest_completed")
                         val restTxt = String.format(java.util.Locale.getDefault(), restFmt, stats.restCount, stats.restCount * 30)
-                        Text(restTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Text(gainFormat.format(EyeBatteryEngine.REST_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
+                        Text(restTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
+                        Text(gainFormat.format(EyeBatteryEngine.REST_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (isDark) Color(0xFF38BDF8) else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
                     }
                 }
 
@@ -390,9 +390,9 @@ fun EyePedometerCard(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { onNavigateToGym() },
-                    color = if (isDark) statusColor.copy(alpha = 0.15f) else Color.White,
+                    color = if (isDark) Color(0xFF222732) else Color.White,
                     shape = RoundedCornerShape(12.dp),
-                    border = if (isDark) null else BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = if (isDark) 0.4f else 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -400,9 +400,9 @@ fun EyePedometerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color.Gray else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        Text(sessionModel.tr("home_card_focus"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Text(gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
+                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
+                        Text(sessionModel.tr("home_card_focus"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
+                        Text(gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (isDark) Color(0xFF38BDF8) else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
                     }
                 }
 
@@ -411,9 +411,9 @@ fun EyePedometerCard(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { onNavigateToPursuit() },
-                    color = if (isDark) statusColor.copy(alpha = 0.15f) else Color.White,
+                    color = if (isDark) Color(0xFF222732) else Color.White,
                     shape = RoundedCornerShape(12.dp),
-                    border = if (isDark) null else BorderStroke(1.dp, statusColor.copy(alpha = 0.3f))
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = if (isDark) 0.4f else 0.3f))
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -421,9 +421,9 @@ fun EyePedometerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color.Gray else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        Text(sessionModel.tr("home_card_pursuit"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Text(gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
+                        Text(sessionModel.tr("home_card_training"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
+                        Text(sessionModel.tr("home_card_pursuit"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
+                        Text(gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (isDark) Color(0xFF38BDF8) else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileEffectAutoSize)
                     }
                 }
             }
@@ -527,7 +527,7 @@ private fun GaugeLegend(label: String, color: Color, active: Boolean) {
             label,
             fontSize = 11.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-            color = if (active) color else Color.Gray
+            color = if (active) color else Color(0xFFCBD5E1)
         )
     }
 }

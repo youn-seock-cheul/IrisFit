@@ -2,6 +2,7 @@ package com.example.myapplication.ui
 
 import androidx.activity.compose.BackHandler
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,11 +34,20 @@ fun SmoothPursuitGameScreen(
     isUnlocked: Boolean = true,
     onOpenPaywall: () -> Unit = {}
 ) {
-    var gameState by rememberSaveable { mutableStateOf("READY") }
+    var gameState by rememberSaveable { mutableStateOf(if (initialMode >= 0) "PLAYING" else "READY") }
     var remainingSeconds by rememberSaveable { mutableIntStateOf(20) }
     var workoutId by rememberSaveable { mutableStateOf<String?>(null) }
     var angle by remember { mutableFloatStateOf(0f) }
     var selectedMode by rememberSaveable { mutableIntStateOf(if (initialMode in 0..3) initialMode else 0) }
+
+    LaunchedEffect(Unit) {
+        if (initialMode >= 0 && workoutId == null) {
+            workoutId = sessionModel.prepareWorkoutSession("smooth_pursuit")
+            remainingSeconds = 20
+            angle = 0.6f
+            gameState = "PLAYING"
+        }
+    }
     fun leaveTraining() {
         sessionModel.cancelWorkoutSession()
         gameState = "READY"
@@ -156,20 +166,27 @@ fun SmoothPursuitGameScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(20.dp))
-                    Box(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth(0.95f)
-                            .height(320.dp)
-                            .background(Color(0xFF07111F), RoundedCornerShape(20.dp))
-                            .clipToBounds(),
-                        contentAlignment = Alignment.Center
+                            .height(320.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        SatelliteOrbitCanvas(
-                            angle = angle,
-                            mode = selectedMode,
-                            orbitColor = primaryColor,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clipToBounds(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            SatelliteOrbitCanvas(
+                                angle = angle,
+                                mode = selectedMode,
+                                orbitColor = primaryColor,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(

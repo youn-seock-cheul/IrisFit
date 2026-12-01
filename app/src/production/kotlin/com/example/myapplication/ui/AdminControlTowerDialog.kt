@@ -318,6 +318,44 @@ fun AdminControlTowerDialog(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+
+                        // 6. 임시 응원(Mock Cheer) 수신 허용 토글 및 즉시 수신 버튼
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🧪 임시 응원 수신 테스트 허용",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Switch(
+                                checked = AdminManager.isMockCheerAllowed,
+                                onCheckedChange = { AdminManager.isMockCheerAllowed = it }
+                            )
+                        }
+
+                        if (AdminManager.isMockCheerAllowed) {
+                            Button(
+                                onClick = {
+                                    com.example.myapplication.data.GlobalCheerManager.injectMockReceivedCheer()
+                                    Toast.makeText(context, "📥 임시 응원 1건이 수신함에 즉시 주입되었습니다!", Toast.LENGTH_SHORT).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
+                                modifier = Modifier.fillMaxWidth().height(42.dp),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = "📥 가상 임시 응원 1건 즉시 수신하기",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                            }
+                        }
                     }
                 }
 

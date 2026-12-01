@@ -28,6 +28,9 @@ object AdminManager {
     // 휘발성(In-memory) 배터리 시뮬레이션 수치 (앱 종료/재부팅 시 null로 자동 원복)
     var forcedBatteryLevel by mutableStateOf<Int?>(null)
 
+    // 테스트용 임시 응원(Mock Cheer) 수신 허용 여부
+    var isMockCheerAllowed by mutableStateOf(false)
+
     /**
      * 비밀번호 검증 (5회 오입력 10분 차단 락 연동)
      */

@@ -526,7 +526,7 @@ object GlobalCheerManager {
         onResult(true, feedback)
     }
 
-    fun sendThankReplyAndClearSlot(cheerId: String, onResult: (Boolean, String) -> Unit) {
+    fun sendThankReplyAndClearSlot(context: Context, cheerId: String, onResult: (Boolean, String) -> Unit) {
         val currentList = _receivedCheersList.value
         val target = currentList.find { it.id == cheerId }
         val updated = currentList.filter { it.id != cheerId }
@@ -536,7 +536,18 @@ object GlobalCheerManager {
 
         val recipient = target?.maskedUserId ?: "친구"
         sentRecipientIdsToday.add(recipient)
-        onResult(true, "${recipient} 님에게 감사 답장을 보냈어요! 이제 다른 친구에게도 응원을 보내볼까요?")
+
+        // 답장 시에도 눈사람 성장에 반영 (+1) 및 사운드 재생
+        val prefs = getPrefs(context)
+        val sentCount = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
+        val currentCycleCount = if (sentCount >= 5) 0 else sentCount
+        val updatedSent = currentCycleCount + 1
+        prefs.edit().putInt(KEY_CHEER_SENT_COUNT_TODAY, updatedSent).apply()
+        _sentCheersCount.value = updatedSent
+
+        SnowmanSoundManager.playSendCheerSound(context)
+
+        onResult(true, "${recipient} 님에게 감사 답장을 보내고 눈사람이 한 뼘 더 자랐어요! ❤️")
     }
 
     fun getRelayExpansionCount(): Int {

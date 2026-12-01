@@ -101,6 +101,7 @@ fun MainScreen(
     onNavigateToExam: () -> Unit,
     onNavigateToGym: (Int) -> Unit = {},
     onNavigateToPursuit: () -> Unit,
+    onNavigateToPursuitSelect: () -> Unit = {},
     onNavigateToPursuitMode: (Int) -> Unit = {},
     onNavigateToPursuitRandom: () -> Unit = onNavigateToPursuit,
     onNavigateToWorkoutRandom: () -> Unit = {}
@@ -143,8 +144,10 @@ fun MainScreen(
                 onNavigateToGym = {
                     if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym(0) else showPaywall = true
                 },
-                onNavigateToPursuit = {
-                    if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) onNavigateToPursuitRandom() else showPaywall = true
+                onNavigateToPursuitSelect = {
+                    if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) {
+                        onNavigateToPursuitSelect()
+                    } else showPaywall = true
                 },
                 onNavigateToPursuitMode = onNavigateToPursuitMode,
                 onOpenPaywall = { showPaywall = true }
