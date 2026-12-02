@@ -18,7 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,40 +37,19 @@ fun CheerCard2Inbox(
     val context = LocalContext.current
 
     IrisCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = sessionModel.tr("cheer_card2_title"),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            val qSize = GlobalCheerManager.getPendingQueueSize()
-            if (qSize > 0) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = androidx.compose.foundation.shape.CircleShape
-                ) {
-                    Text(
-                        text = "+$qSize 대기중",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
+        val qSize = GlobalCheerManager.getPendingQueueSize()
+        IrisCardHeader(
+            icon = R.drawable.ic_ms_drafts,
+            title = sessionModel.tr("cheer_card2_title"),
+            badge = if (qSize > 0) "+$qSize 대기중" else null
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             receivedCheersList.forEach { item ->
                 Surface(
-                    color = Color(0xFF7DD3FC).copy(alpha = 0.08f),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, Color(0xFF7DD3FC).copy(alpha = 0.25f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

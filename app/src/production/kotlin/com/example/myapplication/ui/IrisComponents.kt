@@ -58,10 +58,11 @@ fun IrisScreenHeader(title: String, subtitle: String? = null) {
 @Composable
 fun IrisCard(
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surface,
+    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -74,7 +75,7 @@ fun IrisCard(
             onClick = onClick,
             modifier = modifier.fillMaxWidth(),
             shape = CardShape,
-            color = MaterialTheme.colorScheme.surface,
+            color = color,
             border = border,
             content = body
         )
@@ -82,7 +83,7 @@ fun IrisCard(
         Surface(
             modifier = modifier.fillMaxWidth(),
             shape = CardShape,
-            color = MaterialTheme.colorScheme.surface,
+            color = color,
             border = border,
             content = body
         )

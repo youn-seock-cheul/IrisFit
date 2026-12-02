@@ -53,17 +53,14 @@ fun CheerCard1Snowman(
     val myTag = liveTag.ifBlank { prefs.userTagCode.ifBlank { "4821" } }
     val myHandle = "${myNick}#${myTag}"
 
-    // 1. 카드 상단 헤더 영역 (Header Row): 라벨 (좌) + [⛄ N개 수집] & [ℹ️ 5단계 안내] 버튼 그룹 (우)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = sessionModel.tr("cheer_card1_title"),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.outline
+        IrisCardHeader(
+            icon = R.drawable.ic_ms_snowflake,
+            title = sessionModel.tr("cheer_card1_title")
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -216,32 +213,20 @@ fun CheerCard1Snowman(
 
     // 하단 전폭 액션 버튼 (미완성 시: [🔗 내 눈사람에 눈 보태주기 (친구 초대)], 5단계 완성 시: [✨ 갤러리에 보관하고 새 눈사람 시작])
     if (snowmanStage == 5) {
-        Button(
+        IrisPrimaryButton(
+            text = sessionModel.tr("gallery_archive_btn"),
+            icon = R.drawable.ic_ms_star,
             onClick = {
                 com.example.myapplication.data.SnowmanGalleryManager.archiveCurrentSnowman(context, recentFriends)
                 Toast.makeText(context, sessionModel.tr("gallery_archived_toast"), Toast.LENGTH_LONG).show()
                 GlobalCheerManager.resetSentCountForTesting(context)
                 GlobalCheerManager.consumePendingCheerAfterArchive(context)
-            },
-            modifier = Modifier.fillMaxWidth().height(46.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_ms_star),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(sessionModel.tr("gallery_archive_btn"), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
             }
-        }
+        )
     } else {
-        Button(
+        IrisPrimaryButton(
+            text = sessionModel.tr("cheer_viral_share_btn"),
+            icon = R.drawable.ic_ms_share,
             onClick = {
                 val shareTitle = sessionModel.tr("cheer_viral_share_btn")
                 val shareMsg = sessionModel.tr("cheer_viral_share_msg").format(myNick, snowmanStage * 20)
@@ -258,28 +243,7 @@ fun CheerCard1Snowman(
                     context.startActivity(shareIntent)
                     GlobalCheerManager.recordShareCooldown(context)
                 } catch (_: Exception) {}
-            },
-            modifier = Modifier.fillMaxWidth().height(46.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_ms_share),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = sessionModel.tr("cheer_viral_share_btn"),
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondary
-                )
             }
-        }
+        )
     }
 }

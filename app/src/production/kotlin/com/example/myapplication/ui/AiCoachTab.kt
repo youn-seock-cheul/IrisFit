@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -81,56 +81,52 @@ fun AiCoachTab(sessionModel: GuidedSessionViewModel, modifier: Modifier) {
 
         Text(sessionModel.tr("ai_desc"))
 
-        Card(
+        IrisCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            border = null
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("AI 코치 (검토 중)", fontWeight = FontWeight.Bold)
-                Text(sessionModel.tr("privacy_ai"), fontSize = 13.sp)
-            }
+            IrisCardHeader(icon = com.example.myapplication.R.drawable.ic_ms_smart_toy, title = "AI 코치 (검토 중)")
+            Text(sessionModel.tr("privacy_ai"), fontSize = 13.sp)
         }
 
-        Card(
+        IrisCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(20.dp)
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = null
         ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(sessionModel.tr("ai_analysis_title"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            IrisCardHeader(icon = com.example.myapplication.R.drawable.ic_ms_analytics, title = sessionModel.tr("ai_analysis_title"))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(sessionModel.tr("ai_screen_time"), color = Color.Gray)
-                    Text(formattedTime, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(sessionModel.tr("ai_screen_time"), color = Color.Gray)
+                Text(formattedTime, fontWeight = FontWeight.Bold)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(sessionModel.tr("ai_battery_remain"), color = Color.Gray)
+                val batteryScoreText = if (hasPermission && batteryScore >= 0) {
+                    "${batteryScore}% (${sessionModel.tr(sessionModel.eyeBatteryStats.fatigueStatus.labelKey)})"
+                } else {
+                    sessionModel.tr("screen_time_unmeasured")
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(sessionModel.tr("ai_battery_remain"), color = Color.Gray)
-                    val batteryScoreText = if (hasPermission && batteryScore >= 0) {
-                        "${batteryScore}% (${sessionModel.tr(sessionModel.eyeBatteryStats.fatigueStatus.labelKey)})"
-                    } else {
-                        sessionModel.tr("screen_time_unmeasured")
-                    }
-                    Text(batteryScoreText, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(sessionModel.tr("ai_compliance"), color = Color.Gray)
-                    Text("${actualRests}회", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                }
+                Text(batteryScoreText, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(sessionModel.tr("ai_compliance"), color = Color.Gray)
+                Text("${actualRests}회", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
 
-                if (!hasPermission) {
-                    Text(
-                        sessionModel.tr("screen_time_unmeasured"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Button(onClick = {
-                        showUsageDisclosureDialog = true
-                    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                        Text(sessionModel.tr("ai_permission_btn"))
-                    }
-                }
+            if (!hasPermission) {
+                Text(
+                    sessionModel.tr("screen_time_unmeasured"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                IrisPrimaryButton(
+                    text = sessionModel.tr("ai_permission_btn"),
+                    icon = null,
+                    onClick = { showUsageDisclosureDialog = true }
+                )
             }
         }
 
@@ -145,46 +141,36 @@ fun AiCoachTab(sessionModel: GuidedSessionViewModel, modifier: Modifier) {
             )
         }
 
-        Card(
+        IrisCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(20.dp)
+            color = MaterialTheme.colorScheme.primaryContainer,
+            border = null
         ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(sessionModel.tr("IrisFit PRO 차세대 유료 플랜 혜택"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(sessionModel.tr("pro_demo_status"), style = MaterialTheme.typography.bodySmall)
-                Text(sessionModel.tr("안구 훈련(Eye Care) 기능 기반의 독보적인 프리미엄 혜택:"))
+            IrisCardHeader(icon = com.example.myapplication.R.drawable.ic_ms_star, title = sessionModel.tr("IrisFit PRO 차세대 유료 플랜 혜택"))
+            Text(sessionModel.tr("pro_demo_status"), style = MaterialTheme.typography.bodySmall)
+            Text(sessionModel.tr("안구 훈련(Eye Care) 기능 기반의 독보적인 프리미엄 혜택:"))
 
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(sessionModel.tr("1. Gaze-Nav 시선 스크롤 지도"), fontWeight = FontWeight.Bold)
-                        Text(sessionModel.tr("손대지 않고 눈동자 이동만으로 지도 스크롤 & 확대/축소"), fontSize = 12.sp, color = Color.Gray)
-                    }
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(sessionModel.tr("2. Eye-Blink 힐링 사운드"), fontWeight = FontWeight.Bold)
-                        Text(sessionModel.tr("내 깜빡임 주기와 동기화되어 안구 근육을 이완시키는 오디오"), fontSize = 12.sp, color = Color.Gray)
-                    }
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(sessionModel.tr("3. Gaze-AI 머무름 감지 요약"), fontWeight = FontWeight.Bold)
-                        Text(sessionModel.tr("오랫동안 쳐다보는 화면 영역을 LLM이 실시간 감지 및 브리핑"), fontSize = 12.sp, color = Color.Gray)
-                    }
-                }
-
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(sessionModel.tr("pro_unavailable"), fontWeight = FontWeight.Bold)
-                }
+            IrisCard(color = MaterialTheme.colorScheme.surface, border = null) {
+                IrisCardHeader(icon = com.example.myapplication.R.drawable.ic_ms_public, title = sessionModel.tr("1. Gaze-Nav 시선 스크롤 지도"))
+                Text(sessionModel.tr("손대지 않고 눈동자 이동만으로 지도 스크롤 & 확대/축소"), fontSize = 12.sp, color = Color.Gray)
             }
+
+            IrisCard(color = MaterialTheme.colorScheme.surface, border = null) {
+                IrisCardHeader(icon = com.example.myapplication.R.drawable.ic_ms_self_improvement, title = sessionModel.tr("2. Eye-Blink 힐링 사운드"))
+                Text(sessionModel.tr("내 깜빡임 주기와 동기화되어 안구 근육을 이완시키는 오디오"), fontSize = 12.sp, color = Color.Gray)
+            }
+
+            IrisCard(color = MaterialTheme.colorScheme.surface, border = null) {
+                IrisCardHeader(icon = com.example.myapplication.R.drawable.ic_ms_visibility, title = sessionModel.tr("3. Gaze-AI 머무름 감지 요약"))
+                Text(sessionModel.tr("오랫동안 쳐다보는 화면 영역을 LLM이 실시간 감지 및 브리핑"), fontSize = 12.sp, color = Color.Gray)
+            }
+
+            IrisPrimaryButton(
+                text = sessionModel.tr("pro_unavailable"),
+                icon = null,
+                enabled = false,
+                onClick = {}
+            )
         }
     }
 

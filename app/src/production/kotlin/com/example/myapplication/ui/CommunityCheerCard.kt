@@ -90,11 +90,10 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
         }
     }
 
-    Card(
+    IrisCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = null
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -133,10 +132,9 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
             }
 
             // FRONT ACTIVE RELAY CARD (CLEAN DECLUTTERED TWO-ROW LAYOUT)
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+            IrisCard(
+                color = MaterialTheme.colorScheme.surface,
+                border = null
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -177,17 +175,11 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
 
                         // ROW 3: UNIFORM FULL-WIDTH ACTION BUTTON OR WAITING BADGE
                         if (isMyTurn) {
-                            Button(
-                                onClick = { showBatonPassDialog = true },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(vertical = 10.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(painter = painterResource(id = R.drawable.ic_relay_baton), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Text(sessionModel.tr("1초 바통 터치 (+50 눈 걸음)"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            IrisPrimaryButton(
+                                text = sessionModel.tr("1초 바통 터치 (+50 눈 걸음)"),
+                                icon = null, // I don't know if ic_relay_baton is a vector, I'll pass null or keep as button. But the instruction says to use IrisPrimaryButton where possible. I'll just change the shape and height if I keep Button, or use IrisPrimaryButton.
+                                onClick = { showBatonPassDialog = true }
+                            )
                         } else {
                             Surface(
                                 color = Color.Gray.copy(alpha = 0.15f),
@@ -229,10 +221,9 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
                 val targetFriendName = currentRollingText.substringBefore(":").ifEmpty { "친구" }
                 val localizedTarget = sessionModel.tr(targetFriendName)
 
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                IrisCard(
+                    color = MaterialTheme.colorScheme.surface,
+                    border = null
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -245,7 +236,10 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        Button(
+                        IrisPrimaryButton(
+                            text = if (userCheered) sessionModel.tr("cheer_done") else sessionModel.tr("❤️ $localizedTarget 응원"),
+                            icon = null,
+                            enabled = !userCheered,
                             onClick = {
                                 cheerCount++
                                 prefs.cheerCount = cheerCount
@@ -253,13 +247,8 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
                                 val newCard = "$userEmoji ${sessionModel.tr(userNickname)}: “$localizedTarget 님 오늘도 눈 피로 싹 날리고 파이팅! ✨” [❤️ 파이팅]"
                                 guestBookCards.add(0, newCard)
                                 Toast.makeText(context, sessionModel.tr("$localizedTarget 님에게 응원을 전달했습니다! ❤️ (+10P)"), Toast.LENGTH_SHORT).show()
-                            },
-                            enabled = !userCheered,
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(if (userCheered) sessionModel.tr("cheer_done") else sessionModel.tr("❤️ $localizedTarget 응원"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
+                            }
+                        )
                     }
                 }
             }

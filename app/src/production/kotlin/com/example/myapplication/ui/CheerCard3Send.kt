@@ -36,7 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,11 +62,9 @@ fun CheerCard3Send(
     val currentTarget = selectedHashtag ?: searchQuery.takeIf { it.isNotBlank() }
 
     IrisCard {
-        Text(
-            text = sessionModel.tr("cheer_card3_title"),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary
+        IrisCardHeader(
+            icon = R.drawable.ic_ms_celebration,
+            title = sessionModel.tr("cheer_card3_title")
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,7 +191,7 @@ fun CheerCard3Send(
                     },
                     enabled = cooldownSec == 0L,
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (cooldownSec > 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
                         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -240,8 +238,8 @@ fun CheerCard3Send(
                             .fillMaxHeight()
                             .fillMaxWidth(progressFraction)
                             .background(
-                                color = Color(0xFF7DD3FC).copy(alpha = 0.25f),
-                                shape = RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)
                             )
                     )
                 }
