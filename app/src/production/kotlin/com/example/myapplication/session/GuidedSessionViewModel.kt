@@ -288,6 +288,18 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
     val todayRestSeconds: Int
         get() = todayRestCount * 30
 
+    val todayFocusCount: Int
+        get() = records.count { it.completedLocalDate == today && it.routineId == "eye_gym" }
+
+    val todayFocusSeconds: Int
+        get() = records.filter { it.completedLocalDate == today && it.routineId == "eye_gym" }.sumOf { it.plannedDurationSeconds }
+
+    val todayPursuitCount: Int
+        get() = records.count { it.completedLocalDate == today && it.routineId == "smooth_pursuit" }
+
+    val todayPursuitSeconds: Int
+        get() = records.filter { it.completedLocalDate == today && it.routineId == "smooth_pursuit" }.sumOf { it.plannedDurationSeconds }
+
     val todayPoints: Int
         get() = pedometerStats.totalPoints
 
