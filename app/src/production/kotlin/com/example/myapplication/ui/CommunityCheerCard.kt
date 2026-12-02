@@ -1,6 +1,5 @@
 package com.example.myapplication.ui
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -269,316 +268,105 @@ fun CommunityCheerWidget(sessionModel: GuidedSessionViewModel) {
 
     // FULL GUESTBOOK DIALOG
     if (showFullGuestBookDialog) {
-        AlertDialog(
-            onDismissRequest = { showFullGuestBookDialog = false },
-            title = { Text(sessionModel.tr("전체 응원 방명록 Board (${guestBookCards.size}개)")) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 350.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    guestBookCards.forEach { cardText ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(sessionModel.tr(cardText), modifier = Modifier.padding(12.dp), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { showFullGuestBookDialog = false }) { Text(sessionModel.tr("btn_close")) }
-            }
+        CheerGuestBookDialog(
+            sessionModel = sessionModel,
+            guestBookCards = guestBookCards,
+            onDismiss = { showFullGuestBookDialog = false }
         )
     }
 
     // LAYER 2: RELAY EXPLORER & CREATOR DIALOG
     if (showRelayDialog) {
-        AlertDialog(
-            onDismissRequest = { showRelayDialog = false },
-            title = { Text(sessionModel.tr("친구 응원 릴레이 탐색 & 생성")) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Button(
-                            onClick = { showAddFriendDialog = true },
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(sessionModel.tr("실제 친구 추가"), fontSize = 11.sp)
-                        }
-                        Button(
-                            onClick = {
-                                val sendIntent = Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    putExtra(Intent.EXTRA_TEXT, "👁️ IrisFit 눈 건강 응원 릴레이에 초대합니다! '오늘도 맑은 눈 파이팅!' 함께 바통을 이어주세요 🏃✨\n\n다운로드: https://play.google.com/store/apps/details?id=com.eyeoverlay.app")
-                                    type = "text/plain"
-                                }
-                                val shareIntent = Intent.createChooser(sendIntent, "친구에게 릴레이 초대하기")
-                                context.startActivity(shareIntent)
-                            },
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(sessionModel.tr("릴레이 링크 공유"), fontSize = 11.sp)
-                        }
-                    }
-
-                    Text(sessionModel.tr("현재 등록된 친구 목록 (${friendsList.size}명):"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    friendsList.forEach { f ->
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("👤 ${sessionModel.tr(f)}", modifier = Modifier.padding(8.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(sessionModel.tr("주간 공식 & 친구 릴레이 목록 (${activeRelays.size}개):"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { showCreateRelayDialog = true }) {
-                            Text(sessionModel.tr("새 릴레이 만들기"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    activeRelays.forEach { (topic, runners, status) ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(sessionModel.tr(topic), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text(sessionModel.tr(status), fontSize = 11.sp, color = Color(0xFF00E676), fontWeight = FontWeight.Bold)
-                                }
-                                Text(sessionModel.tr("순서: ${runners.map { sessionModel.tr(it) }.joinToString(" ➔ ")}"), fontSize = 11.sp, color = Color.Gray)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { showRelayDialog = false }) { Text(sessionModel.tr("btn_close")) }
-            }
+        CheerRelayExplorerDialog(
+            sessionModel = sessionModel,
+            friendsList = friendsList,
+            activeRelays = activeRelays,
+            onAddFriendClick = { showAddFriendDialog = true },
+            onCreateRelayClick = { showCreateRelayDialog = true },
+            onDismiss = { showRelayDialog = false }
         )
     }
 
     // ADD REAL FRIEND DIALOG
     if (showAddFriendDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddFriendDialog = false },
-            title = { Text(sessionModel.tr("실제 친구 직접 추가")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = newFriendName,
-                        onValueChange = { newFriendName = it },
-                        label = { Text(sessionModel.tr("친구 닉네임 / 이메일 입력")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                }
+        CheerAddFriendDialog(
+            sessionModel = sessionModel,
+            newFriendName = newFriendName,
+            onNameChange = { newFriendName = it },
+            onAddFriend = {
+                friendsList.add("🧑 $newFriendName")
+                selectedFirstFriend = "🧑 $newFriendName"
+                newFriendName = ""
+                showAddFriendDialog = false
             },
-            confirmButton = {
-                Button(onClick = {
-                    if (newFriendName.isNotBlank()) {
-                        friendsList.add("🧑 $newFriendName")
-                        selectedFirstFriend = "🧑 $newFriendName"
-                        newFriendName = ""
-                        showAddFriendDialog = false
-                        Toast.makeText(context, sessionModel.tr("새로운 친구가 정상적으로 추가되었습니다! 👥"), Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Text(sessionModel.tr("친구 추가"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddFriendDialog = false }) { Text(sessionModel.tr("btn_cancel")) }
-            }
+            onDismiss = { showAddFriendDialog = false }
         )
     }
 
     // CREATE NEW RELAY DIALOG
     if (showCreateRelayDialog) {
-        AlertDialog(
-            onDismissRequest = { showCreateRelayDialog = false },
-            title = { Text(sessionModel.tr("새 응원 릴레이 만들기")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = newRelayTopic,
-                        onValueChange = { newRelayTopic = it },
-                        label = { Text(sessionModel.tr("릴레이 주제 직접 입력/수정")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-
-                    Text(sessionModel.tr("첫 번째 바통 주자 선택:"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    friendsList.forEach { friend ->
-                        Surface(
-                            color = if (selectedFirstFriend == friend) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth().clickable { selectedFirstFriend = friend }
-                        ) {
-                            Text(sessionModel.tr(friend), modifier = Modifier.padding(8.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+        CheerCreateRelayDialog(
+            sessionModel = sessionModel,
+            newRelayTopic = newRelayTopic,
+            onTopicChange = { newRelayTopic = it },
+            friendsList = friendsList,
+            selectedFirstFriend = selectedFirstFriend,
+            onFriendSelected = { selectedFirstFriend = it },
+            canCreate = activeRelays.size < 5,
+            onCreate = {
+                activeRelays.add(0, Triple("🏆 $newRelayTopic", mutableListOf("🐰 $userNickname", selectedFirstFriend), "진행 중 (+150P)"))
+                showCreateRelayDialog = false
+                newRelayTopic = ""
             },
-            confirmButton = {
-                Button(onClick = {
-                    if (activeRelays.size >= 5) {
-                        Toast.makeText(context, sessionModel.tr("릴레이 집중을 위해 최대 5개로 제한됩니다."), Toast.LENGTH_SHORT).show()
-                    } else if (newRelayTopic.isNotBlank()) {
-                        activeRelays.add(0, Triple("🏆 $newRelayTopic", mutableListOf("🐰 $userNickname", selectedFirstFriend), "진행 중 (+150P)"))
-                        showCreateRelayDialog = false
-                        newRelayTopic = ""
-                        Toast.makeText(context, sessionModel.tr("릴레이를 시작했습니다!"), Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Text(sessionModel.tr("릴레이 시작"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateRelayDialog = false }) { Text(sessionModel.tr("btn_cancel")) }
-            }
+            onDismiss = { showCreateRelayDialog = false }
         )
     }
 
     // BATON PASS DIALOG
     if (showBatonPassDialog) {
-        AlertDialog(
-            onDismissRequest = { showBatonPassDialog = false },
-            title = { Text(sessionModel.tr("응원 바통 터치 (인계)")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(sessionModel.tr("응원 한마디와 스티커를 남기고 다음 주자에게 바통을 넘기세요:"), fontSize = 12.sp, color = Color.Gray)
-
-                    OutlinedTextField(
-                        value = batonMessage,
-                        onValueChange = { batonMessage = it },
-                        label = { Text(sessionModel.tr("응원 한마디 입력")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-
-                    Text(sessionModel.tr("응원 스티커 선택:"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        stickersList.forEach { sticker ->
-                            Surface(
-                                color = if (selectedSticker == sticker) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.clickable { selectedSticker = sticker }
-                            ) {
-                                Text(sessionModel.tr(sticker), modifier = Modifier.padding(8.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-
-                    Text(sessionModel.tr("다음 바통 주자 지목:"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    friendsList.forEach { friend ->
-                        Surface(
-                            color = if (selectedFirstFriend == friend) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth().clickable { selectedFirstFriend = friend }
-                        ) {
-                            Text(sessionModel.tr(friend), modifier = Modifier.padding(10.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+        CheerBatonPassDialog(
+            sessionModel = sessionModel,
+            batonMessage = batonMessage,
+            onMessageChange = { batonMessage = it },
+            stickersList = stickersList,
+            selectedSticker = selectedSticker,
+            onStickerSelected = { selectedSticker = it },
+            friendsList = friendsList,
+            selectedFirstFriend = selectedFirstFriend,
+            onFriendSelected = { selectedFirstFriend = it },
+            onConfirm = {
+                showBatonPassDialog = false
+                if (activeRelays.isNotEmpty()) {
+                    val (topTopic, topRunners, status) = activeRelays[0]
+                    topRunners.add(selectedFirstFriend)
+                    activeRelays[0] = Triple(topTopic, topRunners, status)
                 }
+                val newCard = "$userEmoji ${sessionModel.tr(userNickname)}: “${batonMessage.ifEmpty { sessionModel.tr("오늘도 함께 눈 건강 지켜요!") }}” [${sessionModel.tr(selectedSticker)}]"
+                guestBookCards.add(0, newCard)
+                isMyTurn = false
+                batonMessage = ""
             },
-            confirmButton = {
-                Button(onClick = {
-                    showBatonPassDialog = false
-                    if (activeRelays.isNotEmpty()) {
-                        val (topTopic, topRunners, status) = activeRelays[0]
-                        topRunners.add(selectedFirstFriend)
-                        activeRelays[0] = Triple(topTopic, topRunners, status)
-                    }
-                    val newCard = "$userEmoji ${sessionModel.tr(userNickname)}: “${batonMessage.ifEmpty { sessionModel.tr("오늘도 함께 눈 건강 지켜요!") }}” [${sessionModel.tr(selectedSticker)}]"
-                    guestBookCards.add(0, newCard)
-                    isMyTurn = false
-                    batonMessage = ""
-                    Toast.makeText(context, sessionModel.tr("바통 전달 완료!"), Toast.LENGTH_SHORT).show()
-                }) {
-                    Text(sessionModel.tr("바통 터치 완료"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBatonPassDialog = false }) { Text(sessionModel.tr("btn_cancel")) }
-            }
+            onDismiss = { showBatonPassDialog = false }
         )
     }
 
     // EDIT PROFILE DIALOG
     if (showProfileDialog) {
-        AlertDialog(
-            onDismissRequest = { showProfileDialog = false },
-            title = { Text(sessionModel.tr("마이 프로필 설정 & 캐릭터 선택")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(sessionModel.tr("마스코트 캐릭터 선택 (20종):"), fontSize = 12.sp, color = Color.Gray)
-
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().height(160.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(mascotEmojis.size) { idx ->
-                            val emoji = mascotEmojis[idx]
-                            Surface(
-                                color = if (userEmoji == emoji) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.clickable { userEmoji = emoji }
-                            ) {
-                                Box(modifier = Modifier.padding(6.dp), contentAlignment = Alignment.Center) {
-                                    Text(emoji, fontSize = 20.sp)
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = editNicknameInput,
-                        onValueChange = { editNicknameInput = it },
-                        label = { Text(sessionModel.tr("닉네임 입력")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-
-                    OutlinedTextField(
-                        value = userOneLineGoal,
-                        onValueChange = { userOneLineGoal = it },
-                        label = { Text(sessionModel.tr("한 줄 목표 / 관심사 설정")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showProfileDialog = false
-                    prefs.userEmoji = userEmoji
-                    prefs.userOneLineGoal = userOneLineGoal
-                    com.example.myapplication.data.GlobalCheerManager.updateMyProfile(context, editNicknameInput, prefs.userTagCode)
-                    Toast.makeText(context, sessionModel.tr("프로필이 성공적으로 저장되었습니다! ✨"), Toast.LENGTH_SHORT).show()
-                }) {
-                    Text(sessionModel.tr("프로필 저장"))
-                }
+        CheerProfileEditDialog(
+            sessionModel = sessionModel,
+            mascotEmojis = mascotEmojis,
+            userEmoji = userEmoji,
+            onEmojiSelected = { userEmoji = it },
+            editNicknameInput = editNicknameInput,
+            onNicknameChange = { editNicknameInput = it },
+            userOneLineGoal = userOneLineGoal,
+            onGoalChange = { userOneLineGoal = it },
+            onDismiss = { showProfileDialog = false },
+            onSave = {
+                showProfileDialog = false
+                prefs.userEmoji = userEmoji
+                prefs.userOneLineGoal = userOneLineGoal
+                com.example.myapplication.data.GlobalCheerManager.updateMyProfile(context, editNicknameInput, prefs.userTagCode)
             }
         )
     }

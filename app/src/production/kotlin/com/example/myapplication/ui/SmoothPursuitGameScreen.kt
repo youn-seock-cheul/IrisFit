@@ -181,7 +181,7 @@ fun SmoothPursuitGameScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             SatelliteOrbitCanvas(
-                                angle = angle,
+                                angleProvider = { angle },
                                 mode = selectedMode,
                                 orbitColor = primaryColor,
                                 modifier = Modifier.fillMaxSize()

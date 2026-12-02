@@ -76,12 +76,13 @@ internal fun pursuitPlanetLocalizationKey(mode: Int): String = when (mode.coerce
 
 @androidx.compose.runtime.Composable
 fun SatelliteOrbitCanvas(
-    angle: Float,
+    angleProvider: () -> Float,
     mode: Int,
     orbitColor: Color,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier.testTag("satellite_orbit_canvas")) {
+        val angle = angleProvider()
         val center = Offset(size.width / 2f, size.height / 2f)
         val minDimension = size.minDimension
         val planetRadius = minDimension * 0.0775f

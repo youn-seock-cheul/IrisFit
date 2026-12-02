@@ -1,17 +1,8 @@
 package com.example.myapplication.ui
 
-import android.Manifest
 import androidx.compose.foundation.layout.RowScope
 import androidx.annotation.DrawableRes
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,11 +87,11 @@ import java.time.LocalDate
 @Composable
 fun MainScreen(
     sessionModel: GuidedSessionViewModel,
-    onStartCameraSession: () -> Unit,
-    onStopCameraSession: () -> Unit,
-    onNavigateToExam: () -> Unit,
+    onStartCameraSession: () -> Unit = {},
+    onStopCameraSession: () -> Unit = {},
+    onNavigateToExam: () -> Unit = {},
     onNavigateToGym: (Int) -> Unit = {},
-    onNavigateToPursuit: () -> Unit,
+    onNavigateToPursuit: () -> Unit = {},
     onNavigateToPursuitSelect: () -> Unit = {},
     onNavigateToPursuitMode: (Int) -> Unit = {},
     onNavigateToPursuitRandom: () -> Unit = onNavigateToPursuit,
@@ -253,66 +244,6 @@ fun BetaNoticeDialog(sessionModel: GuidedSessionViewModel, onDismiss: () -> Unit
     )
 }
 
-@Composable
-fun CommunityCheerCard(sessionModel: GuidedSessionViewModel) {
-    var showBetaNoticeDialog by remember { mutableStateOf(false) }
-
-    if (showBetaNoticeDialog) {
-        BetaNoticeDialog(sessionModel) { showBetaNoticeDialog = false }
-    }
-
-    IrisCard {
-        IrisCardHeader(
-            icon = R.drawable.ic_ms_flag,
-            title = sessionModel.tr("cheer_card_title"),
-            subtitle = sessionModel.tr("cheer_card_sub"),
-            badge = sessionModel.tr("badge_beta")
-        )
-        IrisBodyText(sessionModel.tr("cheer_card_body"))
-        IrisPrimaryButton(
-            text = sessionModel.tr("cheer_card_btn"),
-            icon = R.drawable.ic_ms_notifications,
-            onClick = { showBetaNoticeDialog = true }
-        )
-    }
-}
-
-@Composable
-private fun GoalRow(
-    sessionModel: GuidedSessionViewModel,
-    @DrawableRes icon: Int,
-    title: String,
-    detail: String,
-    reached: Boolean,
-    available: Boolean
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (!available) {
-            IrisPill(sessionModel.tr("goal_unavailable"))
-        } else if (reached) {
-            IrisPill(sessionModel.tr("goal_achieved"), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-        } else {
-            IrisPill(sessionModel.tr("goal_progress"))
-        }
-    }
-}
 
 
 

@@ -108,7 +108,7 @@ fun AiCoachChatDialog(
                     }) { Text("지원 상태 다시 확인") }
                 }
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(messages) { message ->
+                    items(messages, key = { it.hashCode() }) { message ->
                         Text(
                             text = (if (message.sender == "user") "나: " else "코치: ") + message.message,
                             style = MaterialTheme.typography.bodyMedium

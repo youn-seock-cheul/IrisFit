@@ -106,7 +106,7 @@ fun SnowmanGalleryDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(themes.size) { index ->
+                    items(themes.size, key = { it }) { index ->
                         val themeId = index + 1
                         val themeTitleKey = themes[index].second
                         val collectedItem = collectionList.find { it.themeId == themeId }

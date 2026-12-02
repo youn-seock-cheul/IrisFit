@@ -2,6 +2,10 @@ package com.example.myapplication
 
 import com.example.myapplication.session.AppLocalization
 import com.example.myapplication.session.EyeFatigueStatus
+import com.example.myapplication.session.stringsEn
+import com.example.myapplication.session.stringsEs
+import com.example.myapplication.session.stringsJa
+import com.example.myapplication.session.stringsKo
 import com.example.myapplication.ui.theme.AppColorTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,19 +14,19 @@ import org.junit.Test
 
 class AppLocalizationTest {
     private val locales = mapOf(
-        "ko" to AppLocalization.stringsKo, "en" to AppLocalization.stringsEn,
-        "ja" to AppLocalization.stringsJa, "es" to AppLocalization.stringsEs
+        "ko" to stringsKo, "en" to stringsEn,
+        "ja" to stringsJa, "es" to stringsEs
     )
 
     @Test fun allSupportedLanguagesHaveEveryKeyAndMatchingFormatArguments() {
         val format = Regex("%[ds]")
         locales.forEach { (lang, strings) ->
-            assertEquals(lang, AppLocalization.stringsKo.keys, strings.keys)
+            assertEquals(lang, stringsKo.keys, strings.keys)
             strings.forEach { (key, value) ->
                 assertTrue("$lang:$key", value.isNotBlank())
                 assertEquals("$lang:$key", value, AppLocalization.get(lang, key))
                 assertEquals("$lang:$key",
-                    format.findAll(AppLocalization.stringsKo.getValue(key)).map { it.value }.toList(),
+                    format.findAll(stringsKo.getValue(key)).map { it.value }.toList(),
                     format.findAll(value).map { it.value }.toList())
                 if (lang != "ko") assertFalse("$lang:$key", Regex("[\\uAC00-\\uD7A3]").containsMatchIn(value))
             }
