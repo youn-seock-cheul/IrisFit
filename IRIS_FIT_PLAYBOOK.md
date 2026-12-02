@@ -71,3 +71,19 @@ PM이 개발자나 AI 에이전트에게 새로운 기능 개발이나 수정을
 
 새로운 AI가 본 프로젝트에 투입될 경우, PM은 첫 대화에 아래 프롬프트를 입력해 주세요.
 > "너는 지금부터 IrisFit 프로젝트의 수석 아키텍트야. 코드를 작성하거나 수정하기 전에 반드시 프로젝트 루트에 있는 `IRIS_FIT_PLAYBOOK.md`를 `read_file`로 읽고, 그 안의 UI/UX 디자인 시스템(`IrisComponents`), 성능 최적화 원칙, 다국어 처리 규칙을 100% 준수해서 답변해줘."
+
+### D. 색상 시스템 및 테마 표준 (Color System)
+IrisFit은 사용자 개인화(커스텀 컬러 톤)와 다크모드를 100% 지원하는 동적 디자인 시스템을 갖추고 있습니다. 따라서 특정 헥사(Hex) 코드를 하드코딩하여 UI를 꾸미는 것을 **절대 금지**합니다.
+
+#### 기본 컬러 속성 매핑 규칙
+모든 UI 컴포넌트의 배경(background)과 글자색(color/tint)은 아래의 `MaterialTheme.colorScheme` 속성을 사용해야 합니다:
+
+- `surface`: 기본 카드의 배경색 (`IrisCard`의 기본값). 화이트(라이트모드) 또는 어두운 회색(다크모드)으로 표현됩니다.
+- `surfaceVariant`: 약간의 음영이 들어간 보조 배경색. 리스트 아이템, 서브 섹션, 비활성화된 영역의 배경으로 사용합니다.
+- `primary`: 앱의 주조색. 강조되는 버튼(예: `IrisPrimaryButton`), 진행 상태바(Progress), 메인 타이틀, 체크 표시(✓) 등에 사용합니다.
+- `primaryContainer`: `primary` 색상 계열이지만 눈이 편안한 밝고 옅은 틴트 배경색. 선택된 아이템의 배경, 아이콘 박스 배경 등에 사용합니다.
+- `outlineVariant`: 카드나 버튼의 테두리(Border)에 사용되는 은은한 라인 색상입니다.
+- `onSurface` / `onSurfaceVariant`: 일반적인 본문 텍스트, 설명글(Subtext)의 색상입니다.
+
+#### 컬러톤 연동 및 다크모드 무결성
+IrisFit의 `Theme.kt`에는 WHITE, GREEN, BLUE, LAVENDER, PEACH, GRAY 등 6가지 컬러 톤이 정의되어 있으며, 유저가 설정에서 변경 시 전체 앱이 동적으로 실시간 변경됩니다. 위에서 언급한 시스템 컬러셋(`primary`, `primaryContainer`, `surface` 등)으로 UI를 작성해야만 이 테마 전환과 다크모드가 충돌 없이 아름답게 적용됩니다.
