@@ -42,17 +42,26 @@ import kotlinx.coroutines.launch
 @Composable
 fun EyeGymGameScreen(
     sessionModel: GuidedSessionViewModel,
+    initialMode: Int = -1,
     onBack: () -> Unit,
     onGameCompleted: (String) -> Unit,
     isUnlocked: Boolean = true,
     onOpenPaywall: () -> Unit = {}
 ) {
-    var gameState by rememberSaveable { mutableStateOf("READY") }
+    var gameState by rememberSaveable { mutableStateOf(if (initialMode >= 0) "PLAYING" else "READY") }
     var remainingSeconds by rememberSaveable { mutableIntStateOf(20) }
-    var selectedMode by rememberSaveable { mutableIntStateOf(0) }
+    var selectedMode by rememberSaveable { mutableIntStateOf(if (initialMode in 0..3) initialMode else 0) }
     var workoutId by rememberSaveable { mutableStateOf<String?>(null) }
     val flashAlpha = remember { Animatable(1f) }
     val rippleProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        if (initialMode >= 0 && workoutId == null) {
+            workoutId = sessionModel.prepareWorkoutSession("eye_gym")
+            remainingSeconds = 20
+            gameState = "PLAYING"
+        }
+    }
 
     fun leaveTraining() {
         sessionModel.cancelWorkoutSession()

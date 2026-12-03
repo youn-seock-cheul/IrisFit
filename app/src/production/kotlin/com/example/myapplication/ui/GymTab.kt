@@ -145,7 +145,7 @@ fun GymAndExamTab(
                 GymRxCardItem(R.drawable.ic_ms_target, "gym_focus_rx_4_title", "gym_focus_rx_4_desc", "gym_focus_rx_4_badge", Icons.Rounded.Smartphone)
             )
 
-            GymRxModeList(
+            GymRxModeGrid(
                 sessionModel = sessionModel,
                 rxModes = focusRxModes,
                 isUnlocked = isFocusUnlocked,
@@ -171,7 +171,7 @@ fun GymAndExamTab(
                 GymRxCardItem(R.drawable.ic_ms_show_chart, "pursuit_rx_4_title", "pursuit_rx_4_desc", "pursuit_rx_4_badge", Icons.Rounded.Bedtime)
             )
 
-            GymRxModeList(
+            GymRxModeGrid(
                 sessionModel = sessionModel,
                 rxModes = pursuitRxModes,
                 isUnlocked = isPursuitUnlocked,

@@ -106,6 +106,7 @@ fun SettingsTab(
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showColorToneDialog by remember { mutableStateOf(false) }
     var showHealthConnectDisclosure by remember { mutableStateOf(false) }
+    var showHealthConnectDeniedDialog by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showAdminPasswordDialog by remember { mutableStateOf(false) }
@@ -118,7 +119,7 @@ fun SettingsTab(
             sessionModel.updateHealthConnectEnabled(true)
         } else {
             sessionModel.updateHealthConnectEnabled(false)
-            Toast.makeText(context, sessionModel.tr("health_permission_denied"), Toast.LENGTH_LONG).show()
+            showHealthConnectDeniedDialog = true
         }
     }
 
@@ -411,6 +412,33 @@ fun SettingsTab(
             },
             dismissButton = {
                 TextButton(onClick = { showHealthConnectDisclosure = false }) {
+                    Text(sessionModel.tr("btn_cancel"))
+                }
+            }
+        )
+    }
+
+    if (showHealthConnectDeniedDialog) {
+        AlertDialog(
+            onDismissRequest = { showHealthConnectDeniedDialog = false },
+            title = { Text(sessionModel.tr("health_connect_settings_title")) },
+            text = { Text(sessionModel.tr("health_permission_denied")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showHealthConnectDeniedDialog = false
+                    try {
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    } catch (_: Exception) {}
+                }) {
+                    Text(sessionModel.tr("usage_access_open_settings"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHealthConnectDeniedDialog = false }) {
                     Text(sessionModel.tr("btn_cancel"))
                 }
             }

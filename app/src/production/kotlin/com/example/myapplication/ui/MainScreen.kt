@@ -90,7 +90,8 @@ fun MainScreen(
     onStartCameraSession: () -> Unit = {},
     onStopCameraSession: () -> Unit = {},
     onNavigateToExam: () -> Unit = {},
-    onNavigateToGym: (Int) -> Unit = {},
+    onNavigateToGym: () -> Unit = {},
+    onNavigateToGymMode: (Int) -> Unit = {},
     onNavigateToPursuit: () -> Unit = {},
     onNavigateToPursuitSelect: () -> Unit = {},
     onNavigateToPursuitMode: (Int) -> Unit = {},
@@ -133,7 +134,7 @@ fun MainScreen(
                 sessionModel = sessionModel,
                 modifier = modifier,
                 onNavigateToGym = {
-                    if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym(0) else showPaywall = true
+                    if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym() else showPaywall = true
                 },
                 onNavigateToPursuitSelect = {
                     if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) {
@@ -146,7 +147,7 @@ fun MainScreen(
             1 -> GymAndExamTab(
                 sessionModel = sessionModel,
                 modifier = modifier,
-                onNavigateToGym = onNavigateToGym,
+                onNavigateToGym = onNavigateToGymMode,
                 onNavigateToPursuitMode = onNavigateToPursuitMode,
                 onNavigateToExam = onNavigateToExam,
                 onOpenPaywall = { showPaywall = true }

@@ -90,11 +90,13 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var currentScreen by rememberSaveable { mutableStateOf(initialScreen) }
                     var pursuitModeIdx by rememberSaveable { mutableStateOf(0) }
+                    var eyeGymModeIdx by rememberSaveable { mutableStateOf(-1) }
 
                     when (currentScreen) {
                         "exam" -> EyeExamScreen(sessionModel, onBack = { currentScreen = "home" })
                         "gym" -> EyeGymGameScreen(
                             sessionModel = sessionModel,
+                            initialMode = eyeGymModeIdx,
                             onBack = { currentScreen = "home" },
                             onGameCompleted = { id ->
                                 sessionModel.completeWorkout(id, "eye_gym") {
@@ -129,6 +131,11 @@ class MainActivity : ComponentActivity() {
                                 stopService(Intent().setClassName(this, "com.example.myapplication.service.EyeExerciseOverlayService"))
                             },
                             onNavigateToGym = {
+                                eyeGymModeIdx = -1
+                                currentScreen = "gym"
+                            },
+                            onNavigateToGymMode = { modeIdx ->
+                                eyeGymModeIdx = modeIdx
                                 currentScreen = "gym"
                             },
                             onNavigateToWorkoutRandom = {
