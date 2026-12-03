@@ -44,12 +44,14 @@ fun RestHistoryCard(
     val totalScreenMinsToday = sessionModel.eyeBatteryStats.screenTimeMinutes
     val recordsToday = sessionModel.records.filter { it.completedLocalDate == sessionModel.today }
 
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+
     // 48개 슬롯(30분 단위)별 실시간 소모 및 회복 반영 타임라인 색상 연산
     // (화면 사용 시: 초록 -> 노랑 -> 주황 -> 빨강 소모 / 눈 휴식·안구 훈련 완료 시: 빨강 -> 주황 -> 노랑 -> 초록 반등 회복!)
-    val slotColors = remember(sessionModel.eyeBatteryStats, recordsToday, currentSlotIndex, currentMinutesToday) {
+    val slotColors = remember(sessionModel.eyeBatteryStats, recordsToday, currentSlotIndex, currentMinutesToday, isDark) {
         List(48) { slot ->
             if (slot > currentSlotIndex) {
-                Color(0xFF25282E) // 미래 시간대 (미경과 어두운 트랙)
+                if (isDark) Color(0xFF222732) else Color(0xFFE2E8F0) // 미래 시간대 (라이트 모드에서는 밝은 회색)
             } else if (!isMeasured) {
                 Color(0xFF00E676) // 미측정 시 기본 안전 초록
             } else {
@@ -251,7 +253,7 @@ private fun HistoryLegendPill(
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
-        Text(text = duration, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = duration, fontSize = 9.sp, fontWeight = FontWeight.Medium, color = color.copy(alpha = 0.85f))
     }
 }
 

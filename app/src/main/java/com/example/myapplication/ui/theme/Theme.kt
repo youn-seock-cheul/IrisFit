@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 
 private val IrisDarkColorScheme = darkColorScheme(
     primary = Color(0xFFFFFFFF), // 순수 흰색 (White Default)
@@ -125,6 +126,13 @@ fun MyApplicationTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = irisColorScheme(colorTone, darkTheme)
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+        }
+    }
 
     MaterialTheme(
         colorScheme = colorScheme,
@@ -139,6 +147,13 @@ fun LegacyBatteryTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) IrisDarkColorScheme else IrisLightColorScheme
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+        }
+    }
     MaterialTheme(
         colorScheme = colorScheme,
         typography = com.example.myapplication.ui.theme.Typography,

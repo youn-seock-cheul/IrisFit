@@ -275,8 +275,8 @@ fun EyePedometerCard(
                         Text(
                             text = sessionModel.tr(if (isUnmeasured) "not_measured" else stats.fatigueStatus.labelKey),
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColor
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) statusColor else Color(0xFF0F172A)
                         )
                     }
                 }
