@@ -183,32 +183,6 @@ fun SettingsTab(
                 onClick = onOpenPaywall,
                 trailing = { IrisChevron() }
             )
-            IrisRowDivider()
-            val isProUnlocked = subscriptionState.isUnlocked
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_shield,
-                title = sessionModel.tr("settings_pro_banner_row2_title"),
-                subtitle = sessionModel.tr("settings_pro_banner_row2_sub"),
-                onClick = {
-                    if (isProUnlocked) {
-                        onOpenCompanionGroup()
-                    } else {
-                        Toast.makeText(context, sessionModel.tr("pro_companion_locked_toast"), Toast.LENGTH_SHORT).show()
-                        onOpenPaywall()
-                    }
-                },
-                trailing = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (!isProUnlocked) {
-                            IrisPill("PRO")
-                        }
-                        IrisChevron()
-                    }
-                }
-            )
         }
 
         IrisSectionLabel(sessionModel.tr("settings_section_noti"))

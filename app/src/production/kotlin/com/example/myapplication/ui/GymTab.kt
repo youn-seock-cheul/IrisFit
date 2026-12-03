@@ -180,28 +180,6 @@ fun GymAndExamTab(
             )
         }
 
-        var showCameraExamDialog by remember { mutableStateOf(false) }
-
-        IrisCard {
-            IrisCardHeader(
-                icon = R.drawable.ic_ms_visibility,
-                title = sessionModel.tr("camera_exam_card_title"),
-                subtitle = sessionModel.tr("camera_exam_card_sub")
-            )
-            IrisBodyText(sessionModel.tr("camera_exam_card_desc"))
-            IrisPrimaryButton(
-                text = sessionModel.tr("camera_exam_btn_start"),
-                icon = R.drawable.ic_ms_play_arrow,
-                onClick = {
-                    if (sessionModel.entitlementManager.subscriptionState.value.isUnlocked) {
-                        showCameraExamDialog = true
-                    } else {
-                        onOpenPaywall()
-                    }
-                }
-            )
-        }
-
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_ophthalmology,
@@ -213,13 +191,6 @@ fun GymAndExamTab(
                 text = sessionModel.tr("gym_exam_btn"),
                 icon = R.drawable.ic_ms_play_arrow,
                 onClick = onNavigateToExam
-            )
-        }
-
-        if (showCameraExamDialog) {
-            CameraEyeExamDialog(
-                sessionModel = sessionModel,
-                onDismiss = { showCameraExamDialog = false }
             )
         }
     }
