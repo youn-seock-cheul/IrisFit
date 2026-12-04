@@ -334,6 +334,14 @@ Developer와 QA는 동일 AI이므로, 역할을 분리한 QA 재검토는 사�
 - 저장소 루트 `Walkthrough.md` — 이 통합 Walkthrough의 진입점
 - 기존 중복 Walkthrough 3개(`docs/WALKTHROUGH_P0_LATEST.md`, `docs/WALKTHROUGH_ROADMAP.md`, `docs/WALKTHROUGH_GOOGLE_PLAY_IRISFIT.md`) — 통합 후 삭제
 
+## 최근 고도화 및 상용화 이력 — 2026-11-29~30 (Art Toy Gallery, Grace Period, Vector Icons & UI Refactoring)
+
+- **3D 눈사람 아트토이 컬렉션 & 갤러리 (`DES-CHEER-ARTTOY-01`)**: 5/5 완성 후 유저 주도 수동 보관(Manual Archive), 스노우 갤러리 컬렉션 DB, 아트토이 6종 테마 바리에이션(포레스트 베리, 코지 캐시미어 등), 5/5 대기 중 수신 눈송이 보호 큐(Pending Queue), 고품질 PCM 합성 사운드 엔진 구현 완료 및 QA PASS.
+- **구독 만료 수명주기 및 알림 시스템 (`DES-SUB-EXPIRATION-01`)**: 월간 D-10, 연간 D-60 사전 푸시 스케줄러, 구글 플레이 14일 유예 기간(`IN_GRACE_PERIOD`) 연동, 오프라인 72시간 캡 및 앱 구동 중 훈련 완충 세션 보장 락(Lock) 설계 수립 및 구현 완료.
+- **디자인 시스템 표준화 및 벡터 아이콘 교체**: 앱 내 모든 이모지(⛄, ❄️, ✨, ℹ️ 등)를 원천 제거하고 Material Design 단색 벡터 아이콘(`Icons.Rounded`)으로 통일. 따뜻한 응원 보내기 10초 쿨타임 감성 프로그레스 연출(버튼 내부 아이스 블루 게이지 차오름) 적용.
+- **다국어(i18n) 6개 국어 전수 동기화**: 한국어, 영어, 일본어, 스페인어, 중국어, 프랑스어 6개 국어 맵 전체에 신규 키 누락 없이 매핑 완료. `AppLocalizationTest` **115개 유닛 테스트 전수 통과 (Failed 0건)**.
+- **UI 아키텍처 리팩토링 트랙 (#28)**: 수석 아키텍트 주도 `ui/` 폴더 내 컴포넌트 분할 및 Compose 성능 최적화 진행 중 (UI Code Freeze 가동).
+
 ---
 
 ### 📋 [개발 지시서] (To. 시니어 Android 개발자)

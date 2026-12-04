@@ -149,4 +149,16 @@ class PreferencesManager(context: Context) {
     var cheerCount: Int
         get() = prefs.getInt(KEY_USER_CHEER_COUNT, 42)
         set(value) = prefs.edit().putInt(KEY_USER_CHEER_COUNT, value).apply()
+
+    var lastBuddyDismissTimeEpoch: Long
+        get() = prefs.getLong("last_buddy_dismiss_time", 0L)
+        set(value) = prefs.edit().putLong("last_buddy_dismiss_time", value).apply()
+
+    var isTtsEnabled: Boolean
+        get() = prefs.getBoolean("is_tts_enabled", true)
+        set(value) = prefs.edit().putBoolean("is_tts_enabled", value).apply()
+
+    var aiTone: String
+        get() = prefs.getString("ai_tone", "friendly") ?: "friendly"
+        set(value) = prefs.edit().putString("ai_tone", value).apply()
 }

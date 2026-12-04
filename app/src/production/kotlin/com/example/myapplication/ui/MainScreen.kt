@@ -113,6 +113,8 @@ fun MainScreen(
             onOnboardingFinished = { isOnboardingCompleted = true }
         )
     } else {
+        var showAiBuddyChat by remember { mutableStateOf(false) }
+
         Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -128,47 +130,67 @@ fun MainScreen(
             }
         }
     ) { innerPadding ->
-        val modifier = Modifier.fillMaxSize().padding(innerPadding)
-        when (selectedTab) {
-            0 -> WellnessHomeTab(
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            val modifier = Modifier.fillMaxSize()
+            when (selectedTab) {
+                0 -> WellnessHomeTab(
+                    sessionModel = sessionModel,
+                    modifier = modifier,
+                    onNavigateToGym = {
+                        if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym() else showPaywall = true
+                    },
+                    onNavigateToPursuitSelect = {
+                        if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) {
+                            onNavigateToPursuitSelect()
+                        } else showPaywall = true
+                    },
+                    onNavigateToPursuitMode = onNavigateToPursuitMode,
+                    onOpenPaywall = { showPaywall = true }
+                )
+                1 -> GymAndExamTab(
+                    sessionModel = sessionModel,
+                    modifier = modifier,
+                    onNavigateToGym = onNavigateToGymMode,
+                    onNavigateToPursuitMode = onNavigateToPursuitMode,
+                    onNavigateToExam = onNavigateToExam,
+                    onOpenPaywall = { showPaywall = true }
+                )
+                2 -> CheerTab(
+                    sessionModel = sessionModel,
+                    modifier = modifier
+                )
+                3 -> ProSubscriptionTab(
+                    sessionModel = sessionModel,
+                    modifier = modifier,
+                    onOpenPaywall = { showPaywall = true },
+                    onOpenCompanionGroup = { showCompanionGroup = true }
+                )
+                4 -> SettingsTab(
+                    sessionModel = sessionModel,
+                    modifier = modifier,
+                    onOpenPaywall = { showPaywall = true },
+                    onOpenCompanionGroup = { showCompanionGroup = true }
+                )
+            }
+
+            // Phase 1: In-App Floating Iris Orb
+            IrisBuddyFloatingView(
                 sessionModel = sessionModel,
-                modifier = modifier,
-                onNavigateToGym = {
-                    if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym() else showPaywall = true
-                },
-                onNavigateToPursuitSelect = {
-                    if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) {
-                        onNavigateToPursuitSelect()
-                    } else showPaywall = true
-                },
-                onNavigateToPursuitMode = onNavigateToPursuitMode,
-                onOpenPaywall = { showPaywall = true }
-            )
-            1 -> GymAndExamTab(
-                sessionModel = sessionModel,
-                modifier = modifier,
-                onNavigateToGym = onNavigateToGymMode,
-                onNavigateToPursuitMode = onNavigateToPursuitMode,
-                onNavigateToExam = onNavigateToExam,
-                onOpenPaywall = { showPaywall = true }
-            )
-            2 -> CheerTab(
-                sessionModel = sessionModel,
-                modifier = modifier
-            )
-            3 -> ProSubscriptionTab(
-                sessionModel = sessionModel,
-                modifier = modifier,
-                onOpenPaywall = { showPaywall = true },
-                onOpenCompanionGroup = { showCompanionGroup = true }
-            )
-            4 -> SettingsTab(
-                sessionModel = sessionModel,
-                modifier = modifier,
-                onOpenPaywall = { showPaywall = true },
-                onOpenCompanionGroup = { showCompanionGroup = true }
+                onOpenChat = { showAiBuddyChat = true }
             )
         }
+    }
+
+    if (showAiBuddyChat) {
+        AiCoachBottomSheet(
+            currentFatigueScore = sessionModel.eyeBatteryStats.eyeHealthScore,
+            lang = sessionModel.currentLang,
+            onNavigateToGym = {
+                showAiBuddyChat = false
+                if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym() else showPaywall = true
+            },
+            onDismiss = { showAiBuddyChat = false }
+        )
     }
 
     if (showPaywall) {

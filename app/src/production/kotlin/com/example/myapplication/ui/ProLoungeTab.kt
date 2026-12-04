@@ -305,6 +305,10 @@ fun ProSubscriptionTab(
 
     // Toolkit ① AI Eye Friend (Iris Buddy) Control Dialog
     if (showAiChatDialog) {
+        val prefs = remember { com.example.myapplication.data.PreferencesManager(context) }
+        var ttsEnabled by remember { mutableStateOf(prefs.isTtsEnabled) }
+        var currentTone by remember { mutableStateOf(prefs.aiTone) }
+
         AlertDialog(
             onDismissRequest = { showAiChatDialog = false },
             icon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -323,17 +327,36 @@ fun ProSubscriptionTab(
                         Switch(checked = overlayEnabled, onCheckedChange = { overlayEnabled = it })
                     }
 
+                    // TTS Switch Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(sessionModel.tr("pro_tts_switch_label"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Switch(checked = ttsEnabled, onCheckedChange = { 
+                            ttsEnabled = it
+                            prefs.isTtsEnabled = it
+                        })
+                    }
+
                     // Tone selector
                     Text(sessionModel.tr("pro_tone_label"), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = aiTone == "friendly",
-                            onClick = { aiTone = "friendly" },
+                            selected = currentTone == "friendly",
+                            onClick = { 
+                                currentTone = "friendly"
+                                prefs.aiTone = "friendly"
+                            },
                             label = { Text(sessionModel.tr("pro_tone_friendly")) }
                         )
                         FilterChip(
-                            selected = aiTone == "calm",
-                            onClick = { aiTone = "calm" },
+                            selected = currentTone == "calm",
+                            onClick = { 
+                                currentTone = "calm"
+                                prefs.aiTone = "calm"
+                            },
                             label = { Text(sessionModel.tr("pro_tone_calm")) }
                         )
                     }
@@ -343,7 +366,6 @@ fun ProSubscriptionTab(
                 Button(
                     onClick = {
                         showAiChatDialog = false
-                        // Open full chat dialog
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {

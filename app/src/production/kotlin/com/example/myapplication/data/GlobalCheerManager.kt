@@ -374,9 +374,10 @@ object GlobalCheerManager {
     fun getPendingQueueSize(): Int = pendingQueue.size
 
     fun injectMockReceivedCheer() {
+        if (!com.example.myapplication.admin.AdminManager.isMockCheerAllowed) return
         val mock = ReceivedCheerItem(
             id = "mock_${System.currentTimeMillis()}",
-            maskedUserId = "샘플유저#1234",
+            maskedUserId = "젤다#4821",
             countryFlag = "❄️",
             message = "따뜻한 눈송이가 도착했어요! 눈 쉴게요~",
             timeAgo = "방금 전"
@@ -385,6 +386,7 @@ object GlobalCheerManager {
     }
 
     fun receiveCheerItem(item: ReceivedCheerItem) {
+        if (item.id.startsWith("mock_") && !com.example.myapplication.admin.AdminManager.isMockCheerAllowed) return
         val currentSlots = _receivedCheersList.value
         if (currentSlots.size < MAX_INBOX_SLOTS) {
             _receivedCheersList.value = currentSlots + item

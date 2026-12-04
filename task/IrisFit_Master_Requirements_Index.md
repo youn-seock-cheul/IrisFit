@@ -64,7 +64,7 @@
 #### 💳 [CARD-02.1] 원근 조절 훈련 카드 (Focus Shift Gym)
 - **관련 모듈**: `GymTab.kt`
 - **세부 요구사항 목록**:
-  - [x] 시선 추적 훈련과 동일하게 2x2 그리드 배열로 4가지 세부 모드 노출
+  - [x] 시선 추적 훈련과동일하게 2x2 그리드 배열로 4가지 세부 모드 노출
   - [x] 4가지 모드 및 벡터 아이콘 연동: 맥동 줌(`ic_ms_all_inclusive`), 빠른 점멸(`ic_ms_bolt`), 피동 리플(`ic_ms_radio_button_unchecked`), 교차 타겟(`ic_ms_target`)
   - [x] 4개 국어(KO, EN, JA, ES) 다국어 명칭 지원
 - **상세 설계서 링크**: [`Walkthrough.md`](../Walkthrough.md) 및 개발 이력 참조
@@ -168,3 +168,4 @@
 | **#26** | 2026-11-29 | [TAB-04] ➔ [CARD-04.4] 구독 만료 수명주기 | **CPO 최종 2대 체크포인트 반영: 정확한 60일(D-60) 밀리초 산식 고정, Google Play Console 14일 Grace Period & QA 샌드박스 시나리오 동기화 설계 수립** | `DES-SUB-EXPIRATION-01` | 완료 (QA PASS) |
 | **#27** | 2026-11-30 | [TAB-05] ➔ [CARD-05.1] 눈사람 아트토이 컬렉션 | **기획 PM 피드백 3종 수용: 6개 국어 전수 매핑, 5/5 수신 눈송이 대기열 보호, PCM 합성 3D 오디오 엔진 반영** | `DES-CHEER-ARTTOY-01` | 완료 (QA PASS) |
 | **#28** | 2026-12-01 | 앱 전체 ➔ UI 아키텍처 및 성능 최적화 | **수석 아키텍트 주도 Compose 파일 분할 및 렌더링 성능 리팩토링 (1단계: MainScreen 분할 시작, 기존 기능 100% 보존)** | `REFACTOR-UI-01` | 진행 중 (UI Code Freeze) |
+| **#29** | 2026-11-30 | AI 코치 ➔ 아이리(Iri) 메신저 바텀 시트 리뉴얼 | **기획 PM 디렉션 수용: 중앙 Dialog ➔ ModalBottomSheet 개편, 아키텍처 모듈화(3개 컴포넌트 분할), 이모지 제거 및 벡터 아이콘 표준화, 6개 국어 동기화** | `DES-AI-COACH-02` | 개발 지시 발령 (대기 중) |
