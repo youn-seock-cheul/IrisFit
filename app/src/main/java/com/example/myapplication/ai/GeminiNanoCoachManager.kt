@@ -1,6 +1,10 @@
 package com.example.myapplication.ai
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import com.example.myapplication.data.PreferencesManager
+
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
@@ -217,4 +221,44 @@ object GeminiNanoCoachManager {
         val terms = listOf("갑자기 안 보여", "갑자기 안보여", "시력 상실", "시야가 가려", "시야가 안 보여", "시야가 안보여", "심한 눈 통증", "눈을 다쳤", "눈 외상", "화학물질", "세제가 들어", "산이 들어", "알칼리")
         return terms.any(q::contains)
     }
+
+    fun saveChatHistory(context: Context, messages: List<ChatMessage>) {
+        val prefs = PreferencesManager(context)
+        val array = JSONArray()
+        // 최근 40개 메시지만 저장 (일정 데이터 쌓이면 자동 삭제 / 롤링 윈도우)
+        val recentMessages = messages.takeLast(40)
+
+        for (msg in recentMessages) {
+            val obj = JSONObject().apply {
+                put("sender", msg.sender)
+                put("message", msg.message)
+                put("timestampMs", msg.timestampMs)
+            }
+            array.put(obj)
+        }
+        prefs.savedChatHistory = array.toString()
+    }
+
+    fun loadChatHistory(context: Context): List<ChatMessage> {
+        val prefs = PreferencesManager(context)
+        val historyJson = prefs.savedChatHistory
+        val list = mutableListOf<ChatMessage>()
+        if (historyJson.isNotBlank()) {
+            try {
+                val array = JSONArray(historyJson)
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    list.add(
+                        ChatMessage(
+                            sender = obj.getString("sender"),
+                            message = obj.getString("message"),
+                            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis())
+                        )
+                    )
+                }
+            } catch (_: Exception) {}
+        }
+        return list
+    }
+
 }

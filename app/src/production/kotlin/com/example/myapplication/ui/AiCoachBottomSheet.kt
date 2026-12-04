@@ -47,6 +47,10 @@ fun AiCoachBottomSheet(
 
     val listState = rememberLazyListState()
 
+    fun saveHistory() {
+        GeminiNanoCoachManager.saveChatHistory(context, messages.toList())
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             IrisVoiceManager.stop()
@@ -54,10 +58,20 @@ fun AiCoachBottomSheet(
     }
 
     LaunchedEffect(Unit) {
-        val welcomeMsg = AppLocalization.get(lang, "buddy_chat_welcome")
-        messages.add(ChatMessage("coach", welcomeMsg))
-        if (!ttsMuted) {
-            IrisVoiceManager.speak(context, welcomeMsg, lang, prefs.aiTone, prefs.isTtsEnabled)
+        val savedMessages = GeminiNanoCoachManager.loadChatHistory(context)
+        if (savedMessages.isNotEmpty()) {
+            messages.addAll(savedMessages)
+            kotlinx.coroutines.delay(100L)
+            if (messages.size > 0) {
+                listState.scrollToItem(messages.size - 1)
+            }
+        } else {
+            val welcomeMsg = AppLocalization.get(lang, "buddy_chat_welcome")
+            messages.add(ChatMessage("coach", welcomeMsg))
+            saveHistory()
+        }
+        if (!ttsMuted && messages.isNotEmpty()) {
+            IrisVoiceManager.speak(context, messages.last().message, lang, prefs.aiTone, prefs.isTtsEnabled)
         }
     }
 
@@ -75,9 +89,11 @@ fun AiCoachBottomSheet(
         input = ""
         messages.add(ChatMessage("user", question))
         busy = true
+        saveHistory()
         scope.launch {
             val answer = GeminiNanoCoachManager.getCoachResponse(question, currentFatigueScore, tone = prefs.aiTone, lang = lang)
             messages.add(ChatMessage("coach", answer))
+            saveHistory()
             busy = false
             if (!ttsMuted) {
                 IrisVoiceManager.speak(context, answer, lang, prefs.aiTone, prefs.isTtsEnabled, forcePlay = true)
