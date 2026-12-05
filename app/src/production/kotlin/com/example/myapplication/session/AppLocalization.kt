@@ -3,20 +3,6 @@ package com.example.myapplication.session
 object AppLocalization {
 
     internal val stringsKo = mapOf(
-        "gym_focus_prescription_guide" to "지금 눈의 초점 상태에 맞는 모드를 선택해 20초간 모양체근을 풀어주세요.",
-        "gym_focus_rx_1_title" to "호흡 초점 이완 (맥동)",
-        "gym_focus_rx_1_desc" to "부드러운 원근 확대·축소로 긴장된 초점 근육을 천천히 이완합니다",
-        "gym_focus_rx_1_badge" to "장시간 작업 후",
-        "gym_focus_rx_2_title" to "순발 초점 전환 (점멸)",
-        "gym_focus_rx_2_desc" to "빠르고 선명한 거리 전환으로 흐릿해진 초점 반응 속도를 깨워줍니다",
-        "gym_focus_rx_2_badge" to "초점이 흐릴 때",
-        "gym_focus_rx_3_title" to "물결 초점 릴랙스 (파동)",
-        "gym_focus_rx_3_desc" to "잔잔한 물결 파동을 따라 시선을 깊게 풀며 눈의 압박감을 덜어줍니다",
-        "gym_focus_rx_3_badge" to "눈이 묵직할 때",
-        "gym_focus_rx_4_title" to "입체 거리 조절 (교차)",
-        "gym_focus_rx_4_desc" to "다중 원근 타겟을 번갈아 응시해 양안의 입체 초점 밸런스를 맞춥니다",
-        "gym_focus_rx_4_badge" to "근거리 집중 후",
-
         "tone_white" to "화이트",
         "history_card_title" to "눈 배터리 타임라인",
         "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30분 단위 배터리 상태 추이",
@@ -501,20 +487,6 @@ object AppLocalization {
     )
 
     internal val stringsEn = mapOf(
-        "gym_focus_prescription_guide" to "Select the mode that matches your current focus state and relax for 20s.",
-        "gym_focus_rx_1_title" to "Breath Focus Relax (Pulse)",
-        "gym_focus_rx_1_desc" to "Gently relaxes tense focus muscles with smooth zoom transitions",
-        "gym_focus_rx_1_badge" to "After Long Work",
-        "gym_focus_rx_2_title" to "Rapid Focus Shift (Blink)",
-        "gym_focus_rx_2_desc" to "Wakes up blurred focus response speed with sharp distance switching",
-        "gym_focus_rx_2_badge" to "When Focus Blurs",
-        "gym_focus_rx_3_title" to "Wave Focus Relax (Ripple)",
-        "gym_focus_rx_3_desc" to "Deeply relaxes vision along gentle wave ripples to ease eye pressure",
-        "gym_focus_rx_3_badge" to "When Eyes Feel Heavy",
-        "gym_focus_rx_4_title" to "Stereo Distance Control (Cross)",
-        "gym_focus_rx_4_desc" to "Balances binocular stereo focus by alternating between multiple depth targets",
-        "gym_focus_rx_4_badge" to "After Close-up Focus",
-
         "tone_white" to "White",
         "history_card_title" to "Eye Health Timeline",
         "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30-min trend",
@@ -1000,20 +972,6 @@ object AppLocalization {
     )
 
     internal val stringsJa = mapOf(
-        "gym_focus_prescription_guide" to "Select the mode that matches your current focus state and relax for 20s.",
-        "gym_focus_rx_1_title" to "Breath Focus Relax (Pulse)",
-        "gym_focus_rx_1_desc" to "Gently relaxes tense focus muscles with smooth zoom transitions",
-        "gym_focus_rx_1_badge" to "After Long Work",
-        "gym_focus_rx_2_title" to "Rapid Focus Shift (Blink)",
-        "gym_focus_rx_2_desc" to "Wakes up blurred focus response speed with sharp distance switching",
-        "gym_focus_rx_2_badge" to "When Focus Blurs",
-        "gym_focus_rx_3_title" to "Wave Focus Relax (Ripple)",
-        "gym_focus_rx_3_desc" to "Deeply relaxes vision along gentle wave ripples to ease eye pressure",
-        "gym_focus_rx_3_badge" to "When Eyes Feel Heavy",
-        "gym_focus_rx_4_title" to "Stereo Distance Control (Cross)",
-        "gym_focus_rx_4_desc" to "Balances binocular stereo focus by alternating between multiple depth targets",
-        "gym_focus_rx_4_badge" to "After Close-up Focus",
-
         "tone_white" to "White",
         "history_card_title" to "Eye Health Timeline",
         "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30-min trend",
@@ -1485,20 +1443,6 @@ object AppLocalization {
     )
 
     internal val stringsEs = mapOf(
-        "gym_focus_prescription_guide" to "Select the mode that matches your current focus state and relax for 20s.",
-        "gym_focus_rx_1_title" to "Breath Focus Relax (Pulse)",
-        "gym_focus_rx_1_desc" to "Gently relaxes tense focus muscles with smooth zoom transitions",
-        "gym_focus_rx_1_badge" to "After Long Work",
-        "gym_focus_rx_2_title" to "Rapid Focus Shift (Blink)",
-        "gym_focus_rx_2_desc" to "Wakes up blurred focus response speed with sharp distance switching",
-        "gym_focus_rx_2_badge" to "When Focus Blurs",
-        "gym_focus_rx_3_title" to "Wave Focus Relax (Ripple)",
-        "gym_focus_rx_3_desc" to "Deeply relaxes vision along gentle wave ripples to ease eye pressure",
-        "gym_focus_rx_3_badge" to "When Eyes Feel Heavy",
-        "gym_focus_rx_4_title" to "Stereo Distance Control (Cross)",
-        "gym_focus_rx_4_desc" to "Balances binocular stereo focus by alternating between multiple depth targets",
-        "gym_focus_rx_4_badge" to "After Close-up Focus",
-
         "tone_white" to "White",
         "history_card_title" to "Eye Health Timeline",
         "timeline_card_sub_fmt" to "00:00 ~ %s (%s) 30-min trend",
