@@ -1,9 +1,10 @@
 package com.example.myapplication.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +21,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.myapplication.R
 import com.example.myapplication.admin.AdminManager
+import com.example.myapplication.data.GlobalCheerManager
 import com.example.myapplication.session.GuidedSessionViewModel
 
 @Composable
@@ -139,6 +141,9 @@ fun AdminControlTowerDialog(
     val context = LocalContext.current
     val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
     val isPro = subscriptionState.isUnlocked
+
+    var showClearConfirmDialog by remember { mutableStateOf(false) }
+    var pendingQueueSize by remember { mutableIntStateOf(GlobalCheerManager.getPendingQueueSize()) }
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -276,7 +281,7 @@ fun AdminControlTowerDialog(
                         // 4. "제다이"에게 실시간 테스트 응원 즉시 전송 (S23 테스트용)
                         Button(
                             onClick = {
-                                com.example.myapplication.data.GlobalCheerManager.sendSelectedCheer(
+                                GlobalCheerManager.sendSelectedCheer(
                                     context = context,
                                     selectedMessage = "CPO님의 1:1 실시간 눈송이 응원 수신 테스트 메시지입니다! ❄️✨",
                                     targetUserId = "제다이",
@@ -299,7 +304,7 @@ fun AdminControlTowerDialog(
                         // 5. "젤다"에게 실시간 테스트 응원 즉시 전송 (S26 테스트용)
                         Button(
                             onClick = {
-                                com.example.myapplication.data.GlobalCheerManager.sendSelectedCheer(
+                                GlobalCheerManager.sendSelectedCheer(
                                     context = context,
                                     selectedMessage = "CPO님의 1:1 실시간 눈송이 응원 수신 테스트 메시지입니다! ❄️✨",
                                     targetUserId = "젤다",
@@ -319,7 +324,33 @@ fun AdminControlTowerDialog(
                             )
                         }
 
-                        // 6. 임시 응원(Mock Cheer) 수신 허용 토글 및 즉시 수신 버튼
+                        // 6. [신규 추가] 수신 눈송이 보호 큐 초기화 버튼
+                        Button(
+                            onClick = { showClearConfirmDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth().height(42.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "수신 눈송이 큐 초기화 (대기 중: ${pendingQueueSize}개)",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        // 7. 임시 응원(Mock Cheer) 수신 허용 토글 및 즉시 수신 버튼
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -341,7 +372,8 @@ fun AdminControlTowerDialog(
                         if (AdminManager.isMockCheerAllowed) {
                             Button(
                                 onClick = {
-                                    com.example.myapplication.data.GlobalCheerManager.injectMockReceivedCheer()
+                                    GlobalCheerManager.injectMockReceivedCheer()
+                                    pendingQueueSize = GlobalCheerManager.getPendingQueueSize()
                                     Toast.makeText(context, "📥 임시 응원 1건이 수신함에 즉시 주입되었습니다!", Toast.LENGTH_SHORT).show()
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
@@ -364,5 +396,42 @@ fun AdminControlTowerDialog(
                 }
             }
         }
+    }
+
+    if (showClearConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmDialog = false },
+            title = {
+                Text(
+                    text = "수신 눈송이 큐 초기화",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "대기 중인 수신 눈송이 큐와 중복 처리 이력을 모두 초기화할까요?",
+                    fontSize = 13.5.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        GlobalCheerManager.clearPendingQueueAndInbox(context)
+                        pendingQueueSize = GlobalCheerManager.getPendingQueueSize()
+                        showClearConfirmDialog = false
+                        Toast.makeText(context, "📥 수신 눈송이 큐가 성공적으로 초기화되었습니다.", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                ) {
+                    Text("초기화", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showClearConfirmDialog = false }) {
+                    Text("취소")
+                }
+            }
+        )
     }
 }

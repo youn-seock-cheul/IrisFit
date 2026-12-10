@@ -112,48 +112,8 @@ fun SmoothPursuitGameScreen(
         ) {
             when (gameState) {
                 "READY" -> {
-                    IrisCard {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            IrisCardHeader(
-                                icon = modeIcons[selectedMode],
-                                title = sessionModel.tr("pursuit_ready_title"),
-                                subtitle = if (initialMode < 0) sessionModel.tr("gym_pursuit_meta") else modeNames[selectedMode]
-                            )
-                            IrisBodyText(sessionModel.tr("pursuit_ready_desc"))
-
-                            if (initialMode < 0) {
-                                Text(sessionModel.tr("training_mode_select"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    modeNames.forEachIndexed { idx, name ->
-                                        IrisModeOption(
-                                            icon = modeIcons[idx],
-                                            label = name,
-                                            selected = selectedMode == idx,
-                                            onClick = { selectedMode = idx }
-                                        )
-                                    }
-                                }
-                            }
-
-                            IrisPrimaryButton(
-                                text = if (isUnlocked) sessionModel.tr("pursuit_start") else "${sessionModel.tr("pursuit_start")} 🔒",
-                                icon = R.drawable.ic_ms_play_arrow,
-                                enabled = sessionModel.recordsReady && !sessionModel.busy,
-                                onClick = {
-                                    if (isUnlocked) {
-                                        workoutId = sessionModel.prepareWorkoutSession("smooth_pursuit")
-                                        remainingSeconds = 20
-                                        angle = 0.6f
-                                        gameState = "PLAYING"
-                                    } else {
-                                        onOpenPaywall()
-                                    }
-                                }
-                            )
-                        }
+                    LaunchedEffect(Unit) {
+                        leaveTraining()
                     }
                 }
                 "PLAYING" -> {
@@ -197,10 +157,7 @@ fun SmoothPursuitGameScreen(
                     Spacer(modifier = Modifier.height(30.dp))
                     Button(
                         onClick = {
-                            sessionModel.cancelWorkoutSession()
-                            workoutId = null
-                            remainingSeconds = 20
-                            gameState = "READY"
+                            leaveTraining()
                         },
                         modifier = Modifier.height(44.dp),
                         shape = RoundedCornerShape(14.dp),
@@ -226,8 +183,7 @@ fun SmoothPursuitGameScreen(
                                 onClick = { gameState = "PLAYING" }
                             )
                             TextButton(onClick = {
-                                sessionModel.cancelWorkoutSession()
-                                gameState = "READY"
+                                leaveTraining()
                             }) {
                                 Text(sessionModel.tr("workout_cancel"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -261,7 +217,12 @@ fun SmoothPursuitGameScreen(
                             IrisPrimaryButton(
                                 text = sessionModel.tr("gym_restart"),
                                 icon = R.drawable.ic_ms_replay,
-                                onClick = { gameState = "READY" },
+                                onClick = {
+                                    workoutId = sessionModel.prepareWorkoutSession("smooth_pursuit")
+                                    remainingSeconds = 20
+                                    angle = 0.6f
+                                    gameState = "PLAYING"
+                                },
                                 enabled = !sessionModel.busy && sessionModel.workoutSaved
                             )
                             IrisTonalButton(

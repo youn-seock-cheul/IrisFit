@@ -1,11 +1,11 @@
 # IrisFit Walkthrough
 
-이 파일은 저장소에서 제품 로드맵과 구현 이력을 함께 확인하는 진입점입니다. **현재 기준 문서는 [`task/IrisFit_PM_User_Walkthrough.md`](task/IrisFit_PM_User_Walkthrough.md)**이며, 이 문서에 제품 상태, 전체 로드맵, 주요 개발 이력, QA 근거와 결정이 통합되어 있습니다.
+이 파일은 저장소에서 제품 로드맵과 구현 이력을 함께 확인하는 진입점입니다. **현재 기준 최상위 마스터 인덱스 문서는 [`task/pm/IrisFit_2.0_Master_Document_Index.md`](task/pm/IrisFit_2.0_Master_Document_Index.md)**이며, 제품 상태, 전체 로드맵(`task/IrisFit_PM_User_Walkthrough.md`), 최종 상세 설계서, 정비 개발 계획서 및 모든 PM 보완 보고서가 연동되어 있습니다.
 
 ---
 
 ## 🔗 개발 문서 추적 체계 (Walkthrough ➔ 기능 정의 ➔ 상세 설계 ➔ 개발 구조)
-
+~~~~
 모든 신규 기능 및 수정 내역은 아래 4단계 표준 추적 체계에 따라 상호 연결 및 추적됩니다:
 
 1. 📌 **진입점 & 로드맵 (Walkthrough)**: [`Walkthrough.md`](Walkthrough.md) & [`task/IrisFit_PM_User_Walkthrough.md`](task/IrisFit_PM_User_Walkthrough.md)
@@ -21,6 +21,10 @@
    - [`task/IrisFit_Detailed_Design_Daily_Snow_Cheer_Production.md`](task/IrisFit_Detailed_Design_Daily_Snow_Cheer_Production.md) (`DES-CHEER-PRODUCTION-01` - 오늘의 눈송이 응원 상용 정식 스펙)
    - [`task/IrisFit_Detailed_Design_Admin_Mode.md`](task/IrisFit_Detailed_Design_Admin_Mode.md) (`DES-ADMIN-MODE-01` - 히든 관리자 모드 보안 및 구글 심사 가이드)
    - [`task/IrisFit_Detailed_Design_I18n_Audit_Remediation.md`](task/IrisFit_Detailed_Design_I18n_Audit_Remediation.md) (`DES-I18N-AUDIT-01` - 다국어 전수 감사 및 하드코딩 제거 상세 설계)
+   - [`task/IrisFit_Detailed_Design_Architecture_Refactoring.md`](task/IrisFit_Detailed_Design_Architecture_Refactoring.md) (`DES-ARCH-01` - 핵심 아키텍처 및 다국어 이중화 해제 상세 설계)
+   - [`task/IrisFit_QA_Architecture_Refactoring_Report.md`](task/IrisFit_QA_Architecture_Refactoring_Report.md) (`QA-ARCH-01` - 아키텍처 리팩토링 QA 및 유닛 테스트 전수 검증 리포트)
+   - [`task/IrisFit_Detailed_Design_Lumi_Membership.md`](task/IrisFit_Detailed_Design_Lumi_Membership.md) (`DES-IRISFIT-MASTER-04` - 루미 AI 코치 아바타 & 4대 멤버십 상세 설계)
+   - [`task/IrisFit_QA_Lumi_Membership_Report.md`](task/IrisFit_QA_Lumi_Membership_Report.md) (`QA-IRISFIT-MASTER-04` - 루미 AI 코치 & 멤버십 QA 전수 검증 리포트)
    - [`task/IrisFit_Detailed_Design_User_Directory.md`](task/IrisFit_Detailed_Design_User_Directory.md) (`DES-USER-DIRECTORY-01` - 서버 기반 프로필 등록 및 사람 찾기 유저 디렉토리)
    - [`task/IrisFit_Master_Requirements_Index.md`](task/IrisFit_Master_Requirements_Index.md) (`REQ-MASTER-01` - 전체 신규 기능 및 설계서 링크 마스터 집계표)
 4. 🏗️ **개발 구조서 (Architecture & Code Structure)**: [`task/IrisFit_Architecture_Code_Structure_Shared_Subscription.md`](task/IrisFit_Architecture_Code_Structure_Shared_Subscription.md) (`ARCH-SUB-01`)

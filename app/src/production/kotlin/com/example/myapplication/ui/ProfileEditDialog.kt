@@ -150,6 +150,8 @@ fun ProfileEditDialog(
 
                     Button(
                         onClick = {
+                            prefs.userNickname = cleanNickname
+                            prefs.userTagCode = currentTagCode
                             com.example.myapplication.data.GlobalCheerManager.updateMyProfile(context, cleanNickname, currentTagCode)
                             Toast.makeText(context, "프로필이 수정되었습니다: ${fullUserId}", Toast.LENGTH_SHORT).show()
                             onDismissRequest()

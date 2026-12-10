@@ -18,7 +18,6 @@ import com.example.myapplication.data.GlobalCheerManager
  */
 object AdminManager {
 
-    private const val DEFAULT_MASTER_PASSWORD = "IrisFit@2026!"
     private const val MAX_FAILED_ATTEMPTS = 5
     private const val LOCKOUT_DURATION_MS = 10 * 60 * 1000L // 10분 차단
 
@@ -51,7 +50,11 @@ object AdminManager {
             (getString.invoke(config, "admin_master_password") as? String)?.takeIf { it.isNotBlank() }
         } catch (_: Exception) {
             null
-        } ?: DEFAULT_MASTER_PASSWORD
+        }
+
+        if (remotePassword == null) {
+            return Pair(false, "인증 서버(Remote Config) 연결 실패로 오프라인 접근이 차단되었습니다.")
+        }
 
         if (password == remotePassword) {
             failedAttempts = 0
@@ -100,9 +103,8 @@ object AdminManager {
      * 10초 쿨타임 강제 0초 리셋
      */
     fun resetCheerCooldown(context: Context) {
-        val prefs = context.getSharedPreferences("iris_global_cheer_prefs", Context.MODE_PRIVATE)
-        prefs.edit().putLong("last_sent_timestamp", 0L).apply()
-        GlobalCheerManager.getRemainingCooldownSeconds(context)
+        com.example.myapplication.data.GlobalCheerManager.resetCooldownAtomic(context)
+        com.example.myapplication.data.GlobalCheerManager.getRemainingCooldownSeconds(context)
     }
 
     /**

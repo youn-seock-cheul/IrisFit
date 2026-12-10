@@ -97,6 +97,8 @@ fun OnboardingScreen(
                     prefs.userNickname = cleanNickname
                     prefs.userTagCode = tagCode
                     prefs.isOnboardingCompleted = true
+                    
+                    com.example.myapplication.data.GlobalCheerManager.updateMyProfile(context, cleanNickname, tagCode)
 
                     Toast.makeText(context, "${cleanNickname}#${tagCode} 님 환영합니다!", Toast.LENGTH_SHORT).show()
                     onOnboardingFinished()

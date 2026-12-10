@@ -513,7 +513,9 @@ object GlobalCheerManager {
             "isRead" to false
         )
         try {
-            firestore?.collection("cheer_messages")?.add(msgData)
+            val taskKey = "${senderHandle}_${recipientBaseName}_${now / 1000}"
+            firestore?.collection("cheer_messages")?.document(taskKey)
+                ?.set(msgData, com.google.firebase.firestore.SetOptions.merge())
                 ?.addOnSuccessListener {
                     android.util.Log.d("GlobalCheer", "Firestore cheer message sent successfully!")
                 }
@@ -669,6 +671,204 @@ object GlobalCheerManager {
             
             showCheerNotification(context, pendingItem.maskedUserId, "❄️", pendingItem.message)
         }
+    }
+
+    private const val KEY_PROCESSED_UUIDS = "key_processed_archive_uuids"
+    private const val KEY_OUTBOX_QUEUE = "key_outbox_queue"
+    private const val KEY_EMERGENCY_DEAD_LETTER = "key_emergency_dead_letter"
+    private const val KEY_OUTBOX_DESYNC_PENDING = "KEY_OUTBOX_DESYNC_PENDING"
+
+    @Synchronized
+    fun resetCooldownAtomic(context: Context) {
+        val prefs = getPrefs(context)
+        prefs.edit().putLong(KEY_LAST_SENT_TIMESTAMP, 0L).apply()
+    }
+
+    @Synchronized
+    fun isArchiveProcessed(context: Context, archiveUuid: String): Boolean {
+        val cleanUuid = archiveUuid.trim().lowercase(java.util.Locale.ROOT)
+        val prefs = getPrefs(context)
+        if (prefs.getBoolean("key_reward_applied_$cleanUuid", false)) return true
+        val set = prefs.getStringSet(KEY_PROCESSED_UUIDS, emptySet()) ?: emptySet()
+        return set.contains(cleanUuid)
+    }
+
+    @Synchronized
+    fun processRewardAndEnqueueOutboxAtomic(context: Context, archiveUuid: String): Boolean {
+        val cleanUuid = archiveUuid.trim().lowercase(java.util.Locale.ROOT)
+        val prefs = getPrefs(context)
+
+        if (isArchiveProcessed(context, cleanUuid)) return true
+
+        val baseCount = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
+        val targetCount = baseCount + 1
+        val currentSet = (prefs.getStringSet(KEY_PROCESSED_UUIDS, emptySet()) ?: emptySet()).toMutableSet()
+        currentSet.add(cleanUuid)
+        val targetSet = currentSet.toList().takeLast(50).toSet()
+
+        val outboxJson = prefs.getString(KEY_OUTBOX_QUEUE, "[]") ?: "[]"
+        val outboxArray = try { org.json.JSONArray(outboxJson) } catch (_: Exception) { org.json.JSONArray() }
+        
+        val outboxItem = org.json.JSONObject().apply {
+            put("uuid", cleanUuid)
+            put("type", "FIRESTORE_CHEER")
+            put("status", "EXTERNAL_PENDING")
+            put("timestamp", System.currentTimeMillis())
+        }
+
+        val editor = prefs.edit()
+        var atomicSuccess = true
+
+        if (outboxArray.length() >= 30) {
+            val emergencyJson = prefs.getString(KEY_EMERGENCY_DEAD_LETTER, "[]") ?: "[]"
+            val emergencyArray = try { org.json.JSONArray(emergencyJson) } catch (_: Exception) { org.json.JSONArray() }
+            if (emergencyArray.length() < 100) {
+                emergencyArray.put(outboxItem)
+                editor.putString(KEY_EMERGENCY_DEAD_LETTER, emergencyArray.toString())
+            } else {
+                editor.putBoolean(KEY_OUTBOX_DESYNC_PENDING, true)
+                atomicSuccess = writeOverflowLogAtomicFile(context, outboxItem)
+            }
+        } else {
+            outboxArray.put(outboxItem)
+            editor.putString(KEY_OUTBOX_QUEUE, outboxArray.toString())
+        }
+
+        if (!atomicSuccess) {
+            android.util.Log.e("GlobalCheer", "AtomicFile write failed. Aborting reward transaction.")
+            return false
+        }
+
+        editor.putInt(KEY_CHEER_SENT_COUNT_TODAY, targetCount)
+        editor.putBoolean("key_reward_applied_$cleanUuid", true)
+        editor.putStringSet(KEY_PROCESSED_UUIDS, targetSet)
+
+        var success = false
+        var attempt = 0
+        while (attempt < 3 && !success) {
+            success = editor.commit()
+            if (!success) {
+                attempt++
+                try { Thread.sleep(50) } catch (_: Exception) {}
+            }
+        }
+
+        if (success) {
+            _sentCheersCount.value = targetCount
+        } else {
+            // commit 실패 시 디스크 실제 저장 상태 판독하여 롤백
+            _sentCheersCount.value = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
+        }
+        return success
+    }
+
+    private fun writeOverflowLogAtomicFile(context: Context, newItem: org.json.JSONObject): Boolean {
+        var stream: java.io.FileOutputStream? = null
+        val file = java.io.File(context.filesDir, "snowman_overflow_log.json")
+        val atomicFile = androidx.core.util.AtomicFile(file)
+        try {
+            val existingArray = if (file.exists()) {
+                val content = String(atomicFile.readFully(), Charsets.UTF_8)
+                try { org.json.JSONArray(content) } catch (_: Exception) { org.json.JSONArray() }
+            } else {
+                org.json.JSONArray()
+            }
+            existingArray.put(newItem)
+
+            stream = atomicFile.startWrite()
+            val outputBytes = existingArray.toString().toByteArray(Charsets.UTF_8)
+            stream.write(outputBytes)
+            atomicFile.finishWrite(stream)
+
+            // 무결성 재읽기 대조 (Byte-to-Byte)
+            val readBytes = atomicFile.readFully()
+            if (!java.util.Arrays.equals(outputBytes, readBytes)) {
+                android.util.Log.e("GlobalCheer", "AtomicFile read-back byte verification failed.")
+                return false
+            }
+            return true
+        } catch (e: Exception) {
+            android.util.Log.e("GlobalCheer", "Failed to write overflow log to AtomicFile", e)
+            if (stream != null) {
+                atomicFile.failWrite(stream)
+            }
+            return false
+        }
+    }
+
+    @Synchronized
+    fun performOutboxCrossAudit(context: Context) {
+        val prefs = getPrefs(context)
+        val galleryItems = com.example.myapplication.data.SnowmanGalleryManager.collectionList.value
+        val outboxJson = prefs.getString(KEY_OUTBOX_QUEUE, "[]") ?: "[]"
+        val outboxArray = try { org.json.JSONArray(outboxJson) } catch (_: Exception) { org.json.JSONArray() }
+        val emergencyJson = prefs.getString(KEY_EMERGENCY_DEAD_LETTER, "[]") ?: "[]"
+
+        val existingTaskKeys = mutableSetOf<String>()
+        try {
+            for (i in 0 until outboxArray.length()) {
+                existingTaskKeys.add(outboxArray.getJSONObject(i).optString("taskKey"))
+            }
+            val arr2 = try { org.json.JSONArray(emergencyJson) } catch (_: Exception) { org.json.JSONArray() }
+            for (i in 0 until arr2.length()) {
+                existingTaskKeys.add(arr2.getJSONObject(i).optString("taskKey"))
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("GlobalCheer", "Failed to parse Outbox JSON during audit", e)
+        }
+
+        val editor = prefs.edit()
+        var reconstructedCount = 0
+
+        for (item in galleryItems) {
+            val archiveUuid = try { 
+                val field = item::class.java.getDeclaredField("archiveUuid")
+                field.isAccessible = true
+                field.get(item) as? String 
+            } catch(_: Exception) { null }
+            
+            if (archiveUuid.isNullOrBlank()) {
+                // 레거시 메타데이터 손상/부재: 수동 복구 격리
+                editor.putBoolean("key_manual_recovery_required_${item.no}", true)
+                continue
+            }
+
+            val cleanUuid = archiveUuid.trim().lowercase(java.util.Locale.ROOT)
+            if (prefs.getBoolean("key_reward_applied_$cleanUuid", false)) {
+                for (recipient in item.friendsList) {
+                    val cleanRecipient = recipient.trim().lowercase(java.util.Locale.ROOT)
+                    val taskKey = "$cleanUuid:$cleanRecipient"
+                    
+                    if (!existingTaskKeys.contains(taskKey)) {
+                        val reconstructedItem = org.json.JSONObject().apply {
+                            put("uuid", cleanUuid)
+                            put("taskKey", taskKey)
+                            put("recipientId", cleanRecipient)
+                            put("type", "FIRESTORE_CHEER")
+                            put("status", "EXTERNAL_PENDING")
+                            put("timestamp", System.currentTimeMillis())
+                        }
+                        outboxArray.put(reconstructedItem)
+                        existingTaskKeys.add(taskKey)
+                        reconstructedCount++
+                    }
+                }
+            }
+        }
+
+        if (reconstructedCount > 0) {
+            editor.putString(KEY_OUTBOX_QUEUE, outboxArray.toString())
+            if (editor.commit()) {
+                prefs.edit().putBoolean(KEY_OUTBOX_DESYNC_PENDING, false).apply()
+                android.util.Log.i("GlobalCheer", "Successfully reconstructed $reconstructedCount missing outbox tasks.")
+            }
+        }
+    }
+
+    @Synchronized
+    fun clearPendingQueueAndInbox(context: Context) {
+        pendingQueue.clear()
+        _receivedCheersList.value = emptyList()
     }
 
     private fun getPrefs(context: Context): SharedPreferences {

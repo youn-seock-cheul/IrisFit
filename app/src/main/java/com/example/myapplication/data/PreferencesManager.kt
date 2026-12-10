@@ -161,4 +161,59 @@ class PreferencesManager(context: Context) {
     var aiTone: String
         get() = prefs.getString("ai_tone", "friendly") ?: "friendly"
         set(value) = prefs.edit().putString("ai_tone", value).apply()
+
+    // Persistent Storage Properties for Lumi AI Eye Coach (DES-IRISFIT-MASTER-04 / DES-AI-LUMI-03)
+    var lumiPositionX: Float
+        get() = prefs.getFloat("lumi_pos_x", 0.88f)
+        set(value) = prefs.edit().putFloat("lumi_pos_x", value).apply()
+
+    var lumiPositionY: Float
+        get() = prefs.getFloat("lumi_pos_y", 0.12f)
+        set(value) = prefs.edit().putFloat("lumi_pos_y", value).apply()
+
+    var isLumiVoiceWakeUpEnabled: Boolean
+        get() = prefs.getBoolean("is_lumi_voice_wake_up_enabled", true)
+        set(value) = prefs.edit().putBoolean("is_lumi_voice_wake_up_enabled", value).apply()
+
+    var lumiInteractionCount: Int
+        get() = prefs.getInt("lumi_interaction_count", 0)
+        set(value) = prefs.edit().putInt("lumi_interaction_count", value).apply()
+
+    var lumiWorkoutCompletedCount: Int
+        get() = prefs.getInt("lumi_workout_completed_count", 0)
+        set(value) = prefs.edit().putInt("lumi_workout_completed_count", value).apply()
+
+    var lumiIntimacyScore: Int
+        get() = prefs.getInt("lumi_intimacy_score", 100)
+        set(value) = prefs.edit().putInt("lumi_intimacy_score", value).apply()
+
+    var lumiFirstMetTimestamp: Long
+        get() {
+            val time = prefs.getLong("lumi_first_met_time", 0L)
+            if (time == 0L) {
+                val now = System.currentTimeMillis()
+                prefs.edit().putLong("lumi_first_met_time", now).apply()
+                return now
+            }
+            return time
+        }
+        set(value) = prefs.edit().putLong("lumi_first_met_time", value).apply()
+
+    var lastAppVersionCode: Int
+        get() = prefs.getInt("last_app_version_code", 0)
+        set(value) = prefs.edit().putInt("last_app_version_code", value).apply()
+
+    /**
+     * 앱 업데이트 감지 및 1회성 웰컴 이벤트 체크 (versionCode 상승 감지)
+     */
+    fun checkAndTriggerUpdateWelcome(currentVersionCode: Int): Boolean {
+        val lastCode = lastAppVersionCode
+        return if (lastCode in 1..<currentVersionCode) {
+            lastAppVersionCode = currentVersionCode
+            true // 업데이트 웰컴 이벤트 1회성 발생!
+        } else {
+            if (lastCode == 0) lastAppVersionCode = currentVersionCode
+            false
+        }
+    }
 }

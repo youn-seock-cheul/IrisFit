@@ -55,9 +55,16 @@ object SnowmanGalleryManager {
                     )
                 }
                 _collectionList.value = list
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                // [HOTFIX] JSON 파싱 실패 시 원본 문자열 백업 후 빈 리스트 덮어쓰기 등 동작을 중단(Halt)합니다.
+                android.util.Log.e("SnowmanGallery", "Failed to parse snowman collection. Preserving raw data.", e)
+                prefs.edit().putString(KEY_COLLECTION + "_raw_corrupted", jsonStr).apply()
+                _isDataCorrupted = true
+            }
         }
     }
+
+    private var _isDataCorrupted = false
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -67,7 +74,11 @@ object SnowmanGalleryManager {
         return getPrefs(context).getInt(KEY_CYCLE_COUNT, 0)
     }
 
-    fun archiveCurrentSnowman(context: Context, recentFriends: List<String>): SnowmanCollectionItem {
+    fun archiveCurrentSnowman(context: Context, recentFriends: List<String>): SnowmanCollectionItem? {
+        if (_isDataCorrupted) {
+            android.util.Log.e("SnowmanGallery", "Data is corrupted. Halting archive to prevent data loss.")
+            return null
+        }
         val prefs = getPrefs(context)
         val currentCycle = prefs.getInt(KEY_CYCLE_COUNT, 0) + 1
         val themeIdx = ((currentCycle - 1) % 6) + 1

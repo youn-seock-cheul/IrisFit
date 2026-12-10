@@ -276,26 +276,6 @@ fun SettingsTab(
                 },
                 trailing = { IrisChevron() }
             )
-            IrisRowDivider()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_battery_saver,
-                title = sessionModel.tr("settings_battery_title"),
-                subtitle = sessionModel.tr("settings_battery_sub"),
-                onClick = {
-                    try {
-                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
-                        try {
-                            val intent2 = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                            context.startActivity(intent2)
-                        } catch (_: Exception) {
-                            Toast.makeText(context, sessionModel.tr("settings_battery_open_failed"), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                },
-                trailing = { IrisChevron() }
-            )
         }
 
         IrisSectionLabel(sessionModel.tr("settings_section_support"))

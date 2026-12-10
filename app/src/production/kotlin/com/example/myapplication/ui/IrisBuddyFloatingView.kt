@@ -5,10 +5,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,13 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +37,8 @@ enum class BehaviorState {
     HAPPY_PLAYFUL,
     GENTLE_NUDGE,
     SLEEPY_DOZE,
-    ATTENTIVE_LISTEN
+    ATTENTIVE_LISTEN,
+    PEEKING
 }
 
 enum class EntryPhase {
@@ -55,6 +48,10 @@ enum class EntryPhase {
     SWIMMING
 }
 
+/**
+ * Living Floating AI Eye Coach Avatar "Lumi" (루미)
+ * Fixed landing at Bottom-Right Margin to avoid obscuring central card text.
+ */
 @Composable
 fun IrisBuddyFloatingView(
     sessionModel: GuidedSessionViewModel,
@@ -62,13 +59,14 @@ fun IrisBuddyFloatingView(
     modifier: Modifier = Modifier,
     isListening: Boolean = false
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { com.example.myapplication.data.PreferencesManager(context) }
     val scope = rememberCoroutineScope()
     val stats = sessionModel.eyeBatteryStats
     val score = stats.eyeHealthScore
-    val isDark = isSystemInDarkTheme()
 
     // Determine base color & glow based on battery score
-    val (primaryColor, glowColor) = when {
+    val (primaryColor, _) = when {
         score >= 85 -> Pair(Color(0xFF00E676), Color(0xFF66FFA6)) // Emerald Mint
         score >= 65 -> Pair(Color(0xFFFFC107), Color(0xFFFFE082)) // Amber Yellow
         else -> Pair(Color(0xFFFF5252), Color(0xFFFF8A80))      // Soft Coral
@@ -82,40 +80,40 @@ fun IrisBuddyFloatingView(
     var speechText by remember { mutableStateOf("") }
     var showSpeechBubble by remember { mutableStateOf(false) }
 
+    // Desk Pose (Flat/Facedown) Sensor Interaction
+    val currentPose = sessionModel.poseDetector.currentPose
+    val isFlatOnDesk = currentPose == com.example.myapplication.data.DevicePose.DEVICE_FLAT || currentPose == com.example.myapplication.data.DevicePose.DEVICE_FACE_DOWN
+
+    LaunchedEffect(isFlatOnDesk) {
+        if (entryPhase == EntryPhase.SWIMMING) {
+            if (isFlatOnDesk) {
+                behaviorState = BehaviorState.SLEEPY_DOZE
+                speechText = sessionModel.tr("buddy_speech_sleeping")
+                showSpeechBubble = true
+            } else {
+                behaviorState = BehaviorState.HAPPY_PLAYFUL
+                speechText = sessionModel.tr("buddy_speech_wakeup")
+                showSpeechBubble = true
+                delay(3000L)
+                showSpeechBubble = false
+            }
+        }
+    }
+
     // Smooth Animation Coordinates & Drag state
-    val animX = remember { Animatable(-100f) }
-    val animY = remember { Animatable(-100f) }
+    val animX = remember { Animatable(600f) }
+    val animY = remember { Animatable(1200f) }
     var isBeingDragged by remember { mutableStateOf(false) }
 
-    // 1. Initial 3.5s Delay & 4-Direction Random Edge Entry
-    LaunchedEffect(Unit) {
-        delay(3500L) // 3.5s Initial Delay
-        entryPhase = EntryPhase.PEEKING
-        animX.snapTo(100f)
-        animY.snapTo(-70f)
+    // Initial 30s Progressive Growth (Snowball -> 3D Slime)
+    val isPro = sessionModel.entitlementManager.subscriptionState.collectAsState().value.isUnlocked
+    val growthAnim = remember { Animatable(if (isPro) 0f else 1f) }
 
-        // Stage 1: Peek (1.2s)
-        animX.animateTo(100f, animationSpec = tween(1200, easing = FastOutSlowInEasing))
-        animY.animateTo(150f, animationSpec = tween(1200, easing = FastOutSlowInEasing))
-
-        // Stage 2: Land into Safe Zone (2.5s)
-        entryPhase = EntryPhase.LANDING
-        animX.animateTo(200f, animationSpec = tween(2500, easing = FastOutSlowInEasing))
-        animY.animateTo(350f, animationSpec = tween(2500, easing = FastOutSlowInEasing))
-
-        // Stage 3: Full Autonomous Swimming & Speech Bubble (Max 32 chars)
-        entryPhase = EntryPhase.SWIMMING
-        speechText = sessionModel.tr(
-            when (stats.fatigueStatus) {
-                EyeFatigueStatus.OPTIMAL -> "buddy_speech_optimal"
-                EyeFatigueStatus.CAUTION -> "buddy_speech_caution"
-                EyeFatigueStatus.WARNING -> "buddy_speech_warning"
-                else -> "buddy_speech_danger"
-            }
-        ).take(32)
-        showSpeechBubble = true
-        delay(5000L)
-        showSpeechBubble = false
+    LaunchedEffect(isPro) {
+        if (isPro && growthAnim.value == 0f) {
+            delay(100L)
+            growthAnim.animateTo(1f, animationSpec = tween(30000, easing = LinearEasing))
+        }
     }
 
     // Context & Behavior Cycle
@@ -139,7 +137,7 @@ fun IrisBuddyFloatingView(
     }
 
     // Secondary animations for expressions (jump, tilt, breathing)
-    val infiniteTransition = rememberInfiniteTransition(label = "puppy_anim")
+    val infiniteTransition = rememberInfiniteTransition(label = "lumi_anim")
 
     val jumpOffset by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -171,10 +169,6 @@ fun IrisBuddyFloatingView(
         label = "breath"
     )
 
-    if (entryPhase == EntryPhase.HIDDEN) {
-        return
-    }
-
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopStart
@@ -182,15 +176,41 @@ fun IrisBuddyFloatingView(
         val maxWidthPx = constraints.maxWidth.toFloat()
         val maxHeightPx = constraints.maxHeight.toFloat()
 
-        // Full screen safe wandering bounds (leaving status bar & bottom nav bar safe)
-        val minX = 30f
-        val maxX = (maxWidthPx - 90f).coerceAtLeast(100f)
-        val minY = 120f
-        val maxY = (maxHeightPx - 250f).coerceAtLeast(300f)
+        // Fixed Safe Bottom-Right Wandering & Landing Margins (Never obscuring central card text)
+        val minX = (maxWidthPx * 0.55f).coerceAtLeast(100f)
+        val maxX = (maxWidthPx - 90f).coerceAtLeast(200f)
+        val minY = (maxHeightPx * 0.58f).coerceAtLeast(300f)
+        val maxY = (maxHeightPx - 260f).coerceAtLeast(400f)
 
-        // Autonomous Puppy Movement & State Machine inside BoxWithConstraints scope
+        // Initial Entry & Fixed Landing at Bottom-Right Margin or Saved Position
+        LaunchedEffect(maxWidthPx, maxHeightPx) {
+            if (entryPhase == EntryPhase.HIDDEN) {
+                entryPhase = EntryPhase.PEEKING
+                val savedXRatio = prefs.lumiPositionX
+                val savedYRatio = prefs.lumiPositionY
+
+                val targetX = if (savedXRatio in 0.05f..0.95f) (savedXRatio * maxWidthPx).coerceIn(minX, maxX) else maxX - 20f
+                val targetY = if (savedYRatio in 0.05f..0.95f) (savedYRatio * maxHeightPx).coerceIn(minY, maxY) else maxY - 30f
+
+                animX.snapTo(maxX + 50f)
+                animY.snapTo(maxY)
+
+                // Stage 1: Peek in from Bottom-Right
+                animX.animateTo(maxX, animationSpec = tween(1000, easing = FastOutSlowInEasing))
+
+                // Stage 2: Landing in Bottom-Right Margin or Saved Position
+                entryPhase = EntryPhase.LANDING
+                animX.animateTo(targetX, animationSpec = tween(1200, easing = FastOutSlowInEasing))
+                animY.animateTo(targetY, animationSpec = tween(1200, easing = FastOutSlowInEasing))
+
+                // Stage 3: Swimming Mode Active
+                entryPhase = EntryPhase.SWIMMING
+            }
+        }
+
+        // Autonomous Lumi Movement inside Safe Bottom-Right Margin
         LaunchedEffect(isBeingDragged, entryPhase, maxWidthPx, maxHeightPx) {
-            while (!isBeingDragged && entryPhase == EntryPhase.SWIMMING) {
+            while (!isBeingDragged && entryPhase == EntryPhase.SWIMMING && !isFlatOnDesk) {
                 if (!isListening) {
                     behaviorState = when (Random.nextInt(4)) {
                         0 -> BehaviorState.CURIOUS_EXPLORE
@@ -206,20 +226,20 @@ fun IrisBuddyFloatingView(
                 if (!isBeingDragged && entryPhase == EntryPhase.SWIMMING) {
                     animX.animateTo(
                         targetValue = nextX,
-                        animationSpec = tween(durationMillis = 2400, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 3000, easing = FastOutSlowInEasing)
                     )
                 }
                 if (!isBeingDragged && entryPhase == EntryPhase.SWIMMING) {
                     animY.animateTo(
                         targetValue = nextY,
-                        animationSpec = tween(durationMillis = 2400, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 3000, easing = FastOutSlowInEasing)
                     )
                 }
 
                 val stayDuration = when (behaviorState) {
                     BehaviorState.SLEEPY_DOZE -> 8000L
-                    BehaviorState.HAPPY_PLAYFUL -> 3000L
-                    else -> 5000L
+                    BehaviorState.HAPPY_PLAYFUL -> 4000L
+                    else -> 6000L
                 }
                 delay(stayDuration)
             }
@@ -228,177 +248,108 @@ fun IrisBuddyFloatingView(
         // Smart Alignment Inversion based on dynamic screen center
         val isLeftSide = animX.value < (maxWidthPx / 2f)
 
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset(
-                        animX.value.roundToInt(),
-                        (animY.value + jumpOffset).roundToInt()
-                    )
-                }
-                .rotate(tiltAngle)
-                .scale(breathScale)
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { isBeingDragged = true },
-                        onDragEnd = { isBeingDragged = false },
-                        onDragCancel = { isBeingDragged = false }
-                    ) { change, dragAmount ->
-                        change.consume()
-                        scope.launch {
-                            animX.snapTo((animX.value + dragAmount.x).coerceIn(minX, maxX))
-                            animY.snapTo((animY.value + dragAmount.y).coerceIn(minY, maxY))
+        if (entryPhase != EntryPhase.HIDDEN) {
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            animX.value.roundToInt(),
+                            (animY.value + jumpOffset).roundToInt()
+                        )
+                    }
+                    .rotate(tiltAngle)
+                    .scale(breathScale)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { isBeingDragged = true },
+                            onDragEnd = {
+                                isBeingDragged = false
+                                if (maxWidthPx > 0f && maxHeightPx > 0f) {
+                                    prefs.lumiPositionX = animX.value / maxWidthPx
+                                    prefs.lumiPositionY = animY.value / maxHeightPx
+                                }
+                            },
+                            onDragCancel = { isBeingDragged = false }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                animX.snapTo((animX.value + dragAmount.x).coerceIn(30f, maxWidthPx - 80f))
+                                animY.snapTo((animY.value + dragAmount.y).coerceIn(120f, maxHeightPx - 200f))
+                            }
                         }
                     }
-                }
-                .clickable {
-                    if (!isBeingDragged) {
-                        if (behaviorState == BehaviorState.SLEEPY_DOZE) {
-                            behaviorState = BehaviorState.HAPPY_PLAYFUL
+                    .clickable {
+                        if (!isBeingDragged) {
+                            if (growthAnim.value < 1f) {
+                                scope.launch { growthAnim.snapTo(1f) }
+                                return@clickable
+                            }
+                            if (behaviorState == BehaviorState.SLEEPY_DOZE) {
+                                behaviorState = BehaviorState.HAPPY_PLAYFUL
+                            }
+                            onOpenChat()
                         }
-                        onOpenChat()
                     }
-                }
-        ) {
-            Column(
-                horizontalAlignment = if (isLeftSide) Alignment.Start else Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Speech Bubble with Max Width (100.dp ~ 210.dp), 2-line limit & Smart Alignment
-                AnimatedVisibility(
-                    visible = showSpeechBubble,
-                    enter = fadeIn(animationSpec = tween(400)),
-                    exit = fadeOut(animationSpec = tween(400))
+                Column(
+                    horizontalAlignment = if (isLeftSide) Alignment.Start else Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(14.dp),
-                        shadowElevation = 6.dp,
-                        border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.5f)),
-                        modifier = Modifier.widthIn(min = 100.dp, max = 210.dp)
+                    // Speech Bubble with Max Width (100.dp ~ 210.dp), 2-line limit & Smart Alignment
+                    AnimatedVisibility(
+                        visible = showSpeechBubble,
+                        enter = fadeIn(animationSpec = tween(400)),
+                        exit = fadeOut(animationSpec = tween(400))
                     ) {
-                        Text(
-                            text = speechText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(14.dp),
+                            shadowElevation = 6.dp,
+                            border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.5f)),
+                            modifier = Modifier.widthIn(min = 100.dp, max = 210.dp)
+                        ) {
+                            Text(
+                                text = speechText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    // Lumi Unified Canvas Figure (60dp - Pure 3D Slime with Soft Ambient Glow)
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .shadow(0.dp, CircleShape)
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        LumiAvatarCanvas(
+                            lumiState = when {
+                                behaviorState == BehaviorState.SLEEPY_DOZE -> LumiState.SLEEPING
+                                score <= 30 -> LumiState.GRUMPY
+                                isBeingDragged -> LumiState.DRAGGING
+                                else -> LumiState.HAPPY_POP
+                            },
+                            batteryScore = score,
+                            growthProgress = growthAnim.value,
+                            isWearingGlasses = (score <= 30),
+                            onClick = {
+                                if (growthAnim.value < 1f) {
+                                    scope.launch { growthAnim.snapTo(1f) }
+                                } else {
+                                    onOpenChat()
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
-
-                // 3D Clay Art Toy Puppy Canvas Figure (52dp)
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .shadow(10.dp, CircleShape)
-                        .clip(CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    IrisBuddyPuppyCanvas(
-                        behaviorState = behaviorState,
-                        primaryColor = primaryColor,
-                        glowColor = glowColor,
-                        isDark = isDark,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
             }
-        }
-    }
-}
-
-@Composable
-fun IrisBuddyPuppyCanvas(
-    behaviorState: BehaviorState,
-    primaryColor: Color,
-    glowColor: Color,
-    isDark: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val width = size.width
-        val height = size.height
-        val centerX = width / 2f
-        val centerY = height / 2f
-
-        // 1. Puppy Ears
-        val leftEarPath = Path().apply {
-            moveTo(centerX - 12f, centerY - 8f)
-            cubicTo(centerX - 26f, centerY - 14f, centerX - 30f, centerY + 12f, centerX - 18f, centerY + 16f)
-            close()
-        }
-        drawPath(leftEarPath, brush = Brush.linearGradient(listOf(glowColor, primaryColor)))
-
-        val rightEarPath = Path().apply {
-            moveTo(centerX + 12f, centerY - 8f)
-            cubicTo(centerX + 26f, centerY - 14f, centerX + 30f, centerY + 12f, centerX + 18f, centerY + 16f)
-            close()
-        }
-        drawPath(rightEarPath, brush = Brush.linearGradient(listOf(glowColor, primaryColor)))
-
-        // 2. Head / Body Sphere (Adaptive shadow color for Light vs Dark mode)
-        val shadowColor = if (isDark) Color(0xFF151A21) else primaryColor.copy(alpha = 0.35f)
-
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(glowColor, primaryColor, shadowColor),
-                center = Offset(centerX - 5f, centerY - 5f),
-                radius = width * 0.46f
-            ),
-            radius = width * 0.42f,
-            center = Offset(centerX, centerY)
-        )
-
-        // 3. Cheeks / Blush
-        drawCircle(color = Color(0xFFFFCCBC).copy(alpha = 0.28f), radius = 6f, center = Offset(centerX - 12f, centerY + 4f))
-        drawCircle(color = Color(0xFFFFCCBC).copy(alpha = 0.28f), radius = 6.5f, center = Offset(centerX + 12f, centerY + 4f))
-
-        // 4. Eyes
-        val eyeColor = Color(0xFF1E1E1E)
-        when (behaviorState) {
-            BehaviorState.SLEEPY_DOZE -> {
-                drawArc(color = eyeColor, startAngle = 0f, sweepAngle = 180f, useCenter = false, topLeft = Offset(centerX - 13f, centerY - 3f), size = Size(8f, 5f), style = Stroke(width = 2f, cap = StrokeCap.Round))
-                drawArc(color = eyeColor, startAngle = 0f, sweepAngle = 180f, useCenter = false, topLeft = Offset(centerX + 5f, centerY - 3f), size = Size(8f, 5f), style = Stroke(width = 2f, cap = StrokeCap.Round))
-            }
-            BehaviorState.HAPPY_PLAYFUL -> {
-                drawArc(color = eyeColor, startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = Offset(centerX - 14f, centerY - 5f), size = Size(8f, 6f), style = Stroke(width = 2.2f, cap = StrokeCap.Round))
-                drawArc(color = eyeColor, startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = Offset(centerX + 6f, centerY - 5f), size = Size(8f, 6f), style = Stroke(width = 2.2f, cap = StrokeCap.Round))
-            }
-            else -> {
-                drawOval(color = eyeColor, topLeft = Offset(centerX - 14f, centerY - 6f), size = Size(7f, 9f))
-                drawCircle(color = Color.White, radius = 2f, center = Offset(centerX - 12f, centerY - 4f))
-                drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 0.9f, center = Offset(centerX - 9.8f, centerY - 1.2f))
-
-                drawOval(color = eyeColor, topLeft = Offset(centerX + 7f, centerY - 6f), size = Size(7f, 9f))
-                drawCircle(color = Color.White, radius = 2f, center = Offset(centerX + 9f, centerY - 4f))
-                drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 0.9f, center = Offset(centerX + 11.2f, centerY - 1.2f))
-            }
-        }
-
-        // 5. Nose
-        drawCircle(color = Color(0xFF1E1E1E), radius = 3.5f, center = Offset(centerX, centerY + 3f))
-        drawCircle(color = Color.White.copy(alpha = 0.9f), radius = 1f, center = Offset(centerX - 1f, centerY + 2f))
-
-        // 6. Tongue
-        if (behaviorState == BehaviorState.HAPPY_PLAYFUL) {
-            val tonguePath = Path().apply {
-                moveTo(centerX - 3f, centerY + 7f)
-                quadraticTo(centerX, centerY + 13f, centerX + 3f, centerY + 7f)
-                close()
-            }
-            drawPath(tonguePath, color = Color(0xFFFF8A80))
-        }
-
-        // 7. Mouth Curve
-        if (behaviorState != BehaviorState.HAPPY_PLAYFUL && behaviorState != BehaviorState.SLEEPY_DOZE) {
-            val mouthPath = Path().apply {
-                moveTo(centerX - 4f, centerY + 7f)
-                quadraticTo(centerX, centerY + 10f, centerX + 4f, centerY + 7f)
-            }
-            drawPath(mouthPath, color = Color(0xFF1E1E1E), style = Stroke(width = 1.6f, cap = StrokeCap.Round))
         }
     }
 }

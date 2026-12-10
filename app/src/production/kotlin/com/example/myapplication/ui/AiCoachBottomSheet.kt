@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,6 +43,7 @@ fun AiCoachBottomSheet(
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var headerLumiState by remember { mutableStateOf(LumiState.HAPPY_POP) }
 
     val listState = rememberLazyListState()
 
@@ -58,9 +58,19 @@ fun AiCoachBottomSheet(
     }
 
     LaunchedEffect(Unit) {
+        prefs.lumiInteractionCount++
+        val firstMet = prefs.lumiFirstMetTimestamp
+        val daysTogether = (((System.currentTimeMillis() - firstMet) / (1000 * 60 * 60 * 24)) + 1).coerceAtLeast(1)
+        val isUpdated = prefs.checkAndTriggerUpdateWelcome(26112920)
+
         val savedMessages = GeminiNanoCoachManager.loadChatHistory(context)
         if (savedMessages.isNotEmpty()) {
             messages.addAll(savedMessages)
+            if (isUpdated) {
+                val updateMsg = "✨ 반가워요! 루미가 새로운 모습으로 업그레이드되었어요. 벌써 함께 눈 건강을 지켜온 지 ${daysTogether}일째네요!"
+                messages.add(ChatMessage("coach", updateMsg))
+                saveHistory()
+            }
             kotlinx.coroutines.delay(100L)
             if (messages.size > 0) {
                 listState.scrollToItem(messages.size - 1)
@@ -71,7 +81,9 @@ fun AiCoachBottomSheet(
             saveHistory()
         }
         if (!ttsMuted && messages.isNotEmpty()) {
-            IrisVoiceManager.speak(context, messages.last().message, lang, prefs.aiTone, prefs.isTtsEnabled)
+            val lastRawMsg = messages.last().message
+            val (_, cleanTts) = GeminiNanoCoachManager.parseActionTag(lastRawMsg)
+            IrisVoiceManager.speak(context, cleanTts, lang, prefs.aiTone, prefs.isTtsEnabled)
         }
     }
 
@@ -91,12 +103,14 @@ fun AiCoachBottomSheet(
         busy = true
         saveHistory()
         scope.launch {
-            val answer = GeminiNanoCoachManager.getCoachResponse(question, currentFatigueScore, tone = prefs.aiTone, lang = lang)
-            messages.add(ChatMessage("coach", answer))
+            val rawAnswer = GeminiNanoCoachManager.getCoachResponse(question, currentFatigueScore, tone = prefs.aiTone, lang = lang)
+            val (actionState, cleanAnswer) = GeminiNanoCoachManager.parseActionTag(rawAnswer)
+            headerLumiState = actionState
+            messages.add(ChatMessage("coach", cleanAnswer))
             saveHistory()
             busy = false
             if (!ttsMuted) {
-                IrisVoiceManager.speak(context, answer, lang, prefs.aiTone, prefs.isTtsEnabled, forcePlay = true)
+                IrisVoiceManager.speak(context, cleanAnswer, lang, prefs.aiTone, prefs.isTtsEnabled, forcePlay = true)
             }
         }
     }
@@ -114,7 +128,7 @@ fun AiCoachBottomSheet(
         modifier = Modifier.fillMaxHeight(0.85f).imePadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 1. Header
+            // 1. Header with Dynamic Lumi Interactive Avatar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -122,8 +136,13 @@ fun AiCoachBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(imageVector = Icons.Rounded.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LumiAvatarCanvas(
+                        lumiState = headerLumiState,
+                        batteryScore = currentFatigueScore,
+                        isWearingGlasses = true, // Always wearing glasses when in coach chat mode
+                        modifier = Modifier.size(36.dp)
+                    )
                     Text(AppLocalization.get(lang, "buddy_chat_title"), fontWeight = FontWeight.Bold, color = Color.White)
                 }
 
@@ -135,7 +154,8 @@ fun AiCoachBottomSheet(
                             IrisVoiceManager.stop()
                         } else {
                             messages.lastOrNull { it.sender == "coach" }?.let { lastMsg ->
-                                IrisVoiceManager.speak(context, lastMsg.message, lang, prefs.aiTone, prefs.isTtsEnabled, forcePlay = true)
+                                val (_, cleanTts) = GeminiNanoCoachManager.parseActionTag(lastMsg.message)
+                                IrisVoiceManager.speak(context, cleanTts, lang, prefs.aiTone, prefs.isTtsEnabled, forcePlay = true)
                             }
                         }
                     }) {
@@ -164,8 +184,9 @@ fun AiCoachBottomSheet(
                 contentPadding = PaddingValues(vertical = 16.dp)
             ) {
                 items(messages, key = { it.hashCode() }) { message ->
+                    val (_, cleanMsgText) = GeminiNanoCoachManager.parseActionTag(message.message)
                     ChatBubbleItem(
-                        message = message,
+                        message = message.copy(message = cleanMsgText),
                         lang = lang,
                         onInlineTrainingClick = {
                             IrisVoiceManager.stop()
@@ -229,8 +250,8 @@ fun AiCoachBottomSheet(
 
                 Text(
                     text = AppLocalization.get(lang, "buddy_chat_disclaimer"),
-                    fontSize = 10.sp,
-                    color = Color(0xFF7A828A),
+                    fontSize = 11.sp,
+                    color = Color.Gray,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
             }

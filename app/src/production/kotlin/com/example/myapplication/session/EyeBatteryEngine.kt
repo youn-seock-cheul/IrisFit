@@ -62,6 +62,7 @@ object EyeBatteryEngine {
         }
 
         val safeScreenMins = screenTimeMinutes.coerceIn(0, 1440)
+        val safeWeightedMins = weightedScreenTimeMinutes.coerceIn(0, 1440 * 3)
         val initialBattery = morningBattery(healthSignals.sleepMinutes, healthSignals.deepSleepRatio)
         val activityRecovery = activityBonus(healthSignals.steps, healthSignals.outdoorActivityMinutes)
 
@@ -70,7 +71,7 @@ object EyeBatteryEngine {
 
         // 1. 기본 소모율: 15분당 -1.0% 차감 (분당 -1.0 / 15.0 %)
         val baseDrainPerMin = 1.0f / 15.0f
-        val baseTotalDrain = safeScreenMins * baseDrainPerMin
+        val baseTotalDrain = safeWeightedMins * baseDrainPerMin
 
         // [핵심 보완] 동영상(YouTube) 또는 게임 실행 중 책상 위에 폰을 놓은 경우 회복(+0.15%)을 차단하고 중립(0) 처리
         val effectiveFlatMinutes = if (isVideoOrGameForeground) 0 else poseMinutes.flatOnDesk

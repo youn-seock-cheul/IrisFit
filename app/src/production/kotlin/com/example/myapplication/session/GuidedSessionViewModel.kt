@@ -198,7 +198,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                 weightedScreenTimeMinutes = result.weightedMinutes,
                 restCount = rests,
                 miniGameCount = miniGames,
-                healthSignals = healthSignals,
+                healthSignals = HealthBatterySignals(), // [A안 확정 정책] 수면/활동 지표 분리: 자정 100% 시작 용량 고정
                 recoveryEvents = recoveryEvents,
                 currentTotalMinutes = currentMins,
                 isVideoOrGameForeground = result.currentForegroundIsVideoOrGame

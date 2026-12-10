@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
                         "pursuit" -> SmoothPursuitGameScreen(
                             sessionModel = sessionModel,
                             initialMode = pursuitModeIdx,
-                            onBack = { currentScreen = "home" },
+                            onBack = { currentScreen = "pursuit_orbit_select" },
                             onGameCompleted = { id ->
                                 sessionModel.completeWorkout(id, "smooth_pursuit") {
                                     Toast.makeText(this, sessionModel.tr("workout_saved"), Toast.LENGTH_SHORT).show()
