@@ -14,46 +14,49 @@ object EyeBatterySnapshotStore {
     private const val PREFERENCES = "eye_battery_measurement_v1"
 
     fun save(context: Context, stats: EyeBatteryStats) {
-        val today = LocalDate.now().toString()
-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        com.example.myapplication.data.repository.RepositoryLock.withLock {
+            val today = LocalDate.now().toString()
+            val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-        // 1. 기존 레거시 단일 키 마이그레이션
-        migrateLegacyIfNeeded(prefs, today)
+            // 1. 기존 레거시 단일 키 마이그레이션
+            migrateLegacyIfNeeded(prefs, today)
 
-        val lastObserved = prefs.getString("last_observed_day", today) ?: today
+            val lastObserved = prefs.getString("last_observed_day", today) ?: today
 
-        // 2. 날짜 전진 시 이전 관찰 날짜 확정(Seal)
-        if (today > lastObserved) {
-            prefs.edit()
-                .putBoolean("snapshot_${lastObserved}_confirmed", true)
-                .putString("last_observed_day", today)
-                .apply()
+            // 2. 날짜 전진 시 이전 관찰 날짜 확정(Seal) + 당일 진행 중 스냅샷 단일 Editor 저장
+            val editor = prefs.edit()
+            if (today > lastObserved) {
+                editor.putBoolean("snapshot_${lastObserved}_confirmed", true)
+                    .putString("last_observed_day", today)
+            }
+
+            // 3. 과거 이동 및 확정 날짜 보호: 관찰된 날짜보다 과거이거나 이미 확정된 날짜는 덮어쓰기 차단
+            if (today < lastObserved || prefs.getBoolean("snapshot_${today}_confirmed", false)) {
+                return@withLock
+            }
+
+            // 4. 당일 진행 중 스냅샷 저장
+            editor.putString("last_observed_day", if (today > lastObserved) today else lastObserved)
+                .putBoolean("snapshot_${today}_measured", stats.screenTimeMeasured)
+                .putInt("snapshot_${today}_score", stats.eyeHealthScore)
+                .putInt("snapshot_${today}_screen_minutes", stats.screenTimeMinutes)
+                .commit()
         }
-
-        // 3. 과거 이동 및 확정 날짜 보호: 관찰된 날짜보다 과거이거나 이미 확정된 날짜는 덮어쓰기 차단
-        if (today < lastObserved || prefs.getBoolean("snapshot_${today}_confirmed", false)) {
-            return
-        }
-
-        // 4. 당일 진행 중 스냅샷 저장
-        prefs.edit()
-            .putString("last_observed_day", if (today > lastObserved) today else lastObserved)
-            .putBoolean("snapshot_${today}_measured", stats.screenTimeMeasured)
-            .putInt("snapshot_${today}_score", stats.eyeHealthScore)
-            .putInt("snapshot_${today}_screen_minutes", stats.screenTimeMinutes)
-            .apply()
     }
 
     fun readSnapshot(context: Context, date: String = LocalDate.now().toString()): EyeBatterySnapshot? {
-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        migrateLegacyIfNeeded(prefs, LocalDate.now().toString())
+        return com.example.myapplication.data.repository.RepositoryLock.withLock {
+            val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            migrateLegacyIfNeeded(prefs, LocalDate.now().toString())
 
-        if (!prefs.getBoolean("snapshot_${date}_measured", false)) return null
-        val score = prefs.getInt("snapshot_${date}_score", -1)
-        if (score !in 0..100) return null
-        val mins = prefs.getInt("snapshot_${date}_screen_minutes", 0).coerceAtLeast(0)
-        val isConfirmed = isConfirmed(context, date)
-        return EyeBatterySnapshot(score, mins, isConfirmed)
+            if (!prefs.getBoolean("snapshot_${date}_measured", false)) return@withLock null
+            val score = prefs.getInt("snapshot_${date}_score", -1)
+            if (score !in 0..100) return@withLock null
+            val mins = prefs.getInt("snapshot_${date}_screen_minutes", 0).coerceAtLeast(0)
+            val lastObserved = prefs.getString("last_observed_day", date) ?: date
+            val isConfirmed = prefs.getBoolean("snapshot_${date}_confirmed", false) || date < lastObserved
+            EyeBatterySnapshot(score, mins, isConfirmed)
+        }
     }
 
     fun readToday(context: Context): EyeBatterySnapshot? {
@@ -61,9 +64,11 @@ object EyeBatterySnapshotStore {
     }
 
     fun isConfirmed(context: Context, date: String): Boolean {
-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        val lastObserved = prefs.getString("last_observed_day", date) ?: date
-        return prefs.getBoolean("snapshot_${date}_confirmed", false) || date < lastObserved
+        return com.example.myapplication.data.repository.RepositoryLock.withLock {
+            val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            val lastObserved = prefs.getString("last_observed_day", date) ?: date
+            prefs.getBoolean("snapshot_${date}_confirmed", false) || date < lastObserved
+        }
     }
 
     private fun migrateLegacyIfNeeded(prefs: SharedPreferences, today: String) {

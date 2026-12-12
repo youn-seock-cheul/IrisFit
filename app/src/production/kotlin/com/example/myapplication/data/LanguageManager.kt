@@ -9,8 +9,7 @@ object LanguageManager {
     private const val KEY_LANG = "key_language"
 
     fun getSelectedLanguage(context: Context): String {
-        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_LANG, "") ?: ""
+        return com.example.myapplication.data.repository.UserPreferencesRepository.getSelectedLanguage(context)
     }
 
     fun setSelectedLanguage(context: Context, langCode: String) {

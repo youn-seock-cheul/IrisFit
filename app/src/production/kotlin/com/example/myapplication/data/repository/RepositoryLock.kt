@@ -38,6 +38,20 @@ object RepositoryLock {
     }
 
     /**
+     * Non-blocking 잠금 시도 (tryLock)
+     */
+    fun tryLock(): Boolean = lock.tryLock()
+
+    /**
+     * 명시적 잠금 해제
+     */
+    fun unlock() {
+        if (lock.isHeldByCurrentThread) {
+            lock.unlock()
+        }
+    }
+
+    /**
      * 현재 잠금이 보유(Hold) 상태인지 여부 확인
      */
     fun isLocked(): Boolean = lock.isLocked

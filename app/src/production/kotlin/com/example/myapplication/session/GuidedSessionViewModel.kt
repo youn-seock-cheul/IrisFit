@@ -277,7 +277,10 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                 }
             }
             measurementPreferences.edit().putString("last_fatigue_status", currentStatus.name).apply()
-            EyeBatterySnapshotStore.save(application, stats)
+            val applicationContext = application.applicationContext
+            viewModelScope.launch {
+                com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(applicationContext, stats)
+            }
             com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(application)
         }
     }
