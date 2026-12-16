@@ -80,8 +80,9 @@ object FamilySubscriptionManager {
         productId: String,
         onResult: (GroupActionResult) -> Unit
     ) {
+        val lang = LanguageManager.effectiveLanguage(context)
         if (purchaseToken.isBlank() || purchaseToken == "INVALID_TOKEN") {
-            onResult(GroupActionResult.Error("유효하지 않은 Google Play 결제 영수증 토큰입니다."))
+            onResult(GroupActionResult.Error(com.example.myapplication.session.AppLocalization.get(lang, "family_err_invalid_token")))
             return
         }
 
@@ -108,9 +109,20 @@ object FamilySubscriptionManager {
                 expiryTimestamp = expiryTime
             )
             _subscriptionStatus.value = newStatus
-            onResult(GroupActionResult.Success(newStatus, "구독 그룹이 정상 생성되었습니다. 초대 코드: $inviteCode (결제 상품: $productId)"))
+            onResult(
+                GroupActionResult.Success(
+                    newStatus,
+                    com.example.myapplication.session.AppLocalization.get(lang, "family_group_created_fmt")
+                        .format(inviteCode, productId)
+                )
+            )
         } catch (e: Exception) {
-            onResult(GroupActionResult.Error("그룹 생성 중 오류가 발생했습니다: ${e.message}"))
+            onResult(
+                GroupActionResult.Error(
+                    com.example.myapplication.session.AppLocalization.get(lang, "family_err_create_fmt")
+                        .format(e.message ?: "")
+                )
+            )
         }
     }
 
@@ -123,15 +135,16 @@ object FamilySubscriptionManager {
         guestEmail: String = "",
         onResult: (GroupActionResult) -> Unit
     ) {
+        val lang = LanguageManager.effectiveLanguage(context)
         val cleanCode = code.trim().uppercase()
         if (cleanCode.length != 6) {
-            onResult(GroupActionResult.Error("올바른 6자리 초대 코드를 입력해 주세요."))
+            onResult(GroupActionResult.Error(com.example.myapplication.session.AppLocalization.get(lang, "family_err_invalid_code")))
             return
         }
 
         // 정원 (4명) 초과 검증
         if (_subscriptionStatus.value.currentMembers >= MAX_GROUP_MEMBERS) {
-            onResult(GroupActionResult.Error("해당 구독 그룹의 정원(4명)이 가득 찼습니다."))
+            onResult(GroupActionResult.Error(com.example.myapplication.session.AppLocalization.get(lang, "family_err_group_full")))
             return
         }
 
@@ -153,9 +166,19 @@ object FamilySubscriptionManager {
                 currentMembers = newCount
             )
             _subscriptionStatus.value = newStatus
-            onResult(GroupActionResult.Success(newStatus, "가족 멤버로 합류하여 Pro 기능이 활성화되었습니다!"))
+            onResult(
+                GroupActionResult.Success(
+                    newStatus,
+                    com.example.myapplication.session.AppLocalization.get(lang, "family_joined_success")
+                )
+            )
         } catch (e: Exception) {
-            onResult(GroupActionResult.Error("초대 코드 확인 중 오류가 발생했습니다: ${e.message}"))
+            onResult(
+                GroupActionResult.Error(
+                    com.example.myapplication.session.AppLocalization.get(lang, "family_err_join_fmt")
+                        .format(e.message ?: "")
+                )
+            )
         }
     }
 

@@ -151,8 +151,8 @@ class BreakReminderScheduler(private val context: Context) {
 
     companion object {
         const val INTERVAL_MS = 20 * 60 * 1000L
-        const val ACTION_REMIND = "com.eyeoverlay.app.REMIND"
-        const val ACTION_STOP = "com.eyeoverlay.app.STOP_REMINDER"
+        const val ACTION_REMIND = "com.irisfit.app.REMIND"
+        const val ACTION_STOP = "com.irisfit.app.STOP_REMINDER"
         private const val CHANNEL = "screen_breaks"
         private const val NOTIFICATION_ID = 2001
     }

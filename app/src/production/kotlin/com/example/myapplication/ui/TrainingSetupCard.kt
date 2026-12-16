@@ -47,8 +47,9 @@ fun TrainingSetupCard(
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val lang = com.example.myapplication.data.LanguageManager.effectiveLanguage(androidx.compose.ui.platform.LocalContext.current)
             Text(
-                text = "훈련 모드 선택 (20초)",
+                text = com.example.myapplication.session.AppLocalization.get(lang, "training_mode_select_20s"),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -94,8 +95,8 @@ fun TrainingSetupCard(
             }
 
             IrisPrimaryButton(
-                text = if (isUnlocked) startButtonText else "$startButtonText 🔒",
-                icon = R.drawable.ic_ms_play_arrow,
+                text = startButtonText,
+                icon = if (isUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock,
                 enabled = enabled,
                 onClick = onStartClick
             )

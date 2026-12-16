@@ -41,14 +41,13 @@ fun GoalAchievementCard(
     val today = LocalDate.parse(sessionModel.today)
 
     val stats = sessionModel.eyeBatteryStats
-    val recordsAvailable = sessionModel.recordsReady && sessionModel.error == null
-    val batteryScore = if (stats.screenTimeMeasured && stats.eyeHealthScore >= 0) stats.eyeHealthScore else 100
+    val isMeasured = stats.screenTimeMeasured && stats.eyeHealthScore >= 0
+    val batteryScore = if (isMeasured) stats.eyeHealthScore else -1
     val todayCounts = RestHistory.counts(sessionModel.records, today, today)
     val streakDays = RestHistory.currentRestStreak(sessionModel.records, today)
 
     var showAllGoalsDialog by remember { mutableStateOf(false) }
 
-    // 난이도별 10개 전체 목표 목록 (Level 1 ~ Level 10, 6개 국어 동적 전환 연동)
     val currentLang = sessionModel.currentLang
     val allGoals = remember(currentLang) {
         listOf(
@@ -59,18 +58,17 @@ fun GoalAchievementCard(
             EyeGoalItem(5, sessionModel.tr("goal_lvl_5_title"), sessionModel.tr("goal_lvl_5_desc"), R.drawable.ic_ms_battery_saver) { b, _, _, _ -> b >= 70 },
             EyeGoalItem(6, sessionModel.tr("goal_lvl_6_title"), sessionModel.tr("goal_lvl_6_desc"), R.drawable.ic_ms_timer) { _, r, _, _ -> r >= 3 },
             EyeGoalItem(7, sessionModel.tr("goal_lvl_7_title"), sessionModel.tr("goal_lvl_7_desc"), R.drawable.ic_ms_local_fire_department) { _, _, _, s -> s >= 7 },
-            EyeGoalItem(8, sessionModel.tr("goal_lvl_8_title"), sessionModel.tr("goal_lvl_8_desc"), R.drawable.ic_ms_battery_saver) { b, _, _, _ -> b >= 85 },
-            EyeGoalItem(9, sessionModel.tr("goal_lvl_9_title"), sessionModel.tr("goal_lvl_9_desc"), R.drawable.ic_ms_visibility) { _, _, e, _ -> e >= 2 },
-            EyeGoalItem(10, sessionModel.tr("goal_lvl_10_title"), sessionModel.tr("goal_lvl_10_desc"), R.drawable.ic_ms_emoji_events) { _, _, _, s -> s >= 14 }
+            EyeGoalItem(8, sessionModel.tr("goal_lvl_8_title"), sessionModel.tr("goal_lvl_8_desc"), R.drawable.ic_ms_visibility) { _, _, e, _ -> e >= 2 },
+            EyeGoalItem(9, sessionModel.tr("goal_lvl_9_title"), sessionModel.tr("goal_lvl_9_desc"), R.drawable.ic_ms_battery_saver) { b, _, _, _ -> b >= 85 },
+            EyeGoalItem(10, sessionModel.tr("goal_lvl_10_title"), sessionModel.tr("goal_lvl_10_desc"), R.drawable.ic_ms_emoji_events) { _, _, _, s -> s >= 30 }
         )
     }
 
-    // 각 목표의 현재 달성 여부 실시간 평가
     val goalStatuses = allGoals.map { goal ->
         goal to goal.checkCondition(batteryScore, todayCounts.rests, todayCounts.exercises, streakDays)
     }
 
-    // 미달성된 가장 낮은 난이도 목표부터 3개 추출 (모두 달성 시 상위 3개 표시)
+    val completedCount = goalStatuses.count { it.second }
     val uncompleted = goalStatuses.filter { !it.second }
     val displayGoals = if (uncompleted.isNotEmpty()) {
         uncompleted.take(3)
@@ -78,18 +76,14 @@ fun GoalAchievementCard(
         goalStatuses.takeLast(3)
     }
 
-    // 방안 1: 도전 중인 3개 활성 목표가 모두 완주되었을 때만 1회 상쾌하게 축포 발송!
-    val isBatchAllCompleted = displayGoals.isNotEmpty() && displayGoals.all { it.second }
-    var hasNotifiedBatchCompletion by remember { mutableStateOf(false) }
+    var lastNotifiedMilestone by remember { mutableIntStateOf(completedCount) }
 
-    LaunchedEffect(isBatchAllCompleted) {
-        if (isBatchAllCompleted && !hasNotifiedBatchCompletion) {
-            hasNotifiedBatchCompletion = true
-            val msg = "🎉 멋져요! 오늘 도전한 눈 건강 목표 3개를 모두 완주했습니다! 👏"
+    LaunchedEffect(completedCount) {
+        if (completedCount >= 3 && completedCount > lastNotifiedMilestone && completedCount % 3 == 0) {
+            lastNotifiedMilestone = completedCount
+            val msg = sessionModel.tr("goal_batch_completed_toast")
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-            GlobalCheerManager.showCheerNotification(context, "도전 목표 완주", "🎉", msg)
-        } else if (!isBatchAllCompleted) {
-            hasNotifiedBatchCompletion = false
+            GlobalCheerManager.showCheerNotification(context, sessionModel.tr("goal_batch_notif_sender"), "", msg)
         }
     }
 

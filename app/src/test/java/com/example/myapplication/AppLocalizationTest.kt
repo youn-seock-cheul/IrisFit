@@ -4,8 +4,10 @@ import com.example.myapplication.session.AppLocalization
 import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.stringsEn
 import com.example.myapplication.session.stringsEs
+import com.example.myapplication.session.stringsFr
 import com.example.myapplication.session.stringsJa
 import com.example.myapplication.session.stringsKo
+import com.example.myapplication.session.stringsZh
 import com.example.myapplication.ui.theme.AppColorTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,7 +17,8 @@ import org.junit.Test
 class AppLocalizationTest {
     private val locales = mapOf(
         "ko" to stringsKo, "en" to stringsEn,
-        "ja" to stringsJa, "es" to stringsEs
+        "ja" to stringsJa, "es" to stringsEs,
+        "zh" to stringsZh, "fr" to stringsFr
     )
 
     @Test fun allSupportedLanguagesHaveEveryKeyAndMatchingFormatArguments() {

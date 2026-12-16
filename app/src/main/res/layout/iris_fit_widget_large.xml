@@ -26,7 +26,7 @@
             android:id="@+id/widget_large_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="IrisFit Eye Health Dashboard"
+            android:text="@string/battery_title"
             android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -36,7 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="47% (경고)"
+            android:text="@string/tap_mascot"
             android:textColor="#00E676"
             android:textSize="18sp"
             android:textStyle="bold" />

@@ -12,7 +12,7 @@
     <string name="care_minutes">%1$d min</string>
     <string name="care_hours">Horario de recordatorios</string>
     <string name="care_hours_default">Todos los días, 08:00–22:00</string>
-    <string name="care_hours_workday">Todos los días, 09:00–18:00</string>
+    <string name="care_hours_workday">Lunes a viernes, 09:00–18:00</string>
     <string name="care_hours_all">Todo el día</string>
     <string name="care_channel">Recordatorios suaves de descanso</string>
     <string name="care_notification_title">Descansa un momento de la pantalla</string>
@@ -35,7 +35,7 @@
     <string name="home_subtitle">Batería de salud ocular &amp; hábitos</string>
 
     <string name="battery_title">Batería Ocular IrisFit</string>
-    <string name="battery_subtitle">Informe de fatiga en tiempo real</string>
+    <string name="battery_subtitle">Referencia de bienestar visual en tiempo real</string>
     <string name="tap_mascot">Toca la mascota para descansar</string>
     <string name="screen_time_today">Tiempo de pantalla hoy</string>
 
@@ -64,4 +64,14 @@
     <string name="btn_close">Cerrar</string>
     <string name="btn_cancel">Cancelar</string>
     <string name="btn_delete">Eliminar</string>
+
+    <string name="launcher_label_tired">Ojos cansados - IrisFit</string>
+    <string name="launcher_label_fire">Racha activa - IrisFit</string>
+    <string name="launcher_label_gold">Campeón dorado - IrisFit</string>
+    <string name="launcher_label_cyber">Neón ciber - IrisFit</string>
+    <string name="launcher_label_blink">Maestro parpadeo - IrisFit</string>
+    <string name="launcher_label_emerald">Esmeralda - IrisFit</string>
+    <string name="launcher_label_amethyst">Amatista - IrisFit</string>
+    <string name="launcher_label_ruby">Rubí enfoque - IrisFit</string>
+    <string name="launcher_label_galaxy">Galaxia Sirio - IrisFit</string>
 </resources>

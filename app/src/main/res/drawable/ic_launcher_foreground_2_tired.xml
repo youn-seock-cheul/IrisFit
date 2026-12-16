@@ -1,22 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tier 2: Midnight Moon — unified IrisFit emblem in cool silver-ice & moonlit cyan arc -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Drooping Tired Eye Contour (피곤한 눈) -->
+
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="24">
+
+        <!-- Soft moonlit gauge base -->
+        <path
+            android:pathData="M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+            android:strokeColor="#FFBAE6FD"
+            android:strokeAlpha="0.32"
+            android:strokeWidth="2" />
+
+        <!-- Luminous sky-silver gauge arc -->
+        <path
+            android:pathData="M12,2 A10,10 0 1,1 2,12"
+            android:strokeColor="#FF7DD3FC"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round" />
+
+        <!-- Subtle glowing inner iris core -->
+        <path
+            android:fillColor="#4038BDF8"
+            android:pathData="M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" />
+
+        <!-- Official IrisFit geometric eye mark in silver-white -->
+        <path
+            android:fillType="evenOdd"
+            android:fillColor="#FFF0F9FF"
+            android:pathData="M5.6,12 C7.9,7.3 16.1,7.3 18.4,12 C16.1,16.7 7.9,16.7 5.6,12 Z M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0 Z M10.5,12 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z" />
+    </group>
+
+    <!-- Delicate moonlit star glint top-left -->
     <path
-        android:pathData="M24,56 C34,44 74,44 84,56 C74,68 34,68 24,56 Z"
-        android:strokeColor="#EF4444"
-        android:strokeWidth="3.5"
-        android:fillColor="#00000000" />
-    <!-- Red Vein Bloodshot Lines (충혈) -->
-    <path
-        android:pathData="M28,52 L36,54 M78,52 L70,54"
-        android:strokeColor="#EF4444"
-        android:strokeWidth="1.5" />
-    <!-- Tired Drooping Pupil -->
-    <path
-        android:pathData="M54,51 A6,6 0 1,1 53.9,51 Z"
-        android:fillColor="#F87171" />
+        android:fillColor="#FFE0F2FE"
+        android:pathData="M34,30 L35.2,33 L38.2,34.2 L35.2,35.4 L34,38.4 L32.8,35.4 L29.8,34.2 L32.8,33 Z" />
 </vector>

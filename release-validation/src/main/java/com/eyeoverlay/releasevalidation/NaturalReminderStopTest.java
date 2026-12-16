@@ -23,7 +23,7 @@ import static org.junit.Assert.*;
 /** Opt-in real elapsed-time observation. Never changes clocks or app deadlines. */
 @RunWith(AndroidJUnit4.class)
 public class NaturalReminderStopTest {
-    private static final String APP = "com.eyeoverlay.app";
+    private static final String APP = "com.irisfit.app";
     private static final String TITLE = "잠시 화면에서 눈을 떼세요";
     private UiDevice device;
     private String originalAwake;
@@ -149,7 +149,7 @@ public class NaturalReminderStopTest {
 
     private Long registeredDeadline() throws Exception {
         Matcher match = Pattern.compile(
-            "(?m)^\\s*ELAPSED_WAKEUP #[^\\n]*origWhen (\\d+)[^\\n]* com\\.eyeoverlay\\.app\\}")
+            "(?m)^\\s*ELAPSED_WAKEUP #[^\\n]*origWhen (\\d+)[^\\n]* com\\.irisfit\\.app\\}")
             .matcher(device.executeShellCommand("dumpsys alarm"));
         return match.find() ? Long.parseLong(match.group(1)) : null;
     }

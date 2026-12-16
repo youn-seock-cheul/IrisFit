@@ -11,14 +11,13 @@ data class EyeBatteryStats(
 
 enum class EyeFatigueStatus(
     val labelKey: String,
-    val emoji: String,
     val descKey: String
 ) {
-    OPTIMAL("status_optimal", "🟢", "desc_optimal"),
-    CAUTION("status_caution", "🟡", "desc_caution"),
-    WARNING("status_warning", "🟠", "desc_warning"),
-    DANGER("status_danger", "🔴", "desc_danger"),
-    UNMEASURED("screen_time_unmeasured", "⚪", "desc_unmeasured");
+    OPTIMAL("status_optimal", "desc_optimal"),
+    CAUTION("status_caution", "desc_caution"),
+    WARNING("status_warning", "desc_warning"),
+    DANGER("status_danger", "desc_danger"),
+    UNMEASURED("screen_time_unmeasured", "desc_unmeasured");
 
     companion object {
         fun fromScore(score: Int): EyeFatigueStatus = when {

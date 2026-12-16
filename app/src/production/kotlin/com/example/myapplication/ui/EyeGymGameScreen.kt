@@ -1,40 +1,44 @@
 package com.example.myapplication.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DesktopWindows
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.Spa
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
+import com.example.myapplication.data.IrisVoiceManager
 import com.example.myapplication.session.GuidedSessionViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -44,36 +48,70 @@ fun EyeGymGameScreen(
     sessionModel: GuidedSessionViewModel,
     initialMode: Int = -1,
     onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack,
     onGameCompleted: (String) -> Unit,
     isUnlocked: Boolean = true,
     onOpenPaywall: () -> Unit = {}
 ) {
-    var gameState by rememberSaveable { mutableStateOf(if (initialMode >= 0) "PLAYING" else "READY") }
-    var remainingSeconds by rememberSaveable { mutableIntStateOf(20) }
+    val view = LocalView.current
+    val haptic = LocalHapticFeedback.current
+    var gameState by rememberSaveable { mutableStateOf("READY") }
     var selectedMode by rememberSaveable { mutableIntStateOf(if (initialMode in 0..3) initialMode else 0) }
+    var selectedLevel by rememberSaveable { mutableIntStateOf(1) } // 0: L1 Gentle, 1: L2 Standard, 2: L3 Wide
+    var totalDurationSeconds by rememberSaveable { mutableIntStateOf(20) } // Default 20s preserves UiFollowupTest timing
+    var remainingSeconds by rememberSaveable { mutableIntStateOf(20) }
     var workoutId by rememberSaveable { mutableStateOf<String?>(null) }
+    var hasSpokenStart by rememberSaveable { mutableStateOf(false) }
+
     val flashAlpha = remember { Animatable(1f) }
     val rippleProgress = remember { Animatable(0f) }
+    // Normalized scale progress 0f..1f (converted cleanly to dp inside Canvas for consistent sizing across DPIs)
+    val scaleProgress = remember { Animatable(0f) }
 
+    val rangeScale = when (selectedLevel) {
+        0 -> 0.72f
+        2 -> 1.24f
+        else -> 1.0f
+    }
+
+    val isCurrentModeUnlocked = isUnlocked || selectedMode == 0
+
+    // Preload crystalline wind-chime buffers for instant 0ms playback
     LaunchedEffect(Unit) {
-        if (initialMode >= 0 && workoutId == null) {
-            workoutId = sessionModel.prepareWorkoutSession("eye_gym")
-            remainingSeconds = 20
-            gameState = "PLAYING"
+        com.example.myapplication.data.IrisChimePlayer.preload()
+    }
+
+    // Prevent screen auto-lock during 40s/60s hands-free eye training & stop chimes cleanly on dispose
+    DisposableEffect(view, gameState) {
+        view.keepScreenOn = (gameState == "PLAYING")
+        onDispose {
+            view.keepScreenOn = false
+            if (gameState != "PLAYING") {
+                com.example.myapplication.data.IrisChimePlayer.stopAll()
+            }
         }
     }
 
-    fun leaveTraining() {
+    DisposableEffect(Unit) {
+        onDispose {
+            com.example.myapplication.data.IrisChimePlayer.stopAll()
+        }
+    }
+
+    fun leaveTraining(goHomeTab: Boolean = false) {
+        com.example.myapplication.data.IrisChimePlayer.stopAll()
         sessionModel.cancelWorkoutSession()
         gameState = "READY"
         workoutId = null
-        onBack()
+        hasSpokenStart = false
+        if (goHomeTab) onGoHome() else onBack()
     }
 
-    BackHandler(onBack = ::leaveTraining)
+    BackHandler(onBack = { leaveTraining(false) })
 
     LaunchedEffect(sessionModel.activityVisible) {
         if (!sessionModel.activityVisible && gameState == "PLAYING") {
+            com.example.myapplication.data.IrisChimePlayer.stopAll()
             gameState = "PAUSED"
         }
     }
@@ -84,50 +122,101 @@ fun EyeGymGameScreen(
         sessionModel.tr("focus_mode_wave"),
         sessionModel.tr("focus_mode_dual")
     )
-
+    val modeTitleKeys = listOf(
+        "gym_focus_rx_1_title",
+        "gym_focus_rx_2_title",
+        "gym_focus_rx_3_title",
+        "gym_focus_rx_4_title"
+    )
+    val modeBadgeKeys = listOf(
+        "gym_focus_rx_1_badge",
+        "gym_focus_rx_2_badge",
+        "gym_focus_rx_3_badge",
+        "gym_focus_rx_4_badge"
+    )
     val modeIcons = listOf(
-        R.drawable.ic_ms_center_focus_strong,
+        R.drawable.ic_ms_all_inclusive,
         R.drawable.ic_ms_bolt,
         R.drawable.ic_ms_radio_button_unchecked,
         R.drawable.ic_ms_target
     )
+    val targetAnatomyKeys = listOf(
+        "focus_clinical_target_0",
+        "focus_clinical_target_1",
+        "focus_clinical_target_2",
+        "focus_clinical_target_3"
+    )
+    val scienceTipKeys = listOf(
+        "focus_science_pulse",
+        "focus_science_flash",
+        "focus_science_wave",
+        "focus_science_dual"
+    )
 
-    val scaleAnim = remember { Animatable(40f) }
-
-    LaunchedEffect(gameState) {
+    LaunchedEffect(gameState, selectedMode, selectedLevel) {
         if (gameState == "PLAYING") {
             launch {
                 when (selectedMode) {
                     1 -> {
-                        flashAlpha.snapTo(0f)
+                        // Conscious Complete Blink: always keeps a full 2-second closed phase matching guidance
+                        flashAlpha.snapTo(1f)
+                        val openHoldMs = when (selectedLevel) {
+                            0 -> 2600L
+                            2 -> 1800L
+                            else -> 2100L
+                        }
                         while (gameState == "PLAYING") {
-                            flashAlpha.animateTo(1f, animationSpec = tween(100))
-                            delay(160)
-                            flashAlpha.animateTo(0f, animationSpec = tween(100))
-                            delay(240)
+                            flashAlpha.animateTo(1f, animationSpec = tween(250))
+                            delay(openHoldMs)
+                            flashAlpha.animateTo(0.14f, animationSpec = tween(300))
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            delay(2000L)
                         }
                     }
                     2 -> {
                         rippleProgress.snapTo(0f)
+                        val cycleMs = when (selectedLevel) {
+                            0 -> 2400
+                            2 -> 1500
+                            else -> 1900
+                        }
                         while (gameState == "PLAYING") {
-                            rippleProgress.animateTo(1f, animationSpec = tween(1500))
+                            rippleProgress.animateTo(1f, animationSpec = tween(cycleMs))
                             rippleProgress.snapTo(0f)
                         }
                     }
                     else -> {
-                        scaleAnim.snapTo(40f)
+                        scaleProgress.snapTo(0f)
                         while (gameState == "PLAYING") {
-                            scaleAnim.animateTo(130f, animationSpec = tween(2000))
-                            scaleAnim.animateTo(40f, animationSpec = tween(2000))
+                            scaleProgress.animateTo(1f, animationSpec = tween(2000))
+                            scaleProgress.animateTo(0f, animationSpec = tween(2000))
                         }
                     }
                 }
             }
+            val context = sessionModel.getApplication<android.app.Application>()
+
             while (remainingSeconds > 0 && gameState == "PLAYING") {
+                val elapsedSec = totalDurationSeconds - remainingSeconds
+                if (!hasSpokenStart && elapsedSec == 0) {
+                    hasSpokenStart = true
+                    com.example.myapplication.data.IrisChimePlayer.playStart(context)
+                } else if (selectedMode == 0 && elapsedSec > 0 && elapsedSec % 10 == 5) {
+                    // Exact moment visual banner switches to Look Far (6m+): high crystal chime + haptic
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    com.example.myapplication.data.IrisChimePlayer.playLookFar(context)
+                } else if (selectedMode == 0 && elapsedSec > 0 && elapsedSec % 10 == 0) {
+                    // Exact moment visual banner returns to Look Near: warm mid chime + light haptic
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    com.example.myapplication.data.IrisChimePlayer.playLookNear(context)
+                }
                 delay(1000L)
                 remainingSeconds--
             }
             if (remainingSeconds == 0) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                com.example.myapplication.data.IrisChimePlayer.playComplete(context)
+                hasSpokenStart = false
                 gameState = "FINISHED"
                 workoutId?.let(onGameCompleted)
             }
@@ -136,62 +225,92 @@ fun EyeGymGameScreen(
 
     Scaffold(
         topBar = {
-            IrisTopBar(sessionModel.tr("gym_screen_title"), sessionModel.tr("gym_back"), ::leaveTraining)
+            IrisTopBar(sessionModel.tr("gym_screen_title"), sessionModel.tr("gym_back")) { leaveTraining(false) }
         }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(20.dp)
-                .then(if (gameState == "PLAYING") Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = if (gameState == "READY") Arrangement.Top else Arrangement.Center
         ) {
             when (gameState) {
                 "READY" -> {
-                    val rxModes = listOf(
-                        GymRxCardItem(R.drawable.ic_ms_all_inclusive, "gym_focus_rx_1_title", "gym_focus_rx_1_desc", "gym_focus_rx_1_badge", Icons.Rounded.DesktopWindows),
-                        GymRxCardItem(R.drawable.ic_ms_bolt, "gym_focus_rx_2_title", "gym_focus_rx_2_desc", "gym_focus_rx_2_badge", Icons.Rounded.CenterFocusStrong),
-                        GymRxCardItem(R.drawable.ic_ms_radio_button_unchecked, "gym_focus_rx_3_title", "gym_focus_rx_3_desc", "gym_focus_rx_3_badge", Icons.Rounded.Spa),
-                        GymRxCardItem(R.drawable.ic_ms_target, "gym_focus_rx_4_title", "gym_focus_rx_4_desc", "gym_focus_rx_4_badge", Icons.Rounded.Smartphone)
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (initialMode !in 0..3) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    "focus_mode_pulse",
+                                    "focus_mode_flash",
+                                    "focus_mode_wave",
+                                    "focus_mode_dual"
+                                ).forEachIndexed { idx, modeKey ->
+                                    val locked = !isUnlocked && idx > 0
+                                    FilterChip(
+                                        selected = selectedMode == idx,
+                                        onClick = { selectedMode = idx },
+                                        leadingIcon = if (locked) {
+                                            { Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp)) }
+                                        } else null,
+                                        label = {
+                                            Text(
+                                                text = sessionModel.tr(modeKey),
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
 
-                    IrisCard {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            IrisCardHeader(
-                                icon = R.drawable.ic_ms_center_focus_strong,
-                                title = sessionModel.tr("gym_ready_title"),
-                                subtitle = sessionModel.tr("gym_focus_meta")
-                            )
-                            IrisBodyText(sessionModel.tr("gym_focus_prescription_guide"))
-
-                            Text(sessionModel.tr("training_mode_select"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-
-                            GymRxModeSelectableList(
+                        IrisCard {
+                            ClinicalTrainingSetupSection(
                                 sessionModel = sessionModel,
-                                rxModes = rxModes,
-                                selectedMode = selectedMode,
-                                onModeSelect = { selectedMode = it }
+                                modeIconRes = modeIcons[selectedMode],
+                                modeTitle = sessionModel.tr(modeTitleKeys[selectedMode]),
+                                modeTag = sessionModel.tr(modeBadgeKeys[selectedMode]),
+                                targetAnatomy = sessionModel.tr(targetAnatomyKeys[selectedMode]),
+                                clinicalMechanism = sessionModel.tr(scienceTipKeys[selectedMode]),
+                                postureGuide = sessionModel.tr("focus_clinical_posture"),
+                                selectedLevel = selectedLevel,
+                                onSelectLevel = { selectedLevel = it },
+                                selectedDurationSec = totalDurationSeconds,
+                                onSelectDurationSec = {
+                                    totalDurationSeconds = it
+                                    remainingSeconds = it
+                                }
                             )
 
                             Button(
                                 onClick = {
-                                    if (isUnlocked) {
-                                        workoutId = sessionModel.prepareWorkoutSession("eye_gym")
-                                        remainingSeconds = 20
-                                        gameState = "PLAYING"
+                                    if (isCurrentModeUnlocked) {
+                                        val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
+                                        if (id != null) {
+                                            workoutId = id
+                                            remainingSeconds = totalDurationSeconds
+                                            hasSpokenStart = false
+                                            gameState = "PLAYING"
+                                        }
                                     } else {
                                         onOpenPaywall()
                                     }
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -203,14 +322,14 @@ fun EyeGymGameScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        painter = painterResource(id = R.drawable.ic_ms_play_arrow),
+                                        painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = if (isUnlocked) sessionModel.tr("gym_start") else "${sessionModel.tr("gym_start")} 🔒",
-                                        fontSize = 14.5.sp,
+                                        text = sessionModel.tr("gym_start"),
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
@@ -222,12 +341,68 @@ fun EyeGymGameScreen(
                 "PLAYING" -> {
                     val primaryColor = MaterialTheme.colorScheme.primary
                     val tertiaryColor = MaterialTheme.colorScheme.tertiary
-                    Text(sessionModel.tr("fmt_mode_seconds").format(modeNames[selectedMode], remainingSeconds), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.height(30.dp))
+                    val elapsedSec = totalDurationSeconds - remainingSeconds
+                    val isLookFarPhase = selectedMode == 0 && (elapsedSec % 10 >= 5)
+                    val isBlinkClosePhase = selectedMode == 1 && (flashAlpha.value < 0.5f)
+
+                    Text(
+                        sessionModel.tr("fmt_mode_seconds").format(modeNames[selectedMode], remainingSeconds),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val phaseIcon = when (selectedMode) {
+                        0 -> if (isLookFarPhase) Icons.Rounded.Landscape else Icons.Rounded.CenterFocusStrong
+                        1 -> if (isBlinkClosePhase) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility
+                        2 -> Icons.Rounded.Air
+                        else -> Icons.AutoMirrored.Rounded.CompareArrows
+                    }
+                    val phaseContentColor = if (isLookFarPhase || isBlinkClosePhase) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    Surface(
+                        color = if (isLookFarPhase || isBlinkClosePhase) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = phaseIcon,
+                                contentDescription = null,
+                                tint = phaseContentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = when (selectedMode) {
+                                    0 -> if (isLookFarPhase) sessionModel.tr("focus_live_look_far") else sessionModel.tr("focus_live_look_near")
+                                    1 -> if (isBlinkClosePhase) sessionModel.tr("focus_live_blink_close") else sessionModel.tr("focus_live_blink_open")
+                                    2 -> sessionModel.tr("focus_live_wave_breath")
+                                    else -> sessionModel.tr("focus_live_dual_shift")
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = phaseContentColor,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.95f)
-                            .height(320.dp)
+                            .height(300.dp)
                             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))
                             .clipToBounds()
                             .testTag("focus_target"),
@@ -236,57 +411,71 @@ fun EyeGymGameScreen(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val centerX = size.width / 2f
                             val centerY = size.height / 2f
+                            val minRadiusPx = 18.dp.toPx()
+                            val maxRadiusPx = (64.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.42f)
+                            val dynamicR = minRadiusPx + (maxRadiusPx - minRadiusPx) * scaleProgress.value
 
                             when (selectedMode) {
                                 0 -> {
+                                    val drawColor = if (isLookFarPhase) primaryColor.copy(alpha = 0.25f) else primaryColor
                                     drawCircle(
-                                        color = primaryColor,
-                                        radius = scaleAnim.value,
+                                        color = drawColor,
+                                        radius = dynamicR,
                                         center = Offset(centerX, centerY)
                                     )
                                     drawCircle(
                                         color = Color.White,
-                                        radius = scaleAnim.value * 0.3f,
+                                        radius = dynamicR * 0.28f,
                                         center = Offset(centerX, centerY)
                                     )
                                 }
                                 1 -> {
+                                    val blinkR = (28.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.30f)
                                     drawCircle(
                                         color = primaryColor.copy(alpha = flashAlpha.value),
-                                        radius = 30f,
+                                        radius = blinkR,
                                         center = Offset(centerX, centerY)
                                     )
                                     drawCircle(
                                         color = Color.White.copy(alpha = flashAlpha.value),
-                                        radius = 9f,
+                                        radius = blinkR * 0.34f,
                                         center = Offset(centerX, centerY)
                                     )
                                 }
                                 2 -> {
+                                    val maxSpread = (78.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.45f)
+                                    val strokePx = 2.5.dp.toPx()
                                     repeat(3) { index ->
                                         val phase = (rippleProgress.value + index / 3f) % 1f
-                                        val radius = 24f + phase * 150f
+                                        val radius = 12.dp.toPx() + phase * maxSpread
                                         drawCircle(
                                             color = primaryColor.copy(alpha = (1f - phase) * 0.72f),
                                             radius = radius,
                                             center = Offset(centerX, centerY),
-                                            style = Stroke(width = 5f)
+                                            style = Stroke(width = strokePx)
                                         )
                                     }
-                                    drawCircle(color = primaryColor, radius = 10f, center = Offset(centerX, centerY))
-                                    drawCircle(color = Color.White, radius = 4f, center = Offset(centerX, centerY))
+                                    drawCircle(color = primaryColor, radius = 6.dp.toPx(), center = Offset(centerX, centerY))
+                                    drawCircle(color = Color.White, radius = 2.5.dp.toPx(), center = Offset(centerX, centerY))
                                 }
                                 else -> {
-                                    val r = scaleAnim.value
-                                    drawCircle(color = primaryColor, radius = r, center = Offset(centerX - 80f, centerY))
-                                    drawCircle(color = tertiaryColor, radius = 140f - r, center = Offset(centerX + 80f, centerY), style = Stroke(width = 6f))
-                                    drawCircle(color = Color.White, radius = 10f, center = Offset(centerX - 80f, centerY))
-                                    drawCircle(color = Color.White, radius = 10f, center = Offset(centerX + 80f, centerY))
+                                    val r = dynamicR * 0.65f
+                                    val oppositeR = (minRadiusPx + (maxRadiusPx - minRadiusPx) * (1f - scaleProgress.value)) * 0.65f
+                                    val span = (48.dp.toPx() * rangeScale).coerceAtMost(size.width * 0.30f)
+                                    drawCircle(color = primaryColor, radius = r, center = Offset(centerX - span, centerY))
+                                    drawCircle(
+                                        color = tertiaryColor,
+                                        radius = oppositeR,
+                                        center = Offset(centerX + span, centerY),
+                                        style = Stroke(width = 3.dp.toPx())
+                                    )
+                                    drawCircle(color = Color.White, radius = 5.dp.toPx(), center = Offset(centerX - span, centerY))
+                                    drawCircle(color = Color.White, radius = 5.dp.toPx(), center = Offset(centerX + span, centerY))
                                 }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         sessionModel.tr(
                             when (selectedMode) {
@@ -297,24 +486,40 @@ fun EyeGymGameScreen(
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("focus_guidance")
                     )
-                    Spacer(modifier = Modifier.height(30.dp))
-                    Button(
-                        onClick = {
-                            sessionModel.cancelWorkoutSession()
-                            workoutId = null
-                            remainingSeconds = 20
-                            gameState = "READY"
-                        },
-                        modifier = Modifier.height(44.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Text(sessionModel.tr("gym_stop"), fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                IrisVoiceManager.stop()
+                                gameState = "PAUSED"
+                            },
+                            modifier = Modifier.height(44.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Text(sessionModel.tr("session_pause"), fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = {
+                                IrisVoiceManager.stop()
+                                sessionModel.cancelWorkoutSession()
+                                workoutId = null
+                                hasSpokenStart = false
+                                remainingSeconds = totalDurationSeconds
+                                gameState = "READY"
+                            },
+                            modifier = Modifier.height(44.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text(sessionModel.tr("gym_stop"), fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
                 "PAUSED" -> {
@@ -331,7 +536,10 @@ fun EyeGymGameScreen(
                                 onClick = { gameState = "PLAYING" }
                             )
                             TextButton(onClick = {
+                                IrisVoiceManager.stop()
                                 sessionModel.cancelWorkoutSession()
+                                hasSpokenStart = false
+                                remainingSeconds = totalDurationSeconds
                                 gameState = "READY"
                             }) {
                                 Text(sessionModel.tr("workout_cancel"), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -366,13 +574,21 @@ fun EyeGymGameScreen(
                             IrisPrimaryButton(
                                 text = sessionModel.tr("gym_restart"),
                                 icon = R.drawable.ic_ms_replay,
-                                onClick = { gameState = "READY" },
+                                onClick = {
+                                    val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
+                                    if (id != null) {
+                                        workoutId = id
+                                        remainingSeconds = totalDurationSeconds
+                                        hasSpokenStart = false
+                                        gameState = "PLAYING"
+                                    }
+                                },
                                 enabled = !sessionModel.busy && sessionModel.workoutSaved
                             )
                             IrisTonalButton(
                                 text = sessionModel.tr("gym_home"),
                                 icon = R.drawable.ic_ms_home,
-                                onClick = ::leaveTraining,
+                                onClick = { leaveTraining(true) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }

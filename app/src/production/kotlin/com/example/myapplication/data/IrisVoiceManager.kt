@@ -19,6 +19,7 @@ enum class TtsState {
  * - Provides graceful fallback without spoofing gender via pitch manipulation.
  */
 enum class PreviewState { STARTED, DONE, ERROR }
+enum class MappingStatus { CONNECTED, ENGINE_MISMATCH, NOT_CONNECTED }
 
 object IrisVoiceManager {
     private const val TAG = "IrisVoiceManager"
@@ -161,6 +162,43 @@ object IrisVoiceManager {
         return getMappedVoiceDetails(context, tone, lang)?.first
     }
 
+    fun getMappingStatus(context: Context, tone: String, lang: String): Pair<MappingStatus, String?> {
+        val details = getMappedVoiceDetails(context, tone, lang) 
+            ?: return Pair(MappingStatus.NOT_CONNECTED, null)
+
+        val (mappedName, mappedEngine, mappedLocale) = details
+        
+        // 1. Check TTS state and engine readiness
+        val engine = tts
+        if (state != TtsState.READY || engine == null) {
+            return Pair(MappingStatus.NOT_CONNECTED, mappedName)
+        }
+
+        // 2. PM Requirement: Distinguish when voice list is not yet loaded/available from the engine
+        val allVoices = engine.voices
+        if (allVoices.isNullOrEmpty()) {
+            return Pair(MappingStatus.NOT_CONNECTED, mappedName)
+        }
+
+        // 3. Check engine package match
+        val currentEngine = engine.defaultEngine ?: "unknown"
+        if (currentEngine != mappedEngine) {
+            return Pair(MappingStatus.ENGINE_MISMATCH, mappedName)
+        }
+
+        // 4. PM Requirement: Dynamic locale filter based on the 'lang' parameter (not hardcoded to 'ko')
+        val targetLocale = getLocale(lang)
+        val availableVoices = allVoices.filter { v -> v.locale.language == targetLocale.language }
+        val matchingVoice = availableVoices.find { it.name == mappedName && it.locale.toString() == mappedLocale }
+
+        if (matchingVoice == null) {
+            // Voice ID or Locale is missing from current engine
+            return Pair(MappingStatus.ENGINE_MISMATCH, mappedName)
+        }
+
+        return Pair(MappingStatus.CONNECTED, mappedName)
+    }
+
     fun setMappedVoice(context: Context, tone: String, lang: String, voiceName: String, engineName: String, localeString: String) {
         val prefs = context.getSharedPreferences("iris_voice_mappings", Context.MODE_PRIVATE)
         prefs.edit()
@@ -178,8 +216,8 @@ object IrisVoiceManager {
                 return@init
             }
             try {
-                // "앱 표시 언어와 Voice 조회 언어를 분리하십시오." - Always query for Korean voices to match PM instruction.
-                val locale = getLocale("ko")
+                // Query TTS voices matching the active app language instead of hardcoding Korean
+                val locale = getLocale(lang)
                 val voices = engine.voices?.filter { v ->
                     v.locale.language == locale.language
                 }?.sortedBy { it.name } ?: emptyList()
@@ -258,16 +296,8 @@ object IrisVoiceManager {
         onResult(true) // Always enable chips, allow users to map UNKNOWN voices.
     }
 
-    private fun getLocale(lang: String): Locale {
-        return when (lang.lowercase()) {
-            "en" -> Locale.ENGLISH
-            "ja" -> Locale.JAPANESE
-            "es" -> Locale.forLanguageTag("es")
-            "zh" -> Locale.CHINESE
-            "fr" -> Locale.FRENCH
-            else -> Locale.KOREAN
-        }
-    }
+    private fun getLocale(lang: String): Locale =
+        com.example.myapplication.session.AppLocalization.localeFor(lang)
 
     fun speak(
         context: Context,
@@ -300,43 +330,34 @@ object IrisVoiceManager {
             engine.language = locale
 
             val targetVoice = findVoice(context, engine, locale, tone)
-
             if (targetVoice != null) {
                 engine.voice = targetVoice
-                Log.i(TAG, "Voice selected successfully: ${targetVoice.name} for tone: $tone")
-
-                // Pitch and speed configuration purely for 'tone' nuances,
-                // explicitly NOT used to spoof gender.
-                when (tone) {
-                    "calm_male" -> {
-                        engine.setPitch(1.00f)
-                        engine.setSpeechRate(0.94f)
-                    }
-                    "friendly_male" -> {
-                        engine.setPitch(1.00f)
-                        engine.setSpeechRate(1.02f)
-                    }
-                    "calm" -> {
-                        engine.setPitch(1.00f)
-                        engine.setSpeechRate(0.94f)
-                    }
-                    else -> { // friendly
-                        engine.setPitch(1.00f)
-                        engine.setSpeechRate(1.02f)
-                    }
-                }
-                
-                val params = Bundle().apply {
-                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0.0f, 1.0f))
-                }
-
-                val sanitized = text.replace(Regex("[*#•—~`_]"), " ").trim()
-                engine.speak(sanitized, TextToSpeech.QUEUE_FLUSH, params, "IrisVoiceId_${System.currentTimeMillis()}")
             } else {
-                // DO NOT fallback to a default voice and speak in the wrong gender.
-                Log.w(TAG, "Requested voice gender profile not found or UNKNOWN. Aborting playback.")
-                return@init
+                // Graceful fallback to system default voice for the requested locale so TTS works out of the box
+                val fallbackVoice = engine.voices?.firstOrNull {
+                    it.locale.language == locale.language && !it.isNetworkConnectionRequired
+                } ?: engine.voices?.firstOrNull { it.locale.language == locale.language }
+                if (fallbackVoice != null) {
+                    engine.voice = fallbackVoice
+                }
             }
+
+            when (tone) {
+                "calm_male", "calm" -> {
+                    engine.setPitch(0.98f)
+                    engine.setSpeechRate(0.94f)
+                }
+                else -> {
+                    engine.setPitch(1.02f)
+                    engine.setSpeechRate(1.02f)
+                }
+            }
+
+            val params = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0.0f, 1.0f))
+            }
+            val sanitized = text.replace(Regex("[*#•—~`_]"), " ").trim()
+            engine.speak(sanitized, TextToSpeech.QUEUE_FLUSH, params, "IrisVoiceId_${System.currentTimeMillis()}")
         }
     }
 

@@ -70,7 +70,6 @@ class IrisFitWidgetProvider : AppWidgetProvider() {
                 )
 
                 val selectedLang = LanguageManager.effectiveLanguage(context)
-                val effectiveLang = AppLocalization.resolveEffectiveLang(selectedLang)
                 val localizedStatusLabel = AppLocalization.get(selectedLang, stats.fatigueStatus.labelKey)
 
                 val mascotRes = when (stats.fatigueStatus) {
@@ -82,12 +81,7 @@ class IrisFitWidgetProvider : AppWidgetProvider() {
                 }
 
                 if (isLargeWidget) {
-                    val localizedTitle = when (effectiveLang) {
-                        "en" -> "IrisFit Eye Health Dashboard"
-                        "ja" -> "IrisFit 目の健康ダッシュボード"
-                        "es" -> "Panel IrisFit"
-                        else -> "IrisFit 눈 건강 대시보드"
-                    }
+                    val localizedTitle = AppLocalization.get(selectedLang, "widget_dashboard_title")
                     val localizedScoreText = if (stats.fatigueStatus == EyeFatigueStatus.UNMEASURED || stats.eyeHealthScore < 0) {
                         AppLocalization.get(selectedLang, "screen_time_unmeasured")
                     } else {
@@ -97,21 +91,12 @@ class IrisFitWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_large_title, localizedTitle)
                     views.setTextViewText(R.id.widget_large_score, localizedScoreText)
                 } else {
-                    val localizedTitle = when (effectiveLang) {
-                        "en" -> "IrisFit Eye Health Battery"
-                        "ja" -> "IrisFit 目の健康バッテリー"
-                        "es" -> "Batería Ocular IrisFit"
-                        else -> "IrisFit 눈 건강 배터리"
-                    }
+                    val localizedTitle = AppLocalization.get(selectedLang, "widget_battery_title")
                     val localizedBatteryText = if (stats.fatigueStatus == EyeFatigueStatus.UNMEASURED || stats.eyeHealthScore < 0) {
                         AppLocalization.get(selectedLang, "screen_time_unmeasured")
                     } else {
-                        when (effectiveLang) {
-                            "en" -> "Battery: ${stats.eyeHealthScore}% ($localizedStatusLabel)"
-                            "ja" -> "バッテリー: ${stats.eyeHealthScore}% ($localizedStatusLabel)"
-                            "es" -> "Batería: ${stats.eyeHealthScore}% ($localizedStatusLabel)"
-                            else -> "배터리: ${stats.eyeHealthScore}% ($localizedStatusLabel)"
-                        }
+                        AppLocalization.get(selectedLang, "widget_battery_status_fmt")
+                            .format(stats.eyeHealthScore, localizedStatusLabel)
                     }
                     views.setImageViewResource(R.id.widget_mascot_icon, mascotRes)
                     views.setTextViewText(R.id.widget_title_text, localizedTitle)

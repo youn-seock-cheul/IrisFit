@@ -100,7 +100,11 @@ fun OnboardingScreen(
                     
                     com.example.myapplication.data.GlobalCheerManager.updateMyProfile(context, cleanNickname, tagCode)
 
-                    Toast.makeText(context, "${cleanNickname}#${tagCode} 님 환영합니다!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        sessionModel.tr("onboarding_welcome_toast_fmt").format(cleanNickname, tagCode),
+                        Toast.LENGTH_SHORT
+                    ).show()
                     onOnboardingFinished()
                 },
                 enabled = isValid,

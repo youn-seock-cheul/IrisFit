@@ -12,7 +12,7 @@
     <string name="care_minutes">%1$d min</string>
     <string name="care_hours">Reminder hours</string>
     <string name="care_hours_default">Every day, 8:00–22:00</string>
-    <string name="care_hours_workday">Every day, 9:00–18:00</string>
+    <string name="care_hours_workday">Weekdays, 9:00–18:00</string>
     <string name="care_hours_all">All day</string>
     <string name="care_channel">Gentle rest reminders</string>
     <string name="care_notification_title">Take a moment away from your screen</string>
@@ -35,7 +35,7 @@
     <string name="home_subtitle">Eye Health Battery &amp; Rest Habits</string>
 
     <string name="battery_title">IrisFit Eye Health Battery</string>
-    <string name="battery_subtitle">Real-time Eye Fatigue Report</string>
+    <string name="battery_subtitle">Real-time Eye Comfort Reference</string>
     <string name="tap_mascot">Tap the mascot for an instant rest</string>
     <string name="screen_time_today">Screen Time Today</string>
 
@@ -64,4 +64,14 @@
     <string name="btn_close">Close</string>
     <string name="btn_cancel">Cancel</string>
     <string name="btn_delete">Delete</string>
+
+    <string name="launcher_label_tired">Restless Eyes - IrisFit</string>
+    <string name="launcher_label_fire">Streak Flame - IrisFit</string>
+    <string name="launcher_label_gold">Gold Champion - IrisFit</string>
+    <string name="launcher_label_cyber">Cyber Neon - IrisFit</string>
+    <string name="launcher_label_blink">Blink Master - IrisFit</string>
+    <string name="launcher_label_emerald">Emerald Forest - IrisFit</string>
+    <string name="launcher_label_amethyst">Amethyst - IrisFit</string>
+    <string name="launcher_label_ruby">Ruby Focus - IrisFit</string>
+    <string name="launcher_label_galaxy">Sirius Galaxy - IrisFit</string>
 </resources>

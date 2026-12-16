@@ -1,10 +1,11 @@
 package com.example.myapplication.data
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.ExerciseSessionRecord
-import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
@@ -19,13 +20,26 @@ import java.time.ZoneId
 object HealthConnectManager {
     private const val PROVIDER_PACKAGE = "com.google.android.apps.healthdata"
 
+    private val sleepPermission = HealthPermission.getReadPermission(SleepSessionRecord::class)
+    private val stepsPermission = HealthPermission.getReadPermission(StepsRecord::class)
+
     val requiredPermissions = setOf(
-        HealthPermission.getReadPermission(SleepSessionRecord::class),
-        HealthPermission.getReadPermission(StepsRecord::class)
+        sleepPermission,
+        stepsPermission
     )
 
-    fun sdkStatus(context: Context): Int =
-        HealthConnectClient.getSdkStatus(context, PROVIDER_PACKAGE)
+    fun sdkStatus(context: Context): Int {
+        val systemStatus = try {
+            HealthConnectClient.getSdkStatus(context)
+        } catch (_: Exception) {
+            HealthConnectClient.SDK_UNAVAILABLE
+        }
+        return if (systemStatus == HealthConnectClient.SDK_AVAILABLE) {
+            systemStatus
+        } else {
+            HealthConnectClient.getSdkStatus(context, PROVIDER_PACKAGE)
+        }
+    }
 
     fun isAvailable(context: Context): Boolean =
         sdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
@@ -33,105 +47,173 @@ object HealthConnectManager {
     fun permissionRequestContract() =
         androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
 
+    fun hasAnyPermission(granted: Set<String>): Boolean =
+        granted.contains(sleepPermission) || granted.contains(stepsPermission)
+
     fun hasAllPermissions(granted: Set<String>): Boolean =
-        granted.contains(HealthPermission.getReadPermission(SleepSessionRecord::class)) &&
-        granted.contains(HealthPermission.getReadPermission(StepsRecord::class))
+        hasAnyPermission(granted)
+
+    fun hasSleepPermission(granted: Set<String>): Boolean =
+        granted.contains(sleepPermission)
+
+    fun hasStepsPermission(granted: Set<String>): Boolean =
+        granted.contains(stepsPermission)
 
     suspend fun grantedPermissions(context: Context): Set<String> =
         HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
 
+    fun openHealthConnectSettings(context: Context) {
+        try {
+            val intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", context.packageName, null)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(appDetails)
+            } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Merges overlapping [startMs, endMs] intervals so multi-source sleep records
+     * (e.g., Galaxy Watch + Samsung Health / Google Fit) are never double-counted.
+     */
+    internal fun mergeIntervalsMillis(intervals: List<Pair<Long, Long>>): Long {
+        val valid = intervals
+            .filter { it.second > it.first }
+            .sortedBy { it.first }
+        if (valid.isEmpty()) return 0L
+
+        var total = 0L
+        var curStart = valid[0].first
+        var curEnd = valid[0].second
+        for (i in 1 until valid.size) {
+            val (s, e) = valid[i]
+            if (s <= curEnd) {
+                curEnd = maxOf(curEnd, e)
+            } else {
+                total += (curEnd - curStart)
+                curStart = s
+                curEnd = e
+            }
+        }
+        total += (curEnd - curStart)
+        return total
+    }
+
     suspend fun readDailySignals(context: Context): HealthBatterySignals {
         val client = HealthConnectClient.getOrCreate(context)
+        val granted = client.permissionController.getGrantedPermissions()
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
         val todayStart = LocalDate.now(zone).atStartOfDay(zone).toInstant()
-        val sleepStart = todayStart.minus(Duration.ofHours(24))
 
-        // [수면] 어제 자정 이후 시작하여 오늘 종료된 모든 수면 세션 합산
-        val sleepRecords = try {
-            client.readRecords(
-                ReadRecordsRequest(
-                    recordType = SleepSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(sleepStart, now)
-                )
-            ).records.filter { it.endTime >= todayStart.minus(Duration.ofHours(12)) && it.endTime <= now }
-        } catch (_: Exception) {
+        var anyReadAttempted = false
+        var lastError: Exception? = null
+
+        val sleepRecords = if (hasSleepPermission(granted)) {
+            anyReadAttempted = true
+            try {
+                val allRecent = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = SleepSessionRecord::class,
+                        timeRangeFilter = TimeRangeFilter.between(now.minus(Duration.ofHours(48)), now)
+                    )
+                ).records.filter { it.endTime <= now }
+
+                val todayWakeRecords = allRecent.filter {
+                    it.endTime >= todayStart.minus(Duration.ofHours(6))
+                }
+                if (todayWakeRecords.isNotEmpty()) {
+                    todayWakeRecords
+                } else {
+                    val lastNightCutoff = now.minus(Duration.ofHours(36))
+                    val latestEnd = allRecent
+                        .filter { it.endTime >= lastNightCutoff }
+                        .maxOfOrNull { it.endTime }
+                    if (latestEnd != null) {
+                        val clusterStart = latestEnd.minus(Duration.ofHours(8))
+                        allRecent.filter { it.endTime in clusterStart..latestEnd }
+                    } else {
+                        emptyList()
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e
+                emptyList()
+            }
+        } else {
             emptyList()
         }
 
+        // Merge overlapping intervals across all sleep records to prevent multi-source double-counting
         val sleepMinutes = if (sleepRecords.isNotEmpty()) {
-            val totalMins = sleepRecords.sumOf { record ->
-                val stagedSleepMs = record.stages
-                    .filter { stage -> stage.stage != SleepSessionRecord.STAGE_TYPE_AWAKE }
-                    .sumOf { stage -> Duration.between(stage.startTime, stage.endTime).toMillis().coerceAtLeast(0L) }
-                val totalSleepMs = stagedSleepMs.takeIf { duration -> duration > 0L }
-                    ?: Duration.between(record.startTime, record.endTime).toMillis()
-                (totalSleepMs / 60_000L).toInt().coerceAtLeast(0)
+            val sleepIntervals = mutableListOf<Pair<Long, Long>>()
+            sleepRecords.forEach { record ->
+                val nonAwakeStages = record.stages.filter { it.stage != SleepSessionRecord.STAGE_TYPE_AWAKE }
+                if (nonAwakeStages.isNotEmpty()) {
+                    nonAwakeStages.forEach { stage ->
+                        sleepIntervals.add(stage.startTime.toEpochMilli() to stage.endTime.toEpochMilli())
+                    }
+                } else {
+                    sleepIntervals.add(record.startTime.toEpochMilli() to record.endTime.toEpochMilli())
+                }
             }
-            if (totalMins > 0) totalMins else null
+            val mergedMins = (mergeIntervalsMillis(sleepIntervals) / 60_000L).toInt().coerceIn(0, 1440)
+            if (mergedMins > 0) mergedMins else null
         } else null
 
         val deepRatio = if (sleepRecords.isNotEmpty()) {
-            var totalStageMs = 0L
-            var deepStageMs = 0L
+            val nonAwakeIntervals = mutableListOf<Pair<Long, Long>>()
+            val deepIntervals = mutableListOf<Pair<Long, Long>>()
             sleepRecords.forEach { record ->
-                totalStageMs += record.stages
-                    .filter { it.stage != SleepSessionRecord.STAGE_TYPE_AWAKE }
-                    .sumOf { Duration.between(it.startTime, it.endTime).toMillis().coerceAtLeast(0L) }
-                deepStageMs += record.stages
-                    .filter { it.stage == SleepSessionRecord.STAGE_TYPE_DEEP }
-                    .sumOf { Duration.between(it.startTime, it.endTime).toMillis().coerceAtLeast(0L) }
+                record.stages.forEach { st ->
+                    if (st.stage != SleepSessionRecord.STAGE_TYPE_AWAKE) {
+                        nonAwakeIntervals.add(st.startTime.toEpochMilli() to st.endTime.toEpochMilli())
+                    }
+                    if (st.stage == SleepSessionRecord.STAGE_TYPE_DEEP) {
+                        deepIntervals.add(st.startTime.toEpochMilli() to st.endTime.toEpochMilli())
+                    }
+                }
             }
+            val totalStageMs = mergeIntervalsMillis(nonAwakeIntervals)
+            val deepStageMs = mergeIntervalsMillis(deepIntervals)
             if (totalStageMs > 0L) (deepStageMs.toFloat() / totalStageMs).coerceIn(0f, 1f) else null
         } else null
 
-        val steps = try {
-            client.aggregate(
-                AggregateRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
-                    timeRangeFilter = TimeRangeFilter.between(todayStart, now)
-                )
-            )[StepsRecord.COUNT_TOTAL] ?: 0L
-        } catch (_: Exception) {
+        val steps = if (hasStepsPermission(granted)) {
+            anyReadAttempted = true
+            try {
+                client.aggregate(
+                    AggregateRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(todayStart, now)
+                    )
+                )[StepsRecord.COUNT_TOTAL] ?: 0L
+            } catch (e: Exception) {
+                lastError = e
+                0L
+            }
+        } else {
             0L
         }
 
-        val outdoorMinutes = try {
-            val outdoorSessions = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = ExerciseSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(todayStart, now)
-                )
-            ).records.filter { it.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_HIKING }
-            outdoorSessions.sumOf {
-                Duration.between(it.startTime, it.endTime).toMinutes().toInt().coerceAtLeast(0)
-            }
-        } catch (_: Exception) {
-            0
-        }
-
-        // [심박수(Heart Rate)] 오늘 평균 심박수
-        val heartRateBpm = try {
-            val hrRecords = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = HeartRateRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(todayStart, now)
-                )
-            ).records
-            val allSamples = hrRecords.flatMap { it.samples }
-            if (allSamples.isNotEmpty()) {
-                (allSamples.sumOf { it.beatsPerMinute } / allSamples.size).toInt()
-            } else null
-        } catch (_: Exception) {
-            null
+        // Propagate failure cleanly if all permitted Health Connect reads threw exceptions
+        if (anyReadAttempted && sleepMinutes == null && steps == 0L && lastError != null) {
+            throw lastError
         }
 
         return HealthBatterySignals(
             sleepMinutes = sleepMinutes,
             deepSleepRatio = deepRatio,
             steps = steps,
-            outdoorActivityMinutes = outdoorMinutes,
-            heartRateBpm = heartRateBpm
+            outdoorActivityMinutes = 0,
+            heartRateBpm = null
         )
     }
 }

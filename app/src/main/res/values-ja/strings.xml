@@ -12,7 +12,7 @@
     <string name="care_minutes">%1$d分</string>
     <string name="care_hours">お知らせの時間帯</string>
     <string name="care_hours_default">毎日 08:00–22:00</string>
-    <string name="care_hours_workday">毎日 09:00–18:00</string>
+    <string name="care_hours_workday">平日 09:00–18:00</string>
     <string name="care_hours_all">終日</string>
     <string name="care_channel">静かな休憩のお知らせ</string>
     <string name="care_notification_title">少し画面から目を離しましょう</string>
@@ -35,7 +35,7 @@
     <string name="home_subtitle">目の健康バッテリー &amp; 休憩習慣</string>
 
     <string name="battery_title">IrisFit 目の健康バッテリー</string>
-    <string name="battery_subtitle">リアルタイム眼精疲労レポート</string>
+    <string name="battery_subtitle">リアルタイム目の休憩コンディション</string>
     <string name="tap_mascot">マスコットをタップしてすぐに休憩</string>
     <string name="screen_time_today">本日の画面注視時間</string>
 
@@ -48,8 +48,8 @@
     <string name="sns_share">目の健康バッテリーをSNSで共有</string>
 
     <string name="weekly_trend">週間バッテリー動向</string>
-    <string name="monthly_trend">月간バッテリー動向</string>
-    <string name="daily_trend">日간バッテリー動向</string>
+    <string name="monthly_trend">月間バッテリー動向</string>
+    <string name="daily_trend">日間バッテリー動向</string>
 
     <string name="tab_daily">日別</string>
     <string name="tab_weekly">週間 (7日)</string>
@@ -64,4 +64,14 @@
     <string name="btn_close">閉じる</string>
     <string name="btn_cancel">キャンセル</string>
     <string name="btn_delete">削除</string>
+
+    <string name="launcher_label_tired">おやすみ目 - IrisFit</string>
+    <string name="launcher_label_fire">連続記録 - IrisFit</string>
+    <string name="launcher_label_gold">ゴールド王者 - IrisFit</string>
+    <string name="launcher_label_cyber">サイバーネオン - IrisFit</string>
+    <string name="launcher_label_blink">まばたき達人 - IrisFit</string>
+    <string name="launcher_label_emerald">エメラルド - IrisFit</string>
+    <string name="launcher_label_amethyst">アメジスト - IrisFit</string>
+    <string name="launcher_label_ruby">ルビーレッド - IrisFit</string>
+    <string name="launcher_label_galaxy">シリウス銀河 - IrisFit</string>
 </resources>

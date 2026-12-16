@@ -1,15 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tier 6 (RARE): Sapphire Prism — dual luminous aqua-sapphire orbital gauge & crystal emblem -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Outer luminous prism ring -->
     <path
-        android:pathData="M24,54 C34,48 74,48 84,54 C74,60 34,60 24,54 Z"
-        android:strokeColor="#00E5FF"
-        android:strokeWidth="3.5"
-        android:fillColor="#00000000" />
+        android:pathData="M54,23.5 a30.5,30.5 0 1,0 0,61 a30.5,30.5 0 1,0 0,-61"
+        android:strokeColor="#6622D3EE"
+        android:strokeWidth="1.4" />
+
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="24">
+
+        <path
+            android:pathData="M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+            android:strokeColor="#FF67E8F9"
+            android:strokeAlpha="0.32"
+            android:strokeWidth="2" />
+
+        <path
+            android:pathData="M12,2 A10,10 0 1,1 2,12"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="2"
+                    android:startY="2"
+                    android:endX="22"
+                    android:endY="22"
+                    android:startColor="#FFA5F3FC"
+                    android:centerColor="#FF38BDF8"
+                    android:endColor="#FF60A5FA" />
+            </aapt:attr>
+        </path>
+
+        <!-- Glowing sapphire iris core -->
+        <path
+            android:fillColor="#6622D3EE"
+            android:pathData="M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" />
+
+        <path
+            android:fillType="evenOdd"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M5.6,12 C7.9,7.3 16.1,7.3 18.4,12 C16.1,16.7 7.9,16.7 5.6,12 Z M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0 Z M10.5,12 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z" />
+    </group>
+
+    <!-- Dual prism glints -->
     <path
-        android:pathData="M54,51 A5,5 0 1,1 53.9,51 Z"
-        android:fillColor="#00E5FF" />
+        android:fillColor="#FFCCFBF1"
+        android:pathData="M33.5,28.5 L35,32.2 L38.7,33.7 L35,35.2 L33.5,38.9 L32,35.2 L28.3,33.7 L32,32.2 Z" />
+    <path
+        android:fillColor="#FF67E8F9"
+        android:pathData="M75.5,69.5 L76.6,72.2 L79.3,73.3 L76.6,74.4 L75.5,77.1 L74.4,74.4 L71.7,73.3 L74.4,72.2 Z" />
 </vector>

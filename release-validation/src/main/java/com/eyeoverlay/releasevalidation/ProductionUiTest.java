@@ -20,7 +20,7 @@ import static org.junit.Assert.*;
 /** Black-box checks: no app classes, private preferences or injected deadlines. */
 @RunWith(AndroidJUnit4.class)
 public class ProductionUiTest {
-    private static final String APP = "com.eyeoverlay.app";
+    private static final String APP = "com.irisfit.app";
     private static final String INITIAL = "휴식 알림을 시작해 보세요";
     private static final String START = "권한 없이 화면 내 타이머 시작";
     private static final Pattern REMAINING = Pattern.compile("다음 휴식까지 (\\d+)분 (\\d+)초");
@@ -186,7 +186,7 @@ public class ProductionUiTest {
     private Long registeredDeadline() throws Exception {
         String alarms = device.executeShellCommand("dumpsys alarm");
         Matcher matcher = Pattern.compile(
-            "(?m)^\\s*ELAPSED_WAKEUP #[^\\n]*origWhen (\\d+)[^\\n]* com\\.eyeoverlay\\.app\\}")
+            "(?m)^\\s*ELAPSED_WAKEUP #[^\\n]*origWhen (\\d+)[^\\n]* com\\.irisfit\\.app\\}")
             .matcher(alarms);
         return matcher.find() ? Long.parseLong(matcher.group(1)) : null;
     }

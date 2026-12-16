@@ -78,4 +78,32 @@ class SatelliteOrbitGeometryTest {
             assertTrue("S-curve has an abrupt step: $distance", distance < 0.05f)
         }
     }
+
+    @Test fun precisionTrackingModesMatchAdvertisedTrajectories() {
+        val width = 1000f
+        val height = 1600f
+        val cx = width / 2f
+        val cy = height / 2f
+
+        // Mode 0 (Horizontal Infinity): spans both X and Y, wider along X than a flat line
+        val m0 = (0..60).map { com.example.myapplication.ui.PrecisionTrackingGeometry.calculatePosition(0, 1, it * 100_000_000L, width, height) }
+        assertTrue(m0.maxOf { it.x } - m0.minOf { it.x } > 500f)
+        assertTrue(m0.maxOf { it.y } - m0.minOf { it.y } > 300f)
+
+        // Mode 1 (Vertical Figure-8): spans tall vertical Y and horizontal loops
+        val m1 = (0..60).map { com.example.myapplication.ui.PrecisionTrackingGeometry.calculatePosition(1, 1, it * 100_000_000L, width, height) }
+        assertTrue(m1.maxOf { it.y } - m1.minOf { it.y } > 800f)
+        assertTrue(m1.maxOf { it.x } - m1.minOf { it.x } > 300f)
+
+        // Mode 2 (360° Circle): constant radius from center
+        val m2 = (0..60).map { com.example.myapplication.ui.PrecisionTrackingGeometry.calculatePosition(2, 1, it * 100_000_000L, width, height) }
+        val radii = m2.map { sqrt((it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy)) }
+        assertTrue("Circle radius should remain constant", (radii.max() - radii.min()) < 1.5f)
+        assertTrue("Circle radius should be substantial", radii.first() > 250f)
+
+        // Mode 3 (Gentle S-Curve): sweeps full X with smooth Y oscillation
+        val m3 = (0..64).map { com.example.myapplication.ui.PrecisionTrackingGeometry.calculatePosition(3, 1, it * 100_000_000L, width, height) }
+        assertTrue(m3.maxOf { it.x } - m3.minOf { it.x } > 500f)
+        assertTrue(m3.maxOf { it.y } - m3.minOf { it.y } > 500f)
+    }
 }

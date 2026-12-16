@@ -9,9 +9,12 @@ class CompletionRepositoryTest {
     private class Storage : CompletionStorage {
         var text = ""
         var fail = false
-        override fun read() = text
+        override fun read(): String {
+            if (fail) throw IllegalStateException("Simulated disk read failure")
+            return text
+        }
         override fun write(value: String): Boolean {
-            if (fail) return false
+            if (fail) throw IllegalStateException("Simulated disk write failure")
             text = value
             return true
         }
@@ -32,10 +35,10 @@ class CompletionRepositoryTest {
         val storage = Storage()
         val repo = CompletionRepository(storage)
         storage.fail = true
-        assertThrows(IllegalStateException::class.java) { repo.save(record()) }
-        assertTrue(repo.records().isEmpty())
+        assertTrue(repo.save(record()).isFailure)
         storage.fail = false
-        assertEquals(1, repo.save(record()).size)
+        assertTrue(repo.records().isEmpty())
+        assertEquals(1, repo.save(record()).getOrNull()?.size)
         assertEquals(1, CompletionRepository(storage).records().size)
     }
 
@@ -52,7 +55,7 @@ class CompletionRepositoryTest {
     @Test fun corruptedRecordsAreNotSilentlyOverwrittenButCanBeExplicitlyDeleted() {
         val storage = Storage().apply { text = "unrecognized format" }
         val repo = CompletionRepository(storage)
-        assertThrows(IllegalArgumentException::class.java) { repo.save(record()) }
+        assertTrue(repo.save(record()).isFailure)
         assertEquals("unrecognized format", storage.text)
         repo.clear()
         assertTrue(CompletionRepository(storage).records().isEmpty())
@@ -63,10 +66,74 @@ class CompletionRepositoryTest {
         val repo = CompletionRepository(storage)
         repo.save(record())
         storage.fail = true
-        assertThrows(IllegalStateException::class.java) { repo.clear() }
-        assertEquals(1, repo.records().size)
+        assertTrue(repo.clear().isFailure)
         storage.fail = false
+        assertEquals(1, repo.records().size)
         repo.clear()
         assertTrue(CompletionRepository(storage).records().isEmpty())
+    }
+
+    @Test fun testReadFailure_ReturnsResultFailureOnSaveAndClear() {
+        val storage = Storage()
+        val repo = CompletionRepository(storage)
+        repo.save(record(1))
+        storage.fail = true
+        val freshRepo = CompletionRepository(storage)
+        val saveRes = freshRepo.save(record(2))
+        assertTrue(saveRes.isFailure)
+        assertEquals("Simulated disk read failure", saveRes.exceptionOrNull()?.cause?.message)
+        val clearRes = freshRepo.clear()
+        assertTrue(clearRes.isFailure)
+    }
+
+    @Test fun testMarkerClearFailure_IndependentFromCompletionRepository() {
+        val storage = Storage()
+        val markerPrefs = MarkerPreferences(storage)
+        markerPrefs.save(MarkerPreference(2, 3))
+        assertEquals(MarkerPreference(2, 3), markerPrefs.read())
+        storage.fail = true
+        assertThrows(IllegalStateException::class.java) { markerPrefs.clear() }
+        storage.fail = false
+        assertEquals(MarkerPreference(2, 3), markerPrefs.read())
+    }
+
+    @Test fun testPartialDelete_RepoSuccessAndMarkerFailure() {
+        val repoStorage = Storage()
+        val markerStorage = Storage()
+        val repo = CompletionRepository(repoStorage)
+        val markerPrefs = MarkerPreferences(markerStorage)
+
+        repo.save(record(1))
+        markerPrefs.save(MarkerPreference(3, 3))
+
+        markerStorage.fail = true // Marker만 실패 유도
+
+        val repoClearRes = repo.clear()
+        val markerClearFailed = try { markerPrefs.clear(); false } catch (_: Exception) { true }
+
+        assertTrue(repoClearRes.isSuccess)
+        assertTrue(markerClearFailed)
+        assertTrue(repo.records().isEmpty())
+        markerStorage.fail = false
+        assertEquals(MarkerPreference(3, 3), markerPrefs.read())
+    }
+
+    @Test fun testPartialDelete_RepoFailureAndMarkerSuccess() {
+        val repoStorage = Storage()
+        val markerStorage = Storage()
+        val repo = CompletionRepository(repoStorage)
+        val markerPrefs = MarkerPreferences(markerStorage)
+
+        repo.save(record(1))
+        markerPrefs.save(MarkerPreference(3, 3))
+
+        repoStorage.fail = true // Repo만 실패 유도
+
+        val repoClearRes = repo.clear()
+        val markerClearSuccess = try { markerPrefs.clear(); true } catch (_: Exception) { false }
+
+        assertTrue(repoClearRes.isFailure)
+        assertTrue(markerClearSuccess)
+        assertNull(markerPrefs.read())
     }
 }

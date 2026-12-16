@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,7 +54,7 @@ fun DynamicIconSelectorDialog(
         titleContentColor = Color.White,
         textContentColor = Color.LightGray,
         title = {
-            Text("🎨 듀오링고 스타일 10가지 동적 앱 아이콘 테마", fontWeight = FontWeight.Bold, fontSize = 17.5.sp)
+            Text("듀오링고 스타일 10가지 동적 앱 아이콘 테마", fontWeight = FontWeight.Bold, fontSize = 17.5.sp)
         },
         text = {
             Column(
@@ -93,7 +95,23 @@ fun DynamicIconSelectorDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(theme.emoji, fontSize = 20.sp)
+                                    Box(
+                                        modifier = Modifier.size(32.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = theme.backgroundRes),
+                                            contentDescription = null,
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                        Icon(
+                                            painter = painterResource(id = theme.foregroundRes),
+                                            contentDescription = null,
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    }
                                     Text(theme.title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))

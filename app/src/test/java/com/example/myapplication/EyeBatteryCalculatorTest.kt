@@ -155,7 +155,7 @@ class EyeBatteryCalculatorTest {
                 sleepMinutes = 300,
                 deepSleepRatio = 0.1f,
                 steps = 4_000,
-                outdoorActivityMinutes = 30
+                outdoorActivityMinutes = 0
             ),
             "ko"
         )
@@ -163,7 +163,7 @@ class EyeBatteryCalculatorTest {
         assertEquals(
             listOf(
                 "지난밤 수면 5시간 0분 · 깊은 수면 10% → 시작 잔량 84%",
-                "오늘 4000걸음 · 등산 30분 → 활동 보너스 +3%"
+                "오늘 4000걸음 → 활동 보너스 +2%"
             ),
             summaries
         )

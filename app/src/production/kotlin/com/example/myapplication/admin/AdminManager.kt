@@ -5,118 +5,105 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.myapplication.BuildConfig
 import com.example.myapplication.billing.EntitlementManager
-import com.example.myapplication.data.GlobalCheerManager
+import java.security.MessageDigest
 
 /**
- * 히든 관리자 모드 총괄 매니저 (AdminManager - DES-ADMIN-MODE-01)
- *
- * 1. 5회 비밀번호 오입력 시 10분 차단 락(Lock)
- * 2. Remote Config 원격 암호 (`admin_master_password`, 기본: `IrisFit@2026!`)
- * 3. 휘발성(In-memory) 배터리 15% 위험 시뮬레이션 (앱 재부팅 시 100% 자동 원복)
- * 4. 이 기기 영구 Pro 승격 / 해제, 수신함 리셋, 10초 쿨타임 0초 즉시 리셋
+ * Debug-Only QA / Admin Control Manager.
+ * Strictly disabled in Release builds (BuildConfig.DEBUG == false) so no hardcoded password
+ * or Play Billing bypass exists in production APKs.
  */
 object AdminManager {
 
     private const val MAX_FAILED_ATTEMPTS = 5
-    private const val LOCKOUT_DURATION_MS = 10 * 60 * 1000L // 10분 차단
+    private const val LOCKOUT_DURATION_MS = 10 * 60 * 1000L
+    private const val DEBUG_QA_PASSWORD_SHA256 =
+        "8f40436a02a086b2ae14cbe3d3d20f7110c337fa119b339466cfa27c89936253"
 
     private var failedAttempts by mutableIntStateOf(0)
     private var lockoutUntilMs by mutableStateOf(0L)
 
-    // 휘발성(In-memory) 배터리 시뮬레이션 수치 (앱 종료/재부팅 시 null로 자동 원복)
+    var isSessionAuthenticated by mutableStateOf(false)
+        private set
+
     var forcedBatteryLevel by mutableStateOf<Int?>(null)
 
-    // 테스트용 임시 응원(Mock Cheer) 수신 허용 여부
     var isMockCheerAllowed by mutableStateOf(false)
 
-    /**
-     * 비밀번호 검증 (5회 오입력 10분 차단 락 연동)
-     */
+    private fun sha256Hex(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
     fun verifyPassword(password: String): Pair<Boolean, String> {
+        if (!BuildConfig.DEBUG) {
+            return Pair(false, "")
+        }
+
         val now = System.currentTimeMillis()
         if (now < lockoutUntilMs) {
             val remainingSec = (lockoutUntilMs - now) / 1000L
             val min = remainingSec / 60
             val sec = remainingSec % 60
-            return Pair(false, "비밀번호 5회 오입력으로 입력이 차단되었습니다. (${min}분 ${sec}초 남음)")
+            return Pair(false, "Too many attempts (${min}m ${sec}s remaining)")
         }
 
-        val remotePassword = try {
-            val clazz = Class.forName("com.google.firebase.remoteconfig.FirebaseRemoteConfig")
-            val getInstance = clazz.getMethod("getInstance")
-            val config = getInstance.invoke(null)
-            val getString = clazz.getMethod("getString", String::class.java)
-            (getString.invoke(config, "admin_master_password") as? String)?.takeIf { it.isNotBlank() }
-        } catch (_: Exception) {
-            null
-        }
-
-        if (remotePassword == null) {
-            return Pair(false, "인증 서버(Remote Config) 연결 실패로 오프라인 접근이 차단되었습니다.")
-        }
-
-        if (password == remotePassword) {
+        val isMatched = sha256Hex(password.trim()) == DEBUG_QA_PASSWORD_SHA256
+        if (isMatched) {
             failedAttempts = 0
             lockoutUntilMs = 0L
-            return Pair(true, "관리자 암호 인증에 성공하였습니다.")
+            isSessionAuthenticated = true
+            return Pair(true, "Debug QA session unlocked.")
         } else {
             failedAttempts++
             if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
                 lockoutUntilMs = now + LOCKOUT_DURATION_MS
-                return Pair(false, "비밀번호 5회 오입력으로 10분간 입력이 차단됩니다.")
+                return Pair(false, "Locked for 10 minutes after 5 failed attempts.")
             }
             val remainingTries = MAX_FAILED_ATTEMPTS - failedAttempts
-            return Pair(false, "비밀번호가 올바르지 않습니다. (남은 시도 횟수: ${remainingTries}회)")
+            return Pair(false, "Invalid debug QA password ($remainingTries attempts left)")
         }
     }
 
-    /**
-     * 배터리 15% 위험 상태 휘발성 강제 시뮬레이션
-     */
     fun forceDangerBattery() {
+        if (!BuildConfig.DEBUG || !isSessionAuthenticated) return
         forcedBatteryLevel = 15
     }
 
-    /**
-     * 배터리 강제 시뮬레이션 해제 (실제 센서/사용시간 수치로 원복)
-     */
     fun clearBatteryOverride() {
         forcedBatteryLevel = null
     }
 
-    /**
-     * 이 기기 영구 Pro 승격 / 해제 토글
-     */
     fun toggleProStatus(entitlementManager: EntitlementManager): Boolean {
+        if (!BuildConfig.DEBUG || !isSessionAuthenticated) {
+            return entitlementManager.subscriptionState.value.isUnlocked
+        }
         val currentIsPro = entitlementManager.subscriptionState.value.isUnlocked
-        if (currentIsPro) {
+        entitlementManager.setDebugAdminOverride(true)
+        return if (currentIsPro) {
             entitlementManager.updateFamilySubscriptionStatus(isHost = false, isMember = false, isRevoked = true)
-            return false
+            false
         } else {
-            entitlementManager.restoreHostPrivilege("admin@irisfit.app")
-            return true
+            entitlementManager.restoreHostPrivilege("qa-debug@irisfit.app")
+            true
         }
     }
 
-    /**
-     * 10초 쿨타임 강제 0초 리셋
-     */
     fun resetCheerCooldown(context: Context) {
+        if (!BuildConfig.DEBUG || !isSessionAuthenticated) return
         com.example.myapplication.data.GlobalCheerManager.resetCooldownAtomic(context)
         com.example.myapplication.data.GlobalCheerManager.getRemainingCooldownSeconds(context)
     }
 
-    /**
-     * 차단 락 잔여 시간 문자열 반환
-     */
     fun getLockoutRemainingText(): String? {
+        if (!BuildConfig.DEBUG) return null
         val now = System.currentTimeMillis()
         if (now < lockoutUntilMs) {
             val remainingSec = (lockoutUntilMs - now) / 1000L
             val min = remainingSec / 60
             val sec = remainingSec % 60
-            return "${min}분 ${sec}초 남음"
+            return "${min}m ${sec}s"
         }
         return null
     }

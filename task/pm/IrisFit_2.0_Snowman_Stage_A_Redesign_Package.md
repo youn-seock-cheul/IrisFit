@@ -80,7 +80,7 @@
 ### ③ 외부 알림 (FCM) 분리 트랜잭션
 - DB 트랜잭션 성공 후 FCM 발송은 **별도의 Pub/Sub 큐 또는 Cloud Functions 트리거**로 비동기 실행됩니다.
 - FCM 발송이 실패하더라도 로컬/서버 DB 상태는 오염되지 않으며, 서버 측 큐 멱등성에 의해 알림 재시도가 이루어집니다.
-
+  irisfit_entitlements_v1
 ---
 
 ## 5. Cold Start 7대 정밀 복구 매트릭스 (v3.9 Update)

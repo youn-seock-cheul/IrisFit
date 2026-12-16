@@ -9,7 +9,6 @@ import android.os.Process
 import android.provider.Settings
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.roundToInt
 import com.example.myapplication.session.AppLocalization
 
 sealed class ScreenTimeQueryResult {
@@ -50,7 +49,7 @@ object ScreenTimeManager {
     fun queryTodayScreenTime(context: Context): ScreenTimeQueryResult {
         if (!hasUsageStatsPermission(context)) return ScreenTimeQueryResult.PermissionDenied
         val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            ?: return ScreenTimeQueryResult.QueryError("UsageStatsService를 시작할 수 없습니다.")
+            ?: return ScreenTimeQueryResult.QueryError("UsageStatsService unavailable")
 
         val startOfDay = try {
             LocalDate.now()
@@ -58,14 +57,34 @@ object ScreenTimeManager {
                 .toInstant()
                 .toEpochMilli()
         } catch (e: Exception) {
-            return ScreenTimeQueryResult.QueryError("자정 시간 계산 오류: ${e.message}")
+            return ScreenTimeQueryResult.QueryError("Start-of-day calculation error: ${e.message}")
         }
         val now = System.currentTimeMillis()
+
+        val minutesSinceMidnight = ((now - startOfDay).coerceAtLeast(0L) / (1000 * 60)).toInt()
+        val weightedUsage = queryWeightedForegroundUsage(
+            context = context,
+            usageStatsManager = usageStatsManager,
+            startOfDay = startOfDay,
+            now = now
+        )
+
+        // Prefer exact [startOfDay, now] event intervals over INTERVAL_DAILY aggregateStats (which can bleed yesterday's usage)
+        if (weightedUsage != null) {
+            val exactMins = weightedUsage.minutes.coerceIn(0, minutesSinceMidnight)
+            val exactWeighted = weightedUsage.weightedMinutes.coerceIn(0, minutesSinceMidnight * 2)
+            return ScreenTimeQueryResult.Success(
+                minutes = exactMins,
+                weightedMinutes = exactWeighted,
+                weightingAvailable = true,
+                currentForegroundIsVideoOrGame = weightedUsage.currentForegroundIsVideoOrGame
+            )
+        }
 
         val aggregateStats = try {
             usageStatsManager.queryAndAggregateUsageStats(startOfDay, now)
         } catch (e: Exception) {
-            return ScreenTimeQueryResult.QueryError("UsageStats 쿼리 실패: ${e.message}")
+            return ScreenTimeQueryResult.QueryError(e.message ?: "UsageStats error")
         }
 
         var totalMs = 0L
@@ -77,32 +96,13 @@ object ScreenTimeManager {
             }
         }
 
-        val minutesSinceMidnight = ((now - startOfDay).coerceAtLeast(0L) / (1000 * 60)).toInt()
         val aggregateMinutes = (totalMs / (1000 * 60)).toInt().coerceAtMost(minutesSinceMidnight)
-        if (aggregateMinutes == 0) return ScreenTimeQueryResult.Success(0, 0, false, false)
-        val weightedUsage = queryWeightedForegroundUsage(
-            context = context,
-            usageStatsManager = usageStatsManager,
-            startOfDay = startOfDay,
-            now = now
+        return ScreenTimeQueryResult.Success(
+            minutes = aggregateMinutes,
+            weightedMinutes = aggregateMinutes,
+            weightingAvailable = aggregateMinutes == 0,
+            currentForegroundIsVideoOrGame = false
         )
-
-        return if (weightedUsage == null || weightedUsage.minutes == 0) {
-            ScreenTimeQueryResult.Success(
-                minutes = aggregateMinutes,
-                weightedMinutes = aggregateMinutes,
-                weightingAvailable = false,
-                currentForegroundIsVideoOrGame = weightedUsage?.currentForegroundIsVideoOrGame ?: false
-            )
-        } else {
-            val multiplier = weightedUsage.weightedMinutes.toFloat() / weightedUsage.minutes
-            ScreenTimeQueryResult.Success(
-                minutes = aggregateMinutes,
-                weightedMinutes = (aggregateMinutes * multiplier).roundToInt().coerceAtMost(minutesSinceMidnight * 2),
-                weightingAvailable = true,
-                currentForegroundIsVideoOrGame = weightedUsage.currentForegroundIsVideoOrGame
-            )
-        }
     }
 
     private data class WeightedUsage(

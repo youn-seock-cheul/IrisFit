@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 /** One real 30-second session against the full-R8 app; no clock/deadline injection. */
 @RunWith(AndroidJUnit4.class)
 public class GuidedSessionSmokeTest {
-    private static final String APP = "com.eyeoverlay.app";
+    private static final String APP = "com.irisfit.app";
     private UiDevice device;
     private String awake;
 

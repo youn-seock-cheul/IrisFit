@@ -139,11 +139,11 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_SHARE_BATTERY, value).apply()
 
     var userEmoji: String
-        get() = prefs.getString(KEY_USER_EMOJI, "🐰") ?: "🐰"
+        get() = prefs.getString(KEY_USER_EMOJI, "") ?: ""
         set(value) = prefs.edit().putString(KEY_USER_EMOJI, value).apply()
 
     var userOneLineGoal: String
-        get() = prefs.getString(KEY_USER_GOAL, "하루 3회 30초 눈 휴식 완오! 🔥") ?: "하루 3회 30초 눈 휴식 완오! 🔥"
+        get() = prefs.getString(KEY_USER_GOAL, "") ?: ""
         set(value) = prefs.edit().putString(KEY_USER_GOAL, value).apply()
 
     var cheerCount: Int
@@ -163,12 +163,13 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putString("ai_tone", value).apply()
 
     // Persistent Storage Properties for Lumi AI Eye Coach (DES-IRISFIT-MASTER-04 / DES-AI-LUMI-03)
+    // Default -1f anchors Lumi safely to the bottom-right FAB dock so it never covers top headers or card corners on Fold/Phone.
     var lumiPositionX: Float
-        get() = prefs.getFloat("lumi_pos_x", 0.88f)
+        get() = prefs.getFloat("lumi_pos_x", -1f)
         set(value) = prefs.edit().putFloat("lumi_pos_x", value).apply()
 
     var lumiPositionY: Float
-        get() = prefs.getFloat("lumi_pos_y", 0.12f)
+        get() = prefs.getFloat("lumi_pos_y", -1f)
         set(value) = prefs.edit().putFloat("lumi_pos_y", value).apply()
 
     var isLumiVoiceWakeUpEnabled: Boolean
@@ -202,6 +203,26 @@ class PreferencesManager(context: Context) {
     var lastAppVersionCode: Int
         get() = prefs.getInt("last_app_version_code", 0)
         set(value) = prefs.edit().putInt("last_app_version_code", value).apply()
+
+    var selectedAppIconIndex: Int
+        get() = prefs.getInt("selected_app_icon_index", 1).coerceIn(1, 10)
+        set(value) = prefs.edit().putInt("selected_app_icon_index", value.coerceIn(1, 10)).apply()
+
+    var selectedProfileZodiacId: Int
+        get() = prefs.getInt("selected_profile_zodiac_id", 0).coerceIn(0, 12)
+        set(value) = prefs.edit().putInt("selected_profile_zodiac_id", value.coerceIn(0, 12)).apply()
+
+    var lumiTtsVolume: Float
+        get() = prefs.getFloat("lumi_tts_volume", 0.85f).coerceIn(0.0f, 1.0f)
+        set(value) = prefs.edit().putFloat("lumi_tts_volume", value.coerceIn(0.0f, 1.0f)).apply()
+
+    var isLumiOutingEnabled: Boolean
+        get() = prefs.getBoolean("is_lumi_outing_enabled", false)
+        set(value) = prefs.edit().putBoolean("is_lumi_outing_enabled", value).apply()
+
+    var isOutingVideoReadingOnly: Boolean
+        get() = prefs.getBoolean("is_outing_video_reading_only", true)
+        set(value) = prefs.edit().putBoolean("is_outing_video_reading_only", value).apply()
 
     /**
      * 앱 업데이트 감지 및 1회성 웰컴 이벤트 체크 (versionCode 상승 감지)
