@@ -1,0 +1,155 @@
+diff --git a/app/src/production/kotlin/com/example/myapplication/data/LanguageManager.kt b/app/src/production/kotlin/com/example/myapplication/data/LanguageManager.kt
+index 2f752d9..9449b2b 100644
+--- a/app/src/production/kotlin/com/example/myapplication/data/LanguageManager.kt
++++ b/app/src/production/kotlin/com/example/myapplication/data/LanguageManager.kt
+@@ -9,8 +9,7 @@ object LanguageManager {
+     private const val KEY_LANG = "key_language"
+ 
+     fun getSelectedLanguage(context: Context): String {
+-        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+-        return prefs.getString(KEY_LANG, "") ?: ""
++        return com.example.myapplication.data.repository.UserPreferencesRepository.getSelectedLanguage(context)
+     }
+ 
+     fun setSelectedLanguage(context: Context, langCode: String) {
+diff --git a/app/src/production/kotlin/com/example/myapplication/data/repository/RepositoryLock.kt b/app/src/production/kotlin/com/example/myapplication/data/repository/RepositoryLock.kt
+index 1736205..3ffa13d 100644
+--- a/app/src/production/kotlin/com/example/myapplication/data/repository/RepositoryLock.kt
++++ b/app/src/production/kotlin/com/example/myapplication/data/repository/RepositoryLock.kt
+@@ -37,6 +37,20 @@ object RepositoryLock {
+         }
+     }
+ 
++    /**
++     * Non-blocking 잠금 시도 (tryLock)
++     */
++    fun tryLock(): Boolean = lock.tryLock()
++
++    /**
++     * 명시적 잠금 해제
++     */
++    fun unlock() {
++        if (lock.isHeldByCurrentThread) {
++            lock.unlock()
++        }
++    }
++
+     /**
+      * 현재 잠금이 보유(Hold) 상태인지 여부 확인
+      */
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/EyeBatterySnapshotStore.kt b/app/src/production/kotlin/com/example/myapplication/session/EyeBatterySnapshotStore.kt
+index 09d55c9..6ed0a16 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/EyeBatterySnapshotStore.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/EyeBatterySnapshotStore.kt
+@@ -14,46 +14,49 @@ object EyeBatterySnapshotStore {
+     private const val PREFERENCES = "eye_battery_measurement_v1"
+ 
+     fun save(context: Context, stats: EyeBatteryStats) {
+-        val today = LocalDate.now().toString()
+-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
++        com.example.myapplication.data.repository.RepositoryLock.withLock {
++            val today = LocalDate.now().toString()
++            val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+ 
+-        // 1. 기존 레거시 단일 키 마이그레이션
+-        migrateLegacyIfNeeded(prefs, today)
++            // 1. 기존 레거시 단일 키 마이그레이션
++            migrateLegacyIfNeeded(prefs, today)
+ 
+-        val lastObserved = prefs.getString("last_observed_day", today) ?: today
++            val lastObserved = prefs.getString("last_observed_day", today) ?: today
+ 
+-        // 2. 날짜 전진 시 이전 관찰 날짜 확정(Seal)
+-        if (today > lastObserved) {
+-            prefs.edit()
+-                .putBoolean("snapshot_${lastObserved}_confirmed", true)
+-                .putString("last_observed_day", today)
+-                .apply()
+-        }
++            // 2. 날짜 전진 시 이전 관찰 날짜 확정(Seal) + 당일 진행 중 스냅샷 단일 Editor 저장
++            val editor = prefs.edit()
++            if (today > lastObserved) {
++                editor.putBoolean("snapshot_${lastObserved}_confirmed", true)
++                    .putString("last_observed_day", today)
++            }
+ 
+-        // 3. 과거 이동 및 확정 날짜 보호: 관찰된 날짜보다 과거이거나 이미 확정된 날짜는 덮어쓰기 차단
+-        if (today < lastObserved || prefs.getBoolean("snapshot_${today}_confirmed", false)) {
+-            return
+-        }
++            // 3. 과거 이동 및 확정 날짜 보호: 관찰된 날짜보다 과거이거나 이미 확정된 날짜는 덮어쓰기 차단
++            if (today < lastObserved || prefs.getBoolean("snapshot_${today}_confirmed", false)) {
++                return@withLock
++            }
+ 
+-        // 4. 당일 진행 중 스냅샷 저장
+-        prefs.edit()
+-            .putString("last_observed_day", if (today > lastObserved) today else lastObserved)
+-            .putBoolean("snapshot_${today}_measured", stats.screenTimeMeasured)
+-            .putInt("snapshot_${today}_score", stats.eyeHealthScore)
+-            .putInt("snapshot_${today}_screen_minutes", stats.screenTimeMinutes)
+-            .apply()
++            // 4. 당일 진행 중 스냅샷 저장
++            editor.putString("last_observed_day", if (today > lastObserved) today else lastObserved)
++                .putBoolean("snapshot_${today}_measured", stats.screenTimeMeasured)
++                .putInt("snapshot_${today}_score", stats.eyeHealthScore)
++                .putInt("snapshot_${today}_screen_minutes", stats.screenTimeMinutes)
++                .commit()
++        }
+     }
+ 
+     fun readSnapshot(context: Context, date: String = LocalDate.now().toString()): EyeBatterySnapshot? {
+-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+-        migrateLegacyIfNeeded(prefs, LocalDate.now().toString())
++        return com.example.myapplication.data.repository.RepositoryLock.withLock {
++            val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
++            migrateLegacyIfNeeded(prefs, LocalDate.now().toString())
+ 
+-        if (!prefs.getBoolean("snapshot_${date}_measured", false)) return null
+-        val score = prefs.getInt("snapshot_${date}_score", -1)
+-        if (score !in 0..100) return null
+-        val mins = prefs.getInt("snapshot_${date}_screen_minutes", 0).coerceAtLeast(0)
+-        val isConfirmed = isConfirmed(context, date)
+-        return EyeBatterySnapshot(score, mins, isConfirmed)
++            if (!prefs.getBoolean("snapshot_${date}_measured", false)) return@withLock null
++            val score = prefs.getInt("snapshot_${date}_score", -1)
++            if (score !in 0..100) return@withLock null
++            val mins = prefs.getInt("snapshot_${date}_screen_minutes", 0).coerceAtLeast(0)
++            val lastObserved = prefs.getString("last_observed_day", date) ?: date
++            val isConfirmed = prefs.getBoolean("snapshot_${date}_confirmed", false) || date < lastObserved
++            EyeBatterySnapshot(score, mins, isConfirmed)
++        }
+     }
+ 
+     fun readToday(context: Context): EyeBatterySnapshot? {
+@@ -61,9 +64,11 @@ object EyeBatterySnapshotStore {
+     }
+ 
+     fun isConfirmed(context: Context, date: String): Boolean {
+-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+-        val lastObserved = prefs.getString("last_observed_day", date) ?: date
+-        return prefs.getBoolean("snapshot_${date}_confirmed", false) || date < lastObserved
++        return com.example.myapplication.data.repository.RepositoryLock.withLock {
++            val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
++            val lastObserved = prefs.getString("last_observed_day", date) ?: date
++            prefs.getBoolean("snapshot_${date}_confirmed", false) || date < lastObserved
++        }
+     }
+ 
+     private fun migrateLegacyIfNeeded(prefs: SharedPreferences, today: String) {
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt b/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt
+index 9309edb..77b59f9 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt
+@@ -277,7 +277,10 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
+                 }
+             }
+             measurementPreferences.edit().putString("last_fatigue_status", currentStatus.name).apply()
+-            EyeBatterySnapshotStore.save(application, stats)
++            val applicationContext = application.applicationContext
++            viewModelScope.launch {
++                com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(applicationContext, stats)
++            }
+             com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(application)
+         }
+     }

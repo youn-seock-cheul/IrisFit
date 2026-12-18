@@ -7,6 +7,8 @@
 - **모드**: **100% READ ONLY 준수 (워크플로우 제정)**
 - **문서 위치**: `task/pm/IrisFit_2.0_Development_Workplan.md`
 
+> **현행 범위 안내 — 2026-12-18:** 이 계획서는 12/08 당시 무결성 워크플로를 기록합니다. 기능 보존 원칙에 따라 화면·기능 비활성화, 권한·서비스·SDK 제거 및 Release 제외는 별도 사용자 확인 전 실행하지 않습니다. 현재 빌드는 Firebase 런타임 모듈을 차단하며, 문서의 Firestore/서버 동기화 표현은 현재 구현 근거가 아닙니다. [현행 소스 기준서](IrisFit_Current_Source_Status_2026-12-18.md)를 기준으로 다음 작업을 재계획합니다.
+
 ---
 
 ## 1. 3단계 무결성 기반 개발 워크플로우 (Integrity-Driven Workflow)

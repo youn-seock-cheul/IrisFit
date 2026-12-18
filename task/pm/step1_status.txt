@@ -1,0 +1,28 @@
+ M task/pm/IrisFit_2.0_Repository_Architecture_And_Migration_Plan.md
+ M task/pm/IrisFit_2.0_Repository_Final_Review_Package.md
+ M task/pm/IrisFit_2.0_Snowman_Stage_A_Redesign_Package.md
+?? .ai-roles/role-archi.md
+?? .scratch/GlobalCheerManager_orig.kt
+?? .scratch/audit_all_prefs.py
+?? .scratch/audit_loc.py
+?? .scratch/calc_hashes.py
+?? .scratch/compare_git_hashes.py
+?? .scratch/count_loc.py
+?? .scratch/extract_sp_constants.py
+?? .scratch/fix_zh_fr.py
+?? .scratch/generate_clay_mockups.py
+?? .scratch/generate_final_mix_mockup.py
+?? .scratch/generate_jar_mockup.py
+?? .scratch/generate_mascot_proposals.py
+?? .scratch/generate_mockups.py
+?? .scratch/generate_premium_mockup.py
+?? .scratch/generate_pro_mockup.py
+?? .scratch/generate_warm_knit_mockup.py
+?? .scratch/parse_xml_results.py
+?? .scratch/untracked_hashes.py
+?? app.zip
+?? app/src/production/kotlin/com/example/myapplication/data/repository/BaseRepository.kt
+?? app/src/production/kotlin/com/example/myapplication/data/repository/RepositoryLock.kt
+?? app/src/test/java/com/example/myapplication/RepositoryLockTest.kt
+?? task/pm/IrisFit_2.0_Repository_Step1_Completion_Report.md
+?? task/pm/IrisFit_Repository_Step1_Implementation.zip

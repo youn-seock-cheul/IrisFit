@@ -1,0 +1,1979 @@
+diff --git a/app/src/main/java/com/example/myapplication/ai/GeminiNanoCoachManager.kt b/app/src/main/java/com/example/myapplication/ai/GeminiNanoCoachManager.kt
+index 47397b0..6475e44 100644
+--- a/app/src/main/java/com/example/myapplication/ai/GeminiNanoCoachManager.kt
++++ b/app/src/main/java/com/example/myapplication/ai/GeminiNanoCoachManager.kt
+@@ -105,7 +105,8 @@ object GeminiNanoCoachManager {
+                     - [ACTION:ANALYZE_GLASSES]: 시표 검사나 건강 데이터 심층 분석 시
+                     - [ACTION:SURPRISED]: 긴급 증상
+                     - 질환을 진단하거나 약·치료법을 처방하지 마세요.
+-                    - 친근하고 차분한 '해요체' 한국어로 답하고, 공백 포함 32자 이내의 간결한 한 문장으로 작성할 것.
++                    - 친근하고 밝은 말투(해요체) 또는 차분하고 전문적인 말투(하십시오체) 중 유저가 선택한 톤($tone)에 맞추어 한국어로 답변하세요.
++                    - 답변 길이는 공백 포함 32자 이내의 간결한 한 문장으로 제한합니다.
+ 
+                     현재 앱 참고 피로 점수: ${currentFatigueScore.coerceIn(0, 100)}점
+                     사용자 질문: $query
+@@ -116,35 +117,18 @@ object GeminiNanoCoachManager {
+             } catch (_: Exception) {}
+         }
+ 
+-        // 2. --- Smart Local AI Persona Engine (Fallback for Galaxy S23 & unsupported devices) ---
+-        val prefix = if (tone == "calm") {
+-            when (lang) {
+-                "en" -> "As your coach: "
+-                "ja" -> "コーチとしてご案内します。"
+-                "es" -> "Como su coach: "
+-                "zh" -> "作为您的教练："
+-                "fr" -> "En tant que coach : "
+-                else -> "코치로서 안내해 드려요. "
+-            }
+-        } else {
+-            when (lang) {
+-                "en" -> "Hello! "
+-                "ja" -> "こんにちは！"
+-                "es" -> "¡Hola! "
+-                "zh" -> "您好！"
+-                "fr" -> "Bonjour ! "
+-                else -> "안녕하세요! "
+-            }
+-        }
+-
++        // 2. --- Smart Local AI Persona Engine (Contextual Fallback without repetitive greetings) ---
+         val q = query.lowercase()
++        val isCalm = tone.contains("calm")
++        val suffix = if (isCalm) "_calm" else "_friendly"
++
+         return when {
+             q.contains("훈련") || q.contains("운동") || q.contains("best") || q.contains("training") || q.contains("训练") || q.contains("entraînement") ->
+-                "[ACTION:CHEER] " + prefix + AppLocalization.get(lang, "local_ai_training_advice").format(currentFatigueScore)
++                "[ACTION:CHEER] " + AppLocalization.get(lang, "local_ai_training_advice$suffix").format(currentFatigueScore)
+             q.contains("피로") || q.contains("눈") || q.contains("아프") || q.contains("fatigue") || q.contains("tired") || q.contains("疲") || q.contains("fatiga") ->
+-                "[ACTION:GRUMPY] " + prefix + AppLocalization.get(lang, "local_ai_fatigue_advice")
++                "[ACTION:GRUMPY] " + AppLocalization.get(lang, "local_ai_fatigue_advice$suffix")
+             else ->
+-                "[ACTION:HAPPY] " + prefix + AppLocalization.get(lang, "local_ai_default_advice")
++                "[ACTION:HAPPY] " + AppLocalization.get(lang, "local_ai_default_advice$suffix")
+         }
+     }
+ 
+@@ -200,31 +184,10 @@ object GeminiNanoCoachManager {
+             } catch (_: Exception) {}
+         }
+ 
+-        // --- Smart Local AI Persona Engine (Fallback for Report with tone & lang) ---
+-        val prefix = if (tone == "calm") {
+-            when (lang) {
+-                "en" -> "Coach Analysis Report: "
+-                "ja" -> "コーチ分析レポートです。"
+-                "es" -> "Informe de análisis del coach: "
+-                "zh" -> "教练分析报告："
+-                "fr" -> "Rapport d'analyse du coach : "
+-                else -> "코치로서 분석한 리포트입니다. "
+-            }
+-        } else {
+-            when (lang) {
+-                "en" -> "Here is your eye condition report! "
+-                "ja" -> "目のコンディションレポートが届きました！"
+-                "es" -> "¡Aquí está tu informe de condición ocular! "
+-                "zh" -> "您的眼部状态报告来啦！"
+-                "fr" -> "Voici votre rapport d'état oculaire ! "
+-                else -> "눈 컨디션 분석 리포트가 도착했어요! "
+-            }
+-        }
+-
+-        val intro = prefix + AppLocalization.get(lang, "local_ai_report_intro")
+-        val summary = AppLocalization.get(lang, "local_ai_report_summary").format(dangerMinutes / 60, dangerMinutes % 60, currentBattery)
+-        val tips = AppLocalization.get(lang, "local_ai_report_tips")
+-        val cheer = AppLocalization.get(lang, "local_ai_report_cheer")
++        val intro = AppLocalization.get(lang, "local_ai_report_intro" + if (tone.contains("calm")) "_calm" else "_friendly")
++        val summary = AppLocalization.get(lang, "local_ai_report_summary" + if (tone.contains("calm")) "_calm" else "_friendly").format(dangerMinutes / 60, dangerMinutes % 60, currentBattery)
++        val tips = AppLocalization.get(lang, "local_ai_report_tips" + if (tone.contains("calm")) "_calm" else "_friendly")
++        val cheer = AppLocalization.get(lang, "local_ai_report_cheer" + if (tone.contains("calm")) "_calm" else "_friendly")
+ 
+         return "$intro\n\n1) $summary\n\n2) $tips\n\n3) $cheer"
+     }
+diff --git a/app/src/production/kotlin/com/example/myapplication/data/IrisVoiceManager.kt b/app/src/production/kotlin/com/example/myapplication/data/IrisVoiceManager.kt
+index 339a311..adedb46 100644
+--- a/app/src/production/kotlin/com/example/myapplication/data/IrisVoiceManager.kt
++++ b/app/src/production/kotlin/com/example/myapplication/data/IrisVoiceManager.kt
+@@ -2,30 +2,124 @@ package com.example.myapplication.data
+ 
+ import android.content.Context
+ import android.media.AudioManager
++import android.os.Bundle
+ import android.speech.tts.TextToSpeech
++import android.speech.tts.Voice
++import android.util.Log
+ import java.util.Locale
+ 
++enum class TtsState {
++    NOT_INITIALIZED, INITIALIZING, READY, FAILED
++}
++
++/**
++ * IrisFit Multi-Tone & Gender Voice Manager
++ * - Strictly manages TTS initialization states.
++ * - Explicitly validates Voice profile constraints (locale, capabilities).
++ * - Restores to default voice with neutral settings if exact voice profile is unavailable.
++ */
+ object IrisVoiceManager {
++    private const val TAG = "IrisVoiceManager"
+     private var tts: TextToSpeech? = null
+-    private var isInitialized = false
++    private var state = TtsState.NOT_INITIALIZED
++    private val pendingQueue = mutableListOf<() -> Unit>()
++
++    fun init(context: Context, onReady: (() -> Unit)? = null) {
++        when (state) {
++            TtsState.READY -> {
++                onReady?.invoke()
++            }
++            TtsState.INITIALIZING -> {
++                if (onReady != null) pendingQueue.add(onReady)
++            }
++            TtsState.NOT_INITIALIZED, TtsState.FAILED -> {
++                state = TtsState.INITIALIZING
++                if (onReady != null) pendingQueue.add(onReady)
++
++                tts = TextToSpeech(context.applicationContext) { status ->
++                    if (status == TextToSpeech.SUCCESS) {
++                        state = TtsState.READY
++                        val tasks = pendingQueue.toList()
++                        pendingQueue.clear()
+ 
+-    fun init(context: Context) {
+-        if (tts == null) {
+-            tts = TextToSpeech(context.applicationContext) { status ->
+-                if (status == TextToSpeech.SUCCESS) {
+-                    isInitialized = true
++                        // Debug log for evidence gathering of available Korean voices on the actual device
++                        val koVoices = tts?.voices?.filter { it.locale.language == "ko" }?.map { it.name }
++                        Log.i(TAG, "Available Korean Voices on this device: $koVoices")
++
++                        tasks.forEach { it.invoke() }
++                    } else {
++                        state = TtsState.FAILED
++                        pendingQueue.clear()
++                        Log.e(TAG, "TTS Initialization failed with status: $status")
++                    }
+                 }
+             }
+         }
+     }
+ 
++    private fun findVoice(engine: TextToSpeech, locale: Locale, isMaleTarget: Boolean): Voice? {
++        val availableVoices = engine.voices?.filter { v ->
++            v.locale.language == locale.language && !v.isNetworkConnectionRequired
++        } ?: return null
++
++        return availableVoices.firstOrNull { v ->
++            val name = v.name.lowercase()
++            val features = v.features
++
++            // Use strict, official-like features if available, or highly specific names for Korean TTS engines.
++            // If we cannot confirm it's exclusively male or female, it fails the check.
++            val isExplicitMale = features.contains("gender=male") || name.endsWith("-male") || name.contains("-male-") || name.contains("kod") || name.contains("ism") || name.contains("m0")
++            val isExplicitFemale = features.contains("gender=female") || name.endsWith("-female") || name.contains("-female-") || name.contains("koc") || name.contains("f00")
++
++            if (isMaleTarget) {
++                isExplicitMale && !isExplicitFemale
++            } else {
++                isExplicitFemale && !isExplicitMale
++            }
++        }
++    }
++
++    /**
++     * Checks if the device's TTS engine actually provides a local male voice profile for the given language.
++     * This avoids assuming a male voice exists when it might not be installed.
++     */
++    fun hasMaleVoiceProfile(context: Context, lang: String, onResult: (Boolean) -> Unit) {
++        init(context) {
++            val engine = tts
++            if (engine == null || state != TtsState.READY) {
++                onResult(false)
++                return@init
++            }
++            try {
++                val locale = getLocale(lang)
++                val maleVoice = findVoice(engine, locale, true)
++                onResult(maleVoice != null)
++            } catch (e: Exception) {
++                Log.w(TAG, "Failed to check male voices: ${e.message}")
++                onResult(false)
++            }
++        }
++    }
++
++    private fun getLocale(lang: String): Locale {
++        return when (lang.lowercase()) {
++            "en" -> Locale.ENGLISH
++            "ja" -> Locale.JAPANESE
++            "es" -> Locale.forLanguageTag("es")
++            "zh" -> Locale.CHINESE
++            "fr" -> Locale.FRENCH
++            else -> Locale.KOREAN
++        }
++    }
++
+     fun speak(
+         context: Context,
+         text: String,
+         lang: String,
+         tone: String,
+         ttsEnabled: Boolean,
+-        forcePlay: Boolean = false
++        forcePlay: Boolean = false,
++        volume: Float = 1.0f
+     ) {
+         if (!ttsEnabled && !forcePlay) return
+ 
+@@ -36,29 +130,59 @@ object IrisVoiceManager {
+             if (!forcePlay) return
+         }
+ 
+-        init(context)
+-        val engine = tts ?: return
++        init(context) {
++            val engine = tts
++            if (engine == null || state != TtsState.READY) return@init
+ 
+-        val locale = when (lang.lowercase()) {
+-            "en" -> Locale.ENGLISH
+-            "ja" -> Locale.JAPANESE
+-            "es" -> Locale.forLanguageTag("es")
+-            "zh" -> Locale.CHINESE
+-            "fr" -> Locale.FRENCH
+-            else -> Locale.KOREAN
+-        }
+-        engine.language = locale
+-
+-        if (tone == "friendly") {
+-            engine.setPitch(1.08f)
+-            engine.setSpeechRate(1.02f)
+-        } else {
+-            engine.setPitch(0.96f)
+-            engine.setSpeechRate(0.94f)
+-        }
++            val locale = getLocale(lang)
++            val langAvailable = engine.isLanguageAvailable(locale)
++            if (langAvailable == TextToSpeech.LANG_MISSING_DATA || langAvailable == TextToSpeech.LANG_NOT_SUPPORTED) {
++                Log.e(TAG, "Language $locale is not supported or missing data on this device.")
++                return@init
++            }
++            engine.language = locale
+ 
+-        val sanitized = text.replace(Regex("[*#•—~`_]"), " ").trim()
+-        engine.speak(sanitized, TextToSpeech.QUEUE_FLUSH, null, "IrisVoiceId")
++            val isMaleTarget = tone.contains("male")
++            val targetVoice = findVoice(engine, locale, isMaleTarget)
++
++            if (targetVoice != null) {
++                engine.voice = targetVoice
++                Log.i(TAG, "Voice selected successfully: ${targetVoice.name} for tone: $tone")
++
++                // CEO's instructed pitch settings based on the selected tone
++                when (tone) {
++                    "calm_male" -> {
++                        engine.setPitch(1.00f)
++                        engine.setSpeechRate(0.94f)
++                    }
++                    "friendly_male" -> {
++                        engine.setPitch(1.02f)
++                        engine.setSpeechRate(1.02f)
++                    }
++                    "calm" -> {
++                        engine.setPitch(1.00f)
++                        engine.setSpeechRate(0.94f)
++                    }
++                    else -> { // friendly
++                        engine.setPitch(1.03f)
++                        engine.setSpeechRate(1.02f)
++                    }
++                }
++            } else {
++                Log.w(TAG, "Requested voice gender profile not found. Restoring default voice with neutral settings.")
++                // Restore to a neutral default voice to prevent playing the wrong gender
++                engine.voice = engine.defaultVoice
++                engine.setPitch(1.0f)
++                engine.setSpeechRate(1.0f)
++            }
++
++            val params = Bundle().apply {
++                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0.0f, 1.0f))
++            }
++
++            val sanitized = text.replace(Regex("[*#•—~`_]"), " ").trim()
++            engine.speak(sanitized, TextToSpeech.QUEUE_FLUSH, params, "IrisVoiceId_${System.currentTimeMillis()}")
++        }
+     }
+ 
+     fun stop() {
+@@ -73,6 +197,7 @@ object IrisVoiceManager {
+             tts?.shutdown()
+         } catch (_: Exception) {}
+         tts = null
+-        isInitialized = false
++        state = TtsState.NOT_INITIALIZED
++        pendingQueue.clear()
+     }
+ }
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEn.kt b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEn.kt
+index 501f3b4..df192f2 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEn.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEn.kt
+@@ -582,8 +582,10 @@ internal val stringsEn = mapOf(
+     "pro_toolkit_companion_sub" to "Family/partner invitation & member room",
+     "pro_overlay_switch_label" to "Allow overlay over other apps",
+     "pro_tone_label" to "AI Coach Tone Selection",
+-    "pro_tone_friendly" to "Friendly Friend",
+-    "pro_tone_calm" to "Calm Coach",
++    "pro_tone_friendly" to "Friendly Tone",
++    "pro_tone_calm" to "Calm Tone",
++    "pro_voice_female" to "Female Voice",
++    "pro_voice_male" to "Male Voice",
+     "pro_open_chat_btn" to "Chat with AI Eye Friend",
+     "pro_report_dialog_title" to "24h AI Eye Fatigue Deep Analysis Report",
+     "pro_report_measure_btn" to "Measure Now",
+@@ -602,13 +604,20 @@ internal val stringsEn = mapOf(
+     "buddy_suggestion_3" to "Rules for heavy screen use",
+     "buddy_overlay_alert" to "Eye battery is down! Want to do eye stretching with me for 20s?",
+ 
+-        "local_ai_training_advice" to "Your eye battery score is %d. I recommend doing a focus shift or smooth pursuit training to relax your eye muscles!",
+-        "local_ai_fatigue_advice" to "You might have accumulated fatigue from screen time. Try looking away into the distance every 20 minutes.",
+-        "local_ai_default_advice" to "Thanks for asking! To maintain or boost your battery score, 30s rests and eye stretching are key.",
+-        "local_ai_report_intro" to "Your 24h eye condition analysis report has arrived!",
+-        "local_ai_report_summary" to "You were exposed to the danger zone for %d hours %d minutes today, and your current eye battery is %d%%.",
+-        "local_ai_report_tips" to "Custom Tip: Look into the distance for 20 seconds every 20 minutes to relieve eye strain.",
+-        "local_ai_report_cheer" to "Let's take more frequent breaks tomorrow for even fresher eyes!",
++        "local_ai_training_advice_friendly" to "Your score is %d. Let's start a quick eye exercise together!",
++        "local_ai_training_advice_calm" to "Your score is %d. Please proceed with eye exercises to relieve fatigue.",
++        "local_ai_fatigue_advice_friendly" to "Your eyes seem tired. Shall we take a quick break from the screen?",
++        "local_ai_fatigue_advice_calm" to "Eye fatigue is accumulating. Please step away from your smartphone and take a rest.",
++        "local_ai_default_advice_friendly" to "Thanks for asking! Let's practice a 30s eye rest for your eye health.",
++        "local_ai_default_advice_calm" to "I will guide you. Please practice a 30s eye rest regularly.",
++        "local_ai_report_intro_friendly" to "I brought your eye condition analysis report for today!",
++        "local_ai_report_intro_calm" to "Here is the daily eye condition analysis report.",
++        "local_ai_report_summary_friendly" to "You were in the danger zone for %d hours %d minutes today. Your current battery is %d%%.",
++        "local_ai_report_summary_calm" to "Today's danger zone exposure is %d hours %d minutes, and the current battery level is %d%%.",
++        "local_ai_report_tips_friendly" to "Lumi's Tip! Try looking far away every 20 minutes to rest your eyes.",
++        "local_ai_report_tips_calm" to "Recommendation: Stare into the distance every 20 minutes to relax your eye muscles.",
++        "local_ai_report_cheer_friendly" to "Let's take more breaks tomorrow for fresher eyes! You got this!",
++        "local_ai_report_cheer_calm" to "Please increase your resting frequency tomorrow to maintain a better eye condition.",
+         "pro_tts_switch_label" to "AI Voice Response (TTS)",
+ 
+         "buddy_chat_welcome" to "Hello! I'm Lumi, your AI eye health coach. Let's analyze your eye fatigue from screen time and try a tailored workout!",
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEs.kt b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEs.kt
+index 847b455..5bf16c1 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEs.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationEs.kt
+@@ -582,8 +582,10 @@ internal val stringsEs = mapOf(
+     "pro_toolkit_companion_sub" to "Invitación de familiares/pareja y sala de miembros",
+     "pro_overlay_switch_label" to "Permitir superposición sobre otras apps",
+     "pro_tone_label" to "Selección de tono del coach AI",
+-    "pro_tone_friendly" to "Amigo amigable",
+-    "pro_tone_calm" to "Coach tranquilo",
++    "pro_tone_friendly" to "Tono amigable",
++    "pro_tone_calm" to "Tono tranquilo",
++    "pro_voice_female" to "Voz femenina",
++    "pro_voice_male" to "Voz masculina",
+     "pro_open_chat_btn" to "Chatear con el amigo ocular AI",
+     "pro_report_dialog_title" to "Informe de análisis profundo de fatiga ocular AI 24h",
+     "pro_report_measure_btn" to "Medir ahora",
+@@ -602,13 +604,20 @@ internal val stringsEs = mapOf(
+     "buddy_suggestion_3" to "Reglas para uso intensivo de pantallas",
+     "buddy_overlay_alert" to "¡La batería ocular ha bajado! ¿Quieres hacer estiramiento ocular conmigo por 20s?",
+ 
+-        "local_ai_training_advice" to "Tu puntuación de batería ocular es %d. ¡Te recomiendo hacer un entrenamiento de enfoque para relajar tus músculos!",
+-        "local_ai_fatigue_advice" to "Es posible que tengas fatiga acumulada. Intenta mirar a lo distancia cada 20 minutos.",
+-        "local_ai_default_advice" to "¡Gracias por preguntar! Para mantener tu batería, los descansos de 30s y el estiramiento son clave.",
+-        "local_ai_report_intro" to "¡Ha llegado tu informe de análisis de condición ocular de 24h!",
+-        "local_ai_report_summary" to "Estuviste expuesto al área de peligro durante %d horas y %d minutos hoy, y tu batería actual es %d%%.",
+-        "local_ai_report_tips" to "Consejo: Mira a lo lejos durante 20 segundos cada 20 minutos para aliviar la fatiga.",
+-        "local_ai_report_cheer" to "¡Tomemos más descansos frecuentes mañana para unos ojos más frescos!",
++        "local_ai_training_advice_friendly" to "Tu puntuación es %d. ¡Empecemos un ejercicio ocular rápido juntos!",
++        "local_ai_training_advice_calm" to "Su puntuación es %d. Por favor, realice ejercicios oculares para aliviar la fatiga.",
++        "local_ai_fatigue_advice_friendly" to "Tus ojos parecen cansados. ¿Nos tomamos un breve descanso de la pantalla?",
++        "local_ai_fatigue_advice_calm" to "La fatiga ocular se está acumulando. Deje su teléfono inteligente y descanse.",
++        "local_ai_default_advice_friendly" to "¡Gracias por preguntar! Practiquemos un descanso ocular de 30s.",
++        "local_ai_default_advice_calm" to "Le guiaré. Por favor, practique un descanso ocular de 30s regularmente.",
++        "local_ai_report_intro_friendly" to "¡He traído tu informe de análisis de condición ocular de hoy!",
++        "local_ai_report_intro_calm" to "Este es su informe diario de análisis de la condición ocular.",
++        "local_ai_report_summary_friendly" to "Hoy estuviste expuesto a la zona de peligro durante %d horas y %d minutos. Tu batería actual es de %d%%.",
++        "local_ai_report_summary_calm" to "Su exposición a la zona de peligro hoy es de %d horas y %d minutos, y el nivel actual de la batería es %d%%.",
++        "local_ai_report_tips_friendly" to "¡Consejo de Lumi! Intenta mirar a lo lejos cada 20 minutos para descansar los ojos.",
++        "local_ai_report_tips_calm" to "Recomendación: Mire a lo lejos cada 20 minutos para relajar los músculos oculares.",
++        "local_ai_report_cheer_friendly" to "¡Tomemos más descansos mañana para unos ojos más frescos! ¡Tú puedes!",
++        "local_ai_report_cheer_calm" to "Por favor, aumente la frecuencia de descanso mañana para mantener una mejor condición ocular.",
+         "pro_tts_switch_label" to "Respuesta de voz AI (TTS)",
+ 
+         "buddy_chat_welcome" to "¡Hola! Soy Lumi, tu coach de salud ocular AI. ¡Analicemos tu fatiga visual y probemos un entrenamiento adecuado!",
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationFr.kt b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationFr.kt
+index 50b37d8..d9b1ef8 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationFr.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationFr.kt
+@@ -582,8 +582,10 @@ internal val stringsFr = mapOf(
+     "pro_toolkit_companion_sub" to "Family/partner invitation & member room",
+     "pro_overlay_switch_label" to "Allow overlay over other apps",
+     "pro_tone_label" to "AI Coach Tone Selection",
+-    "pro_tone_friendly" to "Friendly Friend",
+-    "pro_tone_calm" to "Calm Coach",
++    "pro_tone_friendly" to "Ton amical",
++    "pro_tone_calm" to "Ton calme",
++    "pro_voice_female" to "Voix féminine",
++    "pro_voice_male" to "Voix masculine",
+     "pro_open_chat_btn" to "Chat with AI Eye Friend",
+     "pro_report_dialog_title" to "24h AI Eye Fatigue Deep Analysis Report",
+     "pro_report_measure_btn" to "Measure Now",
+@@ -602,13 +604,20 @@ internal val stringsFr = mapOf(
+     "buddy_suggestion_3" to "Rules for heavy screen use",
+     "buddy_overlay_alert" to "Eye battery is down! Want to do eye stretching with me for 20s?",
+ 
+-        "local_ai_training_advice" to "Your eye battery score is %d. I recommend doing a focus shift or smooth pursuit training to relax your eye muscles!",
+-        "local_ai_fatigue_advice" to "You might have accumulated fatigue from screen time. Try looking away into the distance every 20 minutes.",
+-        "local_ai_default_advice" to "Thanks for asking! To maintain or boost your battery score, 30s rests and eye stretching are key.",
+-        "local_ai_report_intro" to "Your 24h eye condition analysis report has arrived!",
+-        "local_ai_report_summary" to "You were exposed to the danger zone for %d hours %d minutes today, and your current eye battery is %d%%.",
+-        "local_ai_report_tips" to "Custom Tip: Look into the distance for 20 seconds every 20 minutes to relieve eye strain.",
+-        "local_ai_report_cheer" to "Let's take more frequent breaks tomorrow for even fresher eyes!",
++        "local_ai_training_advice_friendly" to "Ton score est de %d. Commençons un exercice oculaire rapide !",
++        "local_ai_training_advice_calm" to "Votre score est de %d. Veuillez faire des exercices oculaires pour soulager la fatigue.",
++        "local_ai_fatigue_advice_friendly" to "Tes yeux semblent fatigués. Faisons une petite pause loin de l'écran ?",
++        "local_ai_fatigue_advice_calm" to "La fatigue oculaire s'accumule. Veuillez poser votre smartphone et vous reposer.",
++        "local_ai_default_advice_friendly" to "Merci pour ta question ! Pratiquons une pause oculaire de 30s.",
++        "local_ai_default_advice_calm" to "Je vais vous guider. Pratiquez une pause oculaire de 30s régulièrement.",
++        "local_ai_report_intro_friendly" to "J'ai apporté ton rapport d'analyse oculaire d'aujourd'hui !",
++        "local_ai_report_intro_calm" to "Voici votre rapport quotidien d'analyse de l'état oculaire.",
++        "local_ai_report_summary_friendly" to "Tu as été dans la zone de danger pendant %d heures et %d minutes aujourd'hui. Ta batterie est à %d%%.",
++        "local_ai_report_summary_calm" to "Votre exposition à la zone de danger aujourd'hui est de %d heures et %d minutes, et la batterie est à %d%%.",
++        "local_ai_report_tips_friendly" to "L'astuce de Lumi ! Regarde au loin toutes les 20 minutes pour reposer tes yeux.",
++        "local_ai_report_tips_calm" to "Recommandation : Fixez le lointain toutes les 20 minutes pour détendre vos muscles oculaires.",
++        "local_ai_report_cheer_friendly" to "Prenons plus de pauses demain pour des yeux encore plus frais ! Tu peux le faire !",
++        "local_ai_report_cheer_calm" to "Veuillez augmenter la fréquence de repos demain pour maintenir une meilleure condition oculaire.",
+         "pro_tts_switch_label" to "AI Voice Response (TTS)",
+ 
+         "buddy_chat_welcome" to "Hello! I'm Lumi, your AI eye health coach. Let's analyze your eye fatigue from screen time and try a tailored workout!",
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationJa.kt b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationJa.kt
+index f3d3316..e1ecbae 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationJa.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationJa.kt
+@@ -582,8 +582,10 @@ internal val stringsJa = mapOf(
+     "pro_toolkit_companion_sub" to "家族/恋人の招待とメンバー管理室",
+     "pro_overlay_switch_label" to "他のアプリ上にオーバーレイを許可",
+     "pro_tone_label" to "AIコーチのトーン選択",
+-    "pro_tone_friendly" to "フレンドリーな友達",
+-    "pro_tone_calm" to "落ち着いたコーチ",
++    "pro_tone_friendly" to "フレンドリーな口調",
++    "pro_tone_calm" to "落ち着いた口調",
++    "pro_voice_female" to "女性の声",
++    "pro_voice_male" to "男性の声",
+     "pro_open_chat_btn" to "AIアイフレンドとチャット",
+     "pro_report_dialog_title" to "24時間AI目の疲労度深層分析レポート",
+     "pro_report_measure_btn" to "今すぐ測定",
+@@ -602,13 +604,20 @@ internal val stringsJa = mapOf(
+     "buddy_suggestion_3" to "画面を長時間見る時のルール",
+     "buddy_overlay_alert" to "目のバッテリーが下がりました！20秒間一緒にアイストレッチしませんか？",
+ 
+-        "local_ai_training_advice" to "現在の目のバッテリースコアは%d点です。遠近調節や視線追跡トレーニングで目の筋肉をリラックスさせることをお勧めします！",
+-        "local_ai_fatigue_advice" to "画面を見て蓄積された疲労があるかもしれません。20分ごとに遠くを見つめる習慣をつけましょう。",
+-        "local_ai_default_advice" to "ご質問ありがとうございます！バッテリースコアを維持・向上させるには、30秒の目の休息とストレッチが大切です。",
+-        "local_ai_report_intro" to "24時間の目のコンディション分析レポートが届きました！",
+-        "local_ai_report_summary" to "今日、危険ゾーンに%d時間%d分間露出し、現在の目のバッテリーは%d%%です。",
+-        "local_ai_report_tips" to "カスタムヒント: 20分ごとに20秒間遠くを見て目の緊張をほぐしてください。",
+-        "local_ai_report_cheer" to "明日は今日よりもこまめに休憩を取って、すっきりした目を維持しましょう！",
++        "local_ai_training_advice_friendly" to "現在のスコアは%d点です。一緒に簡単な眼球運動を始めましょう！",
++        "local_ai_training_advice_calm" to "現在のスコアは%d点です。疲労回復のために眼球運動を行ってください。",
++        "local_ai_fatigue_advice_friendly" to "目が疲れているようですね。画面から目を離して少し休憩しませんか？",
++        "local_ai_fatigue_advice_calm" to "目の疲労が蓄積されています。スマートフォンを置いて休息をとってください。",
++        "local_ai_default_advice_friendly" to "ご質問ありがとうございます！目の健康のために30秒の休息を実践しましょう。",
++        "local_ai_default_advice_calm" to "ご案内します。目の健康のために30秒の休息を規則的に実践してください。",
++        "local_ai_report_intro_friendly" to "今日の目のコンディション分析レポートを持ってきました！",
++        "local_ai_report_intro_calm" to "本日の目のコンディション分析レポートです。",
++        "local_ai_report_summary_friendly" to "今日、危険ゾーンに%d時間%d分間露出しましたね。現在の目のバッテリーは%d%%です。",
++        "local_ai_report_summary_calm" to "本日の危険ゾーン露出時間は%d時間%d分であり、現在のバッテリー残量は%d%%です。",
++        "local_ai_report_tips_friendly" to "ルミのヒント！20分ごとに遠くを見て目を休めてください。",
++        "local_ai_report_tips_calm" to "推奨事項: 20分おきに遠方を凝視し、眼の筋肉を弛緩させてください。",
++        "local_ai_report_cheer_friendly" to "明日はもっと休憩を取って、すっきりした目を作りましょう！ファイト！",
++        "local_ai_report_cheer_calm" to "明日は目の休息頻度を高め、より良いコンディションを維持してください。",
+         "pro_tts_switch_label" to "AI音声応答 (TTS)",
+ 
+         "buddy_chat_welcome" to "こんにちは！AI目コーチのルミです。目の疲労度を分析して最適なトレーニングを提案します！",
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationKo.kt b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationKo.kt
+index 863029b..985abe1 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationKo.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationKo.kt
+@@ -607,8 +607,10 @@ internal val stringsKo = mapOf(
+         "pro_toolkit_companion_sub" to "가족/연인 초대 및 멤버 관리실",
+         "pro_overlay_switch_label" to "다른 앱 위 오버레이 허용",
+         "pro_tone_label" to "AI 코치 말투 선택",
+-        "pro_tone_friendly" to "친근한 친구",
+-        "pro_tone_calm" to "차분한 코치",
++        "pro_tone_friendly" to "친근한 말투 (해요체)",
++        "pro_tone_calm" to "차분한 말투 (하십시오체)",
++        "pro_voice_female" to "여성 음성",
++        "pro_voice_male" to "남성 음성",
+         "pro_open_chat_btn" to "AI 눈 친구와 대화하기",
+         "pro_report_dialog_title" to "24시간 AI 눈 피로 심층 분석 리포트",
+         "pro_report_measure_btn" to "즉시 측정",
+@@ -628,13 +630,20 @@ internal val stringsKo = mapOf(
+         "buddy_suggestion_3" to "화면 많이 볼 때 수칙",
+         "buddy_overlay_alert" to "눈 배터리가 내려갔어요! 20초만 저와 함께 눈 스트레칭 하실래요?",
+ 
+-        "local_ai_training_advice" to "현재 눈 건강 배터리 점수는 %d점이에요. 굳어진 모양체근을 부드럽게 이완해주는 원근 조절 훈련이나 시선 추적 훈련을 가볍게 진행해 보시는 것을 추천해 드려요!",
+-        "local_ai_fatigue_advice" to "오늘 화면을 보며 누적된 피로가 있을 수 있어요. 20분마다 스마트폰에서 시선을 떼고 먼 곳을 응시하는 규칙을 실천해 보세요.",
+-        "local_ai_default_advice" to "질문해 주셔서 감사해요! 현재 배터리 점수를 유지하거나 높이려면 30초 눈 휴식과 규칙적인 안구 스트레칭이 가장 중요해요.",
+-        "local_ai_report_intro" to "오늘 하루 눈 컨디션 분석 리포트가 도착했어요!",
+-        "local_ai_report_summary" to "오늘 총 측정 시간 중 위험 구간에 %d시간 %d분 동안 노출되었으며, 현재 눈 건강 배터리는 %d%%입니다.",
+-        "local_ai_report_tips" to "맞춤형 실행 팁: 20분마다 20초간 먼 곳을 바라보며 모양체근의 긴장을 풀어주세요.",
+-        "local_ai_report_cheer" to "내일은 오늘보다 휴식 빈도를 늘려 더 상쾌한 눈 컨디션을 만들어봐요!",
++        "local_ai_training_advice_friendly" to "현재 눈 건강 점수는 %d점이에요. 원근 조절이나 시선 추적 훈련을 가볍게 시작해 봐요!",
++        "local_ai_training_advice_calm" to "현재 배터리는 %d점입니다. 눈의 피로를 풀기 위해 안구 운동을 진행하시기 바랍니다.",
++        "local_ai_fatigue_advice_friendly" to "눈이 많이 피로하신가 봐요. 잠깐 화면에서 눈을 떼고 쉬어볼까요?",
++        "local_ai_fatigue_advice_calm" to "눈의 피로가 누적되고 있습니다. 잠시 스마트폰을 내려놓고 휴식을 취하십시오.",
++        "local_ai_default_advice_friendly" to "질문해 주셔서 감사해요! 눈을 위해 30초 휴식을 꼭 실천해 봐요.",
++        "local_ai_default_advice_calm" to "안내해 드리겠습니다. 눈 건강을 위해 30초 눈 휴식을 규칙적으로 실천해 보십시오.",
++        "local_ai_report_intro_friendly" to "오늘 하루 눈 컨디션 분석 리포트를 가져왔어요!",
++        "local_ai_report_intro_calm" to "금일 안구 컨디션 분석 리포트입니다.",
++        "local_ai_report_summary_friendly" to "오늘 위험 구간에 %d시간 %d분 노출되었네요. 현재 눈 건강 배터리는 %d%%예요.",
++        "local_ai_report_summary_calm" to "오늘 위험 구간 노출 시간은 %d시간 %d분이며, 현재 배터리 잔량은 %d%%입니다.",
++        "local_ai_report_tips_friendly" to "루미의 꿀팁! 20분마다 먼 곳을 바라보며 눈을 쉬어주세요.",
++        "local_ai_report_tips_calm" to "실천 권장 사항: 20분 주기로 원거리를 응시하여 안구 근육을 이완하십시오.",
++        "local_ai_report_cheer_friendly" to "내일은 휴식 빈도를 늘려서 더 상쾌한 눈을 만들어봐요! 파이팅!",
++        "local_ai_report_cheer_calm" to "내일은 눈 휴식 빈도를 높여 더 나은 컨디션을 유지하시기 바랍니다.",
+         "pro_tts_switch_label" to "AI 음성 답변 (TTS)",
+ 
+         "buddy_chat_welcome" to "안녕하세요! 저는 당신의 눈 건강 AI 코치 루미예요. 스마트폰을 보며 지친 눈 피로도를 분석하고 딱 맞는 안구 운동을 추천해 드릴게요!",
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationZh.kt b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationZh.kt
+index 9b52f5d..f447b30 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationZh.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/AppLocalizationZh.kt
+@@ -582,8 +582,10 @@ internal val stringsZh = mapOf(
+     "pro_toolkit_companion_sub" to "Family/partner invitation & member room",
+     "pro_overlay_switch_label" to "Allow overlay over other apps",
+     "pro_tone_label" to "AI Coach Tone Selection",
+-    "pro_tone_friendly" to "Friendly Friend",
+-    "pro_tone_calm" to "Calm Coach",
++    "pro_tone_friendly" to "亲切语调",
++    "pro_tone_calm" to "沉稳语调",
++    "pro_voice_female" to "女性声音",
++    "pro_voice_male" to "男性声音",
+     "pro_open_chat_btn" to "Chat with AI Eye Friend",
+     "pro_report_dialog_title" to "24h AI Eye Fatigue Deep Analysis Report",
+     "pro_report_measure_btn" to "Measure Now",
+@@ -602,13 +604,20 @@ internal val stringsZh = mapOf(
+     "buddy_suggestion_3" to "Rules for heavy screen use",
+     "buddy_overlay_alert" to "Eye battery is down! Want to do eye stretching with me for 20s?",
+ 
+-        "local_ai_training_advice" to "Your eye battery score is %d. I recommend doing a focus shift or smooth pursuit training to relax your eye muscles!",
+-        "local_ai_fatigue_advice" to "You might have accumulated fatigue from screen time. Try looking away into the distance every 20 minutes.",
+-        "local_ai_default_advice" to "Thanks for asking! To maintain or boost your battery score, 30s rests and eye stretching are key.",
+-        "local_ai_report_intro" to "Your 24h eye condition analysis report has arrived!",
+-        "local_ai_report_summary" to "You were exposed to the danger zone for %d hours %d minutes today, and your current eye battery is %d%%.",
+-        "local_ai_report_tips" to "Custom Tip: Look into the distance for 20 seconds every 20 minutes to relieve eye strain.",
+-        "local_ai_report_cheer" to "Let's take more frequent breaks tomorrow for even fresher eyes!",
++        "local_ai_training_advice_friendly" to "你现在的分数是 %d分。我们一起来做个快速的眼部运动吧！",
++        "local_ai_training_advice_calm" to "您当前的分数为 %d分。请进行眼部运动以缓解疲劳。",
++        "local_ai_fatigue_advice_friendly" to "你的眼睛看起来有点累了。要不要暂时离开屏幕休息一下？",
++        "local_ai_fatigue_advice_calm" to "眼部疲劳正在积累。请放下手机，闭目休息片刻。",
++        "local_ai_default_advice_friendly" to "谢谢你的提问！为了眼睛健康，让我们练习30秒闭目休息。",
++        "local_ai_default_advice_calm" to "我来为您解答。为了眼部健康，请规律地进行30秒的闭目休息。",
++        "local_ai_report_intro_friendly" to "我把今天的眼部状态分析报告带来啦！",
++        "local_ai_report_intro_calm" to "这是您今日的眼部状态分析报告。",
++        "local_ai_report_summary_friendly" to "今天你在危险区域暴露了 %d 小时 %d 分钟。当前的电池电量是 %d%%。",
++        "local_ai_report_summary_calm" to "今日危险区域暴露时间为 %d 小时 %d 分钟，当前电池电量为 %d%%。",
++        "local_ai_report_tips_friendly" to "Lumi的小贴士！每隔20分钟看看远处，让眼睛休息一下吧。",
++        "local_ai_report_tips_calm" to "建议：每隔20分钟凝视远处，以放松眼部肌肉。",
++        "local_ai_report_cheer_friendly" to "明天我们多休息几次，让眼睛更清爽吧！加油！",
++        "local_ai_report_cheer_calm" to "请在明天增加眼部休息的频率，以保持更好的状态。",
+         "pro_tts_switch_label" to "AI Voice Response (TTS)",
+ 
+         "buddy_chat_welcome" to "Hello! I'm Lumi, your AI eye health coach. Let's analyze your eye fatigue from screen time and try a tailored workout!",
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/CompletionRepository.kt b/app/src/production/kotlin/com/example/myapplication/session/CompletionRepository.kt
+index 824e918..73713a6 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/CompletionRepository.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/CompletionRepository.kt
+@@ -24,7 +24,11 @@ class CompletionRepository(private val storage: CompletionStorage) {
+ 
+     @Synchronized fun records(): List<CompletionRecord> {
+         cached?.let { return it }
+-        val text = storage.read()
++        val text = try {
++            storage.read()
++        } catch (e: Exception) {
++            throw IllegalStateException("Failed to read completion records from storage", e)
++        }
+         val records = if (text.isEmpty()) emptyList() else {
+             val lines = text.lineSequence().toList()
+             require(lines.first() == "v1") { "Unknown completion record format" }
+@@ -40,19 +44,38 @@ class CompletionRepository(private val storage: CompletionStorage) {
+         return records.toList().also { cached = it }
+     }
+ 
+-    @Synchronized fun save(record: CompletionRecord): List<CompletionRecord> {
+-        validate(record)
+-        val current = records()
+-        if (current.any { it.sessionId == record.sessionId }) return current
++    @Synchronized fun save(record: CompletionRecord): Result<List<CompletionRecord>> {
++        try {
++            validate(record)
++        } catch (e: Exception) {
++            return Result.failure(e)
++        }
++        val current = try {
++            records()
++        } catch (e: Exception) {
++            return Result.failure(e)
++        }
++        if (current.any { it.sessionId == record.sessionId }) return Result.success(current)
+         val updated = current + record
+-        check(storage.write(encode(updated))) { "Completion record was not saved" }
++        val writeSuccess = try {
++            storage.write(encode(updated))
++        } catch (e: Exception) {
++            return Result.failure(IllegalStateException("Completion record was not saved to disk", e))
++        }
++        if (!writeSuccess) return Result.failure(IllegalStateException("Completion record was not saved to disk"))
+         cached = updated
+-        return updated
++        return Result.success(updated)
+     }
+ 
+-    @Synchronized fun clear() {
+-        check(storage.write("")) { "Completion records were not deleted" }
++    @Synchronized fun clear(): Result<Unit> {
++        val writeSuccess = try {
++            storage.write("")
++        } catch (e: Exception) {
++            return Result.failure(IllegalStateException("Completion records were not deleted from disk", e))
++        }
++        if (!writeSuccess) return Result.failure(IllegalStateException("Completion records were not deleted from disk"))
+         cached = emptyList()
++        return Result.success(Unit)
+     }
+ 
+     private fun validate(record: CompletionRecord) {
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/FileCompletionStorage.kt b/app/src/production/kotlin/com/example/myapplication/session/FileCompletionStorage.kt
+index 97fd4e0..3d365e8 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/FileCompletionStorage.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/FileCompletionStorage.kt
+@@ -28,12 +28,16 @@ class FileCompletionStorage(context: Context, fileName: String = "guided_session
+ 
+     override fun write(value: String): Boolean {
+         val stream = atomicFile.startWrite()
+-        return try {
++        try {
+             stream.write(value.toByteArray(Charsets.UTF_8))
+             atomicFile.finishWrite(stream)
+-            atomicFile.readFully().toString(Charsets.UTF_8) == value
++            return true
+         } catch (error: Exception) {
+-            atomicFile.failWrite(stream)
++            try {
++                atomicFile.failWrite(stream)
++            } catch (recoveryError: Exception) {
++                error.addSuppressed(recoveryError)
++            }
+             throw error
+         }
+     }
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt b/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt
+index 77b59f9..a52dc5a 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/GuidedSessionViewModel.kt
+@@ -491,11 +491,20 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
+         busy = true
+         viewModelScope.launch {
+             try {
+-                records = withContext(Dispatchers.IO) { repository.save(record) }
+-                error = null
+-                session.saved()
+-                publish()
+-                com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(getApplication())
++                val saveResult = withContext(Dispatchers.IO) { repository.save(record) }
++                if (saveResult.isSuccess) {
++                    records = saveResult.getOrThrow()
++                    error = null
++                    session.saved()
++                    publish()
++                    try {
++                        com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(getApplication())
++                    } catch (e: Exception) {
++                        android.util.Log.e("GuidedSessionViewModel", "Widget update failed after confirm() rest save", e)
++                    }
++                } else {
++                    error = tr("workout_save_failed")
++                }
+             } catch (_: Exception) {
+                 error = tr("workout_save_failed")
+             } finally { busy = false }
+@@ -529,15 +538,30 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
+         busy = true
+         viewModelScope.launch {
+             try {
+-                val result = withContext(Dispatchers.IO) {
++                val saveResult = withContext(Dispatchers.IO) {
+                     workoutCompletion.save(sessionId, routineId, System.currentTimeMillis(), LocalDate.now().toString())
+                 }
+-                records = result.records
+-                workoutSaved = true
+-                activeWorkoutRoutineId = null
+-                error = null
+-                if (result.newlySaved) onSuccess()
+-                com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(getApplication())
++                if (saveResult.isSuccess) {
++                    val result = saveResult.getOrThrow()
++                    records = result.records
++                    workoutSaved = true
++                    activeWorkoutRoutineId = null
++                    error = null
++                    if (result.newlySaved) {
++                        try {
++                            onSuccess()
++                        } catch (e: Exception) {
++                            android.util.Log.e("GuidedSessionViewModel", "onSuccess callback failed", e)
++                        }
++                    }
++                    try {
++                        com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(getApplication())
++                    } catch (e: Exception) {
++                        android.util.Log.e("GuidedSessionViewModel", "Widget update failed after workout save", e)
++                    }
++                } else {
++                    error = tr("workout_save_failed")
++                }
+             } catch (_: Exception) {
+                 error = tr("workout_save_failed")
+             } finally { busy = false }
+@@ -551,25 +575,69 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
+         busy = true
+         viewModelScope.launch {
+             try {
+-                withContext(Dispatchers.IO) {
+-                    markerPreferences.clear()
+-                    repository.clear()
++                val (markerResult, repoResult) = withContext(Dispatchers.IO) {
++                    val repoRes = repository.clear()
++                    val markerRes = try { markerPreferences.clear(); true } catch (_: Exception) { false }
++                    Pair(markerRes, repoRes)
++                }
++                if (repoResult.isSuccess && markerResult) {
++                    savedMarker = null
++                    preferencesLoaded = true
++                    markerSettingsMessage = null
++                    markerSpeedStep = 4
++                    markerRangeStep = 4
++                    records = emptyList()
++                    recordsReady = true
++                    pendingRecord = null
++                    session.home()
++                    publish()
++                    error = null
++                    try {
++                        onSuccess()
++                    } catch (e: Exception) {
++                        android.util.Log.e("GuidedSessionViewModel", "onSuccess callback failed after clearAll", e)
++                    }
++                } else {
++                    // 삭제 부분/전체 실패 시 디스크 실제 판독 상태와 ViewModel UI 플래그(preferencesLoaded, recordsReady) 및 publish() 원자적 갱신
++                    withContext(Dispatchers.IO) {
++                        val repoRecordsResult = try { Result.success(repository.records()) } catch (e: Exception) { Result.failure(e) }
++                        val markerReadResult = try { Result.success(markerPreferences.read()) } catch (e: Exception) { Result.failure(e) }
++                        Pair(repoRecordsResult, markerReadResult)
++                    }.let { (repoRes, markerRes) ->
++                        if (repoRes.isSuccess) {
++                            records = repoRes.getOrThrow()
++                            recordsReady = true
++                        } else {
++                            recordsReady = false
++                        }
++                        if (markerRes.isSuccess) {
++                            val mark = markerRes.getOrNull()
++                            savedMarker = mark
++                            preferencesLoaded = true
++                            if (mark != null) {
++                                markerSpeedStep = mark.speedStep
++                                markerRangeStep = mark.rangeStep
++                            } else {
++                                markerSpeedStep = 4
++                                markerRangeStep = 4
++                            }
++                        } else {
++                            preferencesLoaded = false
++                        }
++                    }
++                    publish()
++                    error = tr("records_delete_failed")
++                    publish()
+                 }
+-                savedMarker = null
+-                preferencesLoaded = true
+-                markerSettingsMessage = null
+-                markerSpeedStep = 4
+-                markerRangeStep = 4
+-                records = emptyList()
+-                recordsReady = true
+-                pendingRecord = null
+-                session.home()
+-                publish()
+-                error = null
+-                onSuccess()
+             } catch (_: Exception) {
++                recordsReady = false
++                preferencesLoaded = false
+                 error = tr("records_delete_failed")
+-            } finally { busy = false }
++                publish()
++            } finally {
++                busy = false
++                publish()
++            }
+         }
+     }
+ 
+diff --git a/app/src/production/kotlin/com/example/myapplication/session/WorkoutCompletion.kt b/app/src/production/kotlin/com/example/myapplication/session/WorkoutCompletion.kt
+index 560bd04..e6878b3 100644
+--- a/app/src/production/kotlin/com/example/myapplication/session/WorkoutCompletion.kt
++++ b/app/src/production/kotlin/com/example/myapplication/session/WorkoutCompletion.kt
+@@ -19,26 +19,36 @@ class WorkoutCompletion(private val repository: CompletionRepository) {
+         }
+     }
+ 
+-    @Synchronized fun save(id: String, routineId: String, completedAt: Long, localDate: String): Result {
+-        require(routineId == "eye_gym" || routineId == "smooth_pursuit")
+-        require(UUID.fromString(id).toString() == id)
+-        val persisted = repository.records().firstOrNull { it.sessionId == id }
+-        if (persisted != null) {
+-            require(persisted.routineId == routineId) { "Workout ID is already recorded for another routine." }
+-            return Result(repository.records(), false)
+-        }
+-        if (activeId == null) {
+-            activeId = id
+-            routine = routineId
++    @Synchronized fun save(id: String, routineId: String, completedAt: Long, localDate: String): kotlin.Result<Result> {
++        return try {
++            require(routineId == "eye_gym" || routineId == "smooth_pursuit")
++            require(UUID.fromString(id).toString() == id)
++            val currentRecords = repository.records()
++            val persisted = currentRecords.firstOrNull { it.sessionId == id }
++            if (persisted != null) {
++                require(persisted.routineId == routineId) { "Workout ID is already recorded for another routine." }
++                return kotlin.Result.success(Result(currentRecords, false))
++            }
++            if (activeId == null) {
++                activeId = id
++                routine = routineId
++            }
++            require(id == activeId && routineId == routine) { "Workout session is no longer active." }
++            val record = pending ?: CompletionRecord(
++                id, completedAt, localDate, requireNotNull(routine), 1, 20
++            ).also { pending = it }
++            val alreadySaved = currentRecords.any { it.sessionId == id }
++
++            val saveResult = repository.save(record)
++            if (saveResult.isFailure) {
++                return kotlin.Result.failure(saveResult.exceptionOrNull() ?: IllegalStateException("Unknown save error"))
++            }
++            val records = saveResult.getOrThrow()
++            saved = true
++            kotlin.Result.success(Result(records, !alreadySaved))
++        } catch (e: Exception) {
++            kotlin.Result.failure(e)
+         }
+-        require(id == activeId && routineId == routine) { "Workout session is no longer active." }
+-        val record = pending ?: CompletionRecord(
+-            id, completedAt, localDate, requireNotNull(routine), 1, 20
+-        ).also { pending = it }
+-        val alreadySaved = repository.records().any { it.sessionId == id }
+-        val records = repository.save(record)
+-        saved = true
+-        return Result(records, !alreadySaved)
+     }
+ 
+     @Synchronized fun isSaved(id: String): Boolean = id == activeId && saved
+diff --git a/app/src/production/kotlin/com/example/myapplication/ui/AiCoachBottomSheet.kt b/app/src/production/kotlin/com/example/myapplication/ui/AiCoachBottomSheet.kt
+index 6f5aadb..41793ed 100644
+--- a/app/src/production/kotlin/com/example/myapplication/ui/AiCoachBottomSheet.kt
++++ b/app/src/production/kotlin/com/example/myapplication/ui/AiCoachBottomSheet.kt
+@@ -125,10 +125,11 @@ fun AiCoachBottomSheet(
+         sheetState = sheetState,
+         containerColor = Color(0xFF161B20),
+         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+-        modifier = Modifier.fillMaxHeight(0.85f).imePadding()
++        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
++        modifier = Modifier.fillMaxHeight(0.92f)
+     ) {
+         Column(modifier = Modifier.fillMaxSize()) {
+-            // 1. Header with Dynamic Lumi Interactive Avatar
++            // 1. Header with Dynamic Lumi Interactive Avatar (Refined: No glasses)
+             Row(
+                 modifier = Modifier
+                     .fillMaxWidth()
+@@ -140,7 +141,7 @@ fun AiCoachBottomSheet(
+                     LumiAvatarCanvas(
+                         lumiState = headerLumiState,
+                         batteryScore = currentFatigueScore,
+-                        isWearingGlasses = true, // Always wearing glasses when in coach chat mode
++                        isWearingGlasses = false, // Refined: Remove glasses for friendly & intelligent Lumi
+                         modifier = Modifier.size(36.dp)
+                     )
+                     Text(AppLocalization.get(lang, "buddy_chat_title"), fontWeight = FontWeight.Bold, color = Color.White)
+@@ -207,13 +208,14 @@ fun AiCoachBottomSheet(
+             // 3. Quick Prompt Chips
+             QuickPromptChips(lang = lang, onChipClick = { send(it) })
+ 
+-            // 4. Input Bar & Disclaimer
++            // 4. Input Bar & Disclaimer (Zero excess bottom gap: contentWindowInsets = 0.dp)
+             Column(
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .background(Color(0xFF1B2026))
+-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+-                verticalArrangement = Arrangement.spacedBy(6.dp)
++                    .navigationBarsPadding()
++                    .padding(horizontal = 16.dp, vertical = 6.dp),
++                verticalArrangement = Arrangement.spacedBy(4.dp)
+             ) {
+                 Row(
+                     verticalAlignment = Alignment.CenterVertically,
+diff --git a/app/src/production/kotlin/com/example/myapplication/ui/EyeGymGameScreen.kt b/app/src/production/kotlin/com/example/myapplication/ui/EyeGymGameScreen.kt
+index bace9d0..9848104 100644
+--- a/app/src/production/kotlin/com/example/myapplication/ui/EyeGymGameScreen.kt
++++ b/app/src/production/kotlin/com/example/myapplication/ui/EyeGymGameScreen.kt
+@@ -123,11 +123,19 @@ fun EyeGymGameScreen(
+                     }
+                 }
+             }
++            val context = sessionModel.getApplication<android.app.Application>().applicationContext
++            val prefs = com.example.myapplication.data.PreferencesManager(context)
+             while (remainingSeconds > 0 && gameState == "PLAYING") {
++                if (remainingSeconds == 20) {
++                    com.example.myapplication.data.IrisVoiceManager.speak(context, "눈동자를 고정하고 원근 조절을 시작합니다.", sessionModel.currentLang, prefs.aiTone, prefs.isTtsEnabled)
++                } else if (remainingSeconds == 10) {
++                    com.example.myapplication.data.IrisVoiceManager.speak(context, "이제 초점을 천천히 조절하며 시선을 이동해 보세요.", sessionModel.currentLang, prefs.aiTone, prefs.isTtsEnabled)
++                }
+                 delay(1000L)
+                 remainingSeconds--
+             }
+             if (remainingSeconds == 0) {
++                com.example.myapplication.data.IrisVoiceManager.speak(context, "수고하셨습니다! 눈의 긴장을 편안하게 풀어주세요.", sessionModel.currentLang, prefs.aiTone, prefs.isTtsEnabled)
+                 gameState = "FINISHED"
+                 workoutId?.let(onGameCompleted)
+             }
+diff --git a/app/src/production/kotlin/com/example/myapplication/ui/IrisBuddyFloatingView.kt b/app/src/production/kotlin/com/example/myapplication/ui/IrisBuddyFloatingView.kt
+index 0c93ade..b713cca 100644
+--- a/app/src/production/kotlin/com/example/myapplication/ui/IrisBuddyFloatingView.kt
++++ b/app/src/production/kotlin/com/example/myapplication/ui/IrisBuddyFloatingView.kt
+@@ -259,6 +259,18 @@ fun IrisBuddyFloatingView(
+                     }
+                     .rotate(tiltAngle)
+                     .scale(breathScale)
++                    .clickable {
++                        if (!isBeingDragged) {
++                            if (growthAnim.value < 1f) {
++                                scope.launch { growthAnim.snapTo(1f) }
++                                return@clickable
++                            }
++                            if (behaviorState == BehaviorState.SLEEPY_DOZE) {
++                                behaviorState = BehaviorState.HAPPY_PLAYFUL
++                            }
++                            onOpenChat()
++                        }
++                    }
+                     .pointerInput(Unit) {
+                         detectDragGestures(
+                             onDragStart = { isBeingDragged = true },
+@@ -278,18 +290,6 @@ fun IrisBuddyFloatingView(
+                             }
+                         }
+                     }
+-                    .clickable {
+-                        if (!isBeingDragged) {
+-                            if (growthAnim.value < 1f) {
+-                                scope.launch { growthAnim.snapTo(1f) }
+-                                return@clickable
+-                            }
+-                            if (behaviorState == BehaviorState.SLEEPY_DOZE) {
+-                                behaviorState = BehaviorState.HAPPY_PLAYFUL
+-                            }
+-                            onOpenChat()
+-                        }
+-                    }
+             ) {
+                 Column(
+                     horizontalAlignment = if (isLeftSide) Alignment.Start else Alignment.End,
+diff --git a/app/src/production/kotlin/com/example/myapplication/ui/LumiAvatarCanvas.kt b/app/src/production/kotlin/com/example/myapplication/ui/LumiAvatarCanvas.kt
+index 8801934..5b91d46 100644
+--- a/app/src/production/kotlin/com/example/myapplication/ui/LumiAvatarCanvas.kt
++++ b/app/src/production/kotlin/com/example/myapplication/ui/LumiAvatarCanvas.kt
+@@ -25,12 +25,10 @@ enum class LumiState {
+ 
+ /**
+  * 3D Slime/Snowball AI Eye Coach Avatar "Lumi" (루미)
+- * - Smart Glasses (Round Glasses: Matte Slate / Ice Gold Rim + Bridge + Lens Reflection)
+- * - Glasses ON: Chat open, Battery <= 70%, Gemini Nano ANALYZE_GLASSES action tag
+- * - Glasses OFF: Chat close, SLEEPING, SPARKLE, CHEER
++ * - Refined Facial Aesthetics: No Glasses, Distinct Eyes (h * 0.40f) and Mouth (h * 0.67f) Spacing
+  * - Soft Ambient Glow Aura (부드러운 외곽 발광)
+- * - Slim Expression Stroke (2.2dp) for delicate, cute features
+- * - Soft Coral Pink Blush / Blusher (양볼 블러셔 alpha = 0.45f)
++ * - Slim Expression Stroke (1.8dp) for delicate, intelligent, cute features
++ * - Soft Coral Pink Blush / Blusher (양볼 핑크 블러셔 alpha = 0.40f)
+  */
+ @Composable
+ fun LumiAvatarCanvas(
+@@ -144,58 +142,62 @@ fun LumiAvatarCanvas(
+                 size = Size(faceRadius * 0.45f, faceRadius * 0.30f)
+             )
+ 
+-            // 3. Facial Expression & Eye Arcs Visible at 70% Growth (21초~)
++            // 3. Facial Expression & Eye Arcs (Moved up to h * 0.40f for clear separation)
+             if (growthProgress >= 0.70f) {
+-                val eyeWidth = w * 0.14f * growthScaleFactor
+-                val leftEyeCenter = Offset(w * 0.38f, h * 0.48f)
+-                val rightEyeCenter = Offset(w * 0.62f, h * 0.48f)
++                val eyeWidth = w * 0.13f * growthScaleFactor
++                val leftEyeCenter = Offset(w * 0.38f, h * 0.40f)
++                val rightEyeCenter = Offset(w * 0.62f, h * 0.40f)
+                 val strokeColor = Color(0xFF1E293B)
+-                val slimStroke = Stroke(width = 2.2f.dp.toPx(), cap = StrokeCap.Round)
++                val slimStroke = Stroke(width = 1.8f.dp.toPx(), cap = StrokeCap.Round)
+ 
+                 if (lumiState == LumiState.SLEEPING || isBlinking) {
+                     val arcLeft = Path().apply {
+                         moveTo(leftEyeCenter.x - eyeWidth / 2, leftEyeCenter.y)
+-                        quadraticTo(leftEyeCenter.x, leftEyeCenter.y + 4.dp.toPx(), leftEyeCenter.x + eyeWidth / 2, leftEyeCenter.y)
++                        quadraticTo(leftEyeCenter.x, leftEyeCenter.y + 3.dp.toPx(), leftEyeCenter.x + eyeWidth / 2, leftEyeCenter.y)
+                     }
+                     val arcRight = Path().apply {
+                         moveTo(rightEyeCenter.x - eyeWidth / 2, rightEyeCenter.y)
+-                        quadraticTo(rightEyeCenter.x, rightEyeCenter.y + 4.dp.toPx(), rightEyeCenter.x + eyeWidth / 2, rightEyeCenter.y)
++                        quadraticTo(rightEyeCenter.x, rightEyeCenter.y + 3.dp.toPx(), rightEyeCenter.x + eyeWidth / 2, rightEyeCenter.y)
+                     }
+                     drawPath(arcLeft, strokeColor, style = slimStroke)
+                     drawPath(arcRight, strokeColor, style = slimStroke)
+                 } else if (lumiState == LumiState.GRUMPY) {
+                     val arcLeft = Path().apply {
+                         moveTo(leftEyeCenter.x - eyeWidth / 2, leftEyeCenter.y + 2.dp.toPx())
+-                        quadraticTo(leftEyeCenter.x, leftEyeCenter.y - 4.dp.toPx(), leftEyeCenter.x + eyeWidth / 2, leftEyeCenter.y + 2.dp.toPx())
++                        quadraticTo(leftEyeCenter.x, leftEyeCenter.y - 3.dp.toPx(), leftEyeCenter.x + eyeWidth / 2, leftEyeCenter.y + 2.dp.toPx())
+                     }
+                     val arcRight = Path().apply {
+                         moveTo(rightEyeCenter.x - eyeWidth / 2, rightEyeCenter.y + 2.dp.toPx())
+-                        quadraticTo(rightEyeCenter.x, rightEyeCenter.y - 4.dp.toPx(), rightEyeCenter.x + eyeWidth / 2, rightEyeCenter.y + 2.dp.toPx())
++                        quadraticTo(rightEyeCenter.x, rightEyeCenter.y - 3.dp.toPx(), rightEyeCenter.x + eyeWidth / 2, rightEyeCenter.y + 2.dp.toPx())
+                     }
+                     drawPath(arcLeft, strokeColor, style = slimStroke)
+                     drawPath(arcRight, strokeColor, style = slimStroke)
+                 } else {
+                     val arcLeft = Path().apply {
+-                        moveTo(leftEyeCenter.x - eyeWidth / 2, leftEyeCenter.y + 1.5f.dp.toPx())
+-                        quadraticTo(leftEyeCenter.x, leftEyeCenter.y - 4.5f.dp.toPx(), leftEyeCenter.x + eyeWidth / 2, leftEyeCenter.y + 1.5f.dp.toPx())
++                        moveTo(leftEyeCenter.x - eyeWidth / 2, leftEyeCenter.y + 1.2f.dp.toPx())
++                        quadraticTo(leftEyeCenter.x, leftEyeCenter.y - 3.5f.dp.toPx(), leftEyeCenter.x + eyeWidth / 2, leftEyeCenter.y + 1.2f.dp.toPx())
+                     }
+                     val arcRight = Path().apply {
+-                        moveTo(rightEyeCenter.x - eyeWidth / 2, rightEyeCenter.y + 1.5f.dp.toPx())
+-                        quadraticTo(rightEyeCenter.x, rightEyeCenter.y - 4.5f.dp.toPx(), rightEyeCenter.x + eyeWidth / 2, rightEyeCenter.y + 1.5f.dp.toPx())
++                        moveTo(rightEyeCenter.x - eyeWidth / 2, rightEyeCenter.y + 1.2f.dp.toPx())
++                        quadraticTo(rightEyeCenter.x, rightEyeCenter.y - 3.5f.dp.toPx(), rightEyeCenter.x + eyeWidth / 2, rightEyeCenter.y + 1.2f.dp.toPx())
+                     }
+                     drawPath(arcLeft, strokeColor, style = slimStroke)
+                     drawPath(arcRight, strokeColor, style = slimStroke)
++
++                    // Eye Catchlight Sparkle Reflection Points (눈 반짝임 보석 광택)
++                    drawCircle(color = Color.White, radius = 1.2f.dp.toPx(), center = Offset(leftEyeCenter.x + 2.dp.toPx(), leftEyeCenter.y - 2.dp.toPx()))
++                    drawCircle(color = Color.White, radius = 1.2f.dp.toPx(), center = Offset(rightEyeCenter.x + 2.dp.toPx(), rightEyeCenter.y - 2.dp.toPx()))
+                 }
+ 
+-                // Delicate Mouth Line Expression (2.2dp stroke)
+-                val mouthWidth = w * 0.12f * growthScaleFactor
+-                val mouthY = h * 0.61f
++                // Delicate Mouth Line Expression (Moved down to h * 0.67f for clean, distinct spacing)
++                val mouthWidth = w * 0.11f * growthScaleFactor
++                val mouthY = h * 0.67f
+                 val mouthPath = Path().apply {
+                     when (lumiState) {
+                         LumiState.SURPRISED, LumiState.ANALYZE -> {
+                             moveTo(center.x - mouthWidth / 3, mouthY)
+-                            quadraticTo(center.x, mouthY - 3.dp.toPx(), center.x + mouthWidth / 3, mouthY)
+-                            quadraticTo(center.x, mouthY + 3.dp.toPx(), center.x - mouthWidth / 3, mouthY)
++                            quadraticTo(center.x, mouthY - 2.5f.dp.toPx(), center.x + mouthWidth / 3, mouthY)
++                            quadraticTo(center.x, mouthY + 2.5f.dp.toPx(), center.x - mouthWidth / 3, mouthY)
+                         }
+                         LumiState.GRUMPY -> {
+                             moveTo(center.x - mouthWidth / 2, mouthY + 2.dp.toPx())
+@@ -203,58 +205,45 @@ fun LumiAvatarCanvas(
+                         }
+                         LumiState.SLEEPING -> {
+                             moveTo(center.x - mouthWidth / 3, mouthY)
+-                            quadraticTo(center.x, mouthY + 1.5f.dp.toPx(), center.x + mouthWidth / 3, mouthY)
++                            quadraticTo(center.x, mouthY + 1.2f.dp.toPx(), center.x + mouthWidth / 3, mouthY)
+                         }
+                         else -> {
+                             moveTo(center.x - mouthWidth / 2, mouthY - 1.dp.toPx())
+-                            quadraticTo(center.x, mouthY + 3.5f.dp.toPx(), center.x + mouthWidth / 2, mouthY - 1.dp.toPx())
++                            quadraticTo(center.x, mouthY + 3.0f.dp.toPx(), center.x + mouthWidth / 2, mouthY - 1.dp.toPx())
+                         }
+                     }
+                 }
+                 drawPath(mouthPath, strokeColor, style = slimStroke)
+ 
+-                // Soft Coral Pink Blush / Blusher (양볼 핑크 블러셔 alpha = 0.45f)
+-                val cheekY = h * 0.58f
+-                val cheekWidth = w * 0.16f * growthScaleFactor
+-                val cheekHeight = h * 0.08f * growthScaleFactor
++                // Soft Coral Pink Blush / Blusher (양볼 핑크 블러셔: h * 0.54f 에 고르게 배치)
++                val cheekY = h * 0.54f
++                val cheekWidth = w * 0.12f * growthScaleFactor
++                val cheekHeight = h * 0.06f * growthScaleFactor
+                 drawOval(
+-                    color = Color(0xFFF472B6).copy(alpha = 0.45f),
+-                    topLeft = Offset(w * 0.22f - cheekWidth / 2, cheekY - cheekHeight / 2),
++                    color = Color(0xFFF472B6).copy(alpha = 0.40f),
++                    topLeft = Offset(w * 0.24f - cheekWidth / 2, cheekY - cheekHeight / 2),
+                     size = Size(cheekWidth, cheekHeight)
+                 )
+                 drawOval(
+-                    color = Color(0xFFF472B6).copy(alpha = 0.45f),
+-                    topLeft = Offset(w * 0.78f - cheekWidth / 2, cheekY - cheekHeight / 2),
++                    color = Color(0xFFF472B6).copy(alpha = 0.40f),
++                    topLeft = Offset(w * 0.76f - cheekWidth / 2, cheekY - cheekHeight / 2),
+                     size = Size(cheekWidth, cheekHeight)
+                 )
+             }
+ 
+-            // 4. Smart Glasses Complete at 100% Growth (30초)
+-            if (growthProgress >= 1.0f) {
+-                // Smart Glasses Overlay (Round Glasses: Matte Slate / Ice Gold Rim + Bridge + Lens Reflection)
+-                if (isWearingGlasses && lumiState != LumiState.SLEEPING && lumiState != LumiState.SPARKLE && lumiState != LumiState.CHEER) {
+-                    val eyeWidth = w * 0.14f
+-                    val leftEyeCenter = Offset(w * 0.38f, h * 0.48f)
+-                    val rightEyeCenter = Offset(w * 0.62f, h * 0.48f)
+-                    val glassRadius = eyeWidth * 1.15f
+-
+-                    // 1. Translucent Ice Gold Lens Fill
+-                    drawCircle(color = Color(0x1EFDE047), radius = glassRadius, center = leftEyeCenter)
+-                    drawCircle(color = Color(0x1EFDE047), radius = glassRadius, center = rightEyeCenter)
+-
+-                    // 2. Matte Slate Thin Rims
+-                    drawCircle(color = Color(0xFFCBD5E1), radius = glassRadius, center = leftEyeCenter, style = Stroke(width = 1.6f.dp.toPx()))
+-                    drawCircle(color = Color(0xFFCBD5E1), radius = glassRadius, center = rightEyeCenter, style = Stroke(width = 1.6f.dp.toPx()))
+-
+-                    // 3. Center Bridge
+-                    drawLine(color = Color(0xFFCBD5E1), start = Offset(leftEyeCenter.x + glassRadius, leftEyeCenter.y), end = Offset(rightEyeCenter.x - glassRadius, rightEyeCenter.y), strokeWidth = 1.6f.dp.toPx())
+-
+-                    // 4. Subtle Diagonal Lens Reflection Highlights
+-                    drawLine(color = Color(0x70FFFFFF), start = Offset(leftEyeCenter.x - glassRadius * 0.45f, leftEyeCenter.y - glassRadius * 0.45f), end = Offset(leftEyeCenter.x + glassRadius * 0.35f, leftEyeCenter.y + glassRadius * 0.35f), strokeWidth = 2.2f.dp.toPx(), cap = StrokeCap.Round)
+-                    drawLine(color = Color(0x70FFFFFF), start = Offset(rightEyeCenter.x - glassRadius * 0.45f, rightEyeCenter.y - glassRadius * 0.45f), end = Offset(rightEyeCenter.x + glassRadius * 0.35f, rightEyeCenter.y + glassRadius * 0.35f), strokeWidth = 2.2f.dp.toPx(), cap = StrokeCap.Round)
+-                }
++            // 4. Smart Glasses Optional Overlay (Off by default for refined Lumi)
++            if (growthProgress >= 1.0f && isWearingGlasses && lumiState != LumiState.SLEEPING && lumiState != LumiState.SPARKLE && lumiState != LumiState.CHEER) {
++                val eyeWidth = w * 0.14f
++                val leftEyeCenter = Offset(w * 0.38f, h * 0.40f)
++                val rightEyeCenter = Offset(w * 0.62f, h * 0.40f)
++                val glassRadius = eyeWidth * 1.15f
++
++                drawCircle(color = Color(0x1EFDE047), radius = glassRadius, center = leftEyeCenter)
++                drawCircle(color = Color(0x1EFDE047), radius = glassRadius, center = rightEyeCenter)
++                drawCircle(color = Color(0xFFCBD5E1), radius = glassRadius, center = leftEyeCenter, style = Stroke(width = 1.6f.dp.toPx()))
++                drawCircle(color = Color(0xFFCBD5E1), radius = glassRadius, center = rightEyeCenter, style = Stroke(width = 1.6f.dp.toPx()))
++                drawLine(color = Color(0xFFCBD5E1), start = Offset(leftEyeCenter.x + glassRadius, leftEyeCenter.y), end = Offset(rightEyeCenter.x - glassRadius, rightEyeCenter.y), strokeWidth = 1.6f.dp.toPx())
+             }
+         }
+     }
+ }
+-
+diff --git a/app/src/production/kotlin/com/example/myapplication/ui/ProLoungeTab.kt b/app/src/production/kotlin/com/example/myapplication/ui/ProLoungeTab.kt
+index e6aa3d5..d13e33e 100644
+--- a/app/src/production/kotlin/com/example/myapplication/ui/ProLoungeTab.kt
++++ b/app/src/production/kotlin/com/example/myapplication/ui/ProLoungeTab.kt
+@@ -1,7 +1,7 @@
+ package com.example.myapplication.ui
+ 
++import android.content.Context
+ import android.widget.Toast
+-import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.foundation.rememberScrollState
+@@ -19,81 +19,50 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+-import androidx.compose.ui.window.Dialog
+-import androidx.compose.ui.window.DialogProperties
+-import com.example.myapplication.ai.GeminiNanoCoachManager
++import com.example.myapplication.R
+ import com.example.myapplication.model.PlanType
+ import com.example.myapplication.session.GuidedSessionViewModel
+ import kotlinx.coroutines.launch
+ 
++@OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+ fun ProSubscriptionTab(
+     sessionModel: GuidedSessionViewModel,
+     modifier: Modifier = Modifier,
+-    onOpenPaywall: () -> Unit,
+-    onOpenCompanionGroup: () -> Unit
++    onOpenPaywall: () -> Unit = {},
++    onOpenCompanionGroup: () -> Unit = {}
+ ) {
+     val context = LocalContext.current
+     val scope = rememberCoroutineScope()
+-    val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
+     val scrollState = rememberScrollState()
++
++    val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
+     val isUnlocked = subscriptionState.isUnlocked
+ 
+-    // Dialog states for the 4 VIP toolkits
+     var showAiChatDialog by remember { mutableStateOf(false) }
+     var showFatigueReportDialog by remember { mutableStateOf(false) }
+     var showCameraExamDialog by remember { mutableStateOf(false) }
++    var showArchiveDialog by remember { mutableStateOf(false) }
+ 
+-    // Toolkit 1 states (Iris Buddy controls)
+-    var overlayEnabled by remember { mutableStateOf(true) }
+-    var aiTone by remember { mutableStateOf("friendly") } // friendly / calm
+-
+-    // Toolkit 2 states (24h Report)
+     var fatigueReportText by remember { mutableStateOf("") }
+     var isGeneratingReport by remember { mutableStateOf(false) }
+ 
+     Column(
+         modifier = modifier
+-            .fillMaxSize()
+-            .verticalScroll(scrollState)
+-            .padding(16.dp),
++            .padding(20.dp)
++            .verticalScroll(scrollState),
+         verticalArrangement = Arrangement.spacedBy(16.dp)
+     ) {
+-        // TAB HEADER
+-        Text(
+-            text = sessionModel.tr("pro_tab_title"),
+-            style = MaterialTheme.typography.headlineSmall,
+-            fontWeight = FontWeight.Bold
+-        )
+-
+-        // =========================================================================
+-        // 1. TOP: SMART VIP MEMBERSHIP PASS CARD
+-        // =========================================================================
+-        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+-        val passContainerColor = when (subscriptionState.planType) {
+-            PlanType.FREE_TRIAL, PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> 
+-                if (isDark) Color(0xFF1B3B2B) else Color(0xFFE8F5E9)
+-            PlanType.EXPIRED, PlanType.FREE -> MaterialTheme.colorScheme.surfaceVariant
+-        }
+-        val passContentColor = when (subscriptionState.planType) {
+-            PlanType.FREE_TRIAL, PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> 
+-                if (isDark) Color(0xFFFFD700) else Color(0xFF1B5E20)
+-            PlanType.EXPIRED, PlanType.FREE -> MaterialTheme.colorScheme.onSurfaceVariant
+-        }
+-        val passBorderColor = when (subscriptionState.planType) {
+-            PlanType.FREE_TRIAL, PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> 
+-                if (isDark) Color(0xFF2E7D32) else Color(0xFF81C784)
+-            PlanType.EXPIRED, PlanType.FREE -> passContentColor.copy(alpha = 0.3f)
+-        }
++        IrisScreenHeader(sessionModel.tr("pro_tab_title"), sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining))
+ 
++        // ① Current Plan Status Banner
+         Card(
+             modifier = Modifier.fillMaxWidth(),
+-            shape = RoundedCornerShape(20.dp),
+-            colors = CardDefaults.cardColors(containerColor = passContainerColor),
+-            border = BorderStroke(1.dp, passBorderColor)
++            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
++            shape = RoundedCornerShape(18.dp)
+         ) {
+             Column(
+-                modifier = Modifier.padding(20.dp),
++                modifier = Modifier.padding(18.dp),
+                 verticalArrangement = Arrangement.spacedBy(10.dp)
+             ) {
+                 Row(
+@@ -101,200 +70,140 @@ fun ProSubscriptionTab(
+                     horizontalArrangement = Arrangement.SpaceBetween,
+                     verticalAlignment = Alignment.CenterVertically
+                 ) {
+-                    Surface(
+-                        color = passContentColor.copy(alpha = 0.2f),
+-                        shape = RoundedCornerShape(8.dp)
+-                    ) {
+-                        Text(
+-                            text = when (subscriptionState.planType) {
+-                                PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title").format(subscriptionState.trialDaysRemaining)
+-                                PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
+-                                PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
+-                            },
+-                            fontSize = 11.sp,
+-                            fontWeight = FontWeight.Bold,
+-                            color = passContentColor,
+-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+-                        )
+-                    }
+-
++                    IrisPill(
++                        text = when (subscriptionState.planType) {
++                            PlanType.FAMILY_HOST -> sessionModel.tr("pro_host_active")
++                            PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_member_active")
++                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_trial_badge")
++                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_free_badge")
++                        }
++                    )
+                     Icon(
+-                        imageVector = Icons.Rounded.Verified,
++                        imageVector = Icons.Rounded.WorkspacePremium,
+                         contentDescription = null,
+-                        tint = passContentColor,
+-                        modifier = Modifier.size(20.dp)
++                        tint = MaterialTheme.colorScheme.primary,
++                        modifier = Modifier.size(28.dp)
+                     )
+                 }
+ 
++                Text(
++                    text = when (subscriptionState.planType) {
++                        PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title").format(subscriptionState.trialDaysRemaining)
++                        PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
++                        PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
++                    },
++                    style = MaterialTheme.typography.titleMedium,
++                    fontWeight = FontWeight.Bold
++                )
++
+                 Text(
+                     text = when (subscriptionState.planType) {
+                         PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_sub")
+                         PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_sub").format("2026-12-31")
+                         PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
+                     },
+-                    style = MaterialTheme.typography.bodyMedium,
+-                    color = passContentColor.copy(alpha = 0.9f)
++                    style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                 )
+ 
+-                if (subscriptionState.planType == PlanType.FREE_TRIAL || subscriptionState.planType == PlanType.EXPIRED || subscriptionState.planType == PlanType.FREE) {
++                if (subscriptionState.planType != PlanType.FAMILY_HOST && subscriptionState.planType != PlanType.FAMILY_MEMBER) {
+                     Spacer(modifier = Modifier.height(4.dp))
+                     Button(
+                         onClick = onOpenPaywall,
+-                        modifier = Modifier.fillMaxWidth().height(42.dp),
+-                        shape = RoundedCornerShape(10.dp),
+-                        colors = ButtonDefaults.buttonColors(containerColor = passContentColor, contentColor = passContainerColor)
++                        modifier = Modifier.fillMaxWidth(),
++                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                     ) {
+                         Text(
+                             text = if (subscriptionState.planType == PlanType.FREE_TRIAL) sessionModel.tr("pro_pass_subscribe_ahead") else sessionModel.tr("pro_pass_upgrade_btn"),
+-                            fontWeight = FontWeight.Bold,
+-                            fontSize = 13.sp
++                            fontWeight = FontWeight.Bold
+                         )
+                     }
+                 }
+             }
+         }
+ 
+-        // =========================================================================
+-        // 2. CENTER: 4 VIP PREMIUM TOOLKITS (2x2 CARD GRID)
+-        // =========================================================================
+-        Text(
+-            text = sessionModel.tr("pro_features_title"),
+-            style = MaterialTheme.typography.titleMedium,
+-            fontWeight = FontWeight.Bold
+-        )
++        // ② Pro VIP Toolkit Grid (4 Key Features)
++        IrisSectionLabel(sessionModel.tr("pro_features_title"))
+ 
+         val toolkits = listOf(
+-            // ① AI Eye Friend (Iris Buddy)
+-            Triple(
+-                Triple(Icons.Rounded.AutoAwesome, sessionModel.tr("pro_toolkit_buddy_title"), sessionModel.tr("pro_toolkit_buddy_sub")),
+-                true
+-            ) {
+-                if (isUnlocked) showAiChatDialog = true else onOpenPaywall()
+-            },
+-            // ② 24h AI Eye Fatigue Report
+-            Triple(
+-                Triple(Icons.Rounded.Insights, sessionModel.tr("pro_toolkit_report_title"), sessionModel.tr("pro_toolkit_report_sub")),
+-                true
+-            ) {
+-                if (isUnlocked) {
+-                    showFatigueReportDialog = true
+-                    if (fatigueReportText.isBlank()) {
+-                        isGeneratingReport = true
+-                        scope.launch {
+-                            val stats = sessionModel.eyeBatteryStats
+-                            fatigueReportText = GeminiNanoCoachManager.generate24hFatigueReport(
+-                                context,
+-                                dangerMinutes = 45,
+-                                warningMinutes = 60,
+-                                cautionMinutes = 90,
+-                                optimalMinutes = 180,
+-                                currentBattery = stats.eyeHealthScore
+-                            )
+-                            isGeneratingReport = false
+-                        }
+-                    }
+-                } else {
+-                    onOpenPaywall()
+-                }
+-            },
+-            // ③ 40cm Optotype Change Archive
+-            Triple(
+-                Triple(Icons.Rounded.QueryStats, sessionModel.tr("pro_toolkit_archive_title"), sessionModel.tr("pro_toolkit_archive_sub")),
+-                true
+-            ) {
+-                if (isUnlocked) showCameraExamDialog = true else onOpenPaywall()
+-            },
+-            // ④ Companion Pro Family Management (Locked during Welcome Pro trial)
+-            Triple(
+-                Triple(Icons.Rounded.GroupAdd, sessionModel.tr("pro_toolkit_companion_title"), sessionModel.tr("pro_toolkit_companion_sub")),
+-                subscriptionState.planType == PlanType.FAMILY_HOST || subscriptionState.planType == PlanType.FAMILY_MEMBER
+-            ) {
+-                if (isUnlocked && (subscriptionState.planType == PlanType.FAMILY_HOST || subscriptionState.planType == PlanType.FAMILY_MEMBER)) {
+-                    onOpenCompanionGroup()
+-                } else if (subscriptionState.planType == PlanType.FREE_TRIAL) {
+-                    Toast.makeText(context, sessionModel.tr("pro_trial_locked_badge"), Toast.LENGTH_SHORT).show()
+-                } else {
+-                    onOpenPaywall()
+-                }
+-            }
++            Triple(Icons.Rounded.AutoAwesome, sessionModel.tr("pro_toolkit_buddy_title"), sessionModel.tr("pro_toolkit_buddy_sub")),
++            Triple(Icons.Rounded.Insights, sessionModel.tr("pro_toolkit_report_title"), sessionModel.tr("pro_toolkit_report_sub")),
++            Triple(Icons.Rounded.QueryStats, sessionModel.tr("pro_toolkit_archive_title"), sessionModel.tr("pro_toolkit_archive_sub")),
++            Triple(Icons.Rounded.GroupAdd, sessionModel.tr("pro_toolkit_companion_title"), sessionModel.tr("pro_toolkit_companion_sub"))
+         )
+ 
+-        toolkits.chunked(2).forEach { rowItems ->
+-            Row(
+-                modifier = Modifier.fillMaxWidth(),
+-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+-            ) {
+-                rowItems.forEach { (meta, enabledState, onClick) ->
+-                    val (icon, title, sub) = meta
+-                    Surface(
+-                        modifier = Modifier
+-                            .weight(1f)
+-                            .clickable { onClick() },
+-                        color = MaterialTheme.colorScheme.surface,
+-                        shape = RoundedCornerShape(16.dp),
+-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+-                    ) {
+-                        Column(
+-                            modifier = Modifier.padding(14.dp),
+-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+-                        ) {
+-                            Row(
+-                                modifier = Modifier.fillMaxWidth(),
+-                                horizontalArrangement = Arrangement.SpaceBetween,
+-                                verticalAlignment = Alignment.CenterVertically
+-                            ) {
+-                                Surface(
+-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+-                                    shape = RoundedCornerShape(10.dp)
+-                                ) {
+-                                    Box(modifier = Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
+-                                        Icon(
+-                                            imageVector = icon,
+-                                            contentDescription = null,
+-                                            tint = MaterialTheme.colorScheme.primary,
+-                                            modifier = Modifier.size(20.dp)
+-                                        )
+-                                    }
+-                                }
+-
+-                                if (!isUnlocked || (!enabledState && subscriptionState.planType == PlanType.FREE_TRIAL)) {
+-                                    Surface(
+-                                        color = MaterialTheme.colorScheme.errorContainer,
+-                                        shape = RoundedCornerShape(6.dp)
+-                                    ) {
+-                                        Text(
+-                                            text = if (!isUnlocked) "PRO" else sessionModel.tr("pro_trial_locked_badge").take(10) + "..",
+-                                            fontSize = 9.sp,
+-                                            fontWeight = FontWeight.Bold,
+-                                            color = MaterialTheme.colorScheme.onErrorContainer,
+-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+-                                        )
+-                                    }
+-                                }
++        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                ProToolkitCard(
++                    icon = toolkits[0].first,
++                    title = toolkits[0].second,
++                    subtitle = toolkits[0].third,
++                    isUnlocked = true,
++                    onClick = { showAiChatDialog = true },
++                    modifier = Modifier.weight(1f)
++                )
++                ProToolkitCard(
++                    icon = toolkits[1].first,
++                    title = toolkits[1].second,
++                    subtitle = toolkits[1].third,
++                    isUnlocked = isUnlocked,
++                    onClick = {
++                        if (isUnlocked) {
++                            showFatigueReportDialog = true
++                            isGeneratingReport = true
++                            scope.launch {
++                                fatigueReportText = com.example.myapplication.ai.GeminiNanoCoachManager.generate24hFatigueReport(
++                                    context = context,
++                                    dangerMinutes = 15,
++                                    warningMinutes = 40,
++                                    cautionMinutes = 80,
++                                    optimalMinutes = 180,
++                                    currentBattery = sessionModel.eyeBatteryStats.eyeHealthScore,
++                                    tone = sessionModel.tr("pro_tone_friendly"),
++                                    lang = sessionModel.currentLang
++                                )
++                                isGeneratingReport = false
+                             }
++                        } else {
++                            Toast.makeText(context, sessionModel.tr("pro_trial_locked_badge"), Toast.LENGTH_SHORT).show()
++                            onOpenPaywall()
++                        }
++                    },
++                    modifier = Modifier.weight(1f)
++                )
++            }
+ 
+-                            Text(
+-                                text = title,
+-                                fontSize = 13.5.sp,
+-                                fontWeight = FontWeight.Bold,
+-                                color = MaterialTheme.colorScheme.onSurface,
+-                                maxLines = 1,
+-                                overflow = TextOverflow.Ellipsis
+-                            )
+-
+-                            Text(
+-                                text = sub,
+-                                fontSize = 11.sp,
+-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                                maxLines = 2,
+-                                overflow = TextOverflow.Ellipsis
+-                            )
++            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                ProToolkitCard(
++                    icon = toolkits[2].first,
++                    title = toolkits[2].second,
++                    subtitle = toolkits[2].third,
++                    isUnlocked = isUnlocked,
++                    onClick = {
++                        if (isUnlocked) {
++                            showArchiveDialog = true
++                        } else {
++                            Toast.makeText(context, sessionModel.tr("pro_trial_locked_badge"), Toast.LENGTH_SHORT).show()
++                            onOpenPaywall()
+                         }
+-                    }
+-                }
+-                if (rowItems.size < 2) {
+-                    Spacer(modifier = Modifier.weight(1f))
+-                }
++                    },
++                    modifier = Modifier.weight(1f)
++                )
++                ProToolkitCard(
++                    icon = toolkits[3].first,
++                    title = toolkits[3].second,
++                    subtitle = toolkits[3].third,
++                    isUnlocked = isUnlocked,
++                    onClick = {
++                        if (isUnlocked) {
++                            onOpenCompanionGroup()
++                        } else {
++                            Toast.makeText(context, sessionModel.tr("pro_trial_locked_badge"), Toast.LENGTH_SHORT).show()
++                            onOpenPaywall()
++                        }
++                    },
++                    modifier = Modifier.weight(1f)
++                )
+             }
+         }
+     }
+@@ -306,6 +215,7 @@ fun ProSubscriptionTab(
+     // Toolkit ① AI Eye Friend (Iris Buddy) Control Dialog
+     if (showAiChatDialog) {
+         val prefs = remember { com.example.myapplication.data.PreferencesManager(context) }
++        var overlayEnabled by remember { mutableStateOf(prefs.shareBattery) }
+         var ttsEnabled by remember { mutableStateOf(prefs.isTtsEnabled) }
+         var currentTone by remember { mutableStateOf(prefs.aiTone) }
+ 
+@@ -324,7 +234,10 @@ fun ProSubscriptionTab(
+                         verticalAlignment = Alignment.CenterVertically
+                     ) {
+                         Text(sessionModel.tr("pro_overlay_switch_label"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+-                        Switch(checked = overlayEnabled, onCheckedChange = { overlayEnabled = it })
++                        Switch(checked = overlayEnabled, onCheckedChange = {
++                            overlayEnabled = it
++                            prefs.shareBattery = it
++                        })
+                     }
+ 
+                     // TTS Switch Row
+@@ -340,33 +253,66 @@ fun ProSubscriptionTab(
+                         })
+                     }
+ 
+-                    // Tone selector
+-                    Text(sessionModel.tr("pro_tone_label"), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                    // [PM 수정 지시] AI 코치 음성 선택 (4가지 통합 단일 선택 구조)
++                    var hasMaleVoice by remember { mutableStateOf(false) }
++                    LaunchedEffect(sessionModel.currentLang) {
++                        com.example.myapplication.data.IrisVoiceManager.hasMaleVoiceProfile(context, sessionModel.currentLang) { available ->
++                            hasMaleVoice = available
++                        }
++                    }
++
++                    Text("AI 코치 음성 선택", fontSize = 13.sp, fontWeight = FontWeight.Bold)
++                    Text("원하는 목소리와 대화 스타일을 선택하세요.", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
++                    
++                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
++                        // 1. 여성 · 친근하고 밝은 말투
+                         FilterChip(
+                             selected = currentTone == "friendly",
+                             onClick = { 
+                                 currentTone = "friendly"
+                                 prefs.aiTone = "friendly"
++                                com.example.myapplication.data.IrisVoiceManager.speak(context, "오늘 눈이 조금 피곤하셨겠어요. 잠깐 쉬어볼까요?", sessionModel.currentLang, "friendly", ttsEnabled = true, forcePlay = true)
+                             },
+-                            label = { Text(sessionModel.tr("pro_tone_friendly")) }
++                            label = { Text("👩‍💼 여성 · 친근하고 밝은 말투\n자연스러운 해요체", fontSize = 12.sp) }
+                         )
++                        // 2. 여성 · 차분하고 전문적인 말투
+                         FilterChip(
+                             selected = currentTone == "calm",
+                             onClick = { 
+                                 currentTone = "calm"
+                                 prefs.aiTone = "calm"
++                                com.example.myapplication.data.IrisVoiceManager.speak(context, "눈의 피로를 줄이기 위해 잠시 휴식을 취하시기 바랍니다.", sessionModel.currentLang, "calm", ttsEnabled = true, forcePlay = true)
++                            },
++                            label = { Text("👩‍⚕️ 여성 · 차분하고 전문적인 말투\n신뢰감 있는 존댓말", fontSize = 12.sp) }
++                        )
++                        // 3. 남성 · 친근하고 밝은 말투
++                        FilterChip(
++                            selected = currentTone == "friendly_male",
++                            enabled = hasMaleVoice,
++                            onClick = { 
++                                currentTone = "friendly_male"
++                                prefs.aiTone = "friendly_male"
++                                com.example.myapplication.data.IrisVoiceManager.speak(context, "좋아요! 오늘도 눈 건강을 위해 작은 실천부터 시작해 봐요.", sessionModel.currentLang, "friendly_male", ttsEnabled = true, forcePlay = true)
+                             },
+-                            label = { Text(sessionModel.tr("pro_tone_calm")) }
++                            label = { Text("👨‍💼 남성 · 친근하고 밝은 말투\n자연스러운 해요체" + if (!hasMaleVoice) " [지원 안 됨]" else "", fontSize = 12.sp) }
++                        )
++                        // 4. 남성 · 차분하고 전문적인 말투
++                        FilterChip(
++                            selected = currentTone == "calm_male",
++                            enabled = hasMaleVoice,
++                            onClick = { 
++                                currentTone = "calm_male"
++                                prefs.aiTone = "calm_male"
++                                com.example.myapplication.data.IrisVoiceManager.speak(context, "현재 상태를 확인한 후 적절한 휴식 방법을 안내하겠습니다.", sessionModel.currentLang, "calm_male", ttsEnabled = true, forcePlay = true)
++                            },
++                            label = { Text("👨‍🏫 남성 · 차분하고 전문적인 말투\n신뢰감 있는 존댓말" + if (!hasMaleVoice) " [지원 안 됨]" else "", fontSize = 12.sp) }
+                         )
+                     }
+                 }
+             },
+             confirmButton = {
+                 Button(
+-                    onClick = {
+-                        showAiChatDialog = false
+-                    },
++                    onClick = { showAiChatDialog = false },
+                     modifier = Modifier.fillMaxWidth()
+                 ) {
+                     Text(sessionModel.tr("pro_open_chat_btn"), fontWeight = FontWeight.Bold)
+@@ -411,16 +357,44 @@ fun ProSubscriptionTab(
+         )
+     }
+ 
+-    // Toolkit ③ 40cm Optotype Change Archive Dialog (Camera Exam Dialog)
+     if (showCameraExamDialog) {
+-        Dialog(
+-            onDismissRequest = { showCameraExamDialog = false },
+-            properties = DialogProperties(usePlatformDefaultWidth = false)
++        CameraEyeExamDialog(
++            sessionModel = sessionModel,
++            onDismiss = { showCameraExamDialog = false }
++        )
++    }
++}
++
++@Composable
++private fun ProToolkitCard(
++    icon: androidx.compose.ui.graphics.vector.ImageVector,
++    title: String,
++    subtitle: String,
++    isUnlocked: Boolean,
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier
++) {
++    Card(
++        modifier = modifier.clickable { onClick() },
++        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
++        shape = RoundedCornerShape(16.dp)
++    ) {
++        Column(
++            modifier = Modifier.padding(14.dp),
++            verticalArrangement = Arrangement.spacedBy(8.dp)
+         ) {
+-            CameraEyeExamDialog(
+-                sessionModel = sessionModel,
+-                onDismiss = { showCameraExamDialog = false }
+-            )
++            Row(
++                modifier = Modifier.fillMaxWidth(),
++                horizontalArrangement = Arrangement.SpaceBetween,
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
++                if (!isUnlocked) {
++                    IrisPill("PRO")
++                }
++            }
++            Text(text = title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
++            Text(text = subtitle, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+         }
+     }
+ }
+diff --git a/app/src/production/kotlin/com/example/myapplication/ui/SettingsTab.kt b/app/src/production/kotlin/com/example/myapplication/ui/SettingsTab.kt
+index badc5d3..304693e 100644
+--- a/app/src/production/kotlin/com/example/myapplication/ui/SettingsTab.kt
++++ b/app/src/production/kotlin/com/example/myapplication/ui/SettingsTab.kt
+@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.layout.wrapContentHeight
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.platform.testTag
+ import androidx.core.content.ContextCompat
+@@ -278,6 +279,8 @@ fun SettingsTab(
+             )
+         }
+ 
++
++
+         IrisSectionLabel(sessionModel.tr("settings_section_support"))
+         IrisSettingsGroup {
+             IrisSettingsRow(
+diff --git a/app/src/production/kotlin/com/example/myapplication/ui/SmoothPursuitGameScreen.kt b/app/src/production/kotlin/com/example/myapplication/ui/SmoothPursuitGameScreen.kt
+index 25937fc..ebfe6c9 100644
+--- a/app/src/production/kotlin/com/example/myapplication/ui/SmoothPursuitGameScreen.kt
++++ b/app/src/production/kotlin/com/example/myapplication/ui/SmoothPursuitGameScreen.kt
+@@ -85,11 +85,19 @@ fun SmoothPursuitGameScreen(
+                     angle += 0.03f
+                 }
+             }
++            val context = sessionModel.getApplication<android.app.Application>().applicationContext
++            val prefs = com.example.myapplication.data.PreferencesManager(context)
+             while (remainingSeconds > 0 && gameState == "PLAYING") {
++                if (remainingSeconds == 20) {
++                    com.example.myapplication.data.IrisVoiceManager.speak(context, "목표물이 움직이기 시작합니다. 눈으로 부드럽게 시선을 따라오세요.", sessionModel.currentLang, prefs.aiTone, prefs.isTtsEnabled)
++                } else if (remainingSeconds == 10) {
++                    com.example.myapplication.data.IrisVoiceManager.speak(context, "방향이 바뀌었습니다. 시선을 편안하게 계속 따라가 보세요.", sessionModel.currentLang, prefs.aiTone, prefs.isTtsEnabled)
++                }
+                 delay(1000L)
+                 remainingSeconds--
+             }
+             if (remainingSeconds == 0) {
++                com.example.myapplication.data.IrisVoiceManager.speak(context, "수고하셨습니다! 오늘 시선 추적 훈련을 잘 마쳤습니다.", sessionModel.currentLang, prefs.aiTone, prefs.isTtsEnabled)
+                 gameState = "FINISHED"
+                 workoutId?.let(onGameCompleted)
+             }
+diff --git a/app/src/test/java/com/example/myapplication/CompletionRepositoryTest.kt b/app/src/test/java/com/example/myapplication/CompletionRepositoryTest.kt
+index 091f6db..26141f4 100644
+--- a/app/src/test/java/com/example/myapplication/CompletionRepositoryTest.kt
++++ b/app/src/test/java/com/example/myapplication/CompletionRepositoryTest.kt
+@@ -9,9 +9,12 @@ class CompletionRepositoryTest {
+     private class Storage : CompletionStorage {
+         var text = ""
+         var fail = false
+-        override fun read() = text
++        override fun read(): String {
++            if (fail) throw IllegalStateException("Simulated disk read failure")
++            return text
++        }
+         override fun write(value: String): Boolean {
+-            if (fail) return false
++            if (fail) throw IllegalStateException("Simulated disk write failure")
+             text = value
+             return true
+         }
+@@ -32,10 +35,10 @@ class CompletionRepositoryTest {
+         val storage = Storage()
+         val repo = CompletionRepository(storage)
+         storage.fail = true
+-        assertThrows(IllegalStateException::class.java) { repo.save(record()) }
+-        assertTrue(repo.records().isEmpty())
++        assertTrue(repo.save(record()).isFailure)
+         storage.fail = false
+-        assertEquals(1, repo.save(record()).size)
++        assertTrue(repo.records().isEmpty())
++        assertEquals(1, repo.save(record()).getOrNull()?.size)
+         assertEquals(1, CompletionRepository(storage).records().size)
+     }
+ 
+@@ -52,7 +55,7 @@ class CompletionRepositoryTest {
+     @Test fun corruptedRecordsAreNotSilentlyOverwrittenButCanBeExplicitlyDeleted() {
+         val storage = Storage().apply { text = "unrecognized format" }
+         val repo = CompletionRepository(storage)
+-        assertThrows(IllegalArgumentException::class.java) { repo.save(record()) }
++        assertTrue(repo.save(record()).isFailure)
+         assertEquals("unrecognized format", storage.text)
+         repo.clear()
+         assertTrue(CompletionRepository(storage).records().isEmpty())
+@@ -63,10 +66,74 @@ class CompletionRepositoryTest {
+         val repo = CompletionRepository(storage)
+         repo.save(record())
+         storage.fail = true
+-        assertThrows(IllegalStateException::class.java) { repo.clear() }
+-        assertEquals(1, repo.records().size)
++        assertTrue(repo.clear().isFailure)
+         storage.fail = false
++        assertEquals(1, repo.records().size)
+         repo.clear()
+         assertTrue(CompletionRepository(storage).records().isEmpty())
+     }
++
++    @Test fun testReadFailure_ReturnsResultFailureOnSaveAndClear() {
++        val storage = Storage()
++        val repo = CompletionRepository(storage)
++        repo.save(record(1))
++        storage.fail = true
++        val freshRepo = CompletionRepository(storage)
++        val saveRes = freshRepo.save(record(2))
++        assertTrue(saveRes.isFailure)
++        assertEquals("Simulated disk read failure", saveRes.exceptionOrNull()?.cause?.message)
++        val clearRes = freshRepo.clear()
++        assertTrue(clearRes.isFailure)
++    }
++
++    @Test fun testMarkerClearFailure_IndependentFromCompletionRepository() {
++        val storage = Storage()
++        val markerPrefs = MarkerPreferences(storage)
++        markerPrefs.save(MarkerPreference(2, 3))
++        assertEquals(MarkerPreference(2, 3), markerPrefs.read())
++        storage.fail = true
++        assertThrows(IllegalStateException::class.java) { markerPrefs.clear() }
++        storage.fail = false
++        assertEquals(MarkerPreference(2, 3), markerPrefs.read())
++    }
++
++    @Test fun testPartialDelete_RepoSuccessAndMarkerFailure() {
++        val repoStorage = Storage()
++        val markerStorage = Storage()
++        val repo = CompletionRepository(repoStorage)
++        val markerPrefs = MarkerPreferences(markerStorage)
++
++        repo.save(record(1))
++        markerPrefs.save(MarkerPreference(3, 3))
++
++        markerStorage.fail = true // Marker만 실패 유도
++
++        val repoClearRes = repo.clear()
++        val markerClearFailed = try { markerPrefs.clear(); false } catch (_: Exception) { true }
++
++        assertTrue(repoClearRes.isSuccess)
++        assertTrue(markerClearFailed)
++        assertTrue(repo.records().isEmpty())
++        markerStorage.fail = false
++        assertEquals(MarkerPreference(3, 3), markerPrefs.read())
++    }
++
++    @Test fun testPartialDelete_RepoFailureAndMarkerSuccess() {
++        val repoStorage = Storage()
++        val markerStorage = Storage()
++        val repo = CompletionRepository(repoStorage)
++        val markerPrefs = MarkerPreferences(markerStorage)
++
++        repo.save(record(1))
++        markerPrefs.save(MarkerPreference(3, 3))
++
++        repoStorage.fail = true // Repo만 실패 유도
++
++        val repoClearRes = repo.clear()
++        val markerClearSuccess = try { markerPrefs.clear(); true } catch (_: Exception) { false }
++
++        assertTrue(repoClearRes.isFailure)
++        assertTrue(markerClearSuccess)
++        assertNull(markerPrefs.read())
++    }
+ }
+diff --git a/app/src/test/java/com/example/myapplication/IrisFitBetaMvpQaTest.kt b/app/src/test/java/com/example/myapplication/IrisFitBetaMvpQaTest.kt
+index 9a83080..09dcf4e 100644
+--- a/app/src/test/java/com/example/myapplication/IrisFitBetaMvpQaTest.kt
++++ b/app/src/test/java/com/example/myapplication/IrisFitBetaMvpQaTest.kt
+@@ -63,13 +63,13 @@ class IrisFitBetaMvpQaTest {
+         val todayStr = LocalDate.now().toString()
+ 
+         val firstSave = workoutCompletion.save(sessionId, "eye_gym", System.currentTimeMillis(), todayStr)
+-        assertTrue(firstSave.newlySaved)
+-        assertEquals(1, firstSave.records.size)
++        assertTrue(firstSave.getOrNull()?.newlySaved == true)
++        assertEquals(1, firstSave.getOrNull()?.records?.size)
+ 
+         // 동일 sessionId 재전송 시 중복 저장 거부
+         val secondSave = workoutCompletion.save(sessionId, "eye_gym", System.currentTimeMillis(), todayStr)
+-        assertFalse(secondSave.newlySaved)
+-        assertEquals(1, secondSave.records.size)
++        assertFalse(secondSave.getOrNull()?.newlySaved == true)
++        assertEquals(1, secondSave.getOrNull()?.records?.size)
+     }
+ 
+     // 3. 디스크 레저 파일을 통해 1,505건 혼합(휴식 905건 + 운동 600건) 데이터를 영구 저장 후 새 저장소 및 새 Repository 인스턴스에서 재로드 시 필드 1:1 동등성과 월별/종류별 집계가 정확한지 검증
+diff --git a/app/src/test/java/com/example/myapplication/WorkoutCompletionTest.kt b/app/src/test/java/com/example/myapplication/WorkoutCompletionTest.kt
+index 77a1a35..e9e532e 100644
+--- a/app/src/test/java/com/example/myapplication/WorkoutCompletionTest.kt
++++ b/app/src/test/java/com/example/myapplication/WorkoutCompletionTest.kt
+@@ -22,13 +22,13 @@ class WorkoutCompletionTest {
+         val repo = CompletionRepository(Storage())
+         val workout = WorkoutCompletion(repo)
+         val first = workout.start("eye_gym")
+-        assertTrue(workout.save(first, "eye_gym", 1, "2026-11-14").newlySaved)
+-        assertFalse(workout.save(first, "eye_gym", 2, "2026-11-15").newlySaved)
++        assertTrue(workout.save(first, "eye_gym", 1, "2026-11-14").getOrNull()?.newlySaved == true)
++        assertFalse(workout.save(first, "eye_gym", 2, "2026-11-15").getOrNull()?.newlySaved == true)
+         assertTrue(workout.isSaved(first))
+         assertEquals(1, repo.records().size)
+         val second = workout.start("eye_gym")
+         assertNotEquals(first, second)
+-        assertFalse(workout.save(first, "eye_gym", 3, "2026-11-15").newlySaved)
++        assertFalse(workout.save(first, "eye_gym", 3, "2026-11-15").getOrNull()?.newlySaved == true)
+         workout.save(second, "eye_gym", 4, "2026-11-15")
+         assertEquals(listOf(first, second), repo.records().map { it.sessionId })
+     }
+@@ -39,7 +39,7 @@ class WorkoutCompletionTest {
+         val workout = WorkoutCompletion(repo)
+         val id = workout.start("smooth_pursuit")
+         storage.fail = true
+-        assertThrows(IllegalStateException::class.java) { workout.save(id, "smooth_pursuit", 1, "2026-11-14") }
++        assertTrue(workout.save(id, "smooth_pursuit", 1, "2026-11-14").isFailure)
+         assertFalse(workout.isSaved(id))
+         storage.fail = false
+         workout.save(id, "smooth_pursuit", 2, "2026-11-15")
+@@ -54,7 +54,7 @@ class WorkoutCompletionTest {
+         original.save(id, "eye_gym", 1, "2026-11-14")
+         val reopened = WorkoutCompletion(repo)
+         reopened.start("smooth_pursuit")
+-        assertFalse(reopened.save(id, "eye_gym", 2, "2026-11-15").newlySaved)
++        assertFalse(reopened.save(id, "eye_gym", 2, "2026-11-15").getOrNull()?.newlySaved == true)
+         assertEquals(1, repo.records().size)
+     }
+ 
+@@ -62,8 +62,6 @@ class WorkoutCompletionTest {
+         val workout = WorkoutCompletion(CompletionRepository(Storage()))
+         val id = workout.start("eye_gym")
+         workout.save(id, "eye_gym", 1, "2026-11-14")
+-        assertThrows(IllegalArgumentException::class.java) {
+-            workout.save(id, "smooth_pursuit", 2, "2026-11-14")
+-        }
++        assertTrue(workout.save(id, "smooth_pursuit", 2, "2026-11-14").isFailure)
+     }
+ }

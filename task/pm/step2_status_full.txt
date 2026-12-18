@@ -1,0 +1,36 @@
+ M task/pm/IrisFit_2.0_Development_Workplan.md
+ M task/pm/IrisFit_2.0_Repository_Architecture_And_Migration_Plan.md
+ M task/pm/IrisFit_2.0_Repository_Final_Review_Package.md
+ M task/pm/IrisFit_2.0_Snowman_Stage_A_Redesign_Package.md
+ M task/pm/IrisFit_2.0_Step2_Pre_Implementation_Audit_Report.md
+?? .ai-roles/role-archi.md
+?? .scratch/GlobalCheerManager_orig.kt
+?? .scratch/audit_all_prefs.py
+?? .scratch/audit_loc.py
+?? .scratch/calc_hashes.py
+?? .scratch/compare_git_hashes.py
+?? .scratch/count_loc.py
+?? .scratch/count_test_annotations.py
+?? .scratch/extract_sp_constants.py
+?? .scratch/fix_zh_fr.py
+?? .scratch/generate_clay_mockups.py
+?? .scratch/generate_final_mix_mockup.py
+?? .scratch/generate_jar_mockup.py
+?? .scratch/generate_mascot_proposals.py
+?? .scratch/generate_mockups.py
+?? .scratch/generate_premium_mockup.py
+?? .scratch/generate_pro_mockup.py
+?? .scratch/generate_warm_knit_mockup.py
+?? .scratch/parse_xml.py
+?? .scratch/parse_xml_results.py
+?? .scratch/untracked_hashes.py
+?? app.zip
+?? task/pm/IrisFit_2.0_Repository_Step1_Completion_Report.md
+?? task/pm/IrisFit_Repository_Step1_Implementation.zip
+?? task/pm/IrisFit_Repository_Step2_Implementation.zip
+?? task/pm/step1_diff.txt
+?? task/pm/step1_status.txt
+?? task/pm/step2_diff.txt
+?? task/pm/step2_diff_full.txt
+?? task/pm/step2_status.txt
+?? task/pm/step2_status_full.txt
