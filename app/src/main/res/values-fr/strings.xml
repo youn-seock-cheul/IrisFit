@@ -1,0 +1,77 @@
+<resources>
+    <string name="history_title">Votre historique de pauses</string>
+    <string name="history_loading">Chargement des données…</string>
+    <string name="history_today">Aujourd\'hui : %1$d pauses · %2$d séances</string>
+    <string name="history_this_month">Ce mois-ci : %1$d pauses · %2$d séances · %3$d jours actifs</string>
+    <string name="history_last_month">Mois dernier : %1$d pauses · %2$d séances · %3$d jours actifs</string>
+    <string name="history_segment">Jours %1$d–%2$d : %3$d activités</string>
+    <string name="history_note">Seules les séances confirmées s\'affichent. Les données supprimées ne peuvent pas être restaurées ; ces chiffres ne constituent pas un diagnostic médical.</string>
+    <string name="care_settings_title">Rappels de pause doux</string>
+    <string name="care_settings_description">Rappels horaires optionnels, sans mesure médicale de la vue. L\'envoi peut être différé par Android.</string>
+    <string name="care_interval">Intervalle de rappel</string>
+    <string name="care_minutes">%1$d min</string>
+    <string name="care_hours">Horaires de rappel</string>
+    <string name="care_hours_default">Tous les jours, 08:00–22:00</string>
+    <string name="care_hours_workday">Jours ouvrés, 09:00–18:00</string>
+    <string name="care_hours_all">Toute la journée</string>
+    <string name="care_channel">Rappels de pause doux</string>
+    <string name="care_notification_title">Accordez une courte pause à vos yeux</string>
+    <string name="care_notification_body">Envie de faire une pause de 30s ou un court exercice visuel ?</string>
+    <string name="care_open_focus">Mise au point</string>
+    <string name="care_open_pursuit">Suivi oculaire</string>
+    <string name="care_stop">Désactiver les rappels</string>
+    <string name="care_later">Plus tard</string>
+    <string name="care_schedule_error">Impossible de mettre à jour le rappel. Veuillez réessayer.</string>
+    <string name="care_notifications_disabled">Les notifications sont désactivées dans les paramètres.</string>
+    <string name="care_open_notification_settings">Ouvrir les paramètres de notification</string>
+    <string name="app_name">IrisFit</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_gym">Entraînement</string>
+    <string name="nav_eye_comfort">Confort visuel</string>
+    <string name="nav_ai">Coach IA</string>
+    <string name="nav_settings">Paramètres</string>
+
+    <string name="home_title">IrisFit</string>
+    <string name="home_subtitle">Batterie Oculaire &amp; Pauses</string>
+
+    <string name="battery_title">Batterie Oculaire IrisFit</string>
+    <string name="battery_subtitle">Suivi de confort visuel en temps réel</string>
+    <string name="tap_mascot">Touchez pour lancer une pause immédiate</string>
+    <string name="screen_time_today">Temps d\'écran aujourd\'hui</string>
+
+    <string name="status_optimal">Optimal (Reposé)</string>
+    <string name="status_caution">Attention (Fatigue légère)</string>
+    <string name="status_warning">Alerte (Fatigue élevée)</string>
+
+    <string name="rest_completed">Pause terminée</string>
+    <string name="eye_exercise">Entraînement visuel</string>
+    <string name="sns_share">Partager ma batterie oculaire</string>
+
+    <string name="weekly_trend">Tendance hebdomadaire</string>
+    <string name="monthly_trend">Tendance mensuelle</string>
+    <string name="daily_trend">Tendance quotidienne</string>
+
+    <string name="tab_daily">Jour</string>
+    <string name="tab_weekly">Semaine (7j)</string>
+    <string name="tab_monthly">Mois (4 sem.)</string>
+
+    <string name="cheer_header">Relais d\'encouragement</string>
+    <string name="goals_header">Objectifs du jour</string>
+    <string name="gym_header">Entraînement oculaire</string>
+    <string name="ai_header">Coach IA IrisFit</string>
+    <string name="settings_header">Paramètres</string>
+
+    <string name="btn_close">Fermer</string>
+    <string name="btn_cancel">Annuler</string>
+    <string name="btn_delete">Supprimer</string>
+
+    <string name="launcher_label_tired">Yeux fatigués - IrisFit</string>
+    <string name="launcher_label_fire">Série active - IrisFit</string>
+    <string name="launcher_label_gold">Champion doré - IrisFit</string>
+    <string name="launcher_label_cyber">Néon cyber - IrisFit</string>
+    <string name="launcher_label_blink">Maître clignement - IrisFit</string>
+    <string name="launcher_label_emerald">Émeraude - IrisFit</string>
+    <string name="launcher_label_amethyst">Améthyste - IrisFit</string>
+    <string name="launcher_label_ruby">Rubis focus - IrisFit</string>
+    <string name="launcher_label_galaxy">Galaxie Sirius - IrisFit</string>
+</resources>

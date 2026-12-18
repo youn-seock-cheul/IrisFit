@@ -261,15 +261,43 @@ fun MainScreen(
 
     if (showAiBuddyChat) {
         AiCoachBottomSheet(
+            sessionModel = sessionModel,
             currentFatigueScore = sessionModel.eyeBatteryStats.eyeHealthScore,
             lang = sessionModel.currentLang,
-            onNavigateToGym = {
+            onStartRest = {
                 showAiBuddyChat = false
-                if (sessionModel.entitlementManager.isFocusShiftUnlocked()) onNavigateToGym() else showPaywall = true
+                updateTab(0)
+                if (sessionModel.recordsReady && !sessionModel.busy) {
+                    sessionModel.prepare()
+                }
+            },
+            onNavigateToGym = { modeIdx ->
+                showAiBuddyChat = false
+                if (sessionModel.entitlementManager.isFocusShiftUnlocked() || modeIdx <= 0) {
+                    if (modeIdx >= 0) onNavigateToGymMode(modeIdx) else onNavigateToGym()
+                } else {
+                    showPaywall = true
+                }
             },
             onNavigateToPursuit = {
                 showAiBuddyChat = false
                 if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) onNavigateToPursuit() else showPaywall = true
+            },
+            onOpenEyeClarityCheck = {
+                showAiBuddyChat = false
+                showSmartEyeCheck = true
+            },
+            onOpenCheerTab = {
+                showAiBuddyChat = false
+                updateTab(2)
+            },
+            onOpenQuickProfile = {
+                showAiBuddyChat = false
+                showQuickProfile = true
+            },
+            onOpenPaywall = {
+                showAiBuddyChat = false
+                showPaywall = true
             },
             onDismiss = { showAiBuddyChat = false }
         )

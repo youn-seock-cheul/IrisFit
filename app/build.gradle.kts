@@ -9,6 +9,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.gms.google.services)
 }
 
 android {
@@ -188,10 +189,8 @@ abstract class VerifyReleaseBoundary : DefaultTask() {
             "android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.READ_CONTACTS",
             "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-            "android.permission.INTERNET",
             "android.permission.health.READ_HEART_RATE",
-            "android.permission.health.READ_EXERCISE",
-            "com.google.android.c2dm.permission.RECEIVE"
+            "android.permission.health.READ_EXERCISE"
         )
         check(permissionNames.none { it in forbidden }) { "Forbidden permission in release build: $permissionNames" }
         val services = document.getElementsByTagName("service")
@@ -202,15 +201,10 @@ abstract class VerifyReleaseBoundary : DefaultTask() {
             "Forbidden service found in release build: $serviceNames"
         }
         val forbiddenModuleTokens = listOf(
-            "firebase-messaging",
-            "firebase-auth",
-            "firebase-firestore",
             "firebase-analytics",
             "firebase-crashlytics",
             "firebase-database",
-            "firebase-installations",
             "firebase-iid",
-            "firebase-common",
             "firebase-core",
             "face-detection",
             "androidx.camera"
@@ -238,6 +232,13 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
 }
 
 dependencies {
+    // Firebase Authentication, Firestore, FCM/FID, and callable infrastructure.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.messaging)
+    implementation(libs.firebase.functions)
+
     // Android 기본 및 UI 라이브러리
     implementation(libs.androidx.core.ktx)
     implementation("androidx.health.connect:connect-client:1.1.0")

@@ -27,6 +27,7 @@ fun OnboardingScreen(
 ) {
     val context = LocalContext.current
     var inputNickname by remember { mutableStateOf("") }
+    var isSavingProfile by remember { mutableStateOf(false) }
     val cleanNickname = inputNickname.trim()
     val isValid = cleanNickname.length in 2..12
 
@@ -92,30 +93,58 @@ fun OnboardingScreen(
 
             Button(
                 onClick = {
+                    if (isSavingProfile) return@Button
+                    isSavingProfile = true
                     val tagCode = (1000..9999).random().toString()
-                    val prefs = PreferencesManager(context)
-                    prefs.userNickname = cleanNickname
-                    prefs.userTagCode = tagCode
-                    prefs.isOnboardingCompleted = true
-                    
-                    com.example.myapplication.data.GlobalCheerManager.updateMyProfile(context, cleanNickname, tagCode)
-
-                    Toast.makeText(
+                    com.example.myapplication.data.GlobalCheerManager.updateMyProfile(
                         context,
-                        sessionModel.tr("onboarding_welcome_toast_fmt").format(cleanNickname, tagCode),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    onOnboardingFinished()
+                        cleanNickname,
+                        tagCode
+                    ) { success, errorCode ->
+                        isSavingProfile = false
+                        if (success) {
+                            val prefs = PreferencesManager(context)
+                            prefs.userNickname = cleanNickname
+                            prefs.userTagCode = tagCode
+                            prefs.isOnboardingCompleted = true
+
+                            Toast.makeText(
+                                context,
+                                sessionModel.tr("onboarding_welcome_toast_fmt").format(cleanNickname, tagCode),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            onOnboardingFinished()
+                        } else {
+                            val errorText = if (errorCode == "handle_taken") {
+                                sessionModel.tr("cheer_profile_handle_taken")
+                            } else {
+                                sessionModel.tr("cheer_firebase_unavailable")
+                            }
+                            Toast.makeText(context, errorText, Toast.LENGTH_LONG).show()
+                        }
+                    }
                 },
-                enabled = isValid,
+                enabled = isValid && !isSavingProfile,
                 modifier = Modifier
                     .fillMaxWidth(0.9f)
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
+                if (isSavingProfile) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
-                    text = sessionModel.tr("onboarding_btn_start"),
+                    text = if (isSavingProfile) {
+                        sessionModel.tr("cheer_checking_handle")
+                    } else {
+                        sessionModel.tr("onboarding_btn_start")
+                    },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )

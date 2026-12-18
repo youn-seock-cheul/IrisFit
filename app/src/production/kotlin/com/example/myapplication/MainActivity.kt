@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ProcessStartReminderRecovery.observe(this)
         AppFontScaleManager.init(this)
+        com.example.myapplication.data.FirebaseCheerRepository.initialize(this)
 
         // Note: POST_NOTIFICATIONS is requested contextually when enabling reminders instead of cold start
         val openedFromDeepLink = if (savedInstanceState == null) {
@@ -185,6 +186,10 @@ class MainActivity : ComponentActivity() {
                         val route = pendingScreenRoute ?: return@LaunchedEffect
                         pendingScreenRoute = null
                         when (route) {
+                            "cheer" -> {
+                                currentScreen = "home"
+                                selectedTab = 2
+                            }
                             "gym" -> {
                                 eyeGymModeIdx = 0
                                 currentScreen = "gym"
