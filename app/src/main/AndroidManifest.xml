@@ -103,6 +103,24 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
+                    android:scheme="https"
+                    android:host="irisfit-c05e5.web.app"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="irisfit-c05e5.firebaseapp.com"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
                     android:scheme="http"
                     android:host="irisfit.app"
                     android:pathPrefix="/cheer" />
@@ -136,6 +154,24 @@
                 <data
                     android:scheme="https"
                     android:host="irisfit.app"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="irisfit-c05e5.web.app"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="irisfit-c05e5.firebaseapp.com"
                     android:pathPrefix="/cheer" />
             </intent-filter>
             <intent-filter android:autoVerify="false">

@@ -103,7 +103,6 @@ fun CheerTab(
     val liveTag by GlobalCheerManager.myTagCodeState.collectAsState()
     val myNick = liveNick.ifBlank { prefs.userNickname.ifBlank { "IrisUser" } }
     val myTag = liveTag.ifBlank { prefs.userTagCode.ifBlank { "4821" } }
-    val myHandle = "${myNick}#${myTag}"
 
     var showProfileDialog by remember { mutableStateOf(false) }
     var showSendSheet by remember { mutableStateOf(false) }
@@ -112,16 +111,16 @@ fun CheerTab(
     var inspectedItem by remember { mutableStateOf<SnowmanCollectionItem?>(null) }
 
     fun shareCrossPhoneCheer(message: String, targetName: String? = null) {
-        val encFrom = URLEncoder.encode(myHandle, "UTF-8")
+        val encFrom = URLEncoder.encode(myNick, "UTF-8")
         val encMsg = URLEncoder.encode(message, "UTF-8")
         val deepLink = "irisfit://cheer?from=$encFrom&msg=$encMsg"
-        val webLink = "https://irisfit.app/cheer?from=$encFrom&msg=$encMsg"
+        val webLink = "https://irisfit-c05e5.web.app/cheer?from=$encFrom&msg=$encMsg"
         val greeting = if (!targetName.isNullOrBlank()) {
             sessionModel.tr("cheer_share_target_prefix_fmt").format(targetName) + "\n"
         } else {
             ""
         }
-        val shareBody = "$greeting${sessionModel.tr("cheer_share_body_fmt").format(myHandle, message, deepLink, webLink)}"
+        val shareBody = "$greeting${sessionModel.tr("cheer_share_body_fmt").format(myNick, message, deepLink, webLink)}"
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, sessionModel.tr("cheer_share_subject"))

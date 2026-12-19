@@ -83,7 +83,9 @@ class MainActivity : ComponentActivity() {
         val uri = intent.data
         if (uri != null) {
             val isCheerLink = (uri.scheme == "irisfit" && uri.host == "cheer") ||
-                (uri.scheme == "https" && uri.host == "irisfit.app" && uri.path?.startsWith("/cheer") == true)
+                ((uri.scheme == "https" || uri.scheme == "http") &&
+                 (uri.host == "irisfit.app" || uri.host == "irisfit-c05e5.web.app" || uri.host == "irisfit-c05e5.firebaseapp.com") &&
+                 uri.path?.startsWith("/cheer") == true)
             if (isCheerLink) {
                 val fromHandle = uri.getQueryParameter("from")?.trim().orEmpty().take(32)
                 val msg = uri.getQueryParameter("msg")?.trim().orEmpty().take(120)
