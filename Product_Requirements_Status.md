@@ -9,13 +9,13 @@
 | 탭 / 영역 | 카드명 / 팝업명 | 주요 기능명 | 구현 상태 | 핵심 사용 기술 | 특이사항 및 제약사항 | 상세 설계 문서 링크 |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
 | **홈 탭** | 상단 대시보드 카드 | 눈 건강 배터리 & 자세 센서 | `[x]` 완료 | `UsageStatsManager`, Gyro/Accel Sensor | 15분당 -1% 감쇄, 4가지 자세 가중치 | [Architecture_Data_Flow.md](Architecture_Data_Flow.md) |
-| **홈 탭** | 건강 웰니스 참고 지표 카드 | Health Connect 연동 | `[x]` 완료 | `HealthConnectManager` | `READ_SLEEP`, `READ_STEPS` 2종 한정 | [Architecture_Data_Flow.md](Architecture_Data_Flow.md) |
-| **홈 탭** | 눈 배터리 타임라인 카드 | 24시간 배터리 추이 및 통계 | `[x]` 완료 | Jetpack Compose Canvas, LazyGrid | 30분 단위 바 차트 및 상태별 누적 시간 | - |
-| **홈 탭** | 오늘의 눈 건강 목표 카드 | 게이미피케이션 도전 과제 | `[x]` 완료 | `GoalAchievementCard.kt` | 레벨별 과제 진척도 표시 | - |
+| | 건강 웰니스 참고 지표 카드 | Health Connect 연동 | `[x]` 완료 | `HealthConnectManager` | `READ_SLEEP`, `READ_STEPS` 2종 한정 | [Architecture_Data_Flow.md](Architecture_Data_Flow.md) |
+| | 눈 배터리 타임라인 카드 | 24시간 배터리 추이 및 통계 | `[x]` 완료 | Jetpack Compose Canvas, LazyGrid | 30분 단위 바 차트 및 상태별 누적 시간 | - |
+| | 오늘의 눈 건강 목표 카드 | 게이미피케이션 도전 과제 | `[x]` 완료 | `GoalAchievementCard.kt` | 레벨별 과제 진척도 표시 | - |
 | **훈련 탭** | 눈동자 훈련 루틴 카드 | 원근 조절 & 시선 추적 미니게임 | `[x]` 완료 | Compose Canvas Animation (60fps) | 맥동, 점멸, 파동, 교차 등 총 8종 훈련 | - |
-| **훈련 탭** | 화면 자가 확인 카드 | 시표 체험 및 응답 요약 | `[x]` 완료 | `SmartDistanceEyeCheckDialog` | 7단계 시표 검사 및 진단 이력 | - |
+| | 화면 자가 확인 카드 | 시표 체험 및 응답 요약 | `[x]` 완료 | `SmartDistanceEyeCheckDialog` | 7단계 시표 검사 및 진단 이력 | - |
 | **응원 탭** | 3D 눈사람 & 글로벌 릴레이 카드 | 3D 눈사람 & 익명 응원 | `[x]` 완료 | Firebase Firestore, FCM, 3D Canvas | 360도 회전 눈사람, 10초 쿨다운 | - |
-| **응원 탭** | **내 프로필 이름 설정 팝업** | 닉네임 중복 방지 및 태그 설정 | `[x]` 완료 | `FirebaseCheerRepository`, Telephony | 실시간 중복 체크, 전화번호 뒷자리 태그 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
+| | **내 프로필 이름 설정 팝업** | 닉네임 중복 방지 및 태그 설정 | `[x]` 완료 | `FirebaseCheerRepository`, Telephony | 실시간 중복 체크, 전화번호 뒷자리 태그 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
 | **Pro 탭** | Pro 라운지 메인 카드 | 멤버십 구독 & AI 코치(루미) | `[x]` 완료 | Google Play Billing, Gemini Nano | AICore 로컬 프롬프트 및 인앱 결제 연동 | - |
 | **설정 탭** | 설정 메인 카드 | 권한 관리 및 로컬 데이터 초기화 | `[x]` 완료 | `SharedPreferences`, `AtomicFile` | 앱 데이터 영구 파기 및 시스템 권한 링크 | - |
 
