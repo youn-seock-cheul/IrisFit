@@ -1,11 +1,16 @@
 package com.example.myapplication.data
 
+import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class IrisFitFirebaseMessagingService : FirebaseMessagingService() {
-    override fun onRegistered(installationId: String) {
-        FirebaseCheerRepository.saveInstallationId(applicationContext, installationId)
+
+    @Suppress("DEPRECATION")
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        Log.i("FCM", "New FCM registration token received: $token")
+        FirebaseCheerRepository.saveInstallationId(applicationContext, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

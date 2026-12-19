@@ -122,7 +122,7 @@ object GlobalCheerManager {
     private fun resolveLang(context: Context): String =
         AppLocalization.resolveEffectiveLang(LanguageManager.effectiveLanguage(context))
 
-    private fun tr(context: Context, key: String): String =
+    fun tr(context: Context, key: String): String =
         AppLocalization.get(resolveLang(context), key)
 
     fun getMyHandle(context: Context): String {
@@ -894,9 +894,10 @@ object GlobalCheerManager {
         val channel = NotificationChannel(
             channelId,
             tr(context, "cheer_notif_channel_name"),
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = tr(context, "cheer_notif_channel_desc")
+            enableVibration(true)
         }
         notificationManager.createNotificationChannel(channel)
 
@@ -915,7 +916,8 @@ object GlobalCheerManager {
             .setSmallIcon(R.drawable.ic_stat_irisfit)
             .setContentTitle(tr(context, "cheer_notif_title_fmt").format(senderMaskedId))
             .setContentText(messageText)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()
