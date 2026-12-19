@@ -607,6 +607,17 @@ fun CheerTab(
                                     Text("Google 소셜 계정 연동됨", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                     Text(googleEmail.ifBlank { "프로필 안전 보관 중" }, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                TextButton(
+                                    onClick = {
+                                        com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
+                                        isGoogleLinked = false
+                                        googleEmail = ""
+                                        Toast.makeText(context, "Google 계정 연동이 해제되었습니다. 다른 계정으로 연결해 보세요.", Toast.LENGTH_SHORT).show()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("계정 변경", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     } else {
