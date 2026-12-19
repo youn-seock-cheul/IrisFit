@@ -14,8 +14,8 @@
 | | 오늘의 눈 건강 목표 카드 | 게이미피케이션 도전 과제 | `[x]` 완료 | `GoalAchievementCard.kt` | 레벨별 과제 진척도 표시 | - |
 | **훈련 탭** | 눈동자 훈련 루틴 카드 | 원근 조절 & 시선 추적 미니게임 | `[x]` 완료 | Compose Canvas Animation (60fps) | 맥동, 점멸, 파동, 교차 등 총 8종 훈련 | - |
 | | 화면 자가 확인 카드 | 시표 체험 및 응답 요약 | `[x]` 완료 | `SmartDistanceEyeCheckDialog` | 7단계 시표 검사 및 진단 이력 | - |
-| **응원 탭** | 3D 눈사람 & 글로벌 릴레이 카드 | 3D 눈사람 & 익명 응원 | `[x]` 완료 | Firebase Firestore, FCM, 3D Canvas | 360도 회전 눈사람, 10초 쿨다운 | - |
-| | **내 프로필 이름 설정 팝업** | 닉네임 중복 방지 및 태그 설정 | `[x]` 완료 | `FirebaseCheerRepository`, Telephony | 실시간 중복 체크, 전화번호 뒷자리 태그 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
+| **응원 탭** | **3D 눈사람 & 글로벌 릴레이 카드** | 3D 눈사람 게이미피케이션 & 릴레이 응원 | `[x]` 완료 | Firebase Firestore, 3D Canvas, Credential Manager | 360도 회전 3D 눈사람, 12종 수집, 10초 쿨다운 | [snowflake_cheer_tab.md](docs/design/snowflake_cheer_tab.md) |
+| | **내 프로필 이름 설정 팝업** | Google 연동 & Display Name 닉네임 설정 | `[x]` 완료 | `GoogleAuthManager`, `FirebaseCheerRepository` | Google 연동, 실시간 동기화 인디케이터, 태그 제거 간소화 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
 | **Pro 탭** | Pro 라운지 메인 카드 | 멤버십 구독 & AI 코치(루미) | `[x]` 완료 | Google Play Billing, Gemini Nano | AICore 로컬 프롬프트 및 인앱 결제 연동 | - |
 | **설정 탭** | 설정 메인 카드 | 권한 관리 및 로컬 데이터 초기화 | `[x]` 완료 | `SharedPreferences`, `AtomicFile` | 앱 데이터 영구 파기 및 시스템 권한 링크 | - |
 
