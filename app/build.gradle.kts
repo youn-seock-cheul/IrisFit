@@ -1,4 +1,4 @@
-import com.android.build.api.artifact.SingleArtifact
+﻿import com.android.build.api.artifact.SingleArtifact
 import javax.xml.parsers.DocumentBuilderFactory
 import java.util.zip.ZipFile
 import java.nio.ByteBuffer
@@ -50,7 +50,7 @@ android {
 
     defaultConfig {
 
-        applicationId = "com.irisfit.app"
+        applicationId = "com.example.myapplication"
         minSdk = 33
         targetSdk = 36
         versionCode = 26112920
