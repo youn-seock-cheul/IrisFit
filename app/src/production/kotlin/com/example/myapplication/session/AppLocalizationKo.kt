@@ -808,7 +808,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "pursuit_clinical_mech_3" to "부드러운 S-웨이브 리듬으로 급격한 눈 움직임을 줄이고 취침 전 시각 신경을 차분히 안정시켜 줍니다.",
     "cheer_deeplink_received_fmt" to "%s 님이 보낸 눈 휴식 응원이 도착했어요!",
     "cheer_share_target_prefix_fmt" to "%s 님께 보내는 IrisFit 눈 휴식 응원!",
-    "cheer_share_body_fmt" to "[%s] \"%s\"\n\nIrisFit 앱에서 응원을 받고 3D 눈사람을 키워보세요:\n%s\n(웹 링크: %s)",
+    "cheer_share_body_fmt" to "[%s님의 눈 휴식 응원]\n\"%s\"\n\nIrisFit 앱에서 응원을 터치하여 수신하세요:\n%s",
     "cheer_share_subject" to "IrisFit 눈 휴식 응원 눈송이",
     "cheer_share_chooser" to "다른 폰으로 응원 보내기",
     "cheer_my_profile_label" to "내 프로필",
