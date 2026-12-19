@@ -11,22 +11,67 @@
 
 ---
 
-## 2. 상세 기능 명세 (Detailed Specifications)
+## 2. 화면 상세 설명 (Screen Layout & UI Components)
 
-### 2.1 Firestore 닉네임/태그 중복 실시간 검증
-*   **동작 방식:** 유저가 닉네임(`nickInput`) 또는 태그(`tagInput`)를 수정할 때마다 `LaunchedEffect` 내에서 0.4초 디바운스(Debounce)를 거쳐 `FirebaseCheerRepository.resolveRegisteredHandle`을 호출합니다.
-*   **유효성 검사:** 이미 Firestore의 `HANDLES` 컬렉션에 다른 유저가 선점한 핸들(`nickname#tag`)인 경우, 입력창 하단에 에러 문구(`"이미 사용 중인 닉네임과 태그 조합입니다."`)를 노출하고 저장 버튼(`confirmButton`, 공유 버튼)을 비활성화하여 중복 등록을 방지합니다.
+팝업이 열릴 때부터 저장될 때까지의 시각적 컴포넌트 배치 및 인터랙션 순서입니다.
 
-### 2.2 전화번호 기반 고유 태그 기본값 자동 생성
-*   **동작 방식:** 팝업 최초 진입 시 기존 저장된 태그가 없거나 기본값(`"4821"`)인 경우, 기기의 `TelephonyManager.line1Number`를 조회하여 전화번호 뒷자리 4자리를 추출합니다.
-*   **폴백(Fallback):** 전화번호를 가져올 수 없는 환경(권한 제한 또는 에뮬레이터)이거나 정보가 없을 경우 기존과 같이 `(1000..9999).random().toString()`을 통해 랜덤 4자리 숫자로 안전하게 자동 생성합니다.
-
-### 2.3 Firestore 서버 동기화 상태 인디케이터
-*   **동작 방식:** 팝업창 상단(설명 문구 바로 위)에 유저의 시선을 크게 방해하지 않도록 아주 은은하게(Subtle) 초록색 상태 점(`CircleShape`)과 함께 `"Firestore 서버 동기화 정상"` 텍스트 뱃지를 렌더링합니다.
+```
+┌────────────────────────────────────────┐
+│ [아이콘]  내 프로필 이름 설정             │  <-- 타이틀 (Badge Icon)
+│  🟢 Firestore 서버 동기화 정상         │  <-- 은은한 서버 동기화 상태 뱃지
+├────────────────────────────────────────┤
+│ 다른 폰의 친구가 나를 찾고 응원을 주고   │  <-- 안내 설명 텍스트
+│ 받을 수 있도록 닉네임과 태그를 지정하세요. │
+│                                        │
+│ ┌────────────────────────────────────┐ │
+│ │ 프로필 닉네임                       │ │  <-- 닉네임 입력 TextField (최대 16자)
+│ │ 제다이                             │ │
+│ └────────────────────────────────────┘ │
+│                                        │
+│ ┌────────────────────────────────────┐ │
+│ │ 고유 태그 (숫자 4자리)              │ │  <-- 태그 입력 TextField (전화번호 뒷자리 기본값)
+│ │ # 8570                             │ │
+│ └────────────────────────────────────┘ │
+│ (※ 중복 시: "이미 사용 중인 조합입니다" 노출)│
+│                                        │
+│ ┌────────────────────────────────────┐ │
+│ │ 🔗 다른 폰에 내 프로필·응원 링크 공유 │ │  <-- 공유 버튼
+│ └────────────────────────────────────┘ │
+│                                        │
+│                [ 닫기 ]    [ 저장 ]    │  <-- 하단 액션 버튼
+└────────────────────────────────────────┘
+```
 
 ---
 
-## 3. 사용 기술 및 모듈
-*   **UI Framework:** Jetpack Compose (`AlertDialog`, `OutlinedTextField`, `Column`, `Row`)
-*   **Backend & Network:** Firebase Firestore (`HANDLES`, `USERS` 컬렉션), `TelephonyManager`
-*   **State Management:** Jetpack Compose `remember`, `mutableStateOf`, `LaunchedEffect`, `GlobalCheerManager` StateFlow
+## 3. 데이터 설계 및 Firestore 스키마 (Data Design & Schema)
+
+### 3.1 로컬 저장소 (`PreferencesManager`)
+*   `userNickname`: 유저가 지정한 닉네임 문자열 (기본값: `"IrisUser"`)
+*   `userTagCode`: 4자리 고유 숫자 태그 문자열 (기본값: 전화번호 뒷자리 4자리 또는 랜덤 4자리)
+
+### 3.2 Firestore 원격 저장소 스키마
+프로필 저장 시 `FirebaseCheerRepository.registerProfileForUid`를 통해 원자적 트랜잭션(Transaction)으로 두 개의 컬렉션에 동시 기록됩니다.
+
+1. **`users/{uid}` 문서 (유저 프로필 본문)**
+   *   `uid` (String): Firebase Anonymous Auth 고유 ID
+   *   `nickname` (String): 정제된 닉네임 (최대 16자)
+   *   `tagCode` (String): 4자리 숫자 태그
+   *   `handle` (String): `닉네임#태그` 형태의 통합 핸들 (예: `제다이#8570`)
+   *   `handleKey` (String): 핸들의 SHA-256 해시값 (문서 ID 키로 활용)
+   *   `normalizedHandle` (String): 소문자 정규화된 핸들 (`lowercase`)
+   *   `createdAt` (Timestamp): 최초 생성 시각
+   *   `updatedAt` (Timestamp): 최종 수정 시각
+
+2. **`handles/{handleKey}` 문서 (닉네임 중복 방지 인덱스)**
+   *   `uid` (String): 해당 핸들을 점유한 유저의 UID
+   *   `handle` (String): `닉네임#태그`
+   *   `normalizedHandle` (String): 정규화된 핸들
+   *   *특이사항:* 트랜잭션 내에서 `newHandleRef.exists() && newHandleRef.getString("uid") != uid` 조건을 검사하여, 다른 유저가 이미 선점한 핸들일 경우 `HandleAlreadyTakenException`(`handle_taken`)을 발생시켜 중복 등록을 원천 차단합니다.
+
+---
+
+## 4. 핵심 기능 및 기술 구현 요약
+*   **실시간 중복 체크:** 0.4초 디바운스를 거쳐 `FirebaseCheerRepository.resolveRegisteredHandle` 호출. 타인의 점유가 확인되면 저장 버튼 잠금 및 에러 메시지 표출.
+*   **전화번호 태그 기본값:** `TelephonyManager.line1Number`를 통해 유저의 전화번호 뒷자리 4자리를 추출하여 최초 태그로 제안. 정보 없을 시 랜덤 4자리 생성.
+*   **동기화 상태 뱃지:** 팝업 오픈 시점의 인증 및 Firestore 연동 상태를 초록색 인디케이터로 가볍게 노출.
