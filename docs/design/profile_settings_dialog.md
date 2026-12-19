@@ -58,6 +58,7 @@
 *   **인증 표준:** AndroidX `Credential Manager` + `GoogleIdTokenCredential` (`CredentialSelectorActivity` 바텀시트)
 *   **계정 연동 (`linkWithCredential`):** 기존 익명 로그인 유저가 Google 계정을 연동할 때 `currentUser.linkWithCredential()`을 실행하여, 이전 익명 아이디에 생성되어 있던 데이터와 응원 히스토리를 손실 없이 Google 소셜 계정으로 승격/연동합니다.
 *   **구글 이름 자동 완성:** Google 연동 성공 시, `user.displayName`을 닉네임 입력 필드(`nickInput`)에 자동으로 수집·입력해주어 수동 입력의 번거로움을 제거합니다 (필요 시 수정 가능).
+*   **계정 변경 / 연동 해제:** 연동된 카드 우측의 `[계정 변경]` 버튼 클릭 시 `FirebaseAuth.signOut()`을 호출하여 기존 연동 계정을 해제하고, 원하는 다른 Google 계정(`sizeryoun@gmail.com` 등)으로 즉시 재연동할 수 있는 전환 UX 제공.
 
 ### 3.4 Firestore 원격 저장소 스키마 및 보안 규칙
 프로필 저장 시 `FirebaseCheerRepository.registerProfileForUid`를 통해 원자적 트랜잭션(Transaction)으로 두 개의 컬렉션에 동시 기록됩니다.
