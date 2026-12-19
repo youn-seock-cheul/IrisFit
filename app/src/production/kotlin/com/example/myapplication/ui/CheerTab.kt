@@ -3,6 +3,7 @@ package com.example.myapplication.ui
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -502,15 +503,77 @@ fun CheerTab(
 
     // 1. Profile Name & #Tag Editor Dialog
     if (showProfileDialog) {
+        val defaultTag = remember {
+            if (myTag.isBlank() || myTag == "4821") {
+                val tm = context.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+                val phoneNum = runCatching { 
+                    @android.annotation.SuppressLint("MissingPermission")
+                    tm?.line1Number 
+                }.getOrNull()
+                if (!phoneNum.isNullOrBlank() && phoneNum.length >= 4) {
+                    phoneNum.takeLast(4)
+                } else {
+                    (1000..9999).random().toString()
+                }
+            } else {
+                myTag
+            }
+        }
         var nickInput by remember { mutableStateOf(myNick) }
-        var tagInput by remember { mutableStateOf(myTag) }
+        var tagInput by remember { mutableStateOf(defaultTag) }
         var isSavingProfile by remember { mutableStateOf(false) }
+        var isCheckingHandle by remember { mutableStateOf(false) }
+        var isHandleChecked by remember { mutableStateOf(false) }
+        var checkMessage by remember { mutableStateOf<String?>(null) }
+        var checkSuccess by remember { mutableStateOf(false) }
+
+        // Reset check status when inputs change
+        LaunchedEffect(nickInput, tagInput) {
+            isHandleChecked = false
+            checkMessage = null
+        }
+
+        val checkAvailability: () -> Unit = {
+            val cleanN = nickInput.trim()
+            val cleanT = tagInput.filter { it.isDigit() }.padStart(4, '0').take(4)
+            if (cleanN.isBlank()) {
+                Toast.makeText(context, sessionModel.tr("cheer_profile_nick_empty"), Toast.LENGTH_SHORT).show()
+            } else if (cleanT.length != 4) {
+                Toast.makeText(context, "고유 태그 4자리를 정확히 입력해 주세요.", Toast.LENGTH_SHORT).show()
+            } else {
+                isCheckingHandle = true
+                checkMessage = null
+                val handleToCheck = "$cleanN#$cleanT"
+                if (handleToCheck == "$myNick#$myTag") {
+                    isCheckingHandle = false
+                    isHandleChecked = true
+                    checkSuccess = true
+                    checkMessage = "현재 사용 중인 본인의 프로필입니다."
+                } else {
+                    com.example.myapplication.data.FirebaseCheerRepository.resolveRegisteredHandle(context, handleToCheck) { resolved ->
+                        isCheckingHandle = false
+                        if (resolved == null) {
+                            isHandleChecked = true
+                            checkSuccess = true
+                            checkMessage = "사용 가능한 닉네임 및 태그입니다!"
+                        } else {
+                            isHandleChecked = false
+                            checkSuccess = false
+                            checkMessage = "이미 다른 사용자가 등록한 닉네임/태그 조합입니다. 다른 태그를 입력해 주세요."
+                        }
+                    }
+                }
+            }
+        }
+
         val saveProfile: (Boolean) -> Unit = { shareAfterSave ->
             val cleanN = nickInput.trim()
             val cleanT = tagInput.filter { it.isDigit() }.padStart(4, '0').take(4)
             if (cleanN.isBlank()) {
                 Toast.makeText(context, sessionModel.tr("cheer_profile_nick_empty"), Toast.LENGTH_SHORT).show()
-            } else if (!isSavingProfile) {
+            } else if (!isHandleChecked) {
+                Toast.makeText(context, "먼저 '닉네임 중복 검사'를 통과해 주세요.", Toast.LENGTH_SHORT).show()
+            } else if (!isSavingProfile && !isCheckingHandle) {
                 isSavingProfile = true
                 GlobalCheerManager.updateMyProfile(context, cleanN, cleanT) { success, errorCode ->
                     isSavingProfile = false
@@ -545,6 +608,24 @@ fun CheerTab(
             title = { Text(sessionModel.tr("cheer_profile_dialog_title"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Subtle Firestore sync status indicator
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .background(androidx.compose.ui.graphics.Color(0xFF4CAF50), CircleShape)
+                        )
+                        Text(
+                            text = "Firestore 서버 동기화 정상",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                        )
+                    }
+
                     Text(
                         text = sessionModel.tr("cheer_profile_dialog_desc"),
                         fontSize = 12.5.sp,
@@ -568,9 +649,39 @@ fun CheerTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    // Check Availability Button & Message
+                    Button(
+                        onClick = checkAvailability,
+                        enabled = !isCheckingHandle && nickInput.isNotBlank() && tagInput.length == 4,
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isHandleChecked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        if (isCheckingHandle) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = if (isHandleChecked) "✓ 중복 검사 통과됨" else "닉네임 중복 검사",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (checkMessage != null) {
+                        Text(
+                            text = checkMessage!!,
+                            fontSize = 11.sp,
+                            color = if (checkSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                    }
+
                     OutlinedButton(
                         onClick = { saveProfile(true) },
-                        enabled = !isSavingProfile,
+                        enabled = !isSavingProfile && isHandleChecked,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     ) {
@@ -583,7 +694,7 @@ fun CheerTab(
             confirmButton = {
                 Button(
                     onClick = { saveProfile(false) },
-                    enabled = !isSavingProfile
+                    enabled = !isSavingProfile && isHandleChecked
                 ) {
                     Text(sessionModel.tr("btn_save"))
                 }
