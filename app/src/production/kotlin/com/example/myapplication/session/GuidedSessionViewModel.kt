@@ -56,16 +56,36 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         measurementPreferences.getBoolean("health_connect_enabled", false)
     )
         private set
+    var manualSleepMinutes by mutableStateOf<Int?>(
+        measurementPreferences.getInt("manual_sleep_minutes", -1).takeIf { it > 0 }
+    )
+        private set
     val healthDataStatusKey: String? get() = healthReadState.messageKey
     val healthConnectLinked: Boolean get() = healthConnectEnabled && healthReadState.connected
+    val hasSleepDataFromHealthConnect: Boolean get() = healthConnectEnabled && healthSignals.sleepMinutes != null
+
+    val effectiveHealthSignals: HealthBatterySignals
+        get() {
+            val baseSignals = if (healthConnectEnabled && healthReadState.connected) {
+                healthSignals
+            } else {
+                HealthBatterySignals()
+            }
+            return if (baseSignals.sleepMinutes == null && manualSleepMinutes != null) {
+                baseSignals.copy(sleepMinutes = manualSleepMinutes)
+            } else {
+                baseSignals
+            }
+        }
+
     val healthBatterySummary: List<String>
-        get() = if (!healthConnectEnabled || healthReadState != HealthReadState.READY) {
+        get() = if ((!healthConnectEnabled || !healthReadState.connected) && manualSleepMinutes == null) {
             emptyList()
         } else {
-            HealthBatterySummaryFormatter.format(healthSignals, currentLang)
+            HealthBatterySummaryFormatter.format(effectiveHealthSignals, currentLang)
         }
     private var preferencesLoaded = false
-    var colorTone by mutableStateOf(AppColorTone.GREEN)
+    var colorTone by mutableStateOf(AppColorTone.WHITE)
         private set
     var colorToneBusy by mutableStateOf(true)
         private set
@@ -95,15 +115,24 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         android.util.Log.e("Appearance", key, failure)
     }
 
+    private var languageVersion by mutableStateOf(0)
+
     val currentLang: String
         get() {
+            // Observe languageVersion so Compose recomposes immediately when user switches language in Settings
+            @Suppress("UNUSED_EXPRESSION")
+            languageVersion
             val application = getApplication<Application>()
             return AppLocalization.resolveEffectiveLang(
                 com.example.myapplication.data.LanguageManager.effectiveLanguage(application)
             )
         }
 
-    fun setLanguage(lang: String) {}
+    fun setLanguage(lang: String) {
+        val application = getApplication<Application>()
+        com.example.myapplication.data.repository.UserPreferencesRepository.saveSelectedLanguage(application, lang)
+        languageVersion++
+    }
 
     fun tr(key: String): String {
         return AppLocalization.get(currentLang, key)
@@ -113,8 +142,9 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
 
     override fun onCleared() {
         super.onCleared()
-        getApplication<Application>().unregisterReceiver(dateChangeReceiver)
+        runCatching { getApplication<Application>().unregisterReceiver(dateChangeReceiver) }
         poseDetector.stopListening()
+        billingManager.endConnection()
     }
     var savedMarker by mutableStateOf<MarkerPreference?>(null)
         private set
@@ -144,6 +174,9 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         val newDate = LocalDate.now()
         if (currentDate != newDate) {
             currentDate = newDate
+            // Clear yesterday's manual sleep calibration at midnight so it never silently penalizes the next day
+            manualSleepMinutes = null
+            measurementPreferences.edit().remove("manual_sleep_minutes").apply()
             refreshBattery(refreshHealthData = true)
         }
     }
@@ -153,7 +186,9 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
 
     val eyeBatteryStats: EyeBatteryStats
         get() {
-            val adminForced = com.example.myapplication.admin.AdminManager.forcedBatteryLevel
+            val adminForced = if (com.example.myapplication.admin.AdminManager.isSessionAuthenticated || com.example.myapplication.BuildConfig.DEBUG) {
+                com.example.myapplication.admin.AdminManager.forcedBatteryLevel
+            } else null
             if (adminForced != null) {
                 return EyeBatteryStats(
                     screenTimeMinutes = 180,
@@ -193,17 +228,64 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                     isVideoOrGameForeground = false
                 )
             }
+            val batteryHealthSignals = if ((healthConnectEnabled && healthReadState.connected) || manualSleepMinutes != null) {
+                effectiveHealthSignals
+            } else {
+                HealthBatterySignals()
+            }
+
             return EyeBatteryEngine.calculateBattery(
                 screenTimeMinutes = result.minutes,
                 weightedScreenTimeMinutes = result.weightedMinutes,
                 restCount = rests,
                 miniGameCount = miniGames,
-                healthSignals = HealthBatterySignals(), // [A안 확정 정책] 수면/활동 지표 분리: 자정 100% 시작 용량 고정
+                healthSignals = batteryHealthSignals,
                 recoveryEvents = recoveryEvents,
+                poseMinutes = currentPoseMinutes,
                 currentTotalMinutes = currentMins,
                 isVideoOrGameForeground = result.currentForegroundIsVideoOrGame
             )
         }
+
+    private val currentPoseMinutes: PoseMinutes
+        get() {
+            val day = today
+            return PoseMinutes(
+                faceDown = measurementPreferences.getInt("pose_${day}_facedown", 0).coerceAtLeast(0),
+                flatOnDesk = measurementPreferences.getInt("pose_${day}_flat", 0).coerceAtLeast(0),
+                lyingDown = measurementPreferences.getInt("pose_${day}_lying", 0).coerceAtLeast(0)
+            )
+        }
+
+    fun recordPoseMinuteIfFresh() {
+        if (!poseDetector.isFresh) return
+        val day = today
+        val key = when (poseDetector.currentPose) {
+            com.example.myapplication.data.DevicePose.DEVICE_FACE_DOWN -> "pose_${day}_facedown"
+            com.example.myapplication.data.DevicePose.DEVICE_FLAT -> "pose_${day}_flat"
+            com.example.myapplication.data.DevicePose.DEVICE_TILTED -> "pose_${day}_lying"
+            else -> return
+        }
+        val current = measurementPreferences.getInt(key, 0).coerceAtLeast(0)
+        measurementPreferences.edit().putInt(key, current + 1).apply()
+    }
+
+    fun updateManualSleepMinutes(minutes: Int?) {
+        manualSleepMinutes = minutes?.takeIf { it > 0 }
+        if (manualSleepMinutes == null) {
+            measurementPreferences.edit().remove("manual_sleep_minutes").apply()
+        } else {
+            measurementPreferences.edit().putInt("manual_sleep_minutes", manualSleepMinutes!!).apply()
+        }
+        val application = getApplication<Application>()
+        viewModelScope.launch {
+            val updated = eyeBatteryStats
+            withContext(Dispatchers.IO) {
+                com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(application, updated)
+            }
+            com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(application)
+        }
+    }
 
     fun updateHealthConnectEnabled(enabled: Boolean) {
         saveHealthConnectEnabled(enabled)
@@ -230,13 +312,27 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
             }
             screenTimeResult = usageResult
 
+            // Auto-detect newly granted Health Connect permissions even if previously denied in Settings
+            if (!healthConnectEnabled && healthReadState == HealthReadState.UNCHECKED) {
+                try {
+                    val granted = withContext(Dispatchers.IO) {
+                        HealthConnectManager.grantedPermissions(application)
+                    }
+                    if (HealthConnectManager.hasAnyPermission(granted)) {
+                        saveHealthConnectEnabled(true)
+                    }
+                } catch (_: Exception) {
+                    // Keep disabled silently when Health Connect is unavailable
+                }
+            }
+
             if (healthConnectEnabled && healthReadState == HealthReadState.UNCHECKED) {
                 healthSignals = HealthBatterySignals()
                 try {
                     val granted = withContext(Dispatchers.IO) {
                         HealthConnectManager.grantedPermissions(application)
                     }
-                    if (!HealthConnectManager.hasAllPermissions(granted)) {
+                    if (!HealthConnectManager.hasAnyPermission(granted)) {
                         saveHealthConnectEnabled(false)
                         healthReadState = HealthReadState.PERMISSION_MISSING
                     } else {
@@ -260,36 +356,90 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
             val currentStatus = stats.fatigueStatus
             val lastStatusName = measurementPreferences.getString("last_fatigue_status", "") ?: ""
             if (lastStatusName != currentStatus.name && lastStatusName.isNotEmpty()) {
-                if (lastStatusName == EyeFatigueStatus.CAUTION.name && currentStatus == EyeFatigueStatus.WARNING) {
+                val degradedToWarn = currentStatus == EyeFatigueStatus.WARNING &&
+                    (lastStatusName == EyeFatigueStatus.OPTIMAL.name || lastStatusName == EyeFatigueStatus.CAUTION.name)
+                val degradedToDanger = currentStatus == EyeFatigueStatus.DANGER &&
+                    (lastStatusName == EyeFatigueStatus.OPTIMAL.name || lastStatusName == EyeFatigueStatus.CAUTION.name || lastStatusName == EyeFatigueStatus.WARNING.name)
+
+                if (degradedToWarn) {
                     GlobalCheerManager.showFatigueAlertNotification(
                         application,
-                        "눈 건강 배터리 경고 단계 진입",
-                        "오늘 화면을 꽤 오래 보셨네요. 잠시 스마트폰을 내려놓고 30초만 눈에게 휴식을 선물해 주세요.",
+                        tr("fatigue_notif_warn_title"),
+                        tr("fatigue_notif_warn_body"),
                         "rest"
                     )
-                } else if (lastStatusName == EyeFatigueStatus.WARNING.name && currentStatus == EyeFatigueStatus.DANGER) {
+                } else if (degradedToDanger) {
                     GlobalCheerManager.showFatigueAlertNotification(
                         application,
-                        "눈 건강 배터리 위험 단계 경보",
-                        "눈 배터리가 방전 직전입니다. 간단한 안구 운동으로 눈 건강을 충전해 주세요.",
+                        tr("fatigue_notif_danger_title"),
+                        tr("fatigue_notif_danger_body"),
                         "gym"
                     )
                 }
             }
             measurementPreferences.edit().putString("last_fatigue_status", currentStatus.name).apply()
             val applicationContext = application.applicationContext
-            viewModelScope.launch {
+            withContext(Dispatchers.IO) {
                 com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(applicationContext, stats)
             }
             com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(application)
         }
     }
 
+    /**
+     * Unified 48-slot (30-min) battery breakdown used identically by Home RestHistoryCard and ProLoungeTab.
+     */
+    fun computeTodaySlotBreakdown(): List<EyeFatigueStatus> {
+        val stats = eyeBatteryStats
+        val nowTime = java.time.LocalTime.now()
+        val currentMinutesToday = (nowTime.hour * 60 + nowTime.minute).coerceAtLeast(1)
+        val currentSlotIndex = (currentMinutesToday / 30).coerceIn(0, 47)
+        val recordsToday = records.filter { it.completedLocalDate == today }
+        val zone = java.time.ZoneId.systemDefault()
+        val result = screenTimeResult
+        val isMeasured = stats.screenTimeMeasured && result is ScreenTimeQueryResult.Success
+        val totalScreenMins = if (result is ScreenTimeQueryResult.Success) result.minutes else 0
+        val totalWeightedMins = if (result is ScreenTimeQueryResult.Success) result.weightedMinutes else 0
+        val health = effectiveHealthSignals
+
+        return (0..currentSlotIndex).map { slot ->
+            if (!isMeasured) {
+                EyeFatigueStatus.UNMEASURED
+            } else {
+                val slotEndMins = ((slot + 1) * 30).coerceAtMost(currentMinutesToday)
+                val ratio = slotEndMins.toFloat() / currentMinutesToday.toFloat()
+                val cumulativeScreen = (totalScreenMins * ratio).toInt().coerceIn(0, totalScreenMins)
+                val cumulativeWeighted = (totalWeightedMins * ratio).toInt().coerceIn(0, totalWeightedMins)
+                val events = recordsToday.mapNotNull { rec ->
+                    val t = java.time.Instant.ofEpochMilli(rec.completedAtEpochMillis).atZone(zone).toLocalTime()
+                    val minOfDay = t.hour * 60 + t.minute
+                    if (minOfDay <= slotEndMins) {
+                        when (rec.routineId) {
+                            "screen_rest" -> minOfDay to EyeBatteryEngine.REST_RECOVERY_PERCENT
+                            "eye_gym", "smooth_pursuit" -> minOfDay to EyeBatteryEngine.TRAINING_RECOVERY_PERCENT
+                            else -> null
+                        }
+                    } else null
+                }
+                EyeBatteryEngine.calculateBattery(
+                    screenTimeMinutes = cumulativeScreen,
+                    weightedScreenTimeMinutes = cumulativeWeighted,
+                    restCount = recordsToday.count { it.routineId == "screen_rest" },
+                    miniGameCount = recordsToday.count { it.routineId != "screen_rest" },
+                    healthSignals = health,
+                    recoveryEvents = events,
+                    poseMinutes = currentPoseMinutes,
+                    currentTotalMinutes = slotEndMins
+                ).fatigueStatus
+            }
+        }
+    }
+
     val todayRestCount: Int
-        get() = pedometerStats.totalRestCount
+        get() = records.count { it.completedLocalDate == today && it.routineId == "screen_rest" }
 
     val todayRestSeconds: Int
-        get() = todayRestCount * 30
+        get() = records.filter { it.completedLocalDate == today && it.routineId == "screen_rest" }.sumOf { it.plannedDurationSeconds }
 
     val todayFocusCount: Int
         get() = records.count { it.completedLocalDate == today && it.routineId == "eye_gym" }
@@ -316,7 +466,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
     private var pausedByLifecycle = false
     private var resumeAfterConfiguration = false
     private var pendingRecord: CompletionRecord? = null
-    var signalMode by mutableStateOf(EndSignalMode.SILENT)
+    var signalMode by mutableStateOf(EndSignalMode.VIBRATION)
         private set
     var onEndSignal: ((EndSignalMode) -> Unit)? = null
     fun selectSignal(mode: EndSignalMode) {
@@ -491,11 +641,25 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         busy = true
         viewModelScope.launch {
             try {
-                records = withContext(Dispatchers.IO) { repository.save(record) }
-                error = null
-                session.saved()
-                publish()
-                com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(getApplication())
+                val saveResult = withContext(Dispatchers.IO) { repository.save(record) }
+                if (saveResult.isSuccess) {
+                    records = saveResult.getOrThrow()
+                    error = null
+                    session.saved()
+                    publish()
+                    try {
+                        val app = getApplication<Application>()
+                        val updatedStats = eyeBatteryStats
+                        withContext(Dispatchers.IO) {
+                            com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(app, updatedStats)
+                        }
+                        com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(app)
+                    } catch (e: Exception) {
+                        android.util.Log.e("GuidedSessionViewModel", "Widget update failed after confirm() rest save", e)
+                    }
+                } else {
+                    error = tr("workout_save_failed")
+                }
             } catch (_: Exception) {
                 error = tr("workout_save_failed")
             } finally { busy = false }
@@ -509,15 +673,24 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         private set
     var activeWorkoutRoutineId by mutableStateOf<String?>(null)
         private set
+    private var activeWorkoutPlannedSeconds: Int = 20
 
-    fun prepareWorkoutSession(routineId: String): String {
+    fun prepareWorkoutSession(routineId: String, plannedDurationSeconds: Int = 20): String {
         check(!busy && recordsReady) { "Records are not ready." }
-        check(state.phase == SessionPhase.HOME || state.phase == SessionPhase.READY) { "휴식 세션 진행 중에는 훈련을 시작할 수 없습니다." }
-        check(activeWorkoutRoutineId == null) { "이미 진행 중인 훈련 세션이 있습니다." }
+        if (state.phase != SessionPhase.HOME && state.phase != SessionPhase.READY) {
+            session.home()
+            publish()
+        }
         workoutSaved = false
         error = null
         activeWorkoutRoutineId = routineId
+        activeWorkoutPlannedSeconds = if (plannedDurationSeconds in setOf(20, 40, 60)) plannedDurationSeconds else 20
         return workoutCompletion.start(routineId)
+    }
+
+    fun prepareWorkoutSessionSafe(routineId: String, plannedDurationSeconds: Int = 20): String? {
+        if (busy || !recordsReady) return null
+        return runCatching { prepareWorkoutSession(routineId, plannedDurationSeconds) }.getOrNull()
     }
 
     fun cancelWorkoutSession() {
@@ -527,49 +700,149 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
     fun completeWorkout(sessionId: String, routineId: String, onSuccess: () -> Unit) {
         if (busy || workoutCompletion.isSaved(sessionId)) return
         busy = true
+        val plannedSeconds = activeWorkoutPlannedSeconds
         viewModelScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    workoutCompletion.save(sessionId, routineId, System.currentTimeMillis(), LocalDate.now().toString())
+                val saveResult = withContext(Dispatchers.IO) {
+                    workoutCompletion.save(
+                        sessionId,
+                        routineId,
+                        System.currentTimeMillis(),
+                        LocalDate.now().toString(),
+                        plannedSeconds
+                    )
                 }
-                records = result.records
-                workoutSaved = true
-                activeWorkoutRoutineId = null
-                error = null
-                if (result.newlySaved) onSuccess()
-                com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(getApplication())
+                if (saveResult.isSuccess) {
+                    val result = saveResult.getOrThrow()
+                    records = result.records
+                    workoutSaved = true
+                    activeWorkoutRoutineId = null
+                    error = null
+                    if (result.newlySaved) {
+                        try {
+                            onSuccess()
+                        } catch (e: Exception) {
+                            android.util.Log.e("GuidedSessionViewModel", "onSuccess callback failed", e)
+                        }
+                    }
+                    try {
+                        val app = getApplication<Application>()
+                        val updatedStats = eyeBatteryStats
+                        withContext(Dispatchers.IO) {
+                            com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(app, updatedStats)
+                        }
+                        com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(app)
+                    } catch (e: Exception) {
+                        android.util.Log.e("GuidedSessionViewModel", "Widget update failed after workout save", e)
+                    }
+                } else {
+                    error = tr("workout_save_failed")
+                }
             } catch (_: Exception) {
                 error = tr("workout_save_failed")
             } finally { busy = false }
         }
     }
 
+    /**
+     * Permanently deletes ALL locally stored user records, preferences, chat history,
+     * 3D snowman collection, clarity check history, voice mappings, and scheduled reminders
+     * in full compliance with PRIVACY_POLICY.md.
+     */
     fun clearAll(onSuccess: () -> Unit) {
         if (busy) return
         session.pause()
         publish()
         busy = true
+        val app = getApplication<Application>()
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    markerPreferences.clear()
-                    repository.clear()
+                val (markerResult, repoResult) = withContext(Dispatchers.IO) {
+                    val repoRes = repository.clear()
+                    val markerRes = try { markerPreferences.clear(); true } catch (_: Exception) { false }
+
+                    // Clear all remaining local preferences, files, collections, and scheduled alarms
+                    runCatching { colorTonePreferences.save(AppColorTone.WHITE) }
+                    runCatching { measurementPreferences.edit().clear().apply() }
+                    runCatching { app.getSharedPreferences("eye_exercise_prefs", Context.MODE_PRIVATE).edit().clear().apply() }
+                    runCatching { app.getSharedPreferences("iris_voice_mappings", Context.MODE_PRIVATE).edit().clear().apply() }
+                    runCatching { app.getSharedPreferences("eye_battery_snapshot_v1", Context.MODE_PRIVATE).edit().clear().apply() }
+                    runCatching { app.getSharedPreferences("care_reminder", Context.MODE_PRIVATE).edit().clear().apply() }
+                    runCatching { app.getSharedPreferences("break_reminder", Context.MODE_PRIVATE).edit().clear().apply() }
+                    runCatching { com.example.myapplication.data.EyeCheckHistoryStore.clearAll(app) }
+                    runCatching { com.example.myapplication.data.SnowmanGalleryManager.clearCollection(app) }
+                    runCatching { GlobalCheerManager.clearAllLocalCheerData(app) }
+                    runCatching { com.example.myapplication.reminder.CareReminderScheduler.disable(app) }
+                    runCatching { com.example.myapplication.service.IrisBuddyOverlayService.stop(app) }
+                    runCatching { com.example.myapplication.data.AppFontScaleManager.reset(app) }
+                    runCatching { java.io.File(app.filesDir, "snowman_overflow_log.json").delete() }
+
+                    Pair(markerRes, repoRes)
                 }
-                savedMarker = null
-                preferencesLoaded = true
-                markerSettingsMessage = null
-                markerSpeedStep = 4
-                markerRangeStep = 4
-                records = emptyList()
-                recordsReady = true
-                pendingRecord = null
-                session.home()
-                publish()
-                error = null
-                onSuccess()
+                if (repoResult.isSuccess && markerResult) {
+                    savedMarker = null
+                    preferencesLoaded = true
+                    markerSettingsMessage = null
+                    markerSpeedStep = 4
+                    markerRangeStep = 4
+                    records = emptyList()
+                    recordsReady = true
+                    pendingRecord = null
+                    activeWorkoutRoutineId = null
+                    healthConnectEnabled = false
+                    healthReadState = HealthReadState.UNCHECKED
+                    healthSignals = HealthBatterySignals()
+                    manualSleepMinutes = null
+                    colorTone = AppColorTone.WHITE
+                    session.home()
+                    publish()
+                    error = null
+                    try {
+                        onSuccess()
+                    } catch (e: Exception) {
+                        android.util.Log.e("GuidedSessionViewModel", "onSuccess callback failed after clearAll", e)
+                    }
+                } else {
+                    // 삭제 부분/전체 실패 시 디스크 실제 판독 상태와 ViewModel UI 플래그(preferencesLoaded, recordsReady) 및 publish() 원자적 갱신
+                    withContext(Dispatchers.IO) {
+                        val repoRecordsResult = try { Result.success(repository.records()) } catch (e: Exception) { Result.failure(e) }
+                        val markerReadResult = try { Result.success(markerPreferences.read()) } catch (e: Exception) { Result.failure(e) }
+                        Pair(repoRecordsResult, markerReadResult)
+                    }.let { (repoRes, markerRes) ->
+                        if (repoRes.isSuccess) {
+                            records = repoRes.getOrThrow()
+                            recordsReady = true
+                        } else {
+                            recordsReady = false
+                        }
+                        if (markerRes.isSuccess) {
+                            val mark = markerRes.getOrNull()
+                            savedMarker = mark
+                            preferencesLoaded = true
+                            if (mark != null) {
+                                markerSpeedStep = mark.speedStep
+                                markerRangeStep = mark.rangeStep
+                            } else {
+                                markerSpeedStep = 4
+                                markerRangeStep = 4
+                            }
+                        } else {
+                            preferencesLoaded = false
+                        }
+                    }
+                    publish()
+                    error = tr("records_delete_failed")
+                    publish()
+                }
             } catch (_: Exception) {
+                recordsReady = false
+                preferencesLoaded = false
                 error = tr("records_delete_failed")
-            } finally { busy = false }
+                publish()
+            } finally {
+                busy = false
+                publish()
+            }
         }
     }
 

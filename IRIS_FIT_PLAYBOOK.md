@@ -29,11 +29,13 @@
 
 ### C. 다국어 로컬라이징 (AppLocalization)
 1. **하드코딩 스트링 금지**: UI에 노출되는 모든 텍스트는 `sessionModel.tr("키값")` 또는 `AppLocalization.get("lang", "키값")`을 사용하세요.
-2. **4개 국어 동기화**: 새로운 키를 추가할 경우, 반드시 아래 4개 파일에 **동일한 Key**로 빠짐없이 추가해야 합니다.
+2. **6개 국어 동기화**: 새로운 키를 추가할 경우, 반드시 아래 6개 파일에 **동일한 Key**로 빠짐없이 추가해야 합니다.
    - `AppLocalizationKo.kt` (한국어)
    - `AppLocalizationEn.kt` (영어)
    - `AppLocalizationJa.kt` (일본어)
    - `AppLocalizationEs.kt` (스페인어)
+   - `AppLocalizationFr.kt` (프랑스어)
+   - `AppLocalizationZh.kt` (중국어)
 
 ---
 
@@ -62,7 +64,7 @@ PM이 개발자나 AI 에이전트에게 새로운 기능 개발이나 수정을
 > **1. 목표 (Goal)**: (예: 신규 '수면 안대 모드' 화면 추가)
 > **2. 참조 컴포넌트 (Reference)**: 반드시 `IrisComponents.kt`의 `IrisCard`, `IrisPrimaryButton`을 활용해 UI를 구성할 것. 색상은 `MaterialTheme.colorScheme.tertiaryContainer` 계열을 사용할 것.
 > **3. 성능 요구사항**: 타이머가 들어가는 경우 Recomposition이 발생하지 않도록 람다(Deferred State)를 사용할 것.
-> **4. 다국어**: 신규 텍스트 5개는 하드코딩하지 말고 4개 `AppLocalization*.kt` 파일에 모두 등록할 것.
+> **4. 다국어**: 신규 텍스트 5개는 하드코딩하지 말고 6개 `AppLocalization*.kt` 파일에 모두 등록할 것.
 > **5. 무결성 조건**: 기존 `GuidedSessionViewModel`의 핵심 비즈니스 로직(건강 데이터 연동 등)은 절대 수정하지 말 것. 테스트 코드 전수 통과 확인 후 보고할 것.
 
 ---

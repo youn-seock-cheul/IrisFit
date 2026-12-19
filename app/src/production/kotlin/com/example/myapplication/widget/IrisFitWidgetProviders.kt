@@ -139,12 +139,7 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
                 paint.color = Color.parseColor("#B0BEC5")
                 paint.textSize = 23f
                 paint.typeface = Typeface.DEFAULT
-                val greeting = when (lang) {
-                    "en" -> "Good work today!"
-                    "ja" -> "今日も一日お疲れ様でした！"
-                    "es" -> "¡Buen trabajo hoy!"
-                    else -> "오늘도 수고했어요!"
-                }
+                val greeting = AppLocalization.get(lang, "widget_greeting")
                 paint.textAlign = Paint.Align.RIGHT
                 canvas.drawText(greeting, width - 42f, 62f, paint)
 
@@ -179,18 +174,13 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
                 paint.color = Color.WHITE
                 paint.textSize = if (score < 0) 32f else 48f
                 paint.typeface = Typeface.DEFAULT_BOLD
-                val scoreText = if (score < 0) AppLocalization.get(lang, "미측정") else "${score}%"
+                val scoreText = if (score < 0) AppLocalization.get(lang, "not_measured") else "${score}%"
                 canvas.drawText(scoreText, cx, cy + 12f, paint)
 
                 paint.color = Color.parseColor("#B0BEC5")
                 paint.textSize = 20f
                 paint.typeface = Typeface.DEFAULT
-                val batteryLabel = when (lang) {
-                    "en" -> "Eye Health Battery"
-                    "ja" -> "目の健康バッテリー"
-                    "es" -> "Batería de salud ocular"
-                    else -> "눈 건강 배터리"
-                }
+                val batteryLabel = AppLocalization.get(lang, "widget_battery_short")
                 canvas.drawText(batteryLabel, cx, cy + 48f, paint)
 
                 // Divider
@@ -198,7 +188,7 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
                 canvas.drawRect(310f, 100f, 312f, 335f, paint)
 
                 // Real completion rate from today's rest/exercise goals (Independent from ScreenTime query failure)
-                val unmeasuredText = AppLocalization.get(lang, "미측정")
+                val unmeasuredText = AppLocalization.get(lang, "not_measured")
                 val restProgress = (rests.coerceAtLeast(0).coerceAtMost(5) / 5f)
                 val gameProgress = (games.coerceAtLeast(0).coerceAtMost(3) / 3f)
                 val completionRate = (((restProgress + gameProgress) / 2f) * 100f).toInt()
@@ -206,19 +196,16 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
                 val labelX = 355f
                 val valueX = 748f
                 val rowYs = listOf(155f, 225f, 295f)
-                val labels = when (lang) {
-                    "en" -> listOf("Rest completed", "Eye training", "Daily completion")
-                    "ja" -> listOf("休憩完了", "目のトレーニング", "今日の達成率")
-                    "es" -> listOf("Descanso completado", "Entrenamiento ocular", "Meta diaria")
-                    else -> listOf("휴식 완료", "눈동자 훈련 완료", "오늘 목표 달성률")
-                }
+                val labels = listOf(
+                    AppLocalization.get(lang, "widget_rest_done"),
+                    AppLocalization.get(lang, "widget_training_done"),
+                    AppLocalization.get(lang, "widget_daily_goal_rate")
+                )
+                val countFmt = AppLocalization.get(lang, "widget_progress_count_fmt")
                 val values = if (!recordsSuccess) {
                     listOf(unmeasuredText, unmeasuredText, unmeasuredText)
-                } else when (lang) {
-                    "en" -> listOf("$rests / 5", "$games / 3", "$completionRate%")
-                    "ja" -> listOf("$rests / 5回", "$games / 3回", "$completionRate%")
-                    "es" -> listOf("$rests / 5", "$games / 3", "$completionRate%")
-                    else -> listOf("$rests / 5회", "$games / 3회", "$completionRate%")
+                } else {
+                    listOf(countFmt.format(rests, 5), countFmt.format(games, 3), "$completionRate%")
                 }
 
                 labels.forEachIndexed { i, label ->

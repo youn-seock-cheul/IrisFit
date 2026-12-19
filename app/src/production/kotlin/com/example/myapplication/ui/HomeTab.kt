@@ -104,7 +104,6 @@ fun WellnessHomeTab(
     onNavigateToPursuitMode: (Int) -> Unit = {},
     onOpenPaywall: () -> Unit = {}
 ) {
-    val scrollState = rememberScrollState()
     val stats = sessionModel.eyeBatteryStats
     var showFatigueStartupDialog by remember { mutableStateOf(false) }
     
@@ -124,7 +123,10 @@ fun WellnessHomeTab(
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth(0.9f).wrapContentHeight(),
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .widthIn(max = 460.dp)
+                    .wrapContentHeight(),
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 tonalElevation = 8.dp
@@ -179,32 +181,45 @@ fun WellnessHomeTab(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        // Free 30-second Eye Rest primary action (always available even for Free users!)
                         Button(
                             onClick = {
                                 showFatigueStartupDialog = false
-                                onNavigateToGym(0)
+                                sessionModel.prepare()
                             },
                             modifier = Modifier.fillMaxWidth().height(48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_timer), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("fatigue_btn_gym"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(sessionModel.tr("home_rest_tile"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
 
-                        Button(
+                        OutlinedButton(
                             onClick = {
                                 showFatigueStartupDialog = false
-                                onNavigateToPursuitSelect()
+                                onNavigateToGym(0)
                             },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(sessionModel.tr("fatigue_btn_gym"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                showFatigueStartupDialog = false
+                                onNavigateToPursuit()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("fatigue_btn_pursuit"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(sessionModel.tr("fatigue_btn_pursuit"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                         }
                     }
 
@@ -212,65 +227,103 @@ fun WellnessHomeTab(
                         onClick = { showFatigueStartupDialog = false },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
-                        Text(sessionModel.tr("btn_cancel"), fontSize = 12.sp, color = Color.Gray)
+                        Text(sessionModel.tr("btn_cancel"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
     }
 
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 640.dp)
-                .padding(20.dp)
-                .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    IrisAdaptiveScrollContainer(modifier = modifier) { metrics ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(sessionModel.tr("home_title"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    if (sessionModel.healthConnectLinked) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.testTag("health_connect_linked")
-                        ) {
-                            Text(
-                                text = sessionModel.tr("health_connect_linked"),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                Text(
+                    sessionModel.tr("home_title"),
+                    style = if (metrics.sizeClass == IrisScreenSizeClass.NARROW) {
+                        MaterialTheme.typography.headlineSmall
+                    } else {
+                        MaterialTheme.typography.headlineMedium
+                    },
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (sessionModel.healthConnectLinked) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.testTag("health_connect_linked")
+                    ) {
+                        Text(
+                            text = sessionModel.tr("health_connect_linked"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
                     }
                 }
-                PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall)
             }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall)
+                IrisProfileAvatarButton()
+            }
+        }
 
-            val screenTime = sessionModel.screenTimeResult?.let {
-                ScreenTimeManager.formatScreenTime(it, sessionModel.currentLang)
-            } ?: sessionModel.tr("not_measured")
-            Text(
-                sessionModel.tr("screen_usage_today").format(screenTime),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        val screenTime = sessionModel.screenTimeResult?.let {
+            ScreenTimeManager.formatScreenTime(it, sessionModel.currentLang)
+        } ?: sessionModel.tr("not_measured")
+        Text(
+            sessionModel.tr("screen_usage_today").format(screenTime),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
+        if (metrics.isTwoPane) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(metrics.sectionSpacing),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(modifier = Modifier.weight(1.1f)) {
+                    LegacyBatteryTheme {
+                        EyePedometerCard(
+                            sessionModel = sessionModel,
+                            onNavigateToGym = { onNavigateToGym(-1) },
+                            onNavigateToPursuit = onNavigateToPursuit,
+                            onOpenPaywall = onOpenPaywall
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(0.9f),
+                    verticalArrangement = Arrangement.spacedBy(metrics.sectionSpacing)
+                ) {
+                    RestHistoryCard(sessionModel, onOpenPaywall = onOpenPaywall)
+                    GoalAchievementCard(sessionModel)
+                }
+            }
+        } else {
             LegacyBatteryTheme {
-                EyePedometerCard(sessionModel, { onNavigateToGym(0) }, onNavigateToPursuitSelect)
+                EyePedometerCard(
+                    sessionModel = sessionModel,
+                    onNavigateToGym = { onNavigateToGym(-1) },
+                    onNavigateToPursuit = onNavigateToPursuit,
+                    onOpenPaywall = onOpenPaywall
+                )
             }
             RestHistoryCard(sessionModel, onOpenPaywall = onOpenPaywall)
             GoalAchievementCard(sessionModel)

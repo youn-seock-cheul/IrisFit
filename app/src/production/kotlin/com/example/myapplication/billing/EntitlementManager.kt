@@ -2,6 +2,7 @@ package com.example.myapplication.billing
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.myapplication.BuildConfig
 import com.example.myapplication.model.PlanType
 import com.example.myapplication.model.SubscriptionState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,9 @@ class EntitlementManager(private val context: Context) {
 
     private val _subscriptionState = MutableStateFlow(computeInitialState())
     val subscriptionState: StateFlow<SubscriptionState> = _subscriptionState.asStateFlow()
+
+    private val _billingSyncSettled = MutableStateFlow(false)
+    val billingSyncSettled: StateFlow<Boolean> = _billingSyncSettled.asStateFlow()
 
     init {
         refreshState()
@@ -66,14 +70,18 @@ class EntitlementManager(private val context: Context) {
         )
     }
 
-    /**
-     * 오프라인 72시간 캡 검증 및 시계 역행(Clock Fraud) 감지
-     */
     fun checkOfflineAndExpirationStatus() {
         val now = System.currentTimeMillis()
-        val lastKnownTime = prefs.getLong(KEY_LAST_KNOWN_SERVER_TIME, now)
+        val isPaidSubscriber = prefs.getBoolean(KEY_IS_HOST, false)
+        if (isPaidSubscriber) {
+            if (prefs.getBoolean(KEY_IS_OFFLINE_LOCKED, false)) {
+                prefs.edit().putBoolean(KEY_IS_OFFLINE_LOCKED, false).apply()
+            }
+            refreshState()
+            return
+        }
 
-        // 1. 기기 시계 과거 조작 감지 (Max Known Timestamp)
+        val lastKnownTime = prefs.getLong(KEY_LAST_KNOWN_SERVER_TIME, now)
         if (now < lastKnownTime) {
             prefs.edit().putBoolean(KEY_IS_OFFLINE_LOCKED, true).apply()
             refreshState()
@@ -81,7 +89,6 @@ class EntitlementManager(private val context: Context) {
         }
         prefs.edit().putLong(KEY_LAST_KNOWN_SERVER_TIME, now).apply()
 
-        // 2. 오프라인 72시간 캡 검증
         val lastOnlineTime = prefs.getLong(KEY_LAST_ONLINE_TIME, now)
         val isExceeded72h = (now - lastOnlineTime) > 72 * 60 * 60 * 1000L
         if (isExceeded72h) {
@@ -93,6 +100,30 @@ class EntitlementManager(private val context: Context) {
 
     fun refreshState() {
         _subscriptionState.value = computeInitialState()
+    }
+
+    /**
+     * Updates subscription status specifically from Google Play Billing query results
+     * without clobbering debug QA overrides or member/revoked states.
+     */
+    fun updatePlayBillingStatus(hasActivePlaySubscription: Boolean) {
+        val debugOverride = BuildConfig.DEBUG && prefs.getBoolean(KEY_DEBUG_ADMIN_OVERRIDE, false)
+        if (!debugOverride) {
+            prefs.edit().apply {
+                putBoolean(KEY_IS_HOST, hasActivePlaySubscription)
+                if (hasActivePlaySubscription) {
+                    putBoolean(KEY_IS_REVOKED, false)
+                    putBoolean(KEY_IS_OFFLINE_LOCKED, false)
+                }
+            }.apply()
+        }
+        _billingSyncSettled.value = true
+        refreshState()
+    }
+
+    fun setDebugAdminOverride(enabled: Boolean) {
+        if (!BuildConfig.DEBUG) return
+        prefs.edit().putBoolean(KEY_DEBUG_ADMIN_OVERRIDE, enabled).apply()
     }
 
     fun updateFamilySubscriptionStatus(
@@ -112,9 +143,6 @@ class EntitlementManager(private val context: Context) {
         refreshState()
     }
 
-    /**
-     * 주 결제자(Host) 권한으로 복구하고 멤버 자격 해제 (자가 등록 자동 치료)
-     */
     fun restoreHostPrivilege(hostEmail: String? = null) {
         val currentCode = _subscriptionState.value.inviteCode
         updateFamilySubscriptionStatus(
@@ -125,9 +153,6 @@ class EntitlementManager(private val context: Context) {
         )
     }
 
-    /**
-     * RTDN / 방장 구독 만료 시 그룹 전체 멤버 권한 FREE로 즉시 자동 회수
-     */
     fun revokeFamilySubscription() {
         updateFamilySubscriptionStatus(isRevoked = true)
     }
@@ -165,6 +190,7 @@ class EntitlementManager(private val context: Context) {
         private const val KEY_EXPIRES_AT_TIMESTAMP = "expires_at_timestamp"
         private const val KEY_LAST_KNOWN_SERVER_TIME = "last_known_server_time"
         private const val KEY_LAST_ONLINE_TIME = "last_online_time"
+        private const val KEY_DEBUG_ADMIN_OVERRIDE = "debug_admin_override"
         const val TRIAL_DURATION_DAYS = 90
     }
 }

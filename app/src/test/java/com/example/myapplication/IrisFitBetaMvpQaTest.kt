@@ -63,13 +63,13 @@ class IrisFitBetaMvpQaTest {
         val todayStr = LocalDate.now().toString()
 
         val firstSave = workoutCompletion.save(sessionId, "eye_gym", System.currentTimeMillis(), todayStr)
-        assertTrue(firstSave.newlySaved)
-        assertEquals(1, firstSave.records.size)
+        assertTrue(firstSave.getOrNull()?.newlySaved == true)
+        assertEquals(1, firstSave.getOrNull()?.records?.size)
 
         // 동일 sessionId 재전송 시 중복 저장 거부
         val secondSave = workoutCompletion.save(sessionId, "eye_gym", System.currentTimeMillis(), todayStr)
-        assertFalse(secondSave.newlySaved)
-        assertEquals(1, secondSave.records.size)
+        assertFalse(secondSave.getOrNull()?.newlySaved == true)
+        assertEquals(1, secondSave.getOrNull()?.records?.size)
     }
 
     // 3. 디스크 레저 파일을 통해 1,505건 혼합(휴식 905건 + 운동 600건) 데이터를 영구 저장 후 새 저장소 및 새 Repository 인스턴스에서 재로드 시 필드 1:1 동등성과 월별/종류별 집계가 정확한지 검증

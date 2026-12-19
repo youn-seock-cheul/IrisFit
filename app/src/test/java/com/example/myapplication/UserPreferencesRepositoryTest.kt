@@ -11,6 +11,7 @@ class UserPreferencesRepositoryTest {
     fun testUserPreferencesRepository_StateFlowInitial() {
         val flow = UserPreferencesRepository.selectedLanguage
         assertNotNull(flow)
-        assertEquals("ko", flow.value)
+        // Empty string means auto-follow device system locale globally
+        assertEquals("", flow.value)
     }
 }

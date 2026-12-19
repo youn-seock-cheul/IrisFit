@@ -4,7 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -15,159 +18,115 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.GuidedSessionViewModel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
-enum class BehaviorState {
-    CURIOUS_EXPLORE,
-    HAPPY_PLAYFUL,
-    GENTLE_NUDGE,
-    SLEEPY_DOZE,
-    ATTENTIVE_LISTEN,
-    PEEKING
-}
-
-enum class EntryPhase {
-    HIDDEN,
-    PEEKING,
-    LANDING,
-    SWIMMING
+object LumiDockState {
+    val resetNonce = MutableStateFlow(0)
+    fun requestReset() {
+        resetNonce.value += 1
+    }
 }
 
 /**
- * Living Floating AI Eye Coach Avatar "Lumi" (루미)
- * Fixed landing at Bottom-Right Margin to avoid obscuring central card text.
+ * Living Floating AI Eye Coach Dock "Lumi" (루미) v3.0
+ * - Harmonized soft 3D clay kawaii Lumi with rich dynamic expressions (happy, cheer, wink, grumpy, sleeping, dragging).
+ * - Tail-anchored speech bubble that pops organically from Lumi's cheek and auto-flips Left/Right.
+ * - Translucent peaceful sleep mode (0.50f) when phone rests flat on desk.
  */
 @Composable
 fun IrisBuddyFloatingView(
     sessionModel: GuidedSessionViewModel,
     onOpenChat: () -> Unit,
-    modifier: Modifier = Modifier,
-    isListening: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val density = LocalDensity.current
     val prefs = remember { com.example.myapplication.data.PreferencesManager(context) }
     val scope = rememberCoroutineScope()
     val stats = sessionModel.eyeBatteryStats
     val score = stats.eyeHealthScore
 
-    // Determine base color & glow based on battery score
-    val (primaryColor, _) = when {
-        score >= 85 -> Pair(Color(0xFF00E676), Color(0xFF66FFA6)) // Emerald Mint
-        score >= 65 -> Pair(Color(0xFFFFC107), Color(0xFFFFE082)) // Amber Yellow
-        else -> Pair(Color(0xFFFF5252), Color(0xFFFF8A80))      // Soft Coral
+    val primaryColor = when {
+        score < 0 -> Color(0xFF38BDF8)
+        score >= 85 -> Color(0xFF10B981)
+        score >= 65 -> Color(0xFFF59E0B)
+        else -> Color(0xFFFB7185)
     }
 
-    // Entrance Choreography Phase
-    var entryPhase by remember { mutableStateOf(EntryPhase.HIDDEN) }
-
-    // Autonomous Behavior State Engine
-    var behaviorState by remember { mutableStateOf(BehaviorState.CURIOUS_EXPLORE) }
-    var speechText by remember { mutableStateOf("") }
-    var showSpeechBubble by remember { mutableStateOf(false) }
-
-    // Desk Pose (Flat/Facedown) Sensor Interaction
-    val currentPose = sessionModel.poseDetector.currentPose
-    val isFlatOnDesk = currentPose == com.example.myapplication.data.DevicePose.DEVICE_FLAT || currentPose == com.example.myapplication.data.DevicePose.DEVICE_FACE_DOWN
-
-    LaunchedEffect(isFlatOnDesk) {
-        if (entryPhase == EntryPhase.SWIMMING) {
-            if (isFlatOnDesk) {
-                behaviorState = BehaviorState.SLEEPY_DOZE
-                speechText = sessionModel.tr("buddy_speech_sleeping")
-                showSpeechBubble = true
-            } else {
-                behaviorState = BehaviorState.HAPPY_PLAYFUL
-                speechText = sessionModel.tr("buddy_speech_wakeup")
-                showSpeechBubble = true
-                delay(3000L)
-                showSpeechBubble = false
-            }
-        }
-    }
-
-    // Smooth Animation Coordinates & Drag state
-    val animX = remember { Animatable(600f) }
-    val animY = remember { Animatable(1200f) }
+    var isSleeping by remember { mutableStateOf(false) }
     var isBeingDragged by remember { mutableStateOf(false) }
+    var showSpeechBubble by remember { mutableStateOf(true) }
+    var playfulWink by remember { mutableStateOf(false) }
 
-    // Initial 30s Progressive Growth (Snowball -> 3D Slime)
-    val isPro = sessionModel.entitlementManager.subscriptionState.collectAsState().value.isUnlocked
-    val growthAnim = remember { Animatable(if (isPro) 0f else 1f) }
+    val currentPose = sessionModel.poseDetector.currentPose
+    val isFlatOnDesk = currentPose == com.example.myapplication.data.DevicePose.DEVICE_FLAT ||
+        currentPose == com.example.myapplication.data.DevicePose.DEVICE_FACE_DOWN
 
-    LaunchedEffect(isPro) {
-        if (isPro && growthAnim.value == 0f) {
-            delay(100L)
-            growthAnim.animateTo(1f, animationSpec = tween(30000, easing = LinearEasing))
+    LaunchedEffect(isFlatOnDesk, stats.fatigueStatus, score) {
+        isSleeping = isFlatOnDesk
+        showSpeechBubble = true
+        delay(if (isFlatOnDesk) 3200L else 4800L)
+        showSpeechBubble = false
+    }
+
+    // Occasional playful wink when Lumi is awake and happy
+    LaunchedEffect(isSleeping, isBeingDragged, score) {
+        if (isSleeping || isBeingDragged || score in 0..55) {
+            playfulWink = false
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay((8500..13500).random().toLong())
+            playfulWink = true
+            delay(950L)
+            playfulWink = false
         }
     }
 
-    // Context & Behavior Cycle
-    LaunchedEffect(isListening, stats.fatigueStatus) {
-        if (entryPhase == EntryPhase.SWIMMING) {
-            if (isListening) {
-                behaviorState = BehaviorState.ATTENTIVE_LISTEN
-            }
-            speechText = sessionModel.tr(
-                when (stats.fatigueStatus) {
-                    EyeFatigueStatus.OPTIMAL -> "buddy_speech_optimal"
-                    EyeFatigueStatus.CAUTION -> "buddy_speech_caution"
-                    EyeFatigueStatus.WARNING -> "buddy_speech_warning"
-                    else -> "buddy_speech_danger"
-                }
-            ).take(32)
-            showSpeechBubble = true
-            delay(5000L)
-            showSpeechBubble = false
-        }
+    val dockAlpha by animateFloatAsState(
+        targetValue = if (isSleeping && !isBeingDragged) 0.50f else 1.0f,
+        animationSpec = tween(durationMillis = 500),
+        label = "lumi_sleep_alpha"
+    )
+
+    val contextualSpeech = when {
+        isFlatOnDesk -> sessionModel.tr("buddy_speech_sleeping")
+        score in 0..44 -> sessionModel.tr("lumi_dock_low_battery_fmt").format(score)
+        score in 45..64 -> sessionModel.tr("lumi_dock_warn_battery_fmt").format(score)
+        score >= 65 -> sessionModel.tr("lumi_dock_good_battery_fmt").format(score)
+        else -> sessionModel.tr("lumi_dock_ready")
     }
 
-    // Secondary animations for expressions (jump, tilt, breathing)
-    val infiniteTransition = rememberInfiniteTransition(label = "lumi_anim")
-
-    val jumpOffset by infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "lumi_dock_anim")
+    val floatOffset by infiniteTransition.animateFloat(
         initialValue = 0f,
-        targetValue = if (behaviorState == BehaviorState.HAPPY_PLAYFUL) -18f else 0f,
+        targetValue = if (isSleeping) -2f else -5.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(300, easing = FastOutSlowInEasing),
+            animation = tween(if (isSleeping) 2800 else 1900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "jump"
+        label = "floatOffset"
     )
 
-    val tiltAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = if (behaviorState == BehaviorState.GENTLE_NUDGE) 15f else 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "tilt"
-    )
-
-    val breathScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (behaviorState == BehaviorState.SLEEPY_DOZE) 1.05f else 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breath"
-    )
+    val animX = remember { Animatable(0f) }
+    val animY = remember { Animatable(0f) }
+    var initialized by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -175,93 +134,105 @@ fun IrisBuddyFloatingView(
     ) {
         val maxWidthPx = constraints.maxWidth.toFloat()
         val maxHeightPx = constraints.maxHeight.toFloat()
+        val lumiSizeDp = if (maxWidth < 360.dp) 58.dp else 66.dp
+        val lumiSizePx = with(density) { lumiSizeDp.toPx() }
+        val badgeHeightPx = with(density) { 20.dp.toPx() }
+        val marginEndPx = with(density) { 14.dp.toPx() }
+        val marginBottomPx = with(density) { 18.dp.toPx() }
+        val bubbleMaxWidthDp = if (maxWidth < 360.dp) 172.dp else 198.dp
+        val bubbleMaxWidthPx = with(density) { bubbleMaxWidthDp.toPx() }
+        val bubbleGapPx = with(density) { 4.dp.toPx() }
 
-        // Fixed Safe Bottom-Right Wandering & Landing Margins (Never obscuring central card text)
-        val minX = (maxWidthPx * 0.55f).coerceAtLeast(100f)
-        val maxX = (maxWidthPx - 90f).coerceAtLeast(200f)
-        val minY = (maxHeightPx * 0.58f).coerceAtLeast(300f)
-        val maxY = (maxHeightPx - 260f).coerceAtLeast(400f)
+        val defaultX = (maxWidthPx - lumiSizePx - marginEndPx).coerceAtLeast(16f)
+        val defaultY = (maxHeightPx - lumiSizePx - badgeHeightPx - marginBottomPx).coerceAtLeast(100f)
+        val minTopSafePx = with(density) { 64.dp.toPx() }.coerceAtMost(defaultY)
+        val resetNonce by LumiDockState.resetNonce.collectAsState()
 
-        // Initial Entry & Fixed Landing at Bottom-Right Margin or Saved Position
-        LaunchedEffect(maxWidthPx, maxHeightPx) {
-            if (entryPhase == EntryPhase.HIDDEN) {
-                entryPhase = EntryPhase.PEEKING
-                val savedXRatio = prefs.lumiPositionX
-                val savedYRatio = prefs.lumiPositionY
-
-                val targetX = if (savedXRatio in 0.05f..0.95f) (savedXRatio * maxWidthPx).coerceIn(minX, maxX) else maxX - 20f
-                val targetY = if (savedYRatio in 0.05f..0.95f) (savedYRatio * maxHeightPx).coerceIn(minY, maxY) else maxY - 30f
-
-                animX.snapTo(maxX + 50f)
-                animY.snapTo(maxY)
-
-                // Stage 1: Peek in from Bottom-Right
-                animX.animateTo(maxX, animationSpec = tween(1000, easing = FastOutSlowInEasing))
-
-                // Stage 2: Landing in Bottom-Right Margin or Saved Position
-                entryPhase = EntryPhase.LANDING
-                animX.animateTo(targetX, animationSpec = tween(1200, easing = FastOutSlowInEasing))
-                animY.animateTo(targetY, animationSpec = tween(1200, easing = FastOutSlowInEasing))
-
-                // Stage 3: Swimming Mode Active
-                entryPhase = EntryPhase.SWIMMING
+        LaunchedEffect(maxWidthPx, maxHeightPx, resetNonce) {
+            if (maxWidthPx > 0f && maxHeightPx > 0f) {
+                val savedX = prefs.lumiPositionX
+                val savedY = prefs.lumiPositionY
+                val isLegacyTopDefault = kotlin.math.abs(savedX - 0.88f) < 0.001f && kotlin.math.abs(savedY - 0.12f) < 0.001f
+                val hasCustomPos = !isLegacyTopDefault && savedX in 0.01f..0.99f && savedY in 0.05f..0.99f
+                val startX = if (hasCustomPos) (savedX * maxWidthPx).coerceIn(16f, defaultX) else defaultX
+                val startY = if (hasCustomPos) (savedY * maxHeightPx).coerceIn(minTopSafePx, defaultY) else defaultY
+                if (initialized && resetNonce > 0) {
+                    launch { animX.animateTo(startX, tween(320)) }
+                    launch { animY.animateTo(startY, tween(320)) }
+                } else {
+                    animX.snapTo(startX)
+                    animY.snapTo(startY)
+                }
+                initialized = true
             }
         }
 
-        // Autonomous Lumi Movement inside Safe Bottom-Right Margin
-        LaunchedEffect(isBeingDragged, entryPhase, maxWidthPx, maxHeightPx) {
-            while (!isBeingDragged && entryPhase == EntryPhase.SWIMMING && !isFlatOnDesk) {
-                if (!isListening) {
-                    behaviorState = when (Random.nextInt(4)) {
-                        0 -> BehaviorState.CURIOUS_EXPLORE
-                        1 -> BehaviorState.HAPPY_PLAYFUL
-                        2 -> BehaviorState.GENTLE_NUDGE
-                        else -> BehaviorState.SLEEPY_DOZE
-                    }
-                }
+        if (initialized) {
+            val isLeftSide = animX.value < (maxWidthPx / 2f)
 
-                val nextX = Random.nextFloat() * (maxX - minX) + minX
-                val nextY = Random.nextFloat() * (maxY - minY) + minY
-
-                if (!isBeingDragged && entryPhase == EntryPhase.SWIMMING) {
-                    animX.animateTo(
-                        targetValue = nextX,
-                        animationSpec = tween(durationMillis = 3000, easing = FastOutSlowInEasing)
-                    )
-                }
-                if (!isBeingDragged && entryPhase == EntryPhase.SWIMMING) {
-                    animY.animateTo(
-                        targetValue = nextY,
-                        animationSpec = tween(durationMillis = 3000, easing = FastOutSlowInEasing)
-                    )
-                }
-
-                val stayDuration = when (behaviorState) {
-                    BehaviorState.SLEEPY_DOZE -> 8000L
-                    BehaviorState.HAPPY_PLAYFUL -> 4000L
-                    else -> 6000L
-                }
-                delay(stayDuration)
+            // 1. Tail-Anchored Speech Bubble snugly docked next to Lumi's cheek (hides cleanly while dragging!)
+            val pillX = if (isLeftSide) {
+                (animX.value + lumiSizePx + bubbleGapPx).coerceAtMost((maxWidthPx - bubbleMaxWidthPx - 12f).coerceAtLeast(12f))
+            } else {
+                (animX.value - bubbleMaxWidthPx - bubbleGapPx).coerceAtLeast(12f)
             }
-        }
+            val pillY = (animY.value + floatOffset + lumiSizePx * 0.14f).coerceIn(56f, (maxHeightPx - 88f).coerceAtLeast(56f))
 
-        // Smart Alignment Inversion based on dynamic screen center
-        val isLeftSide = animX.value < (maxWidthPx / 2f)
-
-        if (entryPhase != EntryPhase.HIDDEN) {
             Box(
+                modifier = Modifier
+                    .offset { IntOffset(pillX.roundToInt(), pillY.roundToInt()) }
+                    .width(bubbleMaxWidthDp)
+                    .graphicsLayer { alpha = dockAlpha },
+                contentAlignment = if (isLeftSide) Alignment.CenterStart else Alignment.CenterEnd
+            ) {
+                AnimatedVisibility(
+                    visible = showSpeechBubble && !isBeingDragged,
+                    enter = fadeIn(tween(240)) + scaleIn(
+                        initialScale = 0.84f,
+                        transformOrigin = TransformOrigin(if (isLeftSide) 0f else 1f, 0.5f),
+                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f)
+                    ),
+                    exit = fadeOut(tween(200)) + scaleOut(
+                        targetScale = 0.88f,
+                        transformOrigin = TransformOrigin(if (isLeftSide) 0f else 1f, 0.5f)
+                    )
+                ) {
+                    LumiAnchoredSpeechBubble(
+                        text = contextualSpeech,
+                        accentColor = primaryColor,
+                        tailPointsLeft = isLeftSide,
+                        onClick = onOpenChat
+                    )
+                }
+            }
+
+            // 2. Lumi Floating Avatar Dock (wears smart glasses only when analyzing caution tips!)
+            val activeState = when {
+                isBeingDragged -> LumiState.DRAGGING
+                isSleeping -> LumiState.SLEEPING
+                score in 0..44 -> LumiState.GRUMPY
+                score in 45..64 -> LumiState.ANALYZE
+                playfulWink -> LumiState.PEEK
+                score >= 88 && stats.restCount > 0 -> LumiState.CHEER
+                else -> LumiState.HAPPY_POP
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .offset {
                         IntOffset(
-                            animX.value.roundToInt(),
-                            (animY.value + jumpOffset).roundToInt()
+                            animX.value.roundToInt().coerceIn(12, defaultX.roundToInt().coerceAtLeast(12)),
+                            (animY.value + floatOffset).roundToInt().coerceIn(48, defaultY.roundToInt().coerceAtLeast(48))
                         )
                     }
-                    .rotate(tiltAngle)
-                    .scale(breathScale)
-                    .pointerInput(Unit) {
+                    .graphicsLayer { alpha = dockAlpha }
+                    .pointerInput(defaultX, defaultY) {
                         detectDragGestures(
-                            onDragStart = { isBeingDragged = true },
+                            onDragStart = {
+                                isBeingDragged = true
+                                showSpeechBubble = false
+                            },
                             onDragEnd = {
                                 isBeingDragged = false
                                 if (maxWidthPx > 0f && maxHeightPx > 0f) {
@@ -273,83 +244,126 @@ fun IrisBuddyFloatingView(
                         ) { change, dragAmount ->
                             change.consume()
                             scope.launch {
-                                animX.snapTo((animX.value + dragAmount.x).coerceIn(30f, maxWidthPx - 80f))
-                                animY.snapTo((animY.value + dragAmount.y).coerceIn(120f, maxHeightPx - 200f))
+                                animX.snapTo((animX.value + dragAmount.x).coerceIn(16f, defaultX))
+                                animY.snapTo((animY.value + dragAmount.y).coerceIn(minTopSafePx, defaultY))
                             }
                         }
                     }
                     .clickable {
                         if (!isBeingDragged) {
-                            if (growthAnim.value < 1f) {
-                                scope.launch { growthAnim.snapTo(1f) }
-                                return@clickable
-                            }
-                            if (behaviorState == BehaviorState.SLEEPY_DOZE) {
-                                behaviorState = BehaviorState.HAPPY_PLAYFUL
-                            }
                             onOpenChat()
                         }
                     }
             ) {
-                Column(
-                    horizontalAlignment = if (isLeftSide) Alignment.Start else Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Box(
+                    modifier = Modifier
+                        .size(lumiSizeDp)
+                        .clip(CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // Speech Bubble with Max Width (100.dp ~ 210.dp), 2-line limit & Smart Alignment
-                    AnimatedVisibility(
-                        visible = showSpeechBubble,
-                        enter = fadeIn(animationSpec = tween(400)),
-                        exit = fadeOut(animationSpec = tween(400))
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(14.dp),
-                            shadowElevation = 6.dp,
-                            border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.5f)),
-                            modifier = Modifier.widthIn(min = 100.dp, max = 210.dp)
-                        ) {
-                            Text(
-                                text = speechText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-
-                    // Lumi Unified Canvas Figure (60dp - Pure 3D Slime with Soft Ambient Glow)
-                    Box(
-                        modifier = Modifier
-                            .size(60.dp)
-                            .shadow(0.dp, CircleShape)
-                            .clip(CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LumiAvatarCanvas(
-                            lumiState = when {
-                                behaviorState == BehaviorState.SLEEPY_DOZE -> LumiState.SLEEPING
-                                score <= 30 -> LumiState.GRUMPY
-                                isBeingDragged -> LumiState.DRAGGING
-                                else -> LumiState.HAPPY_POP
-                            },
-                            batteryScore = score,
-                            growthProgress = growthAnim.value,
-                            isWearingGlasses = (score <= 30),
-                            onClick = {
-                                if (growthAnim.value < 1f) {
-                                    scope.launch { growthAnim.snapTo(1f) }
-                                } else {
-                                    onOpenChat()
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    LumiAvatarCanvas(
+                        lumiState = activeState,
+                        batteryScore = if (score >= 0) score else 90,
+                        growthProgress = 1.0f,
+                        isWearingGlasses = activeState == LumiState.ANALYZE,
+                        avatarSizeDp = lumiSizeDp,
+                        onClick = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.55f)),
+                    shadowElevation = 2.dp
+                ) {
+                    Text(
+                        text = sessionModel.tr("lumi_dock_badge"),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                    )
                 }
             }
         }
+    }
+}
+
+/**
+ * Tail-Anchored Speech Bubble pointing directly toward Lumi's cheek.
+ */
+@Composable
+private fun LumiAnchoredSpeechBubble(
+    text: String,
+    accentColor: Color,
+    tailPointsLeft: Boolean,
+    onClick: () -> Unit
+) {
+    val bubbleBg = MaterialTheme.colorScheme.surface
+    val borderCol = accentColor.copy(alpha = 0.55f)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        if (tailPointsLeft) {
+            BubblePointerTail(pointsLeft = true, fillColor = bubbleBg, borderColor = borderCol)
+        }
+        Surface(
+            color = bubbleBg,
+            shape = RoundedCornerShape(16.dp),
+            shadowElevation = 5.dp,
+            border = BorderStroke(1.1.dp, borderCol),
+            modifier = Modifier.widthIn(min = 84.dp, max = 186.dp)
+        ) {
+            Text(
+                text = text,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+        }
+        if (!tailPointsLeft) {
+            BubblePointerTail(pointsLeft = false, fillColor = bubbleBg, borderColor = borderCol)
+        }
+    }
+}
+
+@Composable
+private fun BubblePointerTail(
+    pointsLeft: Boolean,
+    fillColor: Color,
+    borderColor: Color
+) {
+    Canvas(modifier = Modifier.size(width = 7.dp, height = 12.dp)) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            if (pointsLeft) {
+                moveTo(w + 1f, 0f)
+                lineTo(0f, h * 0.5f)
+                lineTo(w + 1f, h)
+                close()
+            } else {
+                moveTo(-1f, 0f)
+                lineTo(w, h * 0.5f)
+                lineTo(-1f, h)
+                close()
+            }
+        }
+        drawPath(path, fillColor)
+        val edge = Path().apply {
+            if (pointsLeft) {
+                moveTo(w, 0f); lineTo(0f, h * 0.5f); lineTo(w, h)
+            } else {
+                moveTo(0f, 0f); lineTo(w, h * 0.5f); lineTo(0f, h)
+            }
+        }
+        drawPath(edge, borderColor, style = Stroke(width = 1.1.dp.toPx()))
     }
 }

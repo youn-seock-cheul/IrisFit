@@ -1,4 +1,4 @@
-import com.android.build.api.artifact.SingleArtifact
+﻿import com.android.build.api.artifact.SingleArtifact
 import javax.xml.parsers.DocumentBuilderFactory
 import java.util.zip.ZipFile
 import java.nio.ByteBuffer
@@ -50,7 +50,7 @@ android {
 
     defaultConfig {
 
-        applicationId = "com.eyeoverlay.app"
+        applicationId = "com.irisfit.app"
         minSdk = 33
         targetSdk = 36
         versionCode = 26112920
@@ -185,15 +185,34 @@ abstract class VerifyReleaseBoundary : DefaultTask() {
             permissions.item(it).attributes.getNamedItem("android:name").nodeValue
         }
         val forbidden = setOf(
-            "android.permission.SYSTEM_ALERT_WINDOW",
-            "android.permission.REQUEST_INSTALL_PACKAGES"
+            "android.permission.CAMERA",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            "android.permission.READ_CONTACTS",
+            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+            "android.permission.health.READ_HEART_RATE",
+            "android.permission.health.READ_EXERCISE"
         )
-        check(permissionNames.none { it in forbidden }) { "Forbidden research permission in release build: $permissionNames" }
+        check(permissionNames.none { it in forbidden }) { "Forbidden permission in release build: $permissionNames" }
         val services = document.getElementsByTagName("service")
         val serviceNames = (0 until services.length).map {
             services.item(it).attributes.getNamedItem("android:name")?.nodeValue ?: ""
         }
-        check(serviceNames.none { it.contains("EyeExerciseOverlayService") }) { "Debug overlay service found in release build: $serviceNames" }
+        check(serviceNames.none { it.contains("EyeExerciseOverlayService") || it.contains("MyFirebaseMessagingService") }) {
+            "Forbidden service found in release build: $serviceNames"
+        }
+        val forbiddenModuleTokens = listOf(
+            "firebase-analytics",
+            "firebase-crashlytics",
+            "firebase-database",
+            "firebase-iid",
+            "firebase-core",
+            "face-detection",
+            "androidx.camera"
+        )
+        val leakedModules = runtimeModules.get().filter { moduleName ->
+            forbiddenModuleTokens.any { token -> moduleName.contains(token, ignoreCase = true) }
+        }
+        check(leakedModules.isEmpty()) { "Forbidden runtime modules in release build: $leakedModules" }
         println("Release boundary verified. Permissions: $permissionNames")
     }
 }
@@ -213,34 +232,38 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
 }
 
 dependencies {
+    // Firebase Authentication, Firestore, FCM/FID, and callable infrastructure.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.messaging)
+    implementation(libs.firebase.functions)
+
+    // AndroidX Credential Manager & Google ID for Social Authentication
+    implementation(libs.cred.core)
+    implementation(libs.cred.play)
+    implementation(libs.cred.googleid)
+
     // Android 기본 및 UI 라이브러리
     implementation(libs.androidx.core.ktx)
     implementation("androidx.health.connect:connect-client:1.1.0")
-    implementation(libs.firebase.messaging)
 
     // Google Play Billing Library (인앱 구독결제 모듈)
     implementation(libs.play.billing.ktx)
 
-    // Firebase (4명 동반자 권한 공유 인증 및 Firestore 데이터베이스)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore)
-
-    // Google Play Integrity API (유료 앱 무결성 및 정식 결제 라이선스 검증)
+    // Google Play Integrity API (무결성 검증)
     implementation("com.google.android.play:integrity:1.4.0")
 
     // On-device Gemini Nano through Android AICore (no cloud API key)
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
 
-    // 1. Google MediaPipe Vision & ML Kit Face Detection
-    implementation("com.google.mlkit:face-detection:16.1.7")
-
-    // 2. CameraX (카메라 프레임을 실시간으로 AI에 전달하기 위한 도구)
+    // Debug-only prototype/vision SDKs (excluded from Release builds)
+    debugImplementation("com.google.mlkit:face-detection:16.1.7")
     val cameraxVersion = "1.6.2"
-    implementation("androidx.camera:camera-core:$cameraxVersion")
-    implementation("androidx.camera:camera-camera2:$cameraxVersion")
-    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
-    implementation("androidx.camera:camera-view:$cameraxVersion")
+    debugImplementation("androidx.camera:camera-core:$cameraxVersion")
+    debugImplementation("androidx.camera:camera-camera2:$cameraxVersion")
+    debugImplementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    debugImplementation("androidx.camera:camera-view:$cameraxVersion")
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

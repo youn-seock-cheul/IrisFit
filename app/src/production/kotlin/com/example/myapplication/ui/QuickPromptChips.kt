@@ -20,6 +20,7 @@ fun QuickPromptChips(
     onChipClick: (String) -> Unit
 ) {
     val chips = listOf(
+        AppLocalization.get(lang, "buddy_suggestion_font_bigger"),
         AppLocalization.get(lang, "buddy_suggestion_1"),
         AppLocalization.get(lang, "buddy_suggestion_2"),
         AppLocalization.get(lang, "buddy_suggestion_3")

@@ -35,6 +35,17 @@ object AppLocalization {
         }
     }
 
+    fun localeFor(langCode: String = ""): java.util.Locale {
+        return when (resolveEffectiveLang(langCode)) {
+            "ko" -> java.util.Locale.KOREAN
+            "ja" -> java.util.Locale.JAPANESE
+            "es" -> java.util.Locale.forLanguageTag("es")
+            "zh" -> java.util.Locale.SIMPLIFIED_CHINESE
+            "fr" -> java.util.Locale.FRENCH
+            else -> java.util.Locale.ENGLISH
+        }
+    }
+
     fun get(langCode: String, key: String): String {
         val effectiveLang = resolveEffectiveLang(langCode)
         val translated = when (effectiveLang) {
@@ -44,7 +55,7 @@ object AppLocalization {
             "es" -> stringsEs[key]
             "zh" -> stringsZh[key]
             "fr" -> stringsFr[key]
-            else -> stringsKo[key]
+            else -> stringsEn[key]
         }
         return translated ?: stringsEn[key] ?: stringsKo[key] ?: key.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }

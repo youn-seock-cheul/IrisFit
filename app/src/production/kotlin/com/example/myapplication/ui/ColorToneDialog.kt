@@ -82,7 +82,7 @@ fun ColorToneDialog(
                             modifier = Modifier.weight(1f)
                         )
                         if (!isUnlocked) {
-                            Icon(Icons.Default.Lock, contentDescription = "PRO 잠금", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Lock, contentDescription = model.tr("pro_lock_desc"), tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp))
                         }
                     }
                 }

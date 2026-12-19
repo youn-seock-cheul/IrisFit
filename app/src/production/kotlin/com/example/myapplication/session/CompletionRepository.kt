@@ -24,7 +24,11 @@ class CompletionRepository(private val storage: CompletionStorage) {
 
     @Synchronized fun records(): List<CompletionRecord> {
         cached?.let { return it }
-        val text = storage.read()
+        val text = try {
+            storage.read()
+        } catch (e: Exception) {
+            throw IllegalStateException("Failed to read completion records from storage", e)
+        }
         val records = if (text.isEmpty()) emptyList() else {
             val lines = text.lineSequence().toList()
             require(lines.first() == "v1") { "Unknown completion record format" }
@@ -40,26 +44,45 @@ class CompletionRepository(private val storage: CompletionStorage) {
         return records.toList().also { cached = it }
     }
 
-    @Synchronized fun save(record: CompletionRecord): List<CompletionRecord> {
-        validate(record)
-        val current = records()
-        if (current.any { it.sessionId == record.sessionId }) return current
+    @Synchronized fun save(record: CompletionRecord): Result<List<CompletionRecord>> {
+        try {
+            validate(record)
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        val current = try {
+            records()
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        if (current.any { it.sessionId == record.sessionId }) return Result.success(current)
         val updated = current + record
-        check(storage.write(encode(updated))) { "Completion record was not saved" }
+        val writeSuccess = try {
+            storage.write(encode(updated))
+        } catch (e: Exception) {
+            return Result.failure(IllegalStateException("Completion record was not saved to disk", e))
+        }
+        if (!writeSuccess) return Result.failure(IllegalStateException("Completion record was not saved to disk"))
         cached = updated
-        return updated
+        return Result.success(updated)
     }
 
-    @Synchronized fun clear() {
-        check(storage.write("")) { "Completion records were not deleted" }
+    @Synchronized fun clear(): Result<Unit> {
+        val writeSuccess = try {
+            storage.write("")
+        } catch (e: Exception) {
+            return Result.failure(IllegalStateException("Completion records were not deleted from disk", e))
+        }
+        if (!writeSuccess) return Result.failure(IllegalStateException("Completion records were not deleted from disk"))
         cached = emptyList()
+        return Result.success(Unit)
     }
 
     private fun validate(record: CompletionRecord) {
         require(UUID.fromString(record.sessionId).toString() == record.sessionId)
         LocalDate.parse(record.completedLocalDate)
         require(record.completedAtEpochMillis >= 0L && (record.routineId == "screen_rest" || record.routineId == "eye_gym" || record.routineId == "smooth_pursuit") &&
-            record.routineVersion == 1 && (record.plannedDurationSeconds == 30 || record.plannedDurationSeconds == 20) &&
+            record.routineVersion == 1 && (record.plannedDurationSeconds in setOf(20, 30, 40, 60)) &&
             record.confirmation == "user_confirmed")
     }
 

@@ -56,17 +56,17 @@ IrisFit은 정적 다국어 관리의 한계(누락 및 높은 유지보수 비�
 
 ### ⚙️ 번역 처리 흐름 (`AppLocalization.get`)
 1. **OS 시스템 언어 감지 (`resolveEffectiveLang`)**:
-   - 안드로이드 OS의 최상위 활성 로케일(`Resources.getSystem().configuration.locales.get(0)`)을 실시간 감지하여 한국어(`ko`), 영어(`en`), 일본어(`ja`), 스페인어(`es`)를 판별합니다.
+   - 안드로이드 OS의 최상위 활성 로케일(`Resources.getSystem().configuration.locales.get(0)`)을 실시간 감지하여 한국어(`ko`), 영어(`en`), 일본어(`ja`), 스페인어(`es`), 프랑스어(`fr`), 중국어(`zh`)를 판별합니다.
 2. **1단계: 정적 다국어 맵 조회 (Static Maps)**:
-   - 네비게이션 바, 주요 타이틀 등 고정된 UI 키(`"nav_home"`, `"settings_header"`, `"eye_comfort_title"`)는 `stringsEn` / `stringsJa` / `stringsEs` 정적 맵에서 O(1) 속도로 즉시 조회합니다.
+   - 네비게이션 바, 주요 타이틀 등 고정된 UI 키는 정적 맵에서 O(1) 속도로 즉시 조회합니다.
 3. **2단계: 범용 자동 번역 엔진 (Dynamic Auto-Translator)**:
-   - 정적 맵에 직접 정의되지 않은 동적 문구(`"참여자 3421명 참여 중 • 탭하여 즉시 동참 및 보상 받기"`, `"오늘도 맑은 눈 피로 싹 날리고..."`)는 `autoTranslate()` 파이프라인을 통과하여 조사, 숫자, 접미사, 고유 명칭이 실시간 타겟 언어로 완벽히 자동 대치됩니다.
+   - 정적 맵에 직접 정의되지 않은 동적 문구는 `autoTranslate()` 파이프라인을 통과하여 타겟 언어로 실시간 자동 대치됩니다.
 
 ---
 
 ## 🧩 4. 홈 화면 위젯 (Widget 1 only)
 
-현재 제공하는 홈 화면 위젯은 **Widget 1: 오늘의 눈 건강 요약(4x2)** 한 종류입니다. 위젯 2~6은 사용자 요청에 따라 Manifest 등록, Provider 클래스, 설정 XML, 레이아웃 및 미리보기 리소스에서 제거했습니다.
+현재 제공하는 홈 화면 위젯은 **Widget 1: 오늘의 눈 건강 요약(4x2)** 한 종류입니다.
 
 - `IrisFitWidget1Provider`: 단일 위젯 Provider
 - `iris_fit_widget_1.xml`: 단일 위젯 RemoteViews 레이아웃

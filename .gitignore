@@ -23,3 +23,5 @@ app/keystore.properties
 *.keystore
 *.p12
 *.pfx
+app.zip
+*.zip

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -57,15 +58,32 @@ fun EyeExamScreen(sessionModel: GuidedSessionViewModel, onBack: () -> Unit) {
     var number by rememberSaveable { mutableStateOf<String?>(null) }
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     val ringState = rememberSaveableStateHolder()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    BackHandler(onBack = onBack)
+
+    androidx.compose.runtime.LaunchedEffect(showSummary) {
+        if (showSummary && (leftLevel != null || rightLevel != null)) {
+            val best = maxOf(leftLevel ?: 0, rightLevel ?: 0)
+            com.example.myapplication.data.EyeCheckHistoryStore.recordClarityCheck(
+                context = context,
+                score = best,
+                maxScore = 5,
+                type = "self_exam",
+                note = "L:${leftLevel ?: "-"} R:${rightLevel ?: "-"}"
+            )
+        }
+    }
 
     Scaffold(
         topBar = { IrisTopBar(tr("check_title"), tr("gym_back"), onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        IrisAdaptiveScrollContainer(
+            modifier = Modifier.padding(padding),
+            maxContentWidth = 680.dp,
+            bottomExtraPadding = 24.dp
+        ) { _ ->
             IrisInfoBanner(R.drawable.ic_ms_info, tr("check_disclaimer_title"), tr("check_disclaimer"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!showSummary, { showSummary = false }, label = { Text(tr("check_experience")) })

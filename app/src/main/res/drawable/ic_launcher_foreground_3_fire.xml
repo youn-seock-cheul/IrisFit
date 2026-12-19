@@ -1,20 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tier 3: Amber Dawn — unified IrisFit emblem in warm ivory-gold & sunrise amber arc -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Fire Flame Eye Outline (불타는 눈) -->
+
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="24">
+
+        <path
+            android:pathData="M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+            android:strokeColor="#FFFDE68A"
+            android:strokeAlpha="0.35"
+            android:strokeWidth="2" />
+
+        <path
+            android:pathData="M12,2 A10,10 0 1,1 2,12"
+            android:strokeColor="#FFFCD34D"
+            android:strokeWidth="2.3"
+            android:strokeLineCap="round" />
+
+        <path
+            android:fillColor="#44F59E0B"
+            android:pathData="M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" />
+
+        <path
+            android:fillType="evenOdd"
+            android:fillColor="#FFFFFBEB"
+            android:pathData="M5.6,12 C7.9,7.3 16.1,7.3 18.4,12 C16.1,16.7 7.9,16.7 5.6,12 Z M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0 Z M10.5,12 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z" />
+    </group>
+
+    <!-- Warm sunrise rays top-left -->
     <path
-        android:pathData="M24,54 C34,36 74,36 84,54 C74,72 34,72 24,54 Z"
-        android:strokeColor="#FF6D00"
-        android:strokeWidth="3.5"
-        android:fillColor="#00000000" />
-    <path
-        android:pathData="M54,47 A7,7 0 1,1 53.9,47 Z"
-        android:fillColor="#FFD600" />
-    <!-- Fire Flame Icon -->
-    <path
-        android:pathData="M78,28 C78,28 82,32 80,36 C82,36 84,34 84,34 C84,40 78,42 78,42 C82,42 82,44 80,46 C76,46 76,38 78,28 Z"
-        android:fillColor="#FF3D00" />
+        android:fillColor="#FFFEF08A"
+        android:pathData="M34.5,29.5 L35.8,32.7 L39,34 L35.8,35.3 L34.5,38.5 L33.2,35.3 L30,34 L33.2,32.7 Z" />
 </vector>

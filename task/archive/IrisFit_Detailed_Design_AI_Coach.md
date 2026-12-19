@@ -1,0 +1,1 @@
+> [!WARNING]n> 이 문서는 과거의 설계 기록(아카이브)입니다.n> 현재 AI 코치의 공식 명칭은 **'아이리(Iri)'**가 아니라 **'루미(Lumi)'**이며, 최신 정보는 앱 소스 코드와 Product_Requirements_Status.md를 참조하세요.nn$(Get-Content task/archive/IrisFit_Detailed_Design_AI_Coach.md -Raw)

@@ -28,12 +28,16 @@ class FileCompletionStorage(context: Context, fileName: String = "guided_session
 
     override fun write(value: String): Boolean {
         val stream = atomicFile.startWrite()
-        return try {
+        try {
             stream.write(value.toByteArray(Charsets.UTF_8))
             atomicFile.finishWrite(stream)
-            atomicFile.readFully().toString(Charsets.UTF_8) == value
+            return true
         } catch (error: Exception) {
-            atomicFile.failWrite(stream)
+            try {
+                atomicFile.failWrite(stream)
+            } catch (recoveryError: Exception) {
+                error.addSuppressed(recoveryError)
+            }
             throw error
         }
     }

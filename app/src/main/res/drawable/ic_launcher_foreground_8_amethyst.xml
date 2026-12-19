@@ -1,15 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tier 8 (EPIC): Aurora Borealis — prismatic emerald-cyan-violet aurora bezel & luminous emblem -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Prismatic outer aurora ring -->
     <path
-        android:pathData="M24,54 C34,36 74,36 84,54 C74,72 34,72 24,54 Z"
-        android:strokeColor="#8B5CF6"
-        android:strokeWidth="3.5"
-        android:fillColor="#00000000" />
+        android:pathData="M54,23 a31,31 0 1,0 0,62 a31,31 0 1,0 0,-62"
+        android:strokeWidth="1.8">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="23"
+                android:startY="23"
+                android:endX="85"
+                android:endY="85"
+                android:startColor="#AA34D399"
+                android:centerColor="#AA22D3EE"
+                android:endColor="#AAA78BFA" />
+        </aapt:attr>
+    </path>
+
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="24">
+
+        <path
+            android:pathData="M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+            android:strokeColor="#FF5EEAD4"
+            android:strokeAlpha="0.30"
+            android:strokeWidth="2" />
+
+        <path
+            android:pathData="M12,2 A10,10 0 1,1 2,12"
+            android:strokeWidth="2.5"
+            android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="2"
+                    android:startY="2"
+                    android:endX="22"
+                    android:endY="22"
+                    android:startColor="#FF6EE7B7"
+                    android:centerColor="#FF38BDF8"
+                    android:endColor="#FFC084FC" />
+            </aapt:attr>
+        </path>
+
+        <path
+            android:fillColor="#702DD4BF"
+            android:pathData="M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" />
+
+        <path
+            android:fillType="evenOdd"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M5.6,12 C7.9,7.3 16.1,7.3 18.4,12 C16.1,16.7 7.9,16.7 5.6,12 Z M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0 Z M10.5,12 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z" />
+    </group>
+
+    <!-- Aurora constellation sparkles -->
     <path
-        android:pathData="M54,47 A7,7 0 1,1 53.9,47 Z"
-        android:fillColor="#C084FC" />
+        android:fillColor="#FFA7F3D0"
+        android:pathData="M33,28 L34.7,32 L38.7,33.7 L34.7,35.4 L33,39.4 L31.3,35.4 L27.3,33.7 L31.3,32 Z" />
+    <path
+        android:fillColor="#FFC4B5FD"
+        android:pathData="M76,70 L77.3,73 L80.3,74.3 L77.3,75.6 L76,78.6 L74.7,75.6 L71.7,74.3 L74.7,73 Z" />
+    <path
+        android:fillColor="#FF67E8F9"
+        android:pathData="M75,30 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
 </vector>

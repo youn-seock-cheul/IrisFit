@@ -1,24 +1,27 @@
 package com.example.myapplication.ai
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 import com.example.myapplication.data.PreferencesManager
-
+import com.example.myapplication.session.AppLocalization
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
-import kotlinx.coroutines.flow.collect
-import com.example.myapplication.session.AppLocalization
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class ChatMessage(
     val sender: String,
     val message: String,
-    val timestampMs: Long = System.currentTimeMillis()
+    val timestampMs: Long = System.currentTimeMillis(),
+    val id: String = UUID.randomUUID().toString()
 )
 
-/** On-device Gemini Nano coach with Smart Local AI Persona Engine Fallback for unsupported devices (e.g. Galaxy S23). */
+/**
+ * On-device Gemini Nano Eye Wellness Coach "Lumi" with 6-language medical safety guard,
+ * 6-language prompts, and smart local persona fallback.
+ */
 object GeminiNanoCoachManager {
     enum class ModelState { UNKNOWN, AVAILABLE, DOWNLOADABLE, DOWNLOADING, UNAVAILABLE, ERROR }
 
@@ -70,45 +73,53 @@ object GeminiNanoCoachManager {
         }
     }
 
+    private fun languageInstructionFor(lang: String, tone: String): String = when (AppLocalization.resolveEffectiveLang(lang)) {
+        "ko" -> "유저가 선택한 톤($tone)에 맞추어 친근하고 간결한 한국어로 답변하세요."
+        "ja" -> "トーン($tone)に合わせて自然で丁寧な日本語で簡潔に回答してください。"
+        "es" -> "Responde de forma natural y concisa en español con tono '$tone'."
+        "zh" -> "请结合语气($tone)使用自然、简洁的简体中文回复。"
+        "fr" -> "Répondez de manière naturelle et concise en français sur un ton '$tone'."
+        else -> "Respond naturally in concise, friendly English matching tone '$tone'."
+    }
+
     suspend fun getCoachResponse(
         userQuery: String,
         currentFatigueScore: Int,
         tone: String = "friendly",
         lang: String = "ko"
     ): String {
+        val effectiveLang = AppLocalization.resolveEffectiveLang(lang)
         val query = userQuery.trim().take(600)
-        if (query.isBlank()) return AppLocalization.get(lang, "buddy_chat_hint")
+        if (query.isBlank()) return AppLocalization.get(effectiveLang, "buddy_chat_hint")
 
+        // Mandatory 6-language medical emergency safety guardrail (always runs before AI or fallback)
         if (containsUrgentSymptom(query)) {
-            val urgentMsg = when (lang) {
-                "en" -> "If you experience sudden vision loss, blurry vision, severe eye pain, trauma, or chemical exposure, please seek immediate medical attention without waiting for AI."
-                "ja" -> "突然の視力低下、視界の遮り、激しい目の痛み、外傷、化学物質の曝露がある場合は、直ちに眼科を受診してください。"
-                "es" -> "Si experimenta pérdida repentina de visión, dolor ocular severo o exposición química, busque atención médica inmediata."
-                "zh" -> "如果您遇到突发视力下降、视物模糊、眼部剧烈疼痛或化学品接触，请立即就医。"
-                "fr" -> "Si vous présentez une perte soudaine de vision, une douleur oculaire ou une exposition chimique, consultez immédiatement un médecin."
-                else -> "갑작스러운 시력 저하·시야가 가려짐·심한 눈 통증·눈 외상 또는 화학물질 노출이 있다면 AI 안내를 기다리지 말고 즉시 응급실이나 안과 진료를 받으세요."
+            val urgentMsg = when (effectiveLang) {
+                "ko" -> "갑작스러운 시력 저하·시야가 가려짐·심한 눈 통증·눈 외상 또는 화학물질 노출이 있다면 AI 안내를 기다리지 말고 즉시 응급실이나 안과 진료를 받으세요."
+                "ja" -> "突然の視力低下、視界の遮り、激しい目の痛み、外傷、化学物質の曝露がある場合は、AIの案内を待たず直ちに眼科または救急外来を受診してください。"
+                "es" -> "Si experimenta pérdida repentina de visión, dolor ocular severo, traumatismo o exposición química, busque atención médica inmediata sin esperar a la IA."
+                "zh" -> "如果您遇到突发视力下降、视野缺损、眼部剧烈疼痛、外伤或化学品接触，请勿等待AI回复，立即前往眼科或急诊就医。"
+                "fr" -> "Si vous présentez une perte soudaine de vision, une douleur oculaire intense, un traumatisme ou une exposition chimique, consultez immédiatement un médecin ou les urgences."
+                else -> "If you experience sudden vision loss, blurry vision, severe eye pain, eye trauma, or chemical exposure, please seek immediate medical attention without waiting for AI."
             }
             return "[ACTION:SURPRISED] $urgentMsg"
         }
 
-        // 1. Try Gemini Nano if available
+        // 1. On-device Gemini Nano inference if available
         val activeModel = model
         if (activeModel != null && state == ModelState.AVAILABLE) {
             try {
+                val langRule = languageInstructionFor(lang, tone)
+                val batteryInfo = if (currentFatigueScore >= 0) "$currentFatigueScore%" else "unmeasured"
                 val prompt = """
-                    당신은 IrisFit의 한국어 눈 건강 생활습관 코치 '루미'입니다. 온디바이스 AI로 생성하는 일반 웰니스 정보만 제공합니다.
-                    반드시 지킬 규칙:
-                    - 답변 맨 앞에 루미의 행동 태그를 반드시 하나 포함하세요: [ACTION:HAPPY], [ACTION:CHEER], [ACTION:GRUMPY], [ACTION:SURPRISED], [ACTION:ANALYZE_GLASSES] 중 하나.
-                    - [ACTION:HAPPY]: 일반 질문 및 반가운 대화
-                    - [ACTION:CHEER]: 안구 운동/휴식 권유
-                    - [ACTION:GRUMPY]: 피로도 경고 (배터리 <= 30점)
-                    - [ACTION:ANALYZE_GLASSES]: 시표 검사나 건강 데이터 심층 분석 시
-                    - [ACTION:SURPRISED]: 긴급 증상
-                    - 질환을 진단하거나 약·치료법을 처방하지 마세요.
-                    - 친근하고 차분한 '해요체' 한국어로 답하고, 공백 포함 32자 이내의 간결한 한 문장으로 작성할 것.
-
-                    현재 앱 참고 피로 점수: ${currentFatigueScore.coerceIn(0, 100)}점
-                    사용자 질문: $query
+                    You are Lumi, the on-device eye-rest wellness companion inside IrisFit.
+                    Strict rules:
+                    - Never diagnose disease, prescribe medication, or claim medical treatment.
+                    - Keep responses concise (2-3 sentences), warm, and actionable.
+                    - Start your answer with one action tag: [ACTION:HAPPY_POP], [ACTION:CHEER], [ACTION:SPARKLE], or [ACTION:ANALYZE_GLASSES].
+                    - User's current Eye Battery score: $batteryInfo.
+                    - Language instruction: $langRule
+                    User message: $query
                 """.trimIndent()
                 val response = activeModel.generateContent(prompt)
                 val text = response.candidates.firstOrNull()?.text?.trim()
@@ -116,49 +127,35 @@ object GeminiNanoCoachManager {
             } catch (_: Exception) {}
         }
 
-        // 2. --- Smart Local AI Persona Engine (Fallback for Galaxy S23 & unsupported devices) ---
-        val prefix = if (tone == "calm") {
-            when (lang) {
-                "en" -> "As your coach: "
-                "ja" -> "コーチとしてご案内します。"
-                "es" -> "Como su coach: "
-                "zh" -> "作为您的教练："
-                "fr" -> "En tant que coach : "
-                else -> "코치로서 안내해 드려요. "
-            }
-        } else {
-            when (lang) {
-                "en" -> "Hello! "
-                "ja" -> "こんにちは！"
-                "es" -> "¡Hola! "
-                "zh" -> "您好！"
-                "fr" -> "Bonjour ! "
-                else -> "안녕하세요! "
-            }
-        }
-
+        // 2. Smart Local Persona Engine Fallback (covers dryness, screen rules, fatigue, training, and general wellness across all 6 languages)
         val q = query.lowercase()
+        val isCalm = tone.contains("calm")
+        val suffix = if (isCalm) "_calm" else "_friendly"
+
+        val wantsTraining = listOf("훈련", "운동", "트레이닝", "시선", "원근", "train", "exercise", "gym", "workout", "pursuit", "stretch", "トレーニング", "運動", "entrenamiento", "ejercicio", "训练", "锻炼", "exercice", "entraînement").any(q::contains)
+        val wantsDryBlink = listOf("건조", "시림", "뻑뻑", "깜빡", "인공눈물", "dry", "blink", "burn", "itch", "乾燥", "まばたき", "seco", "parpadeo", "干涩", "眨眼", "sec", "cligne").any(q::contains)
+        val wantsScreenRules = listOf("수칙", "화면", "모니터", "규칙", "20-20", "거리", "자세", "rule", "screen", "monitor", "computer", "distance", "画面", "ルール", "pantalla", "regla", "屏幕", "用眼", "écran", "règle").any(q::contains)
+        val wantsFatigue = listOf("피로", "피곤", "배터리", "아파", "침침", "휴식", "tired", "fatigue", "strain", "battery", "rest", "blur", "疲れ", "休憩", "cansad", "fatiga", "疲劳", "休息", "fatigu", "repos").any(q::contains)
+
         return when {
-            q.contains("훈련") || q.contains("운동") || q.contains("best") || q.contains("training") || q.contains("训练") || q.contains("entraînement") ->
-                "[ACTION:CHEER] " + prefix + AppLocalization.get(lang, "local_ai_training_advice").format(currentFatigueScore)
-            q.contains("피로") || q.contains("눈") || q.contains("아프") || q.contains("fatigue") || q.contains("tired") || q.contains("疲") || q.contains("fatiga") ->
-                "[ACTION:GRUMPY] " + prefix + AppLocalization.get(lang, "local_ai_fatigue_advice")
-            else ->
-                "[ACTION:HAPPY] " + prefix + AppLocalization.get(lang, "local_ai_default_advice")
+            wantsDryBlink -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_dry_blink$suffix")}"
+            wantsScreenRules -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_screen_rules$suffix")}"
+            wantsTraining -> "[ACTION:SPARKLE] ${AppLocalization.get(lang, "local_ai_training$suffix")}"
+            wantsFatigue || currentFatigueScore in 0..55 -> {
+                val scoreDisplay = if (currentFatigueScore >= 0) currentFatigueScore else 60
+                "[ACTION:CHEER] ${AppLocalization.get(lang, "local_ai_fatigue$suffix").format(scoreDisplay)}"
+            }
+            else -> "[ACTION:HAPPY_POP] ${AppLocalization.get(lang, "local_ai_default$suffix")}"
         }
     }
 
-    /**
-     * AI 응답 문자열에서 [ACTION:...] 태그를 파싱하여 루미의 LumiState와 깨끗한 텍스트로 분리
-     */
     fun parseActionTag(response: String): Pair<com.example.myapplication.ui.LumiState, String> {
-        val regex = Regex("\\[ACTION:(HAPPY|CHEER|GRUMPY|SLEEP|SURPRISED|SPARKLE|ANALYZE_GLASSES)\\]")
+        val regex = Regex("\\[ACTION:([A-Z_]+)]")
         val match = regex.find(response)
-        val actionState = when (match?.groupValues?.get(1)) {
-            "HAPPY" -> com.example.myapplication.ui.LumiState.HAPPY_POP
-            "CHEER", "SPARKLE" -> com.example.myapplication.ui.LumiState.CHEER
-            "GRUMPY" -> com.example.myapplication.ui.LumiState.GRUMPY
-            "SLEEP" -> com.example.myapplication.ui.LumiState.SLEEPING
+        val actionStr = match?.groupValues?.getOrNull(1)
+        val actionState = when (actionStr) {
+            "CHEER" -> com.example.myapplication.ui.LumiState.CHEER
+            "SPARKLE" -> com.example.myapplication.ui.LumiState.SPARKLE
             "SURPRISED" -> com.example.myapplication.ui.LumiState.SURPRISED
             "ANALYZE_GLASSES" -> com.example.myapplication.ui.LumiState.ANALYZE
             else -> com.example.myapplication.ui.LumiState.HAPPY_POP
@@ -180,19 +177,22 @@ object GeminiNanoCoachManager {
         val activeModel = model
         if (activeModel != null && state == ModelState.AVAILABLE) {
             try {
+                val langRule = languageInstructionFor(lang, tone)
                 val prompt = """
-                    당신은 IrisFit Pro의 온디바이스 AI(Gemini Nano) 24시간 눈 피로 분석 코치입니다.
-                    오늘 유저의 24시간 피로도 분포 데이터:
-                    - 🔴 위험 구간 (0~44%): ${dangerMinutes / 60}시간 ${dangerMinutes % 60}분
-                    - 🟠 경고 구간 (45~64%): ${warningMinutes / 60}시간 ${warningMinutes % 60}분
-                    - 🟡 주의 구간 (65~84%): ${cautionMinutes / 60}시간 ${cautionMinutes % 60}분
-                    - 🟢 최상 구간 (85~100%): ${optimalMinutes / 60}시간 ${optimalMinutes % 60}분
-                    - 현재 눈 건강 배터리: $currentBattery%
+                    You are IrisFit Pro's on-device AI (Gemini Nano) 24-hour eye habit report coach.
+                    Today's reference distribution:
+                    - Danger (0-44%): ${dangerMinutes / 60}h ${dangerMinutes % 60}m
+                    - Warning (45-64%): ${warningMinutes / 60}h ${warningMinutes % 60}m
+                    - Caution (65-84%): ${cautionMinutes / 60}h ${cautionMinutes % 60}m
+                    - Optimal (85-100%): ${optimalMinutes / 60}h ${optimalMinutes % 60}m
+                    - Current Eye Battery: $currentBattery%
 
-                    다음 구조로 친근하고 명확하게 한국어로 4문장 이내 24시간 피로 분석 리포트를 작성하세요:
-                    1) 오늘 총 피로 분포 요약 (위험 구간 노출 중심 분석)
-                    2) 눈 건강을 보호하기 위한 맞춤형 실행 팁 2가지
-                    3) 내일의 눈 건강 다짐 응원 메시지
+                    Do not diagnose disease or give medical prescriptions.
+                    $langRule
+                    Write a concise 4-sentence habit report with:
+                    1) Summary of today's fatigue distribution
+                    2) 2 practical eye-rest lifestyle tips
+                    3) Encouraging closing message for tomorrow
                 """.trimIndent()
                 val response = activeModel.generateContent(prompt)
                 val text = response.candidates.firstOrNull()?.text?.trim()
@@ -200,31 +200,11 @@ object GeminiNanoCoachManager {
             } catch (_: Exception) {}
         }
 
-        // --- Smart Local AI Persona Engine (Fallback for Report with tone & lang) ---
-        val prefix = if (tone == "calm") {
-            when (lang) {
-                "en" -> "Coach Analysis Report: "
-                "ja" -> "コーチ分析レポートです。"
-                "es" -> "Informe de análisis del coach: "
-                "zh" -> "教练分析报告："
-                "fr" -> "Rapport d'analyse du coach : "
-                else -> "코치로서 분석한 리포트입니다. "
-            }
-        } else {
-            when (lang) {
-                "en" -> "Here is your eye condition report! "
-                "ja" -> "目のコンディションレポートが届きました！"
-                "es" -> "¡Aquí está tu informe de condición ocular! "
-                "zh" -> "您的眼部状态报告来啦！"
-                "fr" -> "Voici votre rapport d'état oculaire ! "
-                else -> "눈 컨디션 분석 리포트가 도착했어요! "
-            }
-        }
-
-        val intro = prefix + AppLocalization.get(lang, "local_ai_report_intro")
-        val summary = AppLocalization.get(lang, "local_ai_report_summary").format(dangerMinutes / 60, dangerMinutes % 60, currentBattery)
-        val tips = AppLocalization.get(lang, "local_ai_report_tips")
-        val cheer = AppLocalization.get(lang, "local_ai_report_cheer")
+        val suffix = if (tone.contains("calm")) "_calm" else "_friendly"
+        val intro = AppLocalization.get(lang, "local_ai_report_intro$suffix")
+        val summary = AppLocalization.get(lang, "local_ai_report_summary$suffix").format(dangerMinutes / 60, dangerMinutes % 60, currentBattery)
+        val tips = AppLocalization.get(lang, "local_ai_report_tips$suffix")
+        val cheer = AppLocalization.get(lang, "local_ai_report_cheer$suffix")
 
         return "$intro\n\n1) $summary\n\n2) $tips\n\n3) $cheer"
     }
@@ -240,18 +220,35 @@ object GeminiNanoCoachManager {
 
     private fun containsUrgentSymptom(query: String): Boolean {
         val q = query.lowercase()
-        val terms = listOf("갑자기 안 보여", "갑자기 안보여", "시력 상실", "시야가 가려", "시야가 안 보여", "시야가 안보여", "심한 눈 통증", "눈을 다쳤", "눈 외상", "화학물질", "세제가 들어", "산이 들어", "알칼리")
+        val terms = listOf(
+            // Korean
+            "갑자기 안 보여", "갑자기 안보여", "시력 상실", "시야가 가려", "시야가 안 보여", "시야가 안보여",
+            "심한 눈 통증", "눈을 다쳤", "눈 외상", "화학물질", "세제가 들어", "산이 들어", "알칼리", "번쩍임",
+            // English
+            "sudden vision loss", "lost vision", "can't see", "cannot see", "blind", "severe eye pain",
+            "eye trauma", "eye injury", "hit in the eye", "chemical in eye", "bleach in eye", "acid in eye",
+            "flashes of light", "curtain over vision", "double vision",
+            // Japanese
+            "突然見え", "視力低下", "激しい目の痛み", "目が激痛", "目の外傷", "化学物質", "洗剤が目", "視野が欠け",
+            // Spanish
+            "pérdida repentina", "no puedo ver", "dolor ocular severo", "dolor intenso en el ojo", "trauma ocular",
+            "químico en el ojo", "lesión ocular", "visión doble",
+            // Chinese
+            "突然看不见", "突然失明", "视力骤降", "剧烈眼痛", "眼睛剧痛", "眼外伤", "化学品入眼", "视野缺损", "视网膜脱落",
+            // French
+            "perte soudaine de vision", "ne vois plus", "douleur oculaire intense", "traumatisme oculaire",
+            "produit chimique dans l'œil", "produit chimique dans l'oeil", "blessure à l'œil", "vision double"
+        )
         return terms.any(q::contains)
     }
 
     fun saveChatHistory(context: Context, messages: List<ChatMessage>) {
         val prefs = PreferencesManager(context)
         val array = JSONArray()
-        // 최근 40개 메시지만 저장 (일정 데이터 쌓이면 자동 삭제 / 롤링 윈도우)
         val recentMessages = messages.takeLast(40)
-
         for (msg in recentMessages) {
             val obj = JSONObject().apply {
+                put("id", msg.id)
                 put("sender", msg.sender)
                 put("message", msg.message)
                 put("timestampMs", msg.timestampMs)
@@ -270,11 +267,13 @@ object GeminiNanoCoachManager {
                 val array = JSONArray(historyJson)
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
+                    val storedId = obj.optString("id").takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
                     list.add(
                         ChatMessage(
                             sender = obj.getString("sender"),
                             message = obj.getString("message"),
-                            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis())
+                            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
+                            id = storedId
                         )
                     )
                 }
@@ -282,5 +281,4 @@ object GeminiNanoCoachManager {
         }
         return list
     }
-
 }

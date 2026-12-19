@@ -1,18 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tier 10 (MASTER EDITION): Celestial Sirius — platinum-gold orbital chronometer ring, diamond crown & starlight emblem -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Celestial outer platinum-gold chronometer ring -->
     <path
-        android:pathData="M24,54 C34,36 74,36 84,54 C74,72 34,72 24,54 Z"
-        android:strokeColor="#6366F1"
-        android:strokeWidth="3.5"
-        android:fillColor="#00000000" />
+        android:pathData="M54,21.5 a32.5,32.5 0 1,0 0,65 a32.5,32.5 0 1,0 0,-65"
+        android:strokeWidth="1.9">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="21"
+                android:startY="21"
+                android:endX="87"
+                android:endY="87"
+                android:startColor="#FFFEF08A"
+                android:centerColor="#FF38BDF8"
+                android:endColor="#FFC084FC" />
+        </aapt:attr>
+    </path>
+
+    <!-- Cardinal celestial diamond markers (N/S/E/W) -->
     <path
-        android:pathData="M54,47 A7,7 0 1,1 53.9,47 Z"
-        android:fillColor="#818CF8" />
+        android:fillColor="#FFFEF08A"
+        android:pathData="M54,17.2 L56.6,21.5 L54,25.8 L51.4,21.5 Z" />
     <path
-        android:pathData="M78,32 L80,36 L84,38 L80,40 L78,44 L76,40 L72,38 L76,36 Z"
-        android:fillColor="#A855F7" />
+        android:fillColor="#FFA5F3FC"
+        android:pathData="M54,83.5 L55.8,86.5 L54,89.5 L52.2,86.5 Z" />
+    <path
+        android:fillColor="#FFA5F3FC"
+        android:pathData="M21.5,52.2 L24.5,54 L21.5,55.8 L18.5,54 Z" />
+    <path
+        android:fillColor="#FFA5F3FC"
+        android:pathData="M86.5,52.2 L89.5,54 L86.5,55.8 L83.5,54 Z" />
+
+    <group
+        android:scaleX="2.45"
+        android:scaleY="2.45"
+        android:translateX="24.6"
+        android:translateY="24.6">
+
+        <path
+            android:pathData="M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+            android:strokeColor="#FFFEF08A"
+            android:strokeAlpha="0.34"
+            android:strokeWidth="2" />
+
+        <path
+            android:pathData="M12,2 A10,10 0 1,1 2,12"
+            android:strokeWidth="2.5"
+            android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="2"
+                    android:startY="2"
+                    android:endX="22"
+                    android:endY="22"
+                    android:startColor="#FFFFFBEB"
+                    android:centerColor="#FFFDE047"
+                    android:endColor="#FF38BDF8" />
+            </aapt:attr>
+        </path>
+
+        <!-- Glowing celestial Sirius pupil aura -->
+        <path
+            android:fillColor="#7738BDF8"
+            android:pathData="M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" />
+
+        <!-- Master Platinum-Gold IrisFit Eye Mark -->
+        <path
+            android:fillType="evenOdd"
+            android:pathData="M5.6,12 C7.9,7.3 16.1,7.3 18.4,12 C16.1,16.7 7.9,16.7 5.6,12 Z M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0 Z M10.5,12 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="5"
+                    android:startY="7"
+                    android:endX="19"
+                    android:endY="17"
+                    android:startColor="#FFFFFFFF"
+                    android:centerColor="#FFFEF9C3"
+                    android:endColor="#FFE0F2FE" />
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- Diagonal celestial starlight glints -->
+    <path
+        android:fillColor="#FFFEF08A"
+        android:pathData="M31,27 L32.8,31.2 L37,33 L32.8,34.8 L31,39 L29.2,34.8 L25,33 L29.2,31.2 Z" />
+    <path
+        android:fillColor="#FFE0F2FE"
+        android:pathData="M77,69 L78.5,72.5 L82,74 L78.5,75.5 L77,79 L75.5,75.5 L72,74 L75.5,72.5 Z" />
+    <path
+        android:fillColor="#FFC4B5FD"
+        android:pathData="M76,29 L77,31.3 L79.3,32.3 L77,33.3 L76,35.6 L75,33.3 L72.7,32.3 L75,31.3 Z" />
 </vector>

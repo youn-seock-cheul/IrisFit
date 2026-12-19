@@ -1,0 +1,77 @@
+<resources>
+    <string name="history_title">您的护眼休息记录</string>
+    <string name="history_loading">正在加载记录…</string>
+    <string name="history_today">今日：休息 %1$d次 · 训练 %2$d次</string>
+    <string name="history_this_month">本月至今：休息 %1$d次 · 训练 %2$d次 · 活跃 %3$d天</string>
+    <string name="history_last_month">上月：休息 %1$d次 · 训练 %2$d次 · 活跃 %3$d天</string>
+    <string name="history_segment">第%1$d–%2$d天：活跃 %3$d次</string>
+    <string name="history_note">仅显示已确认完成的记录。已删除的记录无法恢复；此统计不构成医疗视力诊断。</string>
+    <string name="care_settings_title">轻柔护眼休息提醒</string>
+    <string name="care_settings_description">按所选间隔发送定时提醒，并非屏幕时长或眼疾诊断。受系统省电策略影响可能会略有延迟。</string>
+    <string name="care_interval">提醒间隔</string>
+    <string name="care_minutes">%1$d分钟</string>
+    <string name="care_hours">提醒时段</string>
+    <string name="care_hours_default">每天 08:00–22:00</string>
+    <string name="care_hours_workday">工作日 09:00–18:00</string>
+    <string name="care_hours_all">全天</string>
+    <string name="care_channel">轻柔护眼休息提醒</string>
+    <string name="care_notification_title">暂时将视线移开屏幕吧</string>
+    <string name="care_notification_body">要不要休息30秒或进行一次轻松的护眼训练？</string>
+    <string name="care_open_focus">远近调焦</string>
+    <string name="care_open_pursuit">视线追踪</string>
+    <string name="care_stop">关闭提醒</string>
+    <string name="care_later">稍后</string>
+    <string name="care_schedule_error">无法更新提醒设置，请重试。</string>
+    <string name="care_notifications_disabled">系统设置中已关闭通知权限。</string>
+    <string name="care_open_notification_settings">打开通知设置</string>
+    <string name="app_name">IrisFit</string>
+    <string name="nav_home">首页</string>
+    <string name="nav_gym">眼部训练</string>
+    <string name="nav_eye_comfort">护眼舒适</string>
+    <string name="nav_ai">AI 教练</string>
+    <string name="nav_settings">设置</string>
+
+    <string name="home_title">IrisFit</string>
+    <string name="home_subtitle">护眼电量与休息习惯</string>
+
+    <string name="battery_title">IrisFit 眼健康电量</string>
+    <string name="battery_subtitle">实时用眼习惯参考报告</string>
+    <string name="tap_mascot">轻点即可立即开始护眼休息</string>
+    <string name="screen_time_today">今日屏幕使用时长</string>
+
+    <string name="status_optimal">极佳（无明显疲劳）</string>
+    <string name="status_caution">注意（疲劳累积中）</string>
+    <string name="status_warning">警告（电量消耗较快）</string>
+
+    <string name="rest_completed">休息已完成</string>
+    <string name="eye_exercise">眼部训练</string>
+    <string name="sns_share">分享我的护眼电量</string>
+
+    <string name="weekly_trend">每周眼健康电量趋势</string>
+    <string name="monthly_trend">每月眼健康电量趋势</string>
+    <string name="daily_trend">每日眼健康电量趋势</string>
+
+    <string name="tab_daily">每日</string>
+    <string name="tab_weekly">每周（7天）</string>
+    <string name="tab_monthly">每月（4周）</string>
+
+    <string name="cheer_header">护眼应援接力</string>
+    <string name="goals_header">今日护眼目标</string>
+    <string name="gym_header">眼部训练</string>
+    <string name="ai_header">IrisFit AI 习惯教练</string>
+    <string name="settings_header">设置</string>
+
+    <string name="btn_close">关闭</string>
+    <string name="btn_cancel">取消</string>
+    <string name="btn_delete">删除</string>
+
+    <string name="launcher_label_tired">疲惫双眸 - IrisFit</string>
+    <string name="launcher_label_fire">连胜火焰 - IrisFit</string>
+    <string name="launcher_label_gold">黄金冠军 - IrisFit</string>
+    <string name="launcher_label_cyber">赛博霓虹 - IrisFit</string>
+    <string name="launcher_label_blink">眨眼大师 - IrisFit</string>
+    <string name="launcher_label_emerald">翡翠森林 - IrisFit</string>
+    <string name="launcher_label_amethyst">紫水晶 - IrisFit</string>
+    <string name="launcher_label_ruby">红宝石专注 - IrisFit</string>
+    <string name="launcher_label_galaxy">天狼星河 - IrisFit</string>
+</resources>

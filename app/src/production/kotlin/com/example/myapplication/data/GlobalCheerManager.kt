@@ -11,155 +11,55 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.example.myapplication.MainActivity
 import com.example.myapplication.R
+import com.example.myapplication.session.AppLocalization
+import java.util.Calendar
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-import java.util.Calendar
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * 글로벌 익명 눈 응원 릴레이 전면 재설계 매니저 (GlobalCheerManager)
- *
- * 1. 단일 카드 상하 분할 (상단 수신 슬롯 최대 2개 + 하단 A/B/C 상태 컨트롤 타워)
- * 2. 10초 쿨다운 타이머 및 📡 LIVE 실시간 릴레이 전광판(3초 롤링 티커)
- * 3. 무료 유저 하루 최대 3회 발송 제한 vs Pro 유저 무제한 발송 지원
- * 4. 동일 대상 당일 중복 발송 차단 (하루 1회만 가능)
- * 5. 실제 주소록(ContactsContract) 동기화 & 실존 유저 검증 (미가입 유저 오류 차단)
- * 6. 수신함 2슬롯 제어 & 최대 10개 / 7일 TTL 수신 대기열(FIFO) 자동 리필
- * 7. 핑퐁 방지 1회성 감사 답장 리액션
+ * 12-Zodiac 3D Snowman Cheer Relay Manager (v3.0)
+ * - Strict verified-recipient check: rejects typos, unregistered handles, and self-sends.
+ * - Fair daily snowman growth caps (+1 send/link growth + +1 mutual reply/receive bonus = max +2/day)
+ *   while keeping warm cheer messages unrestricted across different verified friends.
+ * - Persists snowman stage across days (never wiped at midnight) and guards completed Stage 5.
+ * - Uses MainActivity::class.java for reliable notifications with POST_NOTIFICATIONS checks & 6-language text.
  */
 object GlobalCheerManager {
 
-    private val _myNicknameState = MutableStateFlow("")
-    val myNicknameState: StateFlow<String> = _myNicknameState.asStateFlow()
-
-    private val _myTagCodeState = MutableStateFlow("")
-    val myTagCodeState: StateFlow<String> = _myTagCodeState.asStateFlow()
-
-    fun updateMyProfile(context: Context, newNickname: String, newTagCode: String) {
-        val cleanNick = newNickname.trim()
-        val cleanTag = newTagCode.trim().removePrefix("#")
-        _myNicknameState.value = cleanNick
-        _myTagCodeState.value = cleanTag
-        registerOrUpdateUserProfile(context, cleanNick, cleanTag)
-    }
-
-
-    // 동적으로 등록/수정된 유저 핸들 집합
-    private val dynamicAppUsersPool = mutableSetOf<String>()
-
-    fun registerOrUpdateUserProfile(context: Context, nickname: String, tagCode: String) {
-        val cleanNick = nickname.trim()
-        val cleanTag = tagCode.trim().removePrefix("#")
-        if (cleanNick.isBlank()) return
-
-        val fullHandle = "$cleanNick#$cleanTag"
-        dynamicAppUsersPool.add(fullHandle)
-        dynamicAppUsersPool.add(cleanNick)
-
-        val prefs = getPrefs(context)
-        prefs.edit()
-            .putString("user_nickname", cleanNick)
-            .putString("user_tag_code", cleanTag)
-            .apply()
-
-        // Firestore 클라우드 유저 정보 실시간 동기화
-        val userData = mapOf(
-            "handle" to fullHandle.lowercase(),
-            "nickname" to cleanNick,
-            "baseName" to cleanNick.lowercase(),
-            "tagCode" to cleanTag,
-            "updatedAt" to System.currentTimeMillis()
-        )
-        try {
-            firestore?.collection("users")?.document(fullHandle.lowercase())?.set(userData)
-            firestore?.collection("users")?.document(cleanNick.lowercase())?.set(userData)
-        } catch (_: Exception) {}
-
-        // 수신 리스너 갱신
-        startListeningForUserCheers(context, fullHandle)
-    }
-
-
-    private fun extractBaseNickname(handle: String): String {
-        return handle.trim()
-            .removePrefix("#")
-            .split("#")[0]
-            .split("@")[0]
-            .lowercase()
-    }
-
-
-    private val firestore: com.google.firebase.firestore.FirebaseFirestore? by lazy {
-        try { com.google.firebase.firestore.FirebaseFirestore.getInstance() } catch (e: Exception) { null }
-    }
-
-    private var cheerSnapshotListener: com.google.firebase.firestore.ListenerRegistration? = null
-
-    /**
-     * 📡 Firestore 실시간 수신 리스너 등록 (S23+ 제다이 ➔ S26 젤다 실시간 메시지 연동)
-     */
-    fun startListeningForUserCheers(context: Context, userNickname: String) {
-        val rawHandle = userNickname.trim().lowercase().removePrefix("#")
-        val baseName = extractBaseNickname(userNickname)
-        if (rawHandle.isBlank()) return
-
-        cheerSnapshotListener?.remove()
-        cheerSnapshotListener = firestore?.collection("cheer_messages")
-            ?.whereEqualTo("recipientId", baseName)
-            ?.addSnapshotListener { snapshots, e ->
-                if (e != null) {
-                    android.util.Log.e("GlobalCheer", "Firestore listener error: ${e.message}")
-                    return@addSnapshotListener
-                }
-                if (snapshots == null) return@addSnapshotListener
-                for (doc in snapshots.documentChanges) {
-                    if (doc.type == com.google.firebase.firestore.DocumentChange.Type.ADDED) {
-                        val data = doc.document.data
-                        if (data["isRead"] == true) continue
-                        val sender = data["senderId"] as? String ?: "친구"
-                        val msg = data["message"] as? String ?: "따뜻한 눈송이가 도착했어요!"
-                        val cheerItem = ReceivedCheerItem(
-                            id = doc.document.id,
-                            maskedUserId = sender,
-                            countryFlag = "❄️",
-                            message = msg,
-                            timeAgo = "방금 전",
-                            timestampMs = System.currentTimeMillis()
-                        )
-                        receiveCheerItem(cheerItem)
-                        try {
-                            android.widget.Toast.makeText(context, "❄️ $sender 님이 보낸 눈송이 도착!", android.widget.Toast.LENGTH_LONG).show()
-                        } catch (_: Exception) {}
-                        showCheerNotification(context, sender, "❄️", msg)
-                    }
-                }
-            }
-    }
-
+    private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private const val PREF_NAME = "iris_global_cheer_prefs"
+    private const val KEY_SNOWMAN_STAGE = "snowman_persistent_stage"
     private const val KEY_CHEER_SENT_COUNT_TODAY = "cheer_sent_count_today"
     private const val KEY_CHEER_RECEIVED_COUNT_TODAY = "cheer_received_count_today"
+    private const val KEY_DAILY_SEND_GROWTH = "daily_send_growth_count"
+    private const val KEY_DAILY_REPLY_GROWTH = "daily_reply_growth_count"
     private const val KEY_LAST_SENT_TIMESTAMP = "last_sent_timestamp"
     private const val KEY_LAST_CHEER_DATE = "last_cheer_date"
     private const val KEY_CHEER_RECEIVING_ENABLED = "cheer_receiving_enabled"
+    private const val KEY_INBOX_JSON = "cheer_inbox_json"
+    private const val KEY_RECENT_FRIENDS_JSON = "cheer_recent_friends_json"
+    private const val KEY_SENT_TODAY_JSON = "cheer_sent_today_json"
+    private const val KEY_DYNAMIC_USERS_JSON = "cheer_dynamic_users_json"
+    private const val KEY_PENDING_QUEUE_JSON = "cheer_pending_queue_json"
 
-    const val MAX_SENT_PER_DAY = 3
-    const val MAX_INBOX_SLOTS = 2 // 수신 슬롯 최대 2개 (2개 충족 시 FULL)
-    const val MAX_PENDING_QUEUE = 10 // 수신 대기열 최대 10개 제한
-    const val QUEUE_TTL_MS = 7 * 24 * 60 * 60 * 1000L // 7일 유효기간
-    const val COOLDOWN_MS = 10 * 1000L // 10초 쿨다운 (ms)
-
-    data class AnonymousCheerUser(
-        val maskedUserId: String,
-        val countryFlag: String,
-        val batteryLevel: Int,
-        val messageKey: String,
-        val fallbackMessage: String
-    )
+    const val MAX_INBOX_SLOTS = 2
+    const val MAX_PENDING_QUEUE = 10
+    const val MAX_DAILY_SEND_GROWTH = 1
+    const val MAX_DAILY_REPLY_GROWTH = 1
+    const val QUEUE_TTL_MS = 7 * 24 * 60 * 60 * 1000L
+    const val COOLDOWN_MS = 10 * 1000L
 
     data class ReceivedCheerItem(
         val id: String,
@@ -172,76 +72,34 @@ object GlobalCheerManager {
         val isRead: Boolean = false
     )
 
-    // PRD 지정 보내기용 선택지 4종 (이모지 제거, Compose Vector Icon 매핑)
-    val fixedSendMessages = listOf(
-        "오늘도 정말 고생 많았어요!",
-        "당신의 하루를 진심으로 응원해요",
-        "멀리서 따뜻한 마음을 보냅니다",
-        "작은 눈송이가 큰 행운이 되길 바랄게요"
-    )
+    private val _myNicknameState = MutableStateFlow("")
+    val myNicknameState: StateFlow<String> = _myNicknameState.asStateFlow()
 
-    // PRD 지정 답장용 고정 문구 1종
-    const val FIXED_THANK_REPLY_MESSAGE = "보내주신 따뜻한 응원 정말 고마워요! 덕분에 큰 힘이 났어요"
+    private val _myTagCodeState = MutableStateFlow("")
+    val myTagCodeState: StateFlow<String> = _myTagCodeState.asStateFlow()
 
-    // 등록된 실제 앱 유저 및 주소록 동기화 유저 세트
-    private val registeredAppUsers = mutableSetOf(
-        "scyou****", "kim77****", "john8****", "sato3****", "carl5****",
-        "#도쿄_유키", "#서울_민수", "#뉴욕_샘", "#Tokyo_Yuki", "#Seoul_Minsu", "#NY_Sam"
-    )
-
-    // 최근 응원한 친구 리스트 (최대 5명 원탭 등록)
-    private val _recentCheerFriends = MutableStateFlow<List<String>>(listOf("#아내", "#김민수", "#이지은"))
-    val recentCheerFriends: StateFlow<List<String>> = _recentCheerFriends.asStateFlow()
-
-    fun recordRecentFriend(handle: String) {
-        val clean = handle.trim()
-        if (clean.isBlank()) return
-        val current = _recentCheerFriends.value.filter { !it.equals(clean, ignoreCase = true) }
-        _recentCheerFriends.value = (listOf(clean) + current).take(5)
-    }
-
-    /**
-     * #태그 없이 닉네임 2자 이상 입력 시 부분 일치 매칭되는 가입자 리스트 반환
-     */
-    fun searchUsersByPrefix(query: String): List<String> {
-        val rawClean = query.trim()
-        val clean = rawClean.removePrefix("#").lowercase()
-        if (clean.length < 1) return emptyList()
-
-        val allPool = (realAppUsersPool + dynamicAppUsersPool + listOf(rawClean)).distinct()
-        return allPool.filter { handle ->
-            val cleanUser = handle.trim().removePrefix("#").lowercase()
-            cleanUser.contains(clean)
-        }.take(10)
-    }
-
-    // 오늘 이미 발송한 대상 ID 집합 (동일인 당일 중복 발송 차단)
+    private val dynamicAppUsersPool = mutableSetOf<String>()
     private val sentRecipientIdsToday = mutableSetOf<String>()
-
-    // 수신 대기열 (FIFO Queue, 최대 10개, 7일 TTL)
     private val pendingQueue = mutableListOf<ReceivedCheerItem>()
 
-    // 추천 유저 해시태그 동적 StateFlow 리스트
-    private val _recommendedHashtags = MutableStateFlow<List<String>>(emptyList())
-    val recommendedHashtags: StateFlow<List<String>> = _recommendedHashtags.asStateFlow()
+    private val _recentCheerFriends = MutableStateFlow<List<String>>(emptyList())
+    val recentCheerFriends: StateFlow<List<String>> = _recentCheerFriends.asStateFlow()
 
-    // 📡 LIVE 실시간 글로벌 릴레이 전광板 롤링 티커 로그 (콜드스타트 백업 풀)
-    val liveCheerTickerLogs = listOf(
-        "방금 서울의 scyou****님이 도쿄의 yuki****님께 눈송이를 보냈어요!",
-        "방금 뉴욕의 sam****님이 파리의 marie****님께 따뜻함을 전했습니다!",
-        "방금 런던의 james****님이 샌프란시스코의 alex****님께 응원을 전했어요!",
-        "방금 시드니의 liam****님이 서울의 minsu****님께 큰 행운을 보냈습니다!",
-        "방금 토론토의 emma****님이 마드리드의 carlos****님께 눈송이를 보냈어요!"
-    )
-
-    private val _currentMatchedUser = MutableStateFlow<AnonymousCheerUser?>(null)
-    val currentMatchedUser: StateFlow<AnonymousCheerUser?> = _currentMatchedUser.asStateFlow()
-
-    private val _receivedCheersCount = MutableStateFlow(0)
-    val receivedCheersCount: StateFlow<Int> = _receivedCheersCount.asStateFlow()
+    // Persistent 0..5 Snowman progress (does NOT reset at midnight!)
+    private val _snowmanStage = MutableStateFlow(0)
+    val snowmanStage: StateFlow<Int> = _snowmanStage.asStateFlow()
 
     private val _sentCheersCount = MutableStateFlow(0)
     val sentCheersCount: StateFlow<Int> = _sentCheersCount.asStateFlow()
+
+    private val _dailySendGrowthUsed = MutableStateFlow(0)
+    val dailySendGrowthUsed: StateFlow<Int> = _dailySendGrowthUsed.asStateFlow()
+
+    private val _dailyReplyGrowthUsed = MutableStateFlow(0)
+    val dailyReplyGrowthUsed: StateFlow<Int> = _dailyReplyGrowthUsed.asStateFlow()
+
+    private val _receivedCheersCount = MutableStateFlow(0)
+    val receivedCheersCount: StateFlow<Int> = _receivedCheersCount.asStateFlow()
 
     private val _cooldownSeconds = MutableStateFlow(0L)
     val cooldownSeconds: StateFlow<Long> = _cooldownSeconds.asStateFlow()
@@ -249,182 +107,489 @@ object GlobalCheerManager {
     private val _isReceivingEnabled = MutableStateFlow(true)
     val isReceivingEnabled: StateFlow<Boolean> = _isReceivingEnabled.asStateFlow()
 
-    // 최대 2슬롯 관리 수신함
     private val _receivedCheersList = MutableStateFlow<List<ReceivedCheerItem>>(emptyList())
     val receivedCheersList: StateFlow<List<ReceivedCheerItem>> = _receivedCheersList.asStateFlow()
 
-    private val demoUsers = listOf(
-        AnonymousCheerUser("scyou****", "🇰🇷", 18, "", "10초만 눈 감고 편안하게 쉬어가요!"),
-        AnonymousCheerUser("kim77****", "🇰🇷", 12, "", "따뜻한 차 한 잔 마시며 잠시 눈을 쉬어보세요."),
-        AnonymousCheerUser("john8****", "🇺🇸", 15, "", "Sending 20% of my eye energy! Keep resting!"),
-        AnonymousCheerUser("sato3****", "🇯🇵", 20, "", "温かいお茶を飲んで、少し目を休めましょう！"),
-        AnonymousCheerUser("carl5****", "🇪🇸", 14, "", "¡Descansa tus ojos 30 segundos y recarga 에너지!")
-    )
+    private var lastDeepLinkKey: String = ""
+    private var lastDeepLinkTimeMs: Long = 0L
+    private var cooldownJob: Job? = null
+    private var cheerSendInFlight: Boolean = false
+    private val replyInFlightIds = mutableSetOf<String>()
+
+    private fun getPrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+
+    private fun resolveLang(context: Context): String =
+        AppLocalization.resolveEffectiveLang(LanguageManager.effectiveLanguage(context))
+
+    private fun tr(context: Context, key: String): String =
+        AppLocalization.get(resolveLang(context), key)
+
+    fun getMyHandle(context: Context): String {
+        val prefs = getPrefs(context)
+        val appPrefs = runCatching { PreferencesManager(context) }.getOrNull()
+        val nick = _myNicknameState.value.ifBlank {
+            prefs.getString("user_nickname", "") ?: appPrefs?.userNickname.orEmpty()
+        }
+        val tag = _myTagCodeState.value.ifBlank {
+            prefs.getString("user_tag_code", "") ?: appPrefs?.userTagCode.orEmpty()
+        }
+        return if (nick.isNotBlank() && tag.isNotBlank()) "$nick#$tag" else ""
+    }
+
+    fun isSelfHandle(context: Context, handle: String): Boolean {
+        val myHandle = getMyHandle(context)
+        return myHandle.isNotBlank() && handle.trim().equals(myHandle, ignoreCase = true)
+    }
 
     fun init(context: Context) {
         val prefs = getPrefs(context)
         resetDailyCountIfNeeded(prefs)
+
+        val persistedStage = if (prefs.contains(KEY_SNOWMAN_STAGE)) {
+            prefs.getInt(KEY_SNOWMAN_STAGE, 0).coerceIn(0, 5)
+        } else {
+            prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0).coerceIn(0, 5).also {
+                prefs.edit().putInt(KEY_SNOWMAN_STAGE, it).apply()
+            }
+        }
+        _snowmanStage.value = persistedStage
         _sentCheersCount.value = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
-        _receivedCheersCount.value = _receivedCheersList.value.size
+        _dailySendGrowthUsed.value = prefs.getInt(KEY_DAILY_SEND_GROWTH, 0).coerceIn(0, MAX_DAILY_SEND_GROWTH)
+        _dailyReplyGrowthUsed.value = prefs.getInt(KEY_DAILY_REPLY_GROWTH, 0).coerceIn(0, MAX_DAILY_REPLY_GROWTH)
         _isReceivingEnabled.value = prefs.getBoolean(KEY_CHEER_RECEIVING_ENABLED, true)
         _cooldownSeconds.value = getRemainingCooldownSeconds(context)
-        _currentMatchedUser.value = demoUsers.random()
+
         val savedNick = prefs.getString("user_nickname", "") ?: ""
         val savedTag = prefs.getString("user_tag_code", "") ?: ""
         _myNicknameState.value = savedNick
         _myTagCodeState.value = savedTag
-        fetchRealPhoneContacts(context)
+
+        loadPersistedCollections(prefs)
+        FirebaseCheerRepository.initialize(context)
+        FirebaseCheerRepository.startInboxListener(context) { messages ->
+            syncFirestoreInbox(context, messages)
+        }
+    }
+
+    private fun loadPersistedCollections(prefs: SharedPreferences) {
+        pendingQueue.clear()
+        val inboxRaw = prefs.getString(KEY_INBOX_JSON, null)
+        if (!inboxRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(inboxRaw)
+                val items = mutableListOf<ReceivedCheerItem>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    items.add(
+                        ReceivedCheerItem(
+                            id = o.optString("id"),
+                            maskedUserId = o.optString("maskedUserId"),
+                            countryFlag = o.optString("countryFlag"),
+                            message = o.optString("message"),
+                            timeAgo = o.optString("timeAgo"),
+                            timestampMs = o.optLong("timestampMs", System.currentTimeMillis())
+                        )
+                    )
+                }
+                _receivedCheersList.value = items.take(MAX_INBOX_SLOTS)
+                _receivedCheersCount.value = _receivedCheersList.value.size
+            }
+        }
+
+        val pendingRaw = prefs.getString(KEY_PENDING_QUEUE_JSON, null)
+        if (!pendingRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(pendingRaw)
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val item = ReceivedCheerItem(
+                        id = o.optString("id"),
+                        maskedUserId = o.optString("maskedUserId"),
+                        countryFlag = o.optString("countryFlag"),
+                        message = o.optString("message"),
+                        timeAgo = o.optString("timeAgo"),
+                        timestampMs = o.optLong("timestampMs", System.currentTimeMillis())
+                    )
+                    if (item.id.isNotBlank()) pendingQueue.add(item)
+                }
+            }
+        }
+        while (pendingQueue.size > MAX_PENDING_QUEUE) pendingQueue.removeAt(0)
+
+        val friendsRaw = prefs.getString(KEY_RECENT_FRIENDS_JSON, null)
+        if (!friendsRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(friendsRaw)
+                val list = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotBlank()) list.add(v)
+                }
+                _recentCheerFriends.value = list
+            }
+        }
+
+        val sentTodayRaw = prefs.getString(KEY_SENT_TODAY_JSON, null)
+        sentRecipientIdsToday.clear()
+        if (!sentTodayRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(sentTodayRaw)
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotBlank()) sentRecipientIdsToday.add(v)
+                }
+            }
+        }
+
+        val dynamicRaw = prefs.getString(KEY_DYNAMIC_USERS_JSON, null)
+        if (!dynamicRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(dynamicRaw)
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotBlank()) dynamicAppUsersPool.add(v)
+                }
+            }
+        }
+    }
+
+    private fun persistInbox(context: Context) {
+        val arr = JSONArray()
+        _receivedCheersList.value.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", item.id)
+                    put("maskedUserId", item.maskedUserId)
+                    put("countryFlag", item.countryFlag)
+                    put("message", item.message)
+                    put("timeAgo", item.timeAgo)
+                    put("timestampMs", item.timestampMs)
+                }
+            )
+        }
+        getPrefs(context).edit().putString(KEY_INBOX_JSON, arr.toString()).apply()
+    }
+
+    private fun persistPendingQueue(context: Context) {
+        val arr = JSONArray()
+        pendingQueue.takeLast(MAX_PENDING_QUEUE).forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", item.id)
+                    put("maskedUserId", item.maskedUserId)
+                    put("countryFlag", item.countryFlag)
+                    put("message", item.message)
+                    put("timeAgo", item.timeAgo)
+                    put("timestampMs", item.timestampMs)
+                }
+            )
+        }
+        getPrefs(context).edit().putString(KEY_PENDING_QUEUE_JSON, arr.toString()).apply()
+    }
+
+    private fun persistRecentFriends(context: Context) {
+        getPrefs(context).edit()
+            .putString(KEY_RECENT_FRIENDS_JSON, JSONArray(_recentCheerFriends.value).toString())
+            .apply()
+    }
+
+    private fun persistSentToday(context: Context) {
+        getPrefs(context).edit()
+            .putString(KEY_SENT_TODAY_JSON, JSONArray(sentRecipientIdsToday.toList()).toString())
+            .apply()
+    }
+
+    private fun persistDynamicUsers(context: Context) {
+        getPrefs(context).edit()
+            .putString(KEY_DYNAMIC_USERS_JSON, JSONArray(dynamicAppUsersPool.take(40)).toString())
+            .apply()
+    }
+
+    fun updateMyProfile(
+        context: Context,
+        newNickname: String,
+        newTagCode: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
+        val cleanNick = sanitizeHandlePart(newNickname, 16)
+        val cleanTag = newTagCode.filter { it.isDigit() }.padStart(4, '0').take(4)
+        if (cleanNick.isBlank()) {
+            onResult(false, "invalid_profile")
+            return
+        }
+
+        // Local First Update: Immediately reflect on device
+        _myNicknameState.value = cleanNick
+        _myTagCodeState.value = cleanTag
+        runCatching {
+            val appPrefs = PreferencesManager(context)
+            appPrefs.userNickname = cleanNick
+            appPrefs.userTagCode = cleanTag
+        }
+        registerOrUpdateUserProfile(context, cleanNick, cleanTag)
+
+        FirebaseCheerRepository.registerProfile(context, cleanNick, cleanTag) { success, errorCode ->
+            onResult(success, errorCode)
+        }
+    }
+
+    fun registerOrUpdateUserProfile(context: Context, nickname: String, tagCode: String) {
+        val cleanNick = sanitizeHandlePart(nickname, 16)
+        val cleanTag = tagCode.filter { it.isDigit() }.padStart(4, '0').take(4)
+        if (cleanNick.isBlank()) return
+
+        // Do NOT add our own handle into the friend directory (prevents self-cheering)
+        val fullHandle = "$cleanNick#$cleanTag"
+        dynamicAppUsersPool.removeAll { it.equals(fullHandle, ignoreCase = true) }
+        _recentCheerFriends.value = _recentCheerFriends.value.filterNot { it.equals(fullHandle, ignoreCase = true) }
+        persistDynamicUsers(context)
+        persistRecentFriends(context)
+
+        getPrefs(context).edit()
+            .putString("user_nickname", cleanNick)
+            .putString("user_tag_code", cleanTag)
+            .apply()
+    }
+
+    private fun sanitizeHandlePart(raw: String, maxLen: Int): String =
+        raw.replace(Regex("[\\r\\n\\t<>\"']"), "").trim().take(maxLen)
+
+    private fun recordRecentFriend(context: Context, handle: String) {
+        val clean = sanitizeHandlePart(handle, 32)
+        if (clean.isBlank() || isSelfHandle(context, clean)) return
+        val updated = (listOf(clean) + _recentCheerFriends.value.filterNot { it.equals(clean, ignoreCase = true) }).take(10)
+        _recentCheerFriends.value = updated
+        persistRecentFriends(context)
     }
 
     /**
-     * 응원 메시지 수신여부 설정 (ON/OFF)
+     * Verified friend directory (strictly excludes self-handle).
+     * Populated from real cross-phone deep-link exchanges (and Firestore user lookup once connected).
      */
+    fun getVerifiedFriends(context: Context): List<String> {
+        val myHandle = getMyHandle(context)
+        return (_recentCheerFriends.value + dynamicAppUsersPool)
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !it.equals(myHandle, ignoreCase = true) }
+            .distinctBy { it.lowercase() }
+    }
+
+    fun findExactVerifiedFriend(context: Context, rawHandle: String): String? {
+        val clean = sanitizeHandlePart(rawHandle, 32)
+        if (clean.isBlank() || isSelfHandle(context, clean)) return null
+        return getVerifiedFriends(context).firstOrNull { it.equals(clean, ignoreCase = true) }
+    }
+
+    fun isVerifiedRecipient(context: Context, rawHandle: String): Boolean =
+        findExactVerifiedFriend(context, rawHandle) != null
+
+    fun resolveRegisteredRecipient(
+        context: Context,
+        rawHandle: String,
+        onResult: (String?) -> Unit
+    ) {
+        val clean = sanitizeHandlePart(rawHandle, 32)
+        if (clean.isBlank() || isSelfHandle(context, clean)) {
+            onResult(null)
+            return
+        }
+        FirebaseCheerRepository.resolveRegisteredHandle(context, clean) { handle ->
+            if (handle.isNullOrBlank() || isSelfHandle(context, handle)) {
+                onResult(null)
+            } else {
+                dynamicAppUsersPool.add(handle)
+                persistDynamicUsers(context)
+                onResult(handle)
+            }
+        }
+    }
+
+    fun searchUsersByPrefix(query: String, context: Context? = null): List<String> {
+        val clean = query.trim().removePrefix("#").lowercase()
+        val myHandle = if (context != null) getMyHandle(context) else {
+            val n = _myNicknameState.value
+            val t = _myTagCodeState.value
+            if (n.isNotBlank() && t.isNotBlank()) "$n#$t" else ""
+        }
+        val pool = (_recentCheerFriends.value + dynamicAppUsersPool)
+            .filter { it.isNotBlank() && !it.equals(myHandle, ignoreCase = true) }
+            .distinctBy { it.lowercase() }
+        if (clean.isBlank()) return pool.take(10)
+        return pool.filter { it.lowercase().contains(clean) }.take(10)
+    }
+
+    fun fetchRegisteredAppUsers(context: Context): List<String> {
+        return getVerifiedFriends(context).take(8)
+    }
+
+    fun getFixedSendMessages(lang: String = ""): List<String> = listOf(
+        AppLocalization.get(lang, "cheer_msg_1"),
+        AppLocalization.get(lang, "cheer_msg_2"),
+        AppLocalization.get(lang, "cheer_msg_3"),
+        AppLocalization.get(lang, "cheer_msg_4")
+    )
+
     fun setCheerReceivingEnabled(context: Context, enabled: Boolean) {
         _isReceivingEnabled.value = enabled
         getPrefs(context).edit().putBoolean(KEY_CHEER_RECEIVING_ENABLED, enabled).apply()
     }
 
-    /**
-     * 다음 다른 응원 상대 매칭 🔄 및 추천 카드로 추가
-     */
-    fun matchNextUser(): AnonymousCheerUser {
-        val current = _currentMatchedUser.value
-        val next = demoUsers.filter { it.maskedUserId != current?.maskedUserId }.randomOrNull() ?: demoUsers.random()
-        _currentMatchedUser.value = next
-        addRecommendedUser(next)
-        return next
-    }
+    fun hasAlreadySentToRecipientToday(recipientId: String): Boolean =
+        sentRecipientIdsToday.any { it.equals(recipientId.trim(), ignoreCase = true) }
 
-    /**
-     * [글로벌 랜덤 추천] 클릭 시 새 유저 태그를 맨 앞에 추가 (최대 3개 유지)
-     */
-    fun addRecommendedUser(user: AnonymousCheerUser) {
-        val newTag = "#${user.countryFlag}_${user.maskedUserId}"
-        val current = _recommendedHashtags.value
-        if (!current.contains(newTag)) {
-            _recommendedHashtags.value = (listOf(newTag) + current).take(3)
-        }
-    }
-
-    /**
-     * PRD 지정 보내기용 선택지 4종 (이모지 제거, Compose Vector Icon 매핑 및 6개 국어 동적 지원)
-     */
-    fun getFixedSendMessages(lang: String = ""): List<String> = listOf(
-        com.example.myapplication.session.AppLocalization.get(lang, "cheer_msg_1"),
-        com.example.myapplication.session.AppLocalization.get(lang, "cheer_msg_2"),
-        com.example.myapplication.session.AppLocalization.get(lang, "cheer_msg_3"),
-        com.example.myapplication.session.AppLocalization.get(lang, "cheer_msg_4")
-    )
-
-    fun getRecommendedHashtags(lang: String = ""): List<String> {
-        val list = _recommendedHashtags.value
-        if (list.isNotEmpty()) return list
-        return listOf(
-            com.example.myapplication.session.AppLocalization.get(lang, "tag_tokyo_yuki"),
-            com.example.myapplication.session.AppLocalization.get(lang, "tag_seoul_minsu"),
-            com.example.myapplication.session.AppLocalization.get(lang, "tag_ny_sam")
-        )
-    }
-
-    // 실제 가입된 IrisFit 앱 유저 풀 (CPO 지침: 주소록이 아닌 실제 가입자만 쿼리)
-    private val realAppUsersPool = listOf(
-        "젤다#4821", "젤다#1029", "젤다#9999",
-        "제다이#9395", "제다이#1002",
-        "#민수#4821", "#이지은#1029", "#scyou#7788", "#kim77#4821", "#john8#9912",
-        "#sato3#2201", "#carl5#5504", "#박현우#8831", "#최수진#5021", "#정우성#9012"
-    )
-
-    /**
-     * [사람 찾기] 클릭 시 주소록이 아닌 실제 IrisFit 앱 가입자 3명 무작위 셔플 추천 (CPO 지침 수용)
-     */
-    fun fetchRegisteredAppUsers(context: Context): List<String> {
-        val current = _recommendedHashtags.value
-        val candidates = realAppUsersPool.filter { !current.contains(it) }.ifEmpty { realAppUsersPool }
-        val selected = candidates.shuffled().take(3)
-        _recommendedHashtags.value = selected
-        return selected
-    }
-
-    /**
-     * 실제 주소록(ContactsContract) 동기화
-     */
-    fun fetchRealPhoneContacts(context: Context): List<String> {
-        return fetchRegisteredAppUsers(context)
-    }
-
-    /**
-     * 입력된 대상 유저 이름 및 핸들 유효성 검증 (입력한 이름/태그 즉시 매핑 허용)
-     */
-    fun isRegisteredAppUser(targetUserId: String): Boolean {
-        val clean = targetUserId.trim()
-        return clean.isNotBlank()
-    }
-
-    /**
-     * 특정 대상에게 오늘 이미 눈송이를 보냈는지 여부 확인
-     */
-    fun hasAlreadySentToRecipientToday(recipientId: String): Boolean {
-        return sentRecipientIdsToday.contains(recipientId)
-    }
-
-    /**
-     * 신규 응원 항목 수신 처리 (2슬롯 제어 & 대기열 FIFO 보관)
-     */
-
-    fun getPendingQueueSize(): Int = pendingQueue.size
-
-    fun injectMockReceivedCheer() {
+    fun injectMockReceivedCheer(context: Context? = null) {
         if (!com.example.myapplication.admin.AdminManager.isMockCheerAllowed) return
+        val mockHandle = "IrisFriend#4821"
+        dynamicAppUsersPool.add(mockHandle)
+        if (context != null) {
+            persistDynamicUsers(context)
+            recordRecentFriend(context, mockHandle)
+        }
         val mock = ReceivedCheerItem(
             id = "mock_${System.currentTimeMillis()}",
-            maskedUserId = "젤다#4821",
-            countryFlag = "❄️",
-            message = "따뜻한 눈송이가 도착했어요! 눈 쉴게요~",
-            timeAgo = "방금 전"
+            maskedUserId = mockHandle,
+            countryFlag = "",
+            message = "Time for a quick 20-second eye rest!",
+            timeAgo = "Just now"
         )
-        receiveCheerItem(mock)
+        receiveCheerItem(mock, context)
     }
 
-    fun receiveCheerItem(item: ReceivedCheerItem) {
+    fun receiveCheerItem(item: ReceivedCheerItem, context: Context? = null) {
         if (item.id.startsWith("mock_") && !com.example.myapplication.admin.AdminManager.isMockCheerAllowed) return
+        if (_receivedCheersList.value.any { it.id == item.id } || pendingQueue.any { it.id == item.id }) return
+
         val currentSlots = _receivedCheersList.value
         if (currentSlots.size < MAX_INBOX_SLOTS) {
             _receivedCheersList.value = currentSlots + item
+            _receivedCheersCount.value = _receivedCheersList.value.size
+            if (context != null) persistInbox(context)
         } else {
             val now = System.currentTimeMillis()
             pendingQueue.removeAll { now - it.timestampMs > QUEUE_TTL_MS }
             if (pendingQueue.size >= MAX_PENDING_QUEUE) {
-                pendingQueue.removeAt(0)
+                val removed = pendingQueue.removeAt(0)
+                if (context != null && removed.id.startsWith("firestore_")) {
+                    FirebaseCheerRepository.expireQueuedCheer(
+                        context,
+                        removed.id.removePrefix("firestore_"),
+                        disposition = "overflow"
+                    )
+                }
             }
             pendingQueue.add(item)
         }
+        if (context != null) persistPendingQueue(context)
     }
 
-    private fun refillSlotFromQueue() {
+    private fun syncFirestoreInbox(context: Context, messages: List<RemoteCheerMessage>) {
+        val now = System.currentTimeMillis()
+        val existingLocal = (_receivedCheersList.value + pendingQueue)
+            .filterNot { it.id.startsWith("firestore_") }
+        val remote = messages.map { message ->
+            ReceivedCheerItem(
+                id = "firestore_${message.id}",
+                maskedUserId = message.senderHandle,
+                countryFlag = "",
+                message = message.message,
+                timeAgo = tr(context, "cheer_time_just_now"),
+                timestampMs = message.createdAtMillis
+            )
+        }
+        val merged = (existingLocal + remote)
+            .distinctBy { it.id }
+            .sortedBy { it.timestampMs }
+        val visible = merged.take(MAX_INBOX_SLOTS)
+        val waiting = merged.drop(MAX_INBOX_SLOTS)
+        val eligibleQueue = waiting.filter { now - it.timestampMs <= QUEUE_TTL_MS }
+        val overflow = eligibleQueue.dropLast(MAX_PENDING_QUEUE)
+        overflow.filter { it.id.startsWith("firestore_") }.forEach { item ->
+            FirebaseCheerRepository.expireQueuedCheer(
+                context,
+                item.id.removePrefix("firestore_"),
+                disposition = "overflow",
+                onResult = { _, _ -> }
+            )
+        }
+        waiting.filter { now - it.timestampMs > QUEUE_TTL_MS && it.id.startsWith("firestore_") }
+            .forEach { item ->
+                FirebaseCheerRepository.expireQueuedCheer(
+                    context,
+                    item.id.removePrefix("firestore_"),
+                    onResult = { _, _ -> }
+                )
+            }
+
+        _receivedCheersList.value = visible
+        _receivedCheersCount.value = visible.size
+        pendingQueue.clear()
+        pendingQueue.addAll(eligibleQueue.takeLast(MAX_PENDING_QUEUE))
+        persistInbox(context)
+        persistPendingQueue(context)
+    }
+
+    private fun refillSlotFromQueue(context: Context) {
         val now = System.currentTimeMillis()
         pendingQueue.removeAll { now - it.timestampMs > QUEUE_TTL_MS }
         if (pendingQueue.isNotEmpty() && _receivedCheersList.value.size < MAX_INBOX_SLOTS) {
             val nextItem = pendingQueue.removeAt(0)
             _receivedCheersList.value = _receivedCheersList.value + nextItem
+            _receivedCheersCount.value = _receivedCheersList.value.size
+            persistInbox(context)
         }
+        persistPendingQueue(context)
     }
 
     fun recordShareCooldown(context: Context) {
         val prefs = getPrefs(context)
-        val now = System.currentTimeMillis()
-        prefs.edit().putLong(KEY_LAST_SENT_TIMESTAMP, now).apply()
+        prefs.edit().putLong(KEY_LAST_SENT_TIMESTAMP, System.currentTimeMillis()).apply()
         startCooldownTimer(10L)
     }
 
-    private var cooldownJob: kotlinx.coroutines.Job? = null
+    /**
+     * Advances the sender's 3D snowman (+1 up to Stage 5) when sharing a cross-phone cheer link,
+     * strictly bounded by MAX_DAILY_SEND_GROWTH (1/day) so sharing cannot be spammed to farm collections.
+     * Returns true if the snowman grew +1 stage.
+     */
+    fun advanceSnowmanOnLinkShare(context: Context, targetName: String? = null): Boolean {
+        val prefs = getPrefs(context)
+        resetDailyCountIfNeeded(prefs)
+        val cooldownSec = getRemainingCooldownSeconds(context)
+        if (cooldownSec > 0) return false
+
+        val currentStage = prefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
+        val sendGrowthUsed = prefs.getInt(KEY_DAILY_SEND_GROWTH, _dailySendGrowthUsed.value)
+        val canGrow = currentStage < 5 && sendGrowthUsed < MAX_DAILY_SEND_GROWTH
+
+        val nextStage = if (canGrow) currentStage + 1 else currentStage
+        val nextSendGrowth = if (canGrow) sendGrowthUsed + 1 else sendGrowthUsed
+        val todayCount = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0) + 1
+
+        prefs.edit()
+            .putInt(KEY_SNOWMAN_STAGE, nextStage)
+            .putInt(KEY_DAILY_SEND_GROWTH, nextSendGrowth)
+            .putInt(KEY_CHEER_SENT_COUNT_TODAY, todayCount)
+            .putLong(KEY_LAST_SENT_TIMESTAMP, System.currentTimeMillis())
+            .apply()
+
+        _snowmanStage.value = nextStage
+        _dailySendGrowthUsed.value = nextSendGrowth
+        _sentCheersCount.value = todayCount
+        startCooldownTimer(10L)
+        if (canGrow) {
+            SnowmanSoundManager.playSendCheerSound(context)
+        }
+        return canGrow
+    }
 
     private fun startCooldownTimer(initialSeconds: Long) {
         cooldownJob?.cancel()
         _cooldownSeconds.value = initialSeconds
-        cooldownJob = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+        cooldownJob = managerScope.launch {
             for (i in initialSeconds downTo 1L) {
                 _cooldownSeconds.value = i
-                kotlinx.coroutines.delay(1000L)
+                delay(1000L)
             }
             _cooldownSeconds.value = 0L
         }
@@ -433,27 +598,19 @@ object GlobalCheerManager {
     fun getRemainingCooldownSeconds(context: Context): Long {
         val prefs = getPrefs(context)
         resetDailyCountIfNeeded(prefs)
-        _sentCheersCount.value = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
-
         val lastSent = prefs.getLong(KEY_LAST_SENT_TIMESTAMP, 0L)
         if (lastSent == 0L) return 0L
 
-        val elapsed = System.currentTimeMillis() - lastSent
-        val remainingMs = COOLDOWN_MS - elapsed
+        val remainingMs = COOLDOWN_MS - (System.currentTimeMillis() - lastSent)
         val sec = if (remainingMs > 0) remainingMs / 1000L else 0L
-        
         if (sec > 0 && (_cooldownSeconds.value == 0L || cooldownJob?.isActive != true)) {
             startCooldownTimer(sec)
         } else {
             _cooldownSeconds.value = sec
         }
-        
         return sec
     }
 
-    /**
-     * 응원 메시지 전송 (실제 가입 유저 검증 / 동일인 당일 1회만 중복 발송 제한)
-     */
     fun sendSelectedCheer(
         context: Context,
         selectedMessage: String,
@@ -464,163 +621,340 @@ object GlobalCheerManager {
         val prefs = getPrefs(context)
         resetDailyCountIfNeeded(prefs)
 
-        val recipient = targetUserId ?: (_currentMatchedUser.value?.maskedUserId ?: "상대 유저")
-
-        // 0. 실존 앱 유저 또는 주소록 친구 검증
-        if (!isRegisteredAppUser(recipient)) {
-            onResult(false, "'${recipient}' 님은 존재하지 않는 유저입니다. 닉네임과 태그(#4821)를 확인해 주세요!")
+        val rawRecipient = sanitizeHandlePart(targetUserId.orEmpty(), 32)
+        if (rawRecipient.isBlank()) {
+            onResult(false, tr(context, "cheer_select_target_hint"))
+            return
+        }
+        if (isSelfHandle(context, rawRecipient)) {
+            onResult(false, tr(context, "cheer_err_self_send"))
             return
         }
 
-        // 1. 동일 대상 당일 중복 발송 차단
-        if (hasAlreadySentToRecipientToday(recipient)) {
-            onResult(false, "'${recipient}' 님에게는 이미 오늘 눈송이를 보냈습니다. 내일 다시 보낼 수 있어요!")
+        val currentStage = prefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
+        if (currentStage >= 5) {
+            onResult(false, tr(context, "cheer_stage5_archive_first_toast"))
             return
         }
-
-        // 2. 발송 수량 제한 없음 (바이럴 확산 극대화) - 10초 쿨타임 및 동일인 당일 1회만 유지
-        val sentCount = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
 
         val cooldownSec = getRemainingCooldownSeconds(context)
         if (cooldownSec > 0) {
-            onResult(false, "10초 대기 시간 진행 중입니다. (${cooldownSec}초 후 가능)")
+            onResult(false, tr(context, "cheer_err_cooldown_fmt").format(cooldownSec))
             return
         }
-
-        // 눈사람 5단계 완성 후 다음 발송 시 0단으로 자동 리셋 루프
-        val currentCycleCount = if (sentCount >= 5) 0 else sentCount
-        val updatedSent = currentCycleCount + 1
-        val now = System.currentTimeMillis()
-        prefs.edit()
-            .putInt(KEY_CHEER_SENT_COUNT_TODAY, updatedSent)
-            .putLong(KEY_LAST_SENT_TIMESTAMP, now)
-            .apply()
-
-        sentRecipientIdsToday.add(recipient)
-        recordRecentFriend(recipient)
-        _sentCheersCount.value = updatedSent
-        startCooldownTimer(10L)
-
-
-        // 3. Firestore 실시간 클라우드 전송 (S23 ➔ S26 젤다 즉시 전송)
-        val recipientBaseName = extractBaseNickname(recipient)
-        val senderHandle = prefs.getString("user_nickname", "눈동자") ?: "눈동자"
-        val msgData = mapOf(
-            "senderId" to senderHandle,
-            "recipientId" to recipientBaseName,
-            "message" to selectedMessage,
-            "timestamp" to now,
-            "isRead" to false
-        )
-        try {
-            val taskKey = "${senderHandle}_${recipientBaseName}_${now / 1000}"
-            firestore?.collection("cheer_messages")?.document(taskKey)
-                ?.set(msgData, com.google.firebase.firestore.SetOptions.merge())
-                ?.addOnSuccessListener {
-                    android.util.Log.d("GlobalCheer", "Firestore cheer message sent successfully!")
-                }
-                ?.addOnFailureListener { err ->
-                    android.util.Log.e("GlobalCheer", "Firestore send failed: ${err.message}")
-                }
-        } catch (e: Exception) {
-            android.util.Log.e("GlobalCheer", "Firestore exception: ${e.message}")
+        if (cheerSendInFlight) {
+            onResult(false, tr(context, "cheer_checking_handle"))
+            return
         }
+        cheerSendInFlight = true
 
-        val feedback = "${recipient} 님에게 따뜻한 눈송이를 보냈습니다!"
-        onResult(true, feedback)
+        FirebaseCheerRepository.resolveRegisteredHandle(context, rawRecipient) { verifiedRecipient ->
+            if (verifiedRecipient.isNullOrBlank()) {
+                cheerSendInFlight = false
+                onResult(false, tr(context, "cheer_err_user_not_found_fmt").format(rawRecipient))
+                return@resolveRegisteredHandle
+            }
+            if (isSelfHandle(context, verifiedRecipient)) {
+                cheerSendInFlight = false
+                onResult(false, tr(context, "cheer_err_self_send"))
+                return@resolveRegisteredHandle
+            }
+            if (hasAlreadySentToRecipientToday(verifiedRecipient)) {
+                cheerSendInFlight = false
+                onResult(false, tr(context, "cheer_err_duplicate_today_fmt").format(verifiedRecipient))
+                return@resolveRegisteredHandle
+            }
+
+            FirebaseCheerRepository.sendCheer(
+                context = context,
+                senderHandle = getMyHandle(context),
+                recipientHandle = verifiedRecipient,
+                message = selectedMessage
+            ) { delivery ->
+                cheerSendInFlight = false
+                if (!delivery.delivered) {
+                    if (delivery.stored) {
+                        getPrefs(context).edit()
+                            .putLong(KEY_LAST_SENT_TIMESTAMP, System.currentTimeMillis())
+                            .apply()
+                        startCooldownTimer(10L)
+                        recordRecentFriend(context, verifiedRecipient)
+                        if (delivery.failureCode != "cooldown") {
+                            sentRecipientIdsToday.add(verifiedRecipient)
+                            persistSentToday(context)
+                        }
+                    }
+                    val feedback = when {
+                        delivery.status == "pending" -> tr(context, "cheer_delivery_pending")
+                        delivery.failureCode == "cooldown" ->
+                            tr(context, "cheer_err_cooldown_fmt").format(10)
+                        delivery.failureCode == "duplicate_recipient" ->
+                            tr(context, "cheer_err_duplicate_today_fmt").format(verifiedRecipient)
+                        delivery.failureCode == "self_send" -> tr(context, "cheer_err_self_send")
+                        delivery.failureCode == "handle_taken" -> tr(context, "cheer_profile_handle_taken")
+                        delivery.failureCode == "recipient_device_missing" -> tr(context, "cheer_delivery_failed")
+                        delivery.stored -> tr(context, "cheer_firebase_unavailable")
+                        else -> tr(context, "cheer_firebase_unavailable")
+                    }
+                    onResult(false, feedback)
+                    return@sendCheer
+                }
+
+                val updatedPrefs = getPrefs(context)
+                resetDailyCountIfNeeded(updatedPrefs)
+                val stage = updatedPrefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
+                val sendGrowthUsed = updatedPrefs.getInt(KEY_DAILY_SEND_GROWTH, _dailySendGrowthUsed.value)
+                val canGrowToday = stage < 5 && sendGrowthUsed < MAX_DAILY_SEND_GROWTH
+                val nextStage = if (canGrowToday) (stage + 1).coerceAtMost(5) else stage
+                val nextSendGrowth = if (canGrowToday) sendGrowthUsed + 1 else sendGrowthUsed
+                val updatedToday = updatedPrefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0) + 1
+
+                updatedPrefs.edit()
+                    .putInt(KEY_SNOWMAN_STAGE, nextStage)
+                    .putInt(KEY_DAILY_SEND_GROWTH, nextSendGrowth)
+                    .putInt(KEY_CHEER_SENT_COUNT_TODAY, updatedToday)
+                    .putLong(KEY_LAST_SENT_TIMESTAMP, System.currentTimeMillis())
+                    .apply()
+
+                sentRecipientIdsToday.add(verifiedRecipient)
+                persistSentToday(context)
+                recordRecentFriend(context, verifiedRecipient)
+
+                _snowmanStage.value = nextStage
+                _dailySendGrowthUsed.value = nextSendGrowth
+                _sentCheersCount.value = updatedToday
+                startCooldownTimer(10L)
+                if (canGrowToday) SnowmanSoundManager.playSendCheerSound(context)
+
+                val feedback = if (canGrowToday) {
+                    tr(context, "cheer_sent_success_fmt").format(verifiedRecipient)
+                } else {
+                    tr(context, "cheer_sent_daily_cap_fmt").format(verifiedRecipient)
+                }
+                onResult(true, feedback)
+            }
+        }
     }
 
     fun sendThankReplyAndClearSlot(context: Context, cheerId: String, onResult: (Boolean, String) -> Unit) {
-        val currentList = _receivedCheersList.value
-        val target = currentList.find { it.id == cheerId }
-        val updated = currentList.filter { it.id != cheerId }
-        _receivedCheersList.value = updated
+        if (!replyInFlightIds.add(cheerId)) {
+            onResult(false, tr(context, "cheer_checking_handle"))
+            return
+        }
+        val target = _receivedCheersList.value.firstOrNull { it.id == cheerId }
+        if (target == null) {
+            replyInFlightIds.remove(cheerId)
+            onResult(false, tr(context, "cheer_firebase_unavailable"))
+            return
+        }
 
-        refillSlotFromQueue()
+        val finishReply: () -> Unit = {
+            replyInFlightIds.remove(cheerId)
+            val prefs = getPrefs(context)
+            resetDailyCountIfNeeded(prefs)
 
-        val recipient = target?.maskedUserId ?: "친구"
-        sentRecipientIdsToday.add(recipient)
+            val currentList = _receivedCheersList.value
+            val updated = currentList.filterNot { it.id == cheerId }
+            _receivedCheersList.value = updated
+            _receivedCheersCount.value = updated.size
+            persistInbox(context)
+            refillSlotFromQueue(context)
+            persistPendingQueue(context)
 
-        // 답장 시에도 눈사람 성장에 반영 (+1) 및 사운드 재생
-        val prefs = getPrefs(context)
-        val sentCount = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
-        val currentCycleCount = if (sentCount >= 5) 0 else sentCount
-        val updatedSent = currentCycleCount + 1
-        prefs.edit().putInt(KEY_CHEER_SENT_COUNT_TODAY, updatedSent).apply()
-        _sentCheersCount.value = updatedSent
+            sentRecipientIdsToday.add(target.maskedUserId)
+            persistSentToday(context)
 
-        SnowmanSoundManager.playSendCheerSound(context)
+            val currentStage = prefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
+            val replyGrowthUsed = prefs.getInt(KEY_DAILY_REPLY_GROWTH, _dailyReplyGrowthUsed.value)
+            val canGrow = currentStage < 5 && replyGrowthUsed < MAX_DAILY_REPLY_GROWTH
+            val nextStage = if (canGrow) (currentStage + 1).coerceAtMost(5) else currentStage
+            val nextReplyGrowth = if (canGrow) replyGrowthUsed + 1 else replyGrowthUsed
 
-        onResult(true, "${recipient} 님에게 감사 답장을 보내고 눈사람이 한 뼘 더 자랐어요! ❤️")
+            prefs.edit()
+                .putInt(KEY_SNOWMAN_STAGE, nextStage)
+                .putInt(KEY_DAILY_REPLY_GROWTH, nextReplyGrowth)
+                .apply()
+            _snowmanStage.value = nextStage
+            _dailyReplyGrowthUsed.value = nextReplyGrowth
+
+            SnowmanSoundManager.playSendCheerSound(context)
+            val feedback = if (canGrow) {
+                tr(context, "cheer_reply_sent_fmt").format(target.maskedUserId)
+            } else {
+                tr(context, "cheer_reply_daily_cap_fmt").format(target.maskedUserId)
+            }
+            onResult(true, feedback)
+        }
+
+        if (target.id.startsWith("firestore_")) {
+            FirebaseCheerRepository.acknowledgeCheer(
+                context,
+                target.id.removePrefix("firestore_")
+            ) { success, errorCode ->
+                if (success) {
+                    finishReply()
+                } else {
+                    replyInFlightIds.remove(cheerId)
+                    onResult(false, tr(context, "cheer_firebase_unavailable"))
+                }
+            }
+        } else {
+            finishReply()
+        }
     }
 
-    fun getRelayExpansionCount(): Int {
-        val baseCount = _sentCheersCount.value * 3
-        return if (baseCount > 0) baseCount + 5 else 0
+    fun resetCurrentSnowmanCycle(context: Context) {
+        val prefs = getPrefs(context)
+        prefs.edit().putInt(KEY_SNOWMAN_STAGE, 0).apply()
+        _snowmanStage.value = 0
+        consumePendingCheerAfterArchive(context)
+    }
+
+    fun receiveIncomingDeepLinkCheer(
+        context: Context,
+        fromHandle: String,
+        message: String
+    ): Boolean {
+        val cleanSender = sanitizeHandlePart(fromHandle, 32)
+        if (cleanSender.isBlank() || isSelfHandle(context, cleanSender)) return false
+        val cleanMsg = sanitizeHandlePart(message, 120).ifBlank {
+            getFixedSendMessages(resolveLang(context)).first()
+        }
+
+        val now = System.currentTimeMillis()
+        val dedupKey = "$cleanSender|$cleanMsg"
+        if (dedupKey == lastDeepLinkKey && (now - lastDeepLinkTimeMs) < 3_000L) {
+            return false
+        }
+        lastDeepLinkKey = dedupKey
+        lastDeepLinkTimeMs = now
+
+        init(context)
+        dynamicAppUsersPool.add(cleanSender)
+        persistDynamicUsers(context)
+        recordRecentFriend(context, cleanSender)
+
+        val item = ReceivedCheerItem(
+            id = "deeplink_$now",
+            maskedUserId = cleanSender,
+            countryFlag = "",
+            message = cleanMsg,
+            timeAgo = tr(context, "cheer_time_just_now"),
+            timestampMs = now
+        )
+        receiveCheerItem(item, context)
+
+        // Respect daily mutual growth cap so deep links cannot be replayed infinitely
+        val prefs = getPrefs(context)
+        resetDailyCountIfNeeded(prefs)
+        val currentStage = prefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
+        val replyGrowthUsed = prefs.getInt(KEY_DAILY_REPLY_GROWTH, _dailyReplyGrowthUsed.value)
+        if (currentStage < 5 && replyGrowthUsed < MAX_DAILY_REPLY_GROWTH) {
+            val nextStage = (currentStage + 1).coerceAtMost(5)
+            val nextReplyGrowth = replyGrowthUsed + 1
+            prefs.edit()
+                .putInt(KEY_SNOWMAN_STAGE, nextStage)
+                .putInt(KEY_DAILY_REPLY_GROWTH, nextReplyGrowth)
+                .apply()
+            _snowmanStage.value = nextStage
+            _dailyReplyGrowthUsed.value = nextReplyGrowth
+        }
+
+        SnowmanSoundManager.playSendCheerSound(context)
+        return true
+    }
+
+    fun consumePendingCheerAfterArchive(context: Context) {
+        if (pendingQueue.isNotEmpty()) {
+            val pendingItem = pendingQueue.removeAt(0)
+            _receivedCheersList.value = _receivedCheersList.value + pendingItem
+            _receivedCheersCount.value = _receivedCheersList.value.size
+            persistInbox(context)
+            persistPendingQueue(context)
+
+            val prefs = getPrefs(context)
+            prefs.edit().putInt(KEY_SNOWMAN_STAGE, 1).apply()
+            _snowmanStage.value = 1
+
+            showCheerNotification(context, pendingItem.maskedUserId, "", pendingItem.message)
+        }
     }
 
     fun showCheerNotification(context: Context, senderMaskedId: String, countryFlag: String, messageText: String) {
         if (!_isReceivingEnabled.value) return
-
-        val channelId = "irisfit_cheer_channel_v2"
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "글로벌 눈 응원 릴레이 알림", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "전 세계 사용자로부터 도착한 익명 응원 메시지 알림"
-            }
-            notificationManager.createNotificationChannel(channel)
-        }
-
-        val activityClass = try {
-            Class.forName("com.example.myapplication.MainActivityDefault")
-        } catch (_: Exception) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
             return
         }
 
-        val intent = Intent(context, activityClass).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("target_screen", "home")
+        val channelId = "irisfit_cheer_channel_v2"
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+
+        val channel = NotificationChannel(
+            channelId,
+            tr(context, "cheer_notif_channel_name"),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = tr(context, "cheer_notif_channel_desc")
         }
-        val pendingIntent = PendingIntent.getActivity(context, 1001, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        notificationManager.createNotificationChannel(channel)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("target_screen", "cheer")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            1001,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_ms_mail)
-            .setContentTitle("누군가 당신에게 따뜻한 눈송이를 보냈어요!")
+            .setSmallIcon(R.drawable.ic_stat_irisfit)
+            .setContentTitle(tr(context, "cheer_notif_title_fmt").format(senderMaskedId))
             .setContentText(messageText)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(1001, notification)
+        runCatching { notificationManager.notify(1001, notification) }
     }
 
     fun showFatigueAlertNotification(context: Context, title: String, messageText: String, actionType: String) {
-        val channelId = "irisfit_fatigue_alert_channel"
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "눈 건강 배터리 경고 알림", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "눈 피로도 단계 전시에 따른 휴식 및 훈련 유도 알림"
-            }
-            notificationManager.createNotificationChannel(channel)
-        }
-
-        val activityClass = try {
-            Class.forName("com.example.myapplication.MainActivityDefault")
-        } catch (_: Exception) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
             return
         }
 
-        val intent = Intent(context, activityClass).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val channelId = "irisfit_fatigue_alert_channel"
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+
+        val channel = NotificationChannel(
+            channelId,
+            tr(context, "fatigue_notif_channel_name"),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = tr(context, "fatigue_notif_channel_desc")
+        }
+        notificationManager.createNotificationChannel(channel)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("fatigue_action", actionType)
         }
-        val pendingIntent = PendingIntent.getActivity(context, 2002, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            2002,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_ms_visibility)
+            .setSmallIcon(R.drawable.ic_stat_irisfit)
             .setContentTitle(title)
             .setContentText(messageText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(messageText))
@@ -629,7 +963,7 @@ object GlobalCheerManager {
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(2002, notification)
+        runCatching { notificationManager.notify(2002, notification) }
     }
 
     private fun resetDailyCountIfNeeded(prefs: SharedPreferences) {
@@ -642,236 +976,67 @@ object GlobalCheerManager {
                 .putString(KEY_LAST_CHEER_DATE, todayStr)
                 .putInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
                 .putInt(KEY_CHEER_RECEIVED_COUNT_TODAY, 0)
+                .putInt(KEY_DAILY_SEND_GROWTH, 0)
+                .putInt(KEY_DAILY_REPLY_GROWTH, 0)
+                .remove(KEY_SENT_TODAY_JSON)
                 .apply()
             sentRecipientIdsToday.clear()
             _sentCheersCount.value = 0
-            _receivedCheersCount.value = 0
+            _dailySendGrowthUsed.value = 0
+            _dailyReplyGrowthUsed.value = 0
         }
     }
 
     fun resetSentCountForTesting(context: Context) {
-        val prefs = getPrefs(context)
-        prefs.edit().putInt(KEY_CHEER_SENT_COUNT_TODAY, 0).apply()
+        getPrefs(context).edit()
+            .putInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
+            .putInt(KEY_DAILY_SEND_GROWTH, 0)
+            .putInt(KEY_DAILY_REPLY_GROWTH, 0)
+            .putInt(KEY_SNOWMAN_STAGE, 0)
+            .remove(KEY_SENT_TODAY_JSON)
+            .apply()
         sentRecipientIdsToday.clear()
         _sentCheersCount.value = 0
+        _dailySendGrowthUsed.value = 0
+        _dailyReplyGrowthUsed.value = 0
+        _snowmanStage.value = 0
     }
-
-    /**
-     * 5단계 완성 갤러리 보관 후, 대기열(pendingQueue)에 눈송이가 남아있다면 1개를 꺼내 즉시 1단으로 자동 진화
-     */
-    fun consumePendingCheerAfterArchive(context: Context) {
-        if (pendingQueue.isNotEmpty()) {
-            val pendingItem = pendingQueue.removeAt(0)
-            _receivedCheersList.value = _receivedCheersList.value + pendingItem
-            
-            val prefs = getPrefs(context)
-            val updatedSent = 1
-            prefs.edit().putInt(KEY_CHEER_SENT_COUNT_TODAY, updatedSent).apply()
-            _sentCheersCount.value = updatedSent
-            
-            showCheerNotification(context, pendingItem.maskedUserId, "❄️", pendingItem.message)
-        }
-    }
-
-    private const val KEY_PROCESSED_UUIDS = "key_processed_archive_uuids"
-    private const val KEY_OUTBOX_QUEUE = "key_outbox_queue"
-    private const val KEY_EMERGENCY_DEAD_LETTER = "key_emergency_dead_letter"
-    private const val KEY_OUTBOX_DESYNC_PENDING = "KEY_OUTBOX_DESYNC_PENDING"
 
     @Synchronized
     fun resetCooldownAtomic(context: Context) {
-        val prefs = getPrefs(context)
-        prefs.edit().putLong(KEY_LAST_SENT_TIMESTAMP, 0L).apply()
+        getPrefs(context).edit().putLong(KEY_LAST_SENT_TIMESTAMP, 0L).apply()
+        cooldownJob?.cancel()
+        _cooldownSeconds.value = 0L
     }
 
-    @Synchronized
-    fun isArchiveProcessed(context: Context, archiveUuid: String): Boolean {
-        val cleanUuid = archiveUuid.trim().lowercase(java.util.Locale.ROOT)
-        val prefs = getPrefs(context)
-        if (prefs.getBoolean("key_reward_applied_$cleanUuid", false)) return true
-        val set = prefs.getStringSet(KEY_PROCESSED_UUIDS, emptySet()) ?: emptySet()
-        return set.contains(cleanUuid)
-    }
+    fun getPendingQueueSize(): Int = pendingQueue.size
 
-    @Synchronized
-    fun processRewardAndEnqueueOutboxAtomic(context: Context, archiveUuid: String): Boolean {
-        val cleanUuid = archiveUuid.trim().lowercase(java.util.Locale.ROOT)
-        val prefs = getPrefs(context)
-
-        if (isArchiveProcessed(context, cleanUuid)) return true
-
-        val baseCount = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
-        val targetCount = baseCount + 1
-        val currentSet = (prefs.getStringSet(KEY_PROCESSED_UUIDS, emptySet()) ?: emptySet()).toMutableSet()
-        currentSet.add(cleanUuid)
-        val targetSet = currentSet.toList().takeLast(50).toSet()
-
-        val outboxJson = prefs.getString(KEY_OUTBOX_QUEUE, "[]") ?: "[]"
-        val outboxArray = try { org.json.JSONArray(outboxJson) } catch (_: Exception) { org.json.JSONArray() }
-        
-        val outboxItem = org.json.JSONObject().apply {
-            put("uuid", cleanUuid)
-            put("type", "FIRESTORE_CHEER")
-            put("status", "EXTERNAL_PENDING")
-            put("timestamp", System.currentTimeMillis())
-        }
-
-        val editor = prefs.edit()
-        var atomicSuccess = true
-
-        if (outboxArray.length() >= 30) {
-            val emergencyJson = prefs.getString(KEY_EMERGENCY_DEAD_LETTER, "[]") ?: "[]"
-            val emergencyArray = try { org.json.JSONArray(emergencyJson) } catch (_: Exception) { org.json.JSONArray() }
-            if (emergencyArray.length() < 100) {
-                emergencyArray.put(outboxItem)
-                editor.putString(KEY_EMERGENCY_DEAD_LETTER, emergencyArray.toString())
-            } else {
-                editor.putBoolean(KEY_OUTBOX_DESYNC_PENDING, true)
-                atomicSuccess = writeOverflowLogAtomicFile(context, outboxItem)
-            }
-        } else {
-            outboxArray.put(outboxItem)
-            editor.putString(KEY_OUTBOX_QUEUE, outboxArray.toString())
-        }
-
-        if (!atomicSuccess) {
-            android.util.Log.e("GlobalCheer", "AtomicFile write failed. Aborting reward transaction.")
-            return false
-        }
-
-        editor.putInt(KEY_CHEER_SENT_COUNT_TODAY, targetCount)
-        editor.putBoolean("key_reward_applied_$cleanUuid", true)
-        editor.putStringSet(KEY_PROCESSED_UUIDS, targetSet)
-
-        var success = false
-        var attempt = 0
-        while (attempt < 3 && !success) {
-            success = editor.commit()
-            if (!success) {
-                attempt++
-                try { Thread.sleep(50) } catch (_: Exception) {}
-            }
-        }
-
-        if (success) {
-            _sentCheersCount.value = targetCount
-        } else {
-            // commit 실패 시 디스크 실제 저장 상태 판독하여 롤백
-            _sentCheersCount.value = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
-        }
-        return success
-    }
-
-    private fun writeOverflowLogAtomicFile(context: Context, newItem: org.json.JSONObject): Boolean {
-        var stream: java.io.FileOutputStream? = null
-        val file = java.io.File(context.filesDir, "snowman_overflow_log.json")
-        val atomicFile = androidx.core.util.AtomicFile(file)
-        try {
-            val existingArray = if (file.exists()) {
-                val content = String(atomicFile.readFully(), Charsets.UTF_8)
-                try { org.json.JSONArray(content) } catch (_: Exception) { org.json.JSONArray() }
-            } else {
-                org.json.JSONArray()
-            }
-            existingArray.put(newItem)
-
-            stream = atomicFile.startWrite()
-            val outputBytes = existingArray.toString().toByteArray(Charsets.UTF_8)
-            stream.write(outputBytes)
-            atomicFile.finishWrite(stream)
-
-            // 무결성 재읽기 대조 (Byte-to-Byte)
-            val readBytes = atomicFile.readFully()
-            if (!java.util.Arrays.equals(outputBytes, readBytes)) {
-                android.util.Log.e("GlobalCheer", "AtomicFile read-back byte verification failed.")
-                return false
-            }
-            return true
-        } catch (e: Exception) {
-            android.util.Log.e("GlobalCheer", "Failed to write overflow log to AtomicFile", e)
-            if (stream != null) {
-                atomicFile.failWrite(stream)
-            }
-            return false
-        }
-    }
-
-    @Synchronized
-    fun performOutboxCrossAudit(context: Context) {
-        val prefs = getPrefs(context)
-        val galleryItems = com.example.myapplication.data.SnowmanGalleryManager.collectionList.value
-        val outboxJson = prefs.getString(KEY_OUTBOX_QUEUE, "[]") ?: "[]"
-        val outboxArray = try { org.json.JSONArray(outboxJson) } catch (_: Exception) { org.json.JSONArray() }
-        val emergencyJson = prefs.getString(KEY_EMERGENCY_DEAD_LETTER, "[]") ?: "[]"
-
-        val existingTaskKeys = mutableSetOf<String>()
-        try {
-            for (i in 0 until outboxArray.length()) {
-                existingTaskKeys.add(outboxArray.getJSONObject(i).optString("taskKey"))
-            }
-            val arr2 = try { org.json.JSONArray(emergencyJson) } catch (_: Exception) { org.json.JSONArray() }
-            for (i in 0 until arr2.length()) {
-                existingTaskKeys.add(arr2.getJSONObject(i).optString("taskKey"))
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("GlobalCheer", "Failed to parse Outbox JSON during audit", e)
-        }
-
-        val editor = prefs.edit()
-        var reconstructedCount = 0
-
-        for (item in galleryItems) {
-            val archiveUuid = try { 
-                val field = item::class.java.getDeclaredField("archiveUuid")
-                field.isAccessible = true
-                field.get(item) as? String 
-            } catch(_: Exception) { null }
-            
-            if (archiveUuid.isNullOrBlank()) {
-                // 레거시 메타데이터 손상/부재: 수동 복구 격리
-                editor.putBoolean("key_manual_recovery_required_${item.no}", true)
-                continue
-            }
-
-            val cleanUuid = archiveUuid.trim().lowercase(java.util.Locale.ROOT)
-            if (prefs.getBoolean("key_reward_applied_$cleanUuid", false)) {
-                for (recipient in item.friendsList) {
-                    val cleanRecipient = recipient.trim().lowercase(java.util.Locale.ROOT)
-                    val taskKey = "$cleanUuid:$cleanRecipient"
-                    
-                    if (!existingTaskKeys.contains(taskKey)) {
-                        val reconstructedItem = org.json.JSONObject().apply {
-                            put("uuid", cleanUuid)
-                            put("taskKey", taskKey)
-                            put("recipientId", cleanRecipient)
-                            put("type", "FIRESTORE_CHEER")
-                            put("status", "EXTERNAL_PENDING")
-                            put("timestamp", System.currentTimeMillis())
-                        }
-                        outboxArray.put(reconstructedItem)
-                        existingTaskKeys.add(taskKey)
-                        reconstructedCount++
-                    }
-                }
-            }
-        }
-
-        if (reconstructedCount > 0) {
-            editor.putString(KEY_OUTBOX_QUEUE, outboxArray.toString())
-            if (editor.commit()) {
-                prefs.edit().putBoolean(KEY_OUTBOX_DESYNC_PENDING, false).apply()
-                android.util.Log.i("GlobalCheer", "Successfully reconstructed $reconstructedCount missing outbox tasks.")
-            }
-        }
-    }
-
-    @Synchronized
     fun clearPendingQueueAndInbox(context: Context) {
         pendingQueue.clear()
+        sentRecipientIdsToday.clear()
         _receivedCheersList.value = emptyList()
+        _receivedCheersCount.value = 0
+        getPrefs(context).edit()
+            .remove(KEY_INBOX_JSON)
+            .remove(KEY_SENT_TODAY_JSON)
+            .apply()
     }
 
-    private fun getPrefs(context: Context): SharedPreferences {
-        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    fun clearAllLocalCheerData(context: Context) {
+        cooldownJob?.cancel()
+        pendingQueue.clear()
+        sentRecipientIdsToday.clear()
+        dynamicAppUsersPool.clear()
+        _receivedCheersList.value = emptyList()
+        _receivedCheersCount.value = 0
+        _recentCheerFriends.value = emptyList()
+        _snowmanStage.value = 0
+        _sentCheersCount.value = 0
+        _dailySendGrowthUsed.value = 0
+        _dailyReplyGrowthUsed.value = 0
+        _cooldownSeconds.value = 0L
+        _myNicknameState.value = ""
+        _myTagCodeState.value = ""
+        getPrefs(context).edit().clear().apply()
     }
 }

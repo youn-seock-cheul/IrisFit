@@ -26,7 +26,7 @@
             android:id="@+id/widget_title_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="IrisFit 눈 건강 배터리"
+            android:text="@string/battery_title"
             android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -36,7 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="탭하여 눈 휴식 시작하기"
+            android:text="@string/tap_mascot"
             android:textColor="#00E676"
             android:textSize="14sp"
             android:textStyle="bold" />

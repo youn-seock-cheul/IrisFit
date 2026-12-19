@@ -1,18 +1,33 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
-    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
-    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <package android:name="com.google.android.healthconnect.controller" />
+        <package android:name="com.sec.android.app.shealth" />
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
 
     <application
@@ -25,8 +40,23 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
 
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="irisfit_cheer_channel_v2" />
+
+        <service
+            android:name="com.example.myapplication.data.IrisFitFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <activity
-            android:name=".HealthConnectRationaleActivity"
+            android:name="com.example.myapplication.HealthConnectRationaleActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
@@ -46,146 +76,190 @@
         </activity-alias>
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.example.myapplication.MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="irisfit"
+                    android:host="cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="irisfit.app"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="http"
+                    android:host="irisfit.app"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
+        </activity>
 
-        <!-- 듀오링고 스타일 10가지 동적 앱 아이콘 테마 Activity Aliases -->
-        <!-- 1. 기본 정상 아이콘 (EyeOverlay AI) -->
+        <!-- 10 Prestige Dynamic App Icon Activity Aliases (consistent @string/app_name label) -->
         <activity-alias
             android:name=".MainActivityDefault"
             android:enabled="true"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_1"
             android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="irisfit"
+                    android:host="cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="irisfit.app"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="http"
+                    android:host="irisfit.app"
+                    android:pathPrefix="/cheer" />
+            </intent-filter>
         </activity-alias>
 
-        <!-- 2. 피곤한 눈 아이콘 (장시간 미사용/피로도 높음 😴) -->
         <activity-alias
             android:name=".MainActivityTired"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_2"
-            android:label="피곤한 눈 😴 - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 3. 불타는 눈 아이콘 (3일 연속 눈 운동 스트릭 🔥) -->
         <activity-alias
             android:name=".MainActivityFire"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_3"
-            android:label="불타는 눈 🔥 - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 4. 황금 왕관 아이콘 (Lv.3 이상 골드 챔피언 🏆) -->
         <activity-alias
             android:name=".MainActivityGold"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_4"
-            android:label="황금 챔피언 🏆 - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 5. 사이버 네온 아이콘 (사이버펑크 네온 ⚡) -->
         <activity-alias
             android:name=".MainActivityCyber"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_5"
-            android:label="사이버 네온 ⚡ - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 6. 깜빡이는 눈 아이콘 (깜빡임 마스터 👁️) -->
         <activity-alias
             android:name=".MainActivityBlink"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_6"
-            android:label="깜빡임 마스터 👁️ - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 7. 에메랄드 포레스트 아이콘 (자연 휴식 🌲) -->
         <activity-alias
             android:name=".MainActivityEmerald"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_7"
-            android:label="에메랄드 🌲 - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 8. 아메지스트 크리스탈 아이콘 (자수정 🔮) -->
         <activity-alias
             android:name=".MainActivityAmethyst"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_8"
-            android:label="아메지스트 🔮 - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 9. 루비 레드 집중 아이콘 (루비 레드 🔴) -->
         <activity-alias
             android:name=".MainActivityRuby"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_9"
-            android:label="루비 레드 🔴 - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- 10. 시리우스 은하 아이콘 (갤럭시 스페이스 🌌) -->
         <activity-alias
             android:name=".MainActivityGalaxy"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_theme_10"
-            android:label="시리우스 은하 🌌 - IrisFit"
-            android:targetActivity=".MainActivity">
+            android:label="@string/app_name"
+            android:targetActivity="com.example.myapplication.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -193,11 +267,11 @@
         </activity-alias>
 
         <receiver
-            android:name=".reminder.BreakReminderReceiver"
+            android:name="com.example.myapplication.reminder.BreakReminderReceiver"
             android:exported="false" />
 
         <receiver
-            android:name=".reminder.CareReminderReceiver"
+            android:name="com.example.myapplication.reminder.CareReminderReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -208,7 +282,7 @@
         </receiver>
 
         <receiver
-            android:name=".widget.IrisFitWidget1Provider"
+            android:name="com.example.myapplication.widget.IrisFitWidget1Provider"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -219,10 +293,22 @@
         </receiver>
 
         <service
-            android:name=".service.MyFirebaseMessagingService"
-            android:exported="false">
+            android:name="com.example.myapplication.service.IrisBuddyOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled floating eye-rest dust companion dot shown over video and reading apps for quick 20-second eye relaxation breaks." />
+        </service>
+
+        <service
+            android:name="com.example.myapplication.service.LumiOutingTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_irisfit"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
 

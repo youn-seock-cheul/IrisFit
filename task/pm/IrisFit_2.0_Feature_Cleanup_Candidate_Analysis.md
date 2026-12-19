@@ -1,10 +1,12 @@
-# 📊 [IrisFit 2.0 PM 제출용] 기능 정리 및 후보 분석 보완 보고서 (최종 승인본)
+# 📊 IrisFit 2.0 기능 후보 분석 — 2026-12-06 이력 및 2026-12-18 범위 갱신
 
-> **문서 상태**: **PM 승인 완료본** (2026-12-06 PM 1차 검토 승인)  
+> **문서 상태**: **2026-12-06 후보 분석 이력** (실행 범위는 2026-12-18 사용자 결정 적용)  
 > **작성 일자**: 2026-12-06  
 > **저장 위치**: `task/pm/IrisFit_2.0_Feature_Cleanup_Candidate_Analysis.md`  
 > **총괄 관리자**: ASO Specialist & 4단계 표준 추적 총책임자  
-> **원칙**: 소스 코드 수정/이동/삭제, Gradle 변경, Git commit/push 없이 100% READ ONLY 원칙 준수  
+> **현행 상태 (2026-12-18)**: 본 문서는 12/06자 후보 분석 이력이며, 사용자는 현재 소스에서 삭제할 기능이 없다고 결정했습니다. 아래 REMOVE/제외 제안은 실행 승인이 아니며 [현행 소스 기준서](IrisFit_Current_Source_Status_2026-12-18.md)가 우선합니다.
+> **현재 소스 정정**: 현재 빌드는 Firebase 런타임 모듈을 차단하고, 12/18 매니페스트에는 `READ_CONTACTS`가 없습니다. Cheer는 로컬 상태와 사용자 선택 링크 공유 흐름입니다. 가족 관리 코드는 로컬 `SharedPreferences`를 사용하며 서버 동기화는 확인되지 않았습니다. 이 보고서의 Firestore/FCM/주소록 설명은 12/06 조사 당시 자료입니다.
+> **원래 작성 원칙**: 소스 코드 수정/이동/삭제, Gradle 변경, Git commit/push 없이 100% READ ONLY 원칙 준수  
 
 ---
 
@@ -23,7 +25,9 @@
 
 ---
 
-### 2.2 FamilySubscriptionManager 참조 관계 및 전환 영향 분석
+### 2.2 과거(2026-12-06) FamilySubscriptionManager 참조 관계 및 전환 영향 분석 — 현재 구현 설명으로 사용 금지
+
+> 당시 조사 내용은 Firestore 가족 동기화를 전제로 작성되었습니다. 현재 소스 기준에서는 Firebase 런타임 모듈이 차단되어 있고 관련 가족 상태는 로컬 저장 기준입니다. 가족 관리 기능은 보존하며, 실제 지원 범위와 불완전한 흐름을 별도로 보완합니다.
 * **참조 관계 조사**:
   - `FamilySubscriptionManager.kt`: 6자리 난수 코드, 4명 정원 제한, Firestore `family_subscriptions` 연동, `iris_app_entitlements` 관리.
   - `FamilySubscriptionDialog.kt`: 패밀리 코드 입력 다이얼로그.
@@ -38,7 +42,7 @@
 
 ---
 
-### 1.3 GlobalCheerManager 및 READ_CONTACTS 전수 대조
+### 1.3 과거(2026-12-06) GlobalCheerManager·READ_CONTACTS 조사 — 현재 구현 설명으로 사용 금지
 * **GlobalCheerManager 참조 관계**:
   - **화면 UI**: `CheerTab.kt`, `CommunityCheerCard.kt`, `GlobalCheerCard.kt`, `CheerSendModalDialog.kt`, `CheerInboxReplyDialog.kt`, `CheerAddFriendDialog.kt`, `AdminControlTowerDialog.kt` 등 12개 뷰.
   - **서비스/알림**: `MyFirebaseMessagingService.kt` (FCM 푸시 알림).
@@ -79,7 +83,9 @@
 
 ---
 
-### 2.2 [DEFER] 보류 후보 기능 (Deferred & Secondary Features)
+### 2.2 [2026-12-06 분류 이력] 당시 보류 후보 기능 (현재는 보존·보완 대상)
+
+> 아래 CameraX/ML Kit 및 AI 관련 보류 표기는 12/06 당시 제품 판단입니다. 12/18 기능 보존 결정 이후 현재 범위에서는 기능 삭제·숨김·Release 제외 지시가 아닙니다.
 
 | 기능명 | 관련 소스 파일 | 보류 판단 근거 | 데이터 및 사용자 영향 | 예상 부작용 및 대응책 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -89,18 +95,18 @@
 
 ---
 
-### 2.3 [REMOVE & UNDER REVIEW] 제거 및 검토 중 후보 기능
+### 2.3 과거 제거 후보 — 2026-12-18 결정으로 실행 중지
 
 | 기능명 | 관련 소스 파일 | 판단 근거 및 통제 상태 | 데이터 및 사용자 영향 | 예상 부작용 및 대응책 |
 | :--- | :--- | :--- | :--- | :--- |
-| **글로벌 소셜 응원 시스템** | `GlobalCheerManager.kt`<br>`CheerTab.kt`<br>`CommunityCheerCard.kt` | **[제거 제안]**: 700라인의 비대한 코드, 네트워크 트래픽 및 Firestore 백엔드 비용 유발 | Firestore `cheer_cards`, `users` 데이터 | **간접 회귀 위험**: 핵심 기능 코드 의존성은 없으나 UI/이벤트 간접 회귀 가능성 ➔ 정비 시 회귀 테스트 필수 |
-| **1:4 패밀리 공유 서버 관리** | `FamilySubscriptionManager.kt`<br>`CompanionGroupManager.kt` | **[미결정 검토 중]**: **이번 단계에서 제거 결정을 내리지 않고 검토 중으로 보존함** | Firestore `family_subscriptions` 그룹 데이터 | **영향**: 1:4 동반자 공유 사용자의 권한 유지 방안 추가 검토 필요 |
-| **`READ_CONTACTS` 권한** | `app/src/main/AndroidManifest.xml` | **[제거 제안]**: 소셜 응원 기능 제거 시 연락처 읽기 권한 불필요. 잔재 시 Google Play 스토어 심사 거부 위험 | 없음 | **예상 부작용**: 주소록 친구 찾기 불가 ➔ **대응**: 소셜 기능 제거 확정 시 불필요 권한 삭제(`tools:node="remove"`) |
-| **연구/디버그 오버레이 & 접근성** | `BlueLightFilterService.kt`<br>`EyeExerciseOverlayService.kt`<br>`YouTubeDetectionAccessibilityService.kt` | **[Release 제외 유지]**: Release 빌드 미포함 유지하며, 소스 코드는 삭제하지 않고 **`src/debug`에 보존** | 없음 | **부작용 없음**: Release 빌드에서 제외되어 정책 위험성 없음 |
+| **Cheer 응원·친구 흐름** | `GlobalCheerManager.kt`<br>`CheerTab.kt` | **보존·보완**: 현재 로컬 친구/받은 응원 상태와 사용자가 선택하는 교차 기기 공유 링크 흐름이 있습니다. 현재 빌드 경계에는 Firebase 런타임이 없습니다. | 로컬 Cheer 데이터와 사용자가 외부 공유 앱에 전달하는 링크 | 서버 전역 검색·푸시 동기화와 혼동하지 않도록 표시하고, 공유·수신 오류와 개인정보 안내를 보완합니다. 삭제하지 않습니다. |
+| **가족/동반자 관리** | `FamilySubscriptionManager.kt`<br>`CompanionGroupManager.kt` | **보존·완성도 확인**: 관련 클래스와 로컬 상태는 남아 있으나 현재 서버 동기화 동작은 확인되지 않았습니다. | 로컬 초대·구독 상태 | 교차 기기 초대와 권한 검증의 실제 지원 범위를 밝혀 미완성 경로를 보완합니다. 기능은 삭제하지 않습니다. |
+| **`READ_CONTACTS` 권한 상태** | `app/src/main/AndroidManifest.xml` | 현재 매니페스트에서 선언을 확인하지 못했습니다. 새 주소록 권한을 임의로 추가하지 않습니다. | 없음 | 링크 공유 기능은 유지합니다. 향후 권한 변경은 실제 기능 요구와 사용자 확인을 기준으로 검토합니다. |
+| **오버레이·빠른 설정·연구/카메라 경로** | `IrisBuddyOverlayService.kt`<br>`LumiOutingTileService.kt`<br>Debug 연구 소스 | **보존**: 현재 메인 매니페스트에는 IrisBuddy 오버레이와 Lumi QS 타일이 선언되어 있습니다. 일부 CameraX/비전 연구 경로는 Debug 전용입니다. | 사용자 설정·권한 상태 | 권한 생애주기와 실제 Release 병합 결과를 확인합니다. Release 비활성화나 소스 제거는 하지 않습니다. |
 
 ---
 
-## 📌 3. 결론 및 PM 승인 완료
+## 📌 3. 역사적 분석 결론 및 현재 적용 범위
 
-1. **[분석안 승인 완료]**: IrisFit 2.0 기능 정리 후보 분석안에 대한 PM 검토 승인이 완료되었습니다.
-2. **[다음 단계 진행 지침]**: 본 승인은 분석안에 대한 승인이므로 실제 코드 변경이 아니며, 다음 단계로 **'IrisFit 2.0 정비 개발 계획 및 작업 범위 제안서'**를 작성하여 PM 검토를 받아야 합니다.
+1. 본 문서는 2026-12-06에 작성된 역사적 후보 분석이며, 원래의 분석 승인도 기능 삭제 실행 승인을 뜻하지 않았습니다.
+2. 2026-12-18 사용자의 기능 보존 결정에 따라 REMOVE/Release 제외 제안은 실행하지 않습니다. 기능 완성도·정책·빌드 경계를 재분석하고 보존형 개선 계획을 세웁니다.

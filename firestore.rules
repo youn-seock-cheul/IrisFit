@@ -1,8 +1,236 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function handlePath(key) {
+      return /databases/$(database)/documents/handles/$(key);
+    }
+
+    function cheerPath(messageId) {
+      return /databases/$(database)/documents/cheer_messages/$(messageId);
+    }
+
+    function validUser(data, uid) {
+      return data.keys().hasOnly([
+          'uid',
+          'nickname',
+          'tagCode',
+          'handle',
+          'handleKey',
+          'normalizedHandle',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'uid',
+          'nickname',
+          'tagCode',
+          'handle',
+          'handleKey',
+          'normalizedHandle',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        data.nickname is string &&
+        data.nickname.size() > 0 &&
+        data.nickname.size() <= 16 &&
+        data.tagCode is string &&
+        data.tagCode.matches('^[0-9]{4}$') &&
+        data.handle == data.nickname + '#' + data.tagCode &&
+        data.handleKey is string &&
+        data.handleKey.matches('^[0-9a-f]{64}$') &&
+        data.normalizedHandle is string &&
+        data.normalizedHandle.size() > 0 &&
+        data.normalizedHandle.size() <= 32 &&
+        data.normalizedHandle == data.handle.lower();
+    }
+
+    function validHandle(data, key) {
+      return data.keys().hasOnly(['uid', 'handle', 'normalizedHandle', 'updatedAt']) &&
+        data.keys().hasAll(['uid', 'handle', 'normalizedHandle', 'updatedAt']) &&
+        signedIn() &&
+        data.uid == request.auth.uid &&
+        data.uid.size() > 0 &&
+        data.handle is string &&
+        data.handle.size() > 0 &&
+        data.handle.size() <= 21 &&
+        data.normalizedHandle is string &&
+        data.normalizedHandle.size() > 0 &&
+        data.normalizedHandle.size() <= 32 &&
+        data.normalizedHandle == data.handle.lower() &&
+        data.updatedAt == request.time &&
+        existsAfter(userPath(data.uid)) &&
+        getAfter(userPath(data.uid)).data.handleKey == key &&
+        getAfter(userPath(data.uid)).data.handle == data.handle &&
+        getAfter(userPath(data.uid)).data.normalizedHandle == data.normalizedHandle;
+    }
+
+    function validUserHandleAfter(uid, key) {
+      return existsAfter(handlePath(key)) &&
+        getAfter(handlePath(key)).data.uid == uid &&
+        getAfter(handlePath(key)).data.handle == request.resource.data.handle &&
+        getAfter(handlePath(key)).data.normalizedHandle == request.resource.data.normalizedHandle;
+    }
+
+    function validCheerCreate(data) {
+      let sender = get(userPath(request.auth.uid)).data;
+      let recipientPath = handlePath(data.recipientHandleKey);
+      return data.keys().hasOnly([
+          'senderUid',
+          'senderHandle',
+          'recipientUid',
+          'recipientHandle',
+          'recipientHandleKey',
+          'message',
+          'status',
+          'recipientAcknowledged',
+          'createdAt'
+        ]) &&
+        data.keys().hasAll([
+          'senderUid',
+          'senderHandle',
+          'recipientUid',
+          'recipientHandle',
+          'recipientHandleKey',
+          'message',
+          'status',
+          'recipientAcknowledged',
+          'createdAt'
+        ]) &&
+        data.senderUid == request.auth.uid &&
+        sender.uid == request.auth.uid &&
+        data.senderHandle == sender.handle &&
+        data.recipientUid is string &&
+        data.recipientUid != request.auth.uid &&
+        data.recipientHandleKey is string &&
+        data.recipientHandleKey.matches('^[0-9a-f]{64}$') &&
+        exists(recipientPath) &&
+        get(recipientPath).data.uid == data.recipientUid &&
+        get(recipientPath).data.handle == data.recipientHandle &&
+        get(recipientPath).data.normalizedHandle == data.recipientHandle.lower() &&
+        data.message is string &&
+        data.message.size() > 0 &&
+        data.message.size() <= 120 &&
+        data.status == 'pending' &&
+        data.recipientAcknowledged == false &&
+        data.createdAt == request.time;
+    }
+
+    function validRecipientAcknowledgement() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let dispositionValid = !('recipientDisposition' in request.resource.data) ||
+        request.resource.data.recipientDisposition in ['expired', 'overflow'];
+      return signedIn() &&
+        resource.data.recipientUid == request.auth.uid &&
+        resource.data.recipientAcknowledged == false &&
+        request.resource.data.recipientAcknowledged == true &&
+        request.resource.data.acknowledgedAt == request.time &&
+        changed.hasOnly(['recipientAcknowledged', 'acknowledgedAt', 'recipientDisposition']) &&
+        dispositionValid;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if signedIn() &&
+        request.auth.uid == uid &&
+        validUser(request.resource.data, uid) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        validUserHandleAfter(uid, request.resource.data.handleKey);
+      allow update: if signedIn() &&
+        request.auth.uid == uid &&
+        validUser(request.resource.data, uid) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        validUserHandleAfter(uid, request.resource.data.handleKey);
+      allow delete: if false;
+    }
+
+    match /handles/{key} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() &&
+        validHandle(request.resource.data, key);
+      allow update: if signedIn() &&
+        resource.data.uid == request.auth.uid &&
+        validHandle(request.resource.data, key);
+      allow delete: if signedIn() &&
+        resource.data.uid == request.auth.uid &&
+        getAfter(userPath(request.auth.uid)).data.handleKey != key;
+    }
+
+    match /user_devices/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if signedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['uid', 'installationId', 'updatedAt']) &&
+        request.resource.data.keys().hasAll(['uid', 'installationId', 'updatedAt']) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.installationId is string &&
+        request.resource.data.installationId.size() > 0 &&
+        request.resource.data.installationId.size() <= 128 &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /cheer_messages/{messageId} {
+      allow create: if signedIn() && validCheerCreate(request.resource.data);
+      allow get, list: if signedIn() &&
+        (resource.data.senderUid == request.auth.uid ||
+          resource.data.recipientUid == request.auth.uid);
+      allow update: if validRecipientAcknowledgement();
+      allow delete: if false;
+    }
+
+    match /cheer_reactions/{messageId} {
+      allow get, list: if signedIn() &&
+        (resource.data.fromUid == request.auth.uid ||
+          resource.data.toUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly([
+          'messageId',
+          'fromUid',
+          'toUid',
+          'reactionCode',
+          'status',
+          'createdAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'messageId',
+          'fromUid',
+          'toUid',
+          'reactionCode',
+          'status',
+          'createdAt'
+        ]) &&
+        request.resource.data.messageId == messageId &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid == get(cheerPath(messageId)).data.senderUid &&
+        request.resource.data.reactionCode == 'thanks' &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time &&
+        getAfter(cheerPath(messageId)).data.recipientUid == request.auth.uid &&
+        getAfter(cheerPath(messageId)).data.recipientAcknowledged == true;
+      allow update, delete: if false;
+    }
+
+    match /cheer_rate_limits/{uid} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }

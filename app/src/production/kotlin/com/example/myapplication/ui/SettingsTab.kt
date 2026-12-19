@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
@@ -101,21 +102,19 @@ fun SettingsTab(
     onOpenCompanionGroup: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val scrollState = rememberScrollState()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showColorToneDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var showHealthConnectDisclosure by remember { mutableStateOf(false) }
     var showHealthConnectDeniedDialog by remember { mutableStateOf(false) }
-    var showProfileDialog by remember { mutableStateOf(false) }
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showAdminPasswordDialog by remember { mutableStateOf(false) }
     var showAdminControlTowerDialog by remember { mutableStateOf(false) }
-    val prefs = remember { com.example.myapplication.data.PreferencesManager(context) }
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         HealthConnectManager.permissionRequestContract()
     ) { granted ->
-        if (HealthConnectManager.hasAllPermissions(granted)) {
+        if (HealthConnectManager.hasAnyPermission(granted)) {
             sessionModel.updateHealthConnectEnabled(true)
         } else {
             sessionModel.updateHealthConnectEnabled(false)
@@ -123,94 +122,37 @@ fun SettingsTab(
         }
     }
 
-    val sysLang = java.util.Locale.getDefault().displayLanguage
+    val currentLangCode = sessionModel.currentLang
+    val savedLangPref = remember(currentLangCode) {
+        com.example.myapplication.data.repository.UserPreferencesRepository.getSelectedLanguage(context)
+    }
+    val currentLangLabel = when (savedLangPref) {
+        "ko" -> "한국어"
+        "en" -> "English"
+        "ja" -> "日本語"
+        "es" -> "Español"
+        "zh" -> "中文"
+        "fr" -> "Français"
+        else -> sessionModel.tr("settings_lang_auto")
+    }
+    val hasUsageAccess = remember(sessionModel.screenTimeResult) {
+        ScreenTimeManager.hasUsageStatsPermission(context)
+    }
 
-    Column(
-        modifier = modifier.padding(20.dp).verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    IrisAdaptiveScrollContainer(
+        modifier = modifier,
+        maxContentWidth = 680.dp
+    ) { _ ->
         IrisScreenHeader(sessionModel.tr("settings_header"))
 
         val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable { onOpenPaywall() },
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(sessionModel.tr("pro_status_header"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = when (subscriptionState.planType) {
-                            com.example.myapplication.model.PlanType.FAMILY_HOST -> sessionModel.tr("pro_host_active")
-                            com.example.myapplication.model.PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_member_active")
-                            com.example.myapplication.model.PlanType.FREE_TRIAL -> sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining)
-                            com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> sessionModel.tr("pro_demo_status")
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall)
-            }
-        }
-
-        IrisSectionLabel(sessionModel.tr("settings_profile_row_title"))
-        IrisSettingsGroup {
-            val liveNick by com.example.myapplication.data.GlobalCheerManager.myNicknameState.collectAsState()
-            val liveTag by com.example.myapplication.data.GlobalCheerManager.myTagCodeState.collectAsState()
-            val userNickname = liveNick.ifBlank { prefs.userNickname.ifBlank { "눈동자" } }
-            val userTagCode = liveTag.ifBlank { prefs.userTagCode.ifBlank { "4821" } }
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_person_search,
-                title = sessionModel.tr("settings_profile_row_title"),
-                subtitle = sessionModel.tr("settings_profile_row_sub").format("${userNickname}#${userTagCode}"),
-                onClick = { showProfileDialog = true },
-                trailing = { IrisChevron() }
-            )
-        }
-
-        IrisSectionLabel(sessionModel.tr("settings_pro_banner_title"))
-        IrisSettingsGroup {
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_workspace_premium,
-                title = sessionModel.tr("settings_pro_banner_row1_title"),
-                subtitle = sessionModel.tr("settings_pro_banner_row1_sub"),
-                onClick = onOpenPaywall,
-                trailing = { IrisChevron() }
-            )
-        }
 
         IrisSectionLabel(sessionModel.tr("settings_section_noti"))
         IrisSettingsGroup {
             CareReminderSettings(
-                lang = sysLang,
+                lang = currentLangCode,
                 isUnlocked = true,
                 onOpenPaywall = onOpenPaywall
-            )
-            IrisRowDivider()
-            val isCheerReceivingEnabled by com.example.myapplication.data.GlobalCheerManager.isReceivingEnabled.collectAsState()
-            IrisSettingsRow(
-                icon = R.drawable.ic_ms_snowflake,
-                title = sessionModel.tr("cheer_receiving_title"),
-                subtitle = sessionModel.tr("cheer_receiving_sub"),
-                trailing = {
-                    Switch(
-                        checked = isCheerReceivingEnabled,
-                        onCheckedChange = { checked ->
-                            com.example.myapplication.data.GlobalCheerManager.setCheerReceivingEnabled(context, checked)
-                            Toast.makeText(
-                                context,
-                                if (checked) sessionModel.tr("cheer_receiving_on_toast") else sessionModel.tr("cheer_receiving_off_toast"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                }
             )
         }
 
@@ -219,8 +161,17 @@ fun SettingsTab(
             IrisSettingsRow(
                 icon = R.drawable.ic_ms_translate,
                 title = sessionModel.tr("settings_lang_title"),
-                subtitle = sessionModel.tr("settings_lang_sub").format(sysLang),
-                trailing = { IrisTrailingText(sessionModel.tr("settings_lang_auto")) }
+                subtitle = sessionModel.tr("settings_lang_sub").format(currentLangLabel),
+                onClick = { showLanguageDialog = true },
+                trailing = { IrisTrailingText(currentLangLabel) }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_visibility,
+                title = sessionModel.tr("usage_access_settings_row_title"),
+                subtitle = sessionModel.tr(if (hasUsageAccess) "usage_access_status_granted" else "usage_access_status_needed"),
+                onClick = { ScreenTimeManager.openUsageStatsSettings(context) },
+                trailing = { IrisChevron() }
             )
             IrisRowDivider()
             val isHealthConnectUnlocked = sessionModel.entitlementManager.isHealthConnectUnlocked()
@@ -240,7 +191,7 @@ fun SettingsTab(
                             checked = sessionModel.healthConnectEnabled,
                             onCheckedChange = { enabled ->
                                 if (!isHealthConnectUnlocked) {
-                                    Toast.makeText(context, "건강 데이터 연동(수면·걸음·수분·심박수)은 Pro 전용 혜택입니다.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, sessionModel.tr("health_connect_pro_only_toast"), Toast.LENGTH_SHORT).show()
                                     onOpenPaywall()
                                 } else if (!enabled) {
                                     sessionModel.updateHealthConnectEnabled(false)
@@ -252,6 +203,43 @@ fun SettingsTab(
                             }
                         )
                     }
+                }
+            )
+            IrisRowDivider()
+            val outingRunning by com.example.myapplication.service.IrisBuddyOverlayService.isRunning.collectAsState()
+            var outingEnabled by remember(outingRunning) {
+                mutableStateOf(
+                    outingRunning || (
+                        com.example.myapplication.data.PreferencesManager(context).isLumiOutingEnabled &&
+                            com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)
+                        )
+                )
+            }
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_visibility,
+                title = sessionModel.tr("lumi_outing_toggle_title"),
+                subtitle = sessionModel.tr("lumi_outing_toggle_desc"),
+                trailing = {
+                    Switch(
+                        checked = outingEnabled,
+                        onCheckedChange = { enable ->
+                            if (enable) {
+                                if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
+                                    com.example.myapplication.service.IrisBuddyOverlayService.start(context)
+                                    outingEnabled = true
+                                    Toast.makeText(context, sessionModel.tr("lumi_outing_started_toast"), Toast.LENGTH_SHORT).show()
+                                } else {
+                                    outingEnabled = false
+                                    Toast.makeText(context, sessionModel.tr("lumi_outing_perm_needed_toast"), Toast.LENGTH_LONG).show()
+                                    com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
+                                }
+                            } else {
+                                com.example.myapplication.service.IrisBuddyOverlayService.stop(context)
+                                outingEnabled = false
+                                Toast.makeText(context, sessionModel.tr("lumi_outing_stopped_toast"), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
                 }
             )
             IrisRowDivider()
@@ -278,8 +266,29 @@ fun SettingsTab(
             )
         }
 
+
+
         IrisSectionLabel(sessionModel.tr("settings_section_support"))
         IrisSettingsGroup {
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_workspace_premium,
+                title = sessionModel.tr("pro_status_header"),
+                subtitle = when (subscriptionState.planType) {
+                    com.example.myapplication.model.PlanType.FAMILY_HOST,
+                    com.example.myapplication.model.PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
+                    com.example.myapplication.model.PlanType.FREE_TRIAL -> sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining)
+                    com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
+                },
+                onClick = {
+                    if (subscriptionState.planType == com.example.myapplication.model.PlanType.FAMILY_HOST) {
+                        com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)
+                    } else {
+                        onOpenPaywall()
+                    }
+                },
+                trailing = { PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall) }
+            )
+            IrisRowDivider()
             IrisSettingsRow(
                 icon = R.drawable.ic_ms_mail,
                 title = sessionModel.tr("settings_feedback_title"),
@@ -306,12 +315,16 @@ fun SettingsTab(
                 icon = R.drawable.ic_ms_info,
                 title = sessionModel.tr("settings_version_row"),
                 subtitle = "IrisFit Official Production Release",
-                onClick = {
-                    versionTapCount++
-                    if (versionTapCount >= 5) {
-                        versionTapCount = 0
-                        showAdminPasswordDialog = true
+                onClick = if (com.example.myapplication.BuildConfig.DEBUG) {
+                    {
+                        versionTapCount++
+                        if (versionTapCount >= 5) {
+                            versionTapCount = 0
+                            showAdminPasswordDialog = true
+                        }
                     }
+                } else {
+                    null
                 },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -351,6 +364,60 @@ fun SettingsTab(
             }
         )
     }
+    if (showLanguageDialog) {
+        val options = listOf(
+            "" to sessionModel.tr("settings_lang_auto"),
+            "ko" to "한국어",
+            "en" to "English",
+            "ja" to "日本語",
+            "es" to "Español",
+            "zh" to "中文",
+            "fr" to "Français"
+        )
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(sessionModel.tr("settings_lang_title"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    options.forEach { (code, label) ->
+                        val selected = savedLangPref == code
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    sessionModel.setLanguage(code)
+                                    showLanguageDialog = false
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                if (selected) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_ms_check_circle),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(sessionModel.tr("btn_close"))
+                }
+            }
+        )
+    }
+
     if (showHealthConnectDisclosure) {
         AlertDialog(
             onDismissRequest = { showHealthConnectDisclosure = false },
@@ -361,7 +428,7 @@ fun SettingsTab(
                     showHealthConnectDisclosure = false
                     healthPermissionLauncher.launch(HealthConnectManager.requiredPermissions)
                 }) {
-                    Text(sessionModel.tr("usage_access_open_settings"))
+                    Text(sessionModel.tr("health_connect_allow_btn"))
                 }
             },
             dismissButton = {
@@ -380,13 +447,7 @@ fun SettingsTab(
             confirmButton = {
                 TextButton(onClick = {
                     showHealthConnectDeniedDialog = false
-                    try {
-                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = Uri.fromParts("package", context.packageName, null)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(intent)
-                    } catch (_: Exception) {}
+                    HealthConnectManager.openHealthConnectSettings(context)
                 }) {
                     Text(sessionModel.tr("usage_access_open_settings"))
                 }
@@ -418,6 +479,13 @@ fun SettingsTab(
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) { Text(sessionModel.tr("btn_ok")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    openPrivacyPolicyUrl(context, sessionModel.tr("privacy_open_web_failed"))
+                }) {
+                    Text(sessionModel.tr("privacy_open_web_btn"))
+                }
             }
         )
     }
@@ -453,13 +521,6 @@ fun SettingsTab(
         AdminControlTowerDialog(
             sessionModel = sessionModel,
             onDismissRequest = { showAdminControlTowerDialog = false }
-        )
-    }
-
-    if (showProfileDialog) {
-        ProfileEditDialog(
-            sessionModel = sessionModel,
-            onDismissRequest = { showProfileDialog = false }
         )
     }
 }

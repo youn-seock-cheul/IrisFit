@@ -22,13 +22,13 @@ class WorkoutCompletionTest {
         val repo = CompletionRepository(Storage())
         val workout = WorkoutCompletion(repo)
         val first = workout.start("eye_gym")
-        assertTrue(workout.save(first, "eye_gym", 1, "2026-11-14").newlySaved)
-        assertFalse(workout.save(first, "eye_gym", 2, "2026-11-15").newlySaved)
+        assertTrue(workout.save(first, "eye_gym", 1, "2026-11-14").getOrNull()?.newlySaved == true)
+        assertFalse(workout.save(first, "eye_gym", 2, "2026-11-15").getOrNull()?.newlySaved == true)
         assertTrue(workout.isSaved(first))
         assertEquals(1, repo.records().size)
         val second = workout.start("eye_gym")
         assertNotEquals(first, second)
-        assertFalse(workout.save(first, "eye_gym", 3, "2026-11-15").newlySaved)
+        assertFalse(workout.save(first, "eye_gym", 3, "2026-11-15").getOrNull()?.newlySaved == true)
         workout.save(second, "eye_gym", 4, "2026-11-15")
         assertEquals(listOf(first, second), repo.records().map { it.sessionId })
     }
@@ -39,7 +39,7 @@ class WorkoutCompletionTest {
         val workout = WorkoutCompletion(repo)
         val id = workout.start("smooth_pursuit")
         storage.fail = true
-        assertThrows(IllegalStateException::class.java) { workout.save(id, "smooth_pursuit", 1, "2026-11-14") }
+        assertTrue(workout.save(id, "smooth_pursuit", 1, "2026-11-14").isFailure)
         assertFalse(workout.isSaved(id))
         storage.fail = false
         workout.save(id, "smooth_pursuit", 2, "2026-11-15")
@@ -54,7 +54,7 @@ class WorkoutCompletionTest {
         original.save(id, "eye_gym", 1, "2026-11-14")
         val reopened = WorkoutCompletion(repo)
         reopened.start("smooth_pursuit")
-        assertFalse(reopened.save(id, "eye_gym", 2, "2026-11-15").newlySaved)
+        assertFalse(reopened.save(id, "eye_gym", 2, "2026-11-15").getOrNull()?.newlySaved == true)
         assertEquals(1, repo.records().size)
     }
 
@@ -62,8 +62,6 @@ class WorkoutCompletionTest {
         val workout = WorkoutCompletion(CompletionRepository(Storage()))
         val id = workout.start("eye_gym")
         workout.save(id, "eye_gym", 1, "2026-11-14")
-        assertThrows(IllegalArgumentException::class.java) {
-            workout.save(id, "smooth_pursuit", 2, "2026-11-14")
-        }
+        assertTrue(workout.save(id, "smooth_pursuit", 2, "2026-11-14").isFailure)
     }
 }

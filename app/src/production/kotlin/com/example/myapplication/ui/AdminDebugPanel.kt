@@ -58,9 +58,9 @@ fun AdminDebugPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "🛠️ 관리자 QA 멤버십 & 큐 관리 스위처",
+                text = "관리자 QA 멤버십 & 큐 관리 스위처",
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
 
@@ -207,7 +207,7 @@ fun AdminDebugPanel(
                         GlobalCheerManager.clearPendingQueueAndInbox(context)
                         pendingQueueSize = GlobalCheerManager.getPendingQueueSize()
                         showClearConfirmDialog = false
-                        Toast.makeText(context, "📥 수신 눈송이 큐가 성공적으로 초기화되었습니다.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "수신 눈송이 큐가 성공적으로 초기화되었습니다.", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {

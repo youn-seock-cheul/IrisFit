@@ -57,9 +57,10 @@ internal class PoseClassifier {
         if (!fresh(accelAt, now) || !fresh(gyroAt, now)) return DevicePose.HAND_HELD_ACTIVE
         val stationary = stationarySince?.let { now - it >= 2500L } == true
         if (z < -7f) {
+            // Lying in bed holding phone overhead (dark room or steady hands) has screen uncovered -> DEVICE_TILTED.
+            // Only treat as DEVICE_FACE_DOWN when proximity sensor confirms the screen is physically covered.
             val isCovered = fresh(proximityAt, now) && covered
-            val isDark = fresh(lightAt, now) && light < 5f
-            return if (stationary || isCovered || isDark) DevicePose.DEVICE_FACE_DOWN
+            return if (isCovered) DevicePose.DEVICE_FACE_DOWN
             else DevicePose.DEVICE_TILTED
         }
         if (z > 8f && abs(x) < 2.5f && abs(y) < 2.5f && stationary) {

@@ -1,18 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tier 5 (PRO): Obsidian 24K Gold — luxury matte black & brushed 24K metallic gold emblem -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Subtle outer gold luxury bezel hairline -->
     <path
-        android:pathData="M24,54 C34,36 74,36 84,54 C74,72 34,72 24,54 Z"
-        android:strokeColor="#FF007F"
-        android:strokeWidth="3.5"
-        android:fillColor="#00000000" />
+        android:pathData="M54,23.5 a30.5,30.5 0 1,0 0,61 a30.5,30.5 0 1,0 0,-61"
+        android:strokeColor="#55FACC15"
+        android:strokeWidth="1.2" />
+
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="24">
+
+        <path
+            android:pathData="M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+            android:strokeColor="#FFFDE047"
+            android:strokeAlpha="0.28"
+            android:strokeWidth="2" />
+
+        <path
+            android:pathData="M12,2 A10,10 0 1,1 2,12"
+            android:strokeWidth="2.3"
+            android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="2"
+                    android:startY="2"
+                    android:endX="22"
+                    android:endY="22"
+                    android:startColor="#FFFEF9C3"
+                    android:centerColor="#FFFACC15"
+                    android:endColor="#FFCA8A04" />
+            </aapt:attr>
+        </path>
+
+        <path
+            android:fillColor="#48EAB308"
+            android:pathData="M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" />
+
+        <path
+            android:fillType="evenOdd"
+            android:pathData="M5.6,12 C7.9,7.3 16.1,7.3 18.4,12 C16.1,16.7 7.9,16.7 5.6,12 Z M9.1,12 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0 Z M10.5,12 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="5"
+                    android:startY="7"
+                    android:endX="19"
+                    android:endY="17"
+                    android:startColor="#FFFEF9C3"
+                    android:centerColor="#FFFACC15"
+                    android:endColor="#FFD97706" />
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- Crisp 24K gold diamond sparkle -->
     <path
-        android:pathData="M54,47 A7,7 0 1,1 53.9,47 Z"
-        android:fillColor="#00FFFF" />
-    <path
-        android:pathData="M78,28 L72,38 L77,38 L73,46 L82,34 L77,34 Z"
-        android:fillColor="#00FFFF" />
+        android:fillColor="#FFFEF08A"
+        android:pathData="M34,29 L35.5,32.7 L39.2,34.2 L35.5,35.7 L34,39.4 L32.5,35.7 L28.8,34.2 L32.5,32.7 Z" />
 </vector>

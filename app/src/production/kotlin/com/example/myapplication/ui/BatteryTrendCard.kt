@@ -136,7 +136,10 @@ fun BatteryTrendCard(sessionModel: GuidedSessionViewModel) {
                                     val (monthDay, dayName) = try {
                                         val parsed = LocalDate.parse(dateStr)
                                         val md = "${parsed.monthValue}/${parsed.dayOfMonth}"
-                                        val dn = parsed.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.KOREAN)
+                                        val dn = parsed.dayOfWeek.getDisplayName(
+                                            java.time.format.TextStyle.NARROW,
+                                            com.example.myapplication.session.AppLocalization.localeFor(sessionModel.currentLang)
+                                        )
                                         md to dn
                                     } catch (_: Exception) {
                                         "" to ""
@@ -172,7 +175,11 @@ fun BatteryTrendCard(sessionModel: GuidedSessionViewModel) {
                         }
                         else -> {
                             val weeklyScores = (3 downTo 0).map { weekIndex ->
-                                val label = if (weekIndex == 0) "이번 주" else "${weekIndex}주 전"
+                                val label = if (weekIndex == 0) {
+                                    sessionModel.tr("trend_this_week")
+                                } else {
+                                    sessionModel.tr("trend_weeks_ago_fmt").format(weekIndex)
+                                }
                                 val score = if (weekIndex == 0) sessionModel.eyeBatteryStats.eyeHealthScore else -1
                                 label to score
                             }
@@ -270,7 +277,10 @@ fun DailyStockChartView(sessionModel: GuidedSessionViewModel) {
         list
     }
 
-    val dateFormatter = java.time.format.DateTimeFormatter.ofPattern("M월 d일")
+    val dateFormatter = java.time.format.DateTimeFormatter.ofPattern(
+        sessionModel.tr("trend_date_pattern"),
+        com.example.myapplication.session.AppLocalization.localeFor(sessionModel.currentLang)
+    )
     val formattedDate = java.time.LocalDate.now().format(dateFormatter)
 
     Column(
@@ -382,7 +392,7 @@ fun DailyStockChartView(sessionModel: GuidedSessionViewModel) {
             } else points
             displayPoints.forEach { (label, score, _) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (score < 0) sessionModel.tr("미측정") else "$score%", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = if (score < 0) Color.Gray else Color(0xFF00E676))
+                    Text(if (score < 0) sessionModel.tr("not_measured") else "$score%", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = if (score < 0) Color.Gray else Color(0xFF00E676))
                     Text(label, fontSize = 9.sp, color = Color.Gray)
                 }
             }

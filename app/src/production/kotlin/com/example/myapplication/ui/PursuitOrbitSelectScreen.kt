@@ -92,7 +92,7 @@ fun PursuitOrbitSelectScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Smooth Pursuit · 20초",
+                                text = sessionModel.tr("pursuit_meta_20s"),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -225,8 +225,14 @@ fun PursuitOrbitSelectScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_play_arrow),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
-                                text = "▷ " + sessionModel.tr("session_start_btn"),
+                                text = sessionModel.tr("session_start_btn"),
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary

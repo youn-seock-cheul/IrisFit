@@ -72,12 +72,12 @@ private data class TonePalette(
 )
 
 private val tonePalettes = mapOf(
-    AppColorTone.WHITE to TonePalette(0xFF0F172A, 0xFFFFFFFF, 0xFFF1F5F9, 0xFF222732, 0xFFFAFAFA, 0xFF101216, 0xFFE2E8F0, 0xFF1C222C),
-    AppColorTone.GREEN to TonePalette(0xFF286452, 0xFF66D4B2, 0xFFDCEFE6, 0xFF1C4537, 0xFFF6F8F6, 0xFF101311, 0xFFEBF1ED, 0xFF233129),
-    AppColorTone.BLUE to TonePalette(0xFF315F85, 0xFFA4CBEF, 0xFFDCEBF8, 0xFF234660, 0xFFF5F8FC, 0xFF111922, 0xFFE8EFF6, 0xFF283746),
-    AppColorTone.LAVENDER to TonePalette(0xFF66558B, 0xFFD2C1F0, 0xFFEEE5FA, 0xFF493C64, 0xFFF9F7FC, 0xFF1B1722, 0xFFF0EAF5, 0xFF38303F),
-    AppColorTone.PEACH to TonePalette(0xFF855336, 0xFFF2BC97, 0xFFFAE5D5, 0xFF593C29, 0xFFFCF8F4, 0xFF231A15, 0xFFF5ECE4, 0xFF43342A),
-    AppColorTone.GRAY to TonePalette(0xFF52616B, 0xFFBBCBD5, 0xFFE3EAF0, 0xFF35454F, 0xFFF7F8F9, 0xFF181D20, 0xFFEDF0F2, 0xFF323A40)
+    AppColorTone.WHITE to TonePalette(0xFF0F172A, 0xFFFFFFFF, 0xFFEAF0F7, 0xFF253042, 0xFFF2F5F9, 0xFF090C12, 0xFFE6ECF3, 0xFF222B3B),
+    AppColorTone.GREEN to TonePalette(0xFF286452, 0xFF66D4B2, 0xFFDCEFE6, 0xFF1C4537, 0xFFF6F8F6, 0xFF0A0F0D, 0xFFEBF1ED, 0xFF203129),
+    AppColorTone.BLUE to TonePalette(0xFF315F85, 0xFFA4CBEF, 0xFFDCEBF8, 0xFF234660, 0xFFF4F7FB, 0xFF0B111A, 0xFFE7EFF7, 0xFF233347),
+    AppColorTone.LAVENDER to TonePalette(0xFF66558B, 0xFFD2C1F0, 0xFFEEE5FA, 0xFF43355D, 0xFFF8F6FB, 0xFF110E19, 0xFFEEE8F6, 0xFF2E253D),
+    AppColorTone.PEACH to TonePalette(0xFF855336, 0xFFF2BC97, 0xFFFAE5D5, 0xFF543725, 0xFFFBF7F2, 0xFF150F0B, 0xFFF4EAE1, 0xFF34261E),
+    AppColorTone.GRAY to TonePalette(0xFF52616B, 0xFFBBCBD5, 0xFFE3EAF0, 0xFF31414B, 0xFFF3F5F7, 0xFF0D1115, 0xFFE9EEF2, 0xFF263038)
 )
 
 fun irisColorScheme(tone: AppColorTone, dark: Boolean): ColorScheme {
@@ -87,8 +87,11 @@ fun irisColorScheme(tone: AppColorTone, dark: Boolean): ColorScheme {
     val container = Color(if (dark) palette.containerDark else palette.container)
     val background = Color(if (dark) palette.backgroundDark else palette.background)
     val variant = Color(if (dark) palette.variantDark else palette.variant)
-    val foreground = if (dark) Color(0xFFEDF0F4) else Color(0xFF202225)
-    val onPrimary = if (dark) Color(0xFF192024) else Color.White
+    val foreground = if (dark) Color(0xFFF1F5F9) else Color(0xFF1E242B)
+    val onPrimary = if (dark) Color(0xFF111827) else Color.White
+    val elevatedDarkSurface = lerp(background, variant, 0.65f)
+    val darkOutlineVariant = lerp(variant, Color.White, 0.14f)
+    val lightOutlineVariant = lerp(variant, primary, 0.14f)
     val themed = base.copy(
         primary = primary, onPrimary = onPrimary,
         primaryContainer = container, onPrimaryContainer = foreground,
@@ -97,12 +100,12 @@ fun irisColorScheme(tone: AppColorTone, dark: Boolean): ColorScheme {
         tertiary = primary, onTertiary = onPrimary,
         tertiaryContainer = container, onTertiaryContainer = foreground,
         background = background, onBackground = foreground,
-        surface = if (dark) lerp(background, variant, 0.4f) else Color.White,
+        surface = if (dark) elevatedDarkSurface else Color.White,
         onSurface = foreground,
         surfaceVariant = variant,
-        onSurfaceVariant = if (dark) Color(0xFFC3C8CE) else Color(0xFF4C5359),
-        outline = if (dark) Color(0xFF9099A1) else Color(0xFF727B82),
-        outlineVariant = if (dark) variant else lerp(variant, primary, 0.12f),
+        onSurfaceVariant = if (dark) Color(0xFFCBD5E1) else Color(0xFF4B5563),
+        outline = if (dark) Color(0xFF94A3B8) else Color(0xFF64748B),
+        outlineVariant = if (dark) darkOutlineVariant else lightOutlineVariant,
         inverseSurface = foreground,
         inverseOnSurface = background,
         inversePrimary = Color(if (dark) palette.primary else palette.primaryDark)
@@ -113,8 +116,8 @@ fun irisColorScheme(tone: AppColorTone, dark: Boolean): ColorScheme {
         surfaceDim = if (dark) themed.background else themed.surfaceVariant,
         surfaceContainerLowest = themed.background,
         surfaceContainerLow = themed.surface,
-        surfaceContainer = lerp(themed.surface, themed.surfaceVariant, 0.35f),
-        surfaceContainerHigh = lerp(themed.surface, themed.surfaceVariant, 0.65f),
+        surfaceContainer = lerp(themed.surface, themed.surfaceVariant, 0.40f),
+        surfaceContainerHigh = lerp(themed.surface, themed.surfaceVariant, 0.78f),
         surfaceContainerHighest = themed.surfaceVariant
     )
 }

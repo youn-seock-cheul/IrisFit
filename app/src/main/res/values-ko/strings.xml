@@ -12,7 +12,7 @@
     <string name="care_minutes">%1$d분</string>
     <string name="care_hours">안내 시간</string>
     <string name="care_hours_default">매일 08:00–22:00</string>
-    <string name="care_hours_workday">매일 09:00–18:00</string>
+    <string name="care_hours_workday">평일 09:00–18:00</string>
     <string name="care_hours_all">하루 종일</string>
     <string name="care_channel">조용한 휴식 안내</string>
     <string name="care_notification_title">잠시 화면에서 눈을 떼세요</string>
@@ -35,7 +35,7 @@
     <string name="home_subtitle">눈 건강 배터리 &amp; 휴식 습관</string>
 
     <string name="battery_title">IrisFit 눈 건강 배터리</string>
-    <string name="battery_subtitle">실시간 안구 피로도 리포트</string>
+    <string name="battery_subtitle">실시간 눈 휴식 컨디션 리포트</string>
     <string name="tap_mascot">마스코트를 탭하여 즉시 휴식 시작</string>
     <string name="screen_time_today">오늘 화면 응시 시간</string>
 
@@ -64,4 +64,14 @@
     <string name="btn_close">닫기</string>
     <string name="btn_cancel">취소</string>
     <string name="btn_delete">삭제</string>
+
+    <string name="launcher_label_tired">피곤한 눈 - IrisFit</string>
+    <string name="launcher_label_fire">불타는 눈 - IrisFit</string>
+    <string name="launcher_label_gold">황금 챔피언 - IrisFit</string>
+    <string name="launcher_label_cyber">사이버 네온 - IrisFit</string>
+    <string name="launcher_label_blink">깜빡임 마스터 - IrisFit</string>
+    <string name="launcher_label_emerald">에메랄드 - IrisFit</string>
+    <string name="launcher_label_amethyst">아메지스트 - IrisFit</string>
+    <string name="launcher_label_ruby">루비 레드 - IrisFit</string>
+    <string name="launcher_label_galaxy">시리우스 은하 - IrisFit</string>
 </resources>

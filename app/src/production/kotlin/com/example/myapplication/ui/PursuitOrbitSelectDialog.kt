@@ -77,7 +77,7 @@ fun PursuitOrbitSelectDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Smooth Pursuit · 30초",
+                            text = sessionModel.tr("pursuit_meta_30s"),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                         )

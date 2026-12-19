@@ -17,8 +17,11 @@ class CareReminderScheduleTest {
     }
 
     @Test fun otherWindowsAndDaylightSavingUseLocalTime() {
-        val night = time("2026-03-07T22:00:00-05:00[America/New_York]")
-        assertEquals(time("2026-03-08T09:00:00-04:00[America/New_York]"),
+        val night = time("2026-03-07T22:00:00-05:00[America/New_York]") // Saturday before US DST spring-forward
+        assertEquals(time("2026-03-08T08:00:00-04:00[America/New_York]"),
+            CareReminderScheduler.nextAllowedTime(night, 0))
+        // Window 1 = Weekdays 09:00-18:00 skips Sunday and rolls to Monday 09:00 EDT
+        assertEquals(time("2026-03-09T09:00:00-04:00[America/New_York]"),
             CareReminderScheduler.nextAllowedTime(night, 1))
         assertEquals(night, CareReminderScheduler.nextAllowedTime(night, 2))
     }
