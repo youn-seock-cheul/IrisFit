@@ -114,13 +114,12 @@ fun CheerTab(
         val encFrom = URLEncoder.encode(myNick, "UTF-8")
         val encMsg = URLEncoder.encode(message, "UTF-8")
         val deepLink = "irisfit://cheer?from=$encFrom&msg=$encMsg"
-        val webLink = "https://irisfit-c05e5.web.app/cheer?from=$encFrom&msg=$encMsg"
         val greeting = if (!targetName.isNullOrBlank()) {
             sessionModel.tr("cheer_share_target_prefix_fmt").format(targetName) + "\n"
         } else {
             ""
         }
-        val shareBody = "$greeting${sessionModel.tr("cheer_share_body_fmt").format(myNick, message, deepLink, webLink)}"
+        val shareBody = "$greeting${sessionModel.tr("cheer_share_body_fmt").format(myNick, message, deepLink)}"
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, sessionModel.tr("cheer_share_subject"))

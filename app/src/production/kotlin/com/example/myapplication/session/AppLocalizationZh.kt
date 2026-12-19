@@ -808,7 +808,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "pursuit_clinical_mech_3" to "以轻柔 S 波节律减少急促扫视负担，在睡前平稳舒缓视觉神经紧张。",
     "cheer_deeplink_received_fmt" to "收到来自 %s 的温暖护眼应援！",
     "cheer_share_target_prefix_fmt" to "送给 %s 的 IrisFit 护眼应援！",
-    "cheer_share_body_fmt" to "[%s] \"%s\"\n\n在 IrisFit 中打开接收应援并养成你的3D雪人：\n%s\n(网页链接: %s)",
+    "cheer_share_body_fmt" to "[%s的护眼应援]\n\"%s\"\n\n点击在 IrisFit 中打开接收应援：\n%s",
     "cheer_share_subject" to "IrisFit 护眼应援雪花",
     "cheer_share_chooser" to "发送应援到另一部手机",
     "cheer_my_profile_label" to "我的名片",

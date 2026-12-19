@@ -808,7 +808,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "pursuit_clinical_mech_3" to "Emplea un ritmo suave en onda S para reducir sacudidas oculares y relajar la vista antes de dormir.",
     "cheer_deeplink_received_fmt" to "¡Recibiste un saludo de descanso visual de %s!",
     "cheer_share_target_prefix_fmt" to "¡Un saludo IrisFit de descanso visual para %s!",
-    "cheer_share_body_fmt" to "[%s] \"%s\"\n\nAbre en IrisFit para recibir este saludo y hacer crecer tu muñeco 3D:\n%s\n(Enlace web: %s)",
+    "cheer_share_body_fmt" to "[Saludo de descanso ocular de %s]\n\"%s\"\n\nToca para abrir en IrisFit y recibir tu saludo:\n%s",
     "cheer_share_subject" to "Saludo de Descanso Visual IrisFit",
     "cheer_share_chooser" to "Enviar saludo a otro teléfono",
     "cheer_my_profile_label" to "Mi Perfil",
