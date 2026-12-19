@@ -156,37 +156,66 @@ object FirebaseCheerRepository {
                 ?.let { db.collection(HANDLES).document(it) }
             val oldHandle = oldHandleRef?.let { transaction.get(it) }
 
-            if (newHandle.exists() && newHandle.getString("uid") != uid) {
-                throw HandleAlreadyTakenException()
-            }
-
-            if (oldHandleRef != null && oldHandle?.getString("uid") == uid) {
-                transaction.delete(oldHandleRef)
-            }
-
             val createdAt = currentProfile.getTimestamp("createdAt") ?: FieldValue.serverTimestamp()
-            transaction.set(
-                newHandleRef,
-                mapOf(
-                    "uid" to uid,
-                    "handle" to handle,
-                    "normalizedHandle" to normalizedHandle,
-                    "updatedAt" to FieldValue.serverTimestamp()
+
+            if (newHandle.exists() && newHandle.getString("uid") != uid) {
+                // For Display Name Model: automatically assign a unique tag on collision
+                val autoTag = (1000..9999).random().toString()
+                val autoHandle = "$cleanNickname#$autoTag"
+                val autoNormalized = normalizeHandle(autoHandle)
+                val autoKey = handleKey(autoNormalized)
+                val autoHandleRef = db.collection(HANDLES).document(autoKey)
+
+                transaction.set(
+                    autoHandleRef,
+                    mapOf(
+                        "uid" to uid,
+                        "handle" to autoHandle,
+                        "normalizedHandle" to autoNormalized,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
                 )
-            )
-            transaction.set(
-                userRef,
-                mapOf(
-                    "uid" to uid,
-                    "nickname" to cleanNickname,
-                    "tagCode" to cleanTag,
-                    "handle" to handle,
-                    "handleKey" to key,
-                    "normalizedHandle" to normalizedHandle,
-                    "createdAt" to createdAt,
-                    "updatedAt" to FieldValue.serverTimestamp()
+                transaction.set(
+                    userRef,
+                    mapOf(
+                        "uid" to uid,
+                        "nickname" to cleanNickname,
+                        "tagCode" to autoTag,
+                        "handle" to autoHandle,
+                        "handleKey" to autoKey,
+                        "normalizedHandle" to autoNormalized,
+                        "createdAt" to createdAt,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
                 )
-            )
+            } else {
+                if (oldHandleRef != null && oldHandle?.getString("uid") == uid) {
+                    transaction.delete(oldHandleRef)
+                }
+
+                transaction.set(
+                    newHandleRef,
+                    mapOf(
+                        "uid" to uid,
+                        "handle" to handle,
+                        "normalizedHandle" to normalizedHandle,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                transaction.set(
+                    userRef,
+                    mapOf(
+                        "uid" to uid,
+                        "nickname" to cleanNickname,
+                        "tagCode" to cleanTag,
+                        "handle" to handle,
+                        "handleKey" to key,
+                        "normalizedHandle" to normalizedHandle,
+                        "createdAt" to createdAt,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
         }.addOnSuccessListener {
             onResult(true, null)
         }.addOnFailureListener { error ->

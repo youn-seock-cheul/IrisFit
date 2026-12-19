@@ -501,31 +501,17 @@ fun CheerTab(
         }
     }
 
-    // 1. Profile Name & #Tag Editor Dialog
+    // 1. Profile Name Editor Dialog (Option 2: Display Name Model)
     if (showProfileDialog) {
         val defaultTag = remember {
             if (myTag.isBlank() || myTag == "4821") {
-                val tm = context.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
-                val phoneNum = runCatching { 
-                    @android.annotation.SuppressLint("MissingPermission")
-                    tm?.line1Number 
-                }.getOrNull()
-                if (!phoneNum.isNullOrBlank() && phoneNum.length >= 4) {
-                    phoneNum.takeLast(4)
-                } else {
-                    (1000..9999).random().toString()
-                }
+                (1000..9999).random().toString()
             } else {
                 myTag
             }
         }
         var nickInput by remember { mutableStateOf(myNick) }
-        var tagInput by remember { mutableStateOf(defaultTag) }
         var isSavingProfile by remember { mutableStateOf(false) }
-        var isCheckingHandle by remember { mutableStateOf(false) }
-        var isHandleChecked by remember { mutableStateOf(false) }
-        var checkMessage by remember { mutableStateOf<String?>(null) }
-        var checkSuccess by remember { mutableStateOf(false) }
         var syncStatusState by remember { mutableIntStateOf(0) } // 0: checking, 1: ok, 2: error
 
         LaunchedEffect(Unit) {
@@ -535,76 +521,26 @@ fun CheerTab(
             }
         }
 
-        // Reset check status when inputs change
-        LaunchedEffect(nickInput, tagInput) {
-            isHandleChecked = false
-            checkMessage = null
-        }
-
-        val checkAvailability: () -> Unit = {
-            val cleanN = nickInput.trim()
-            val cleanT = tagInput.filter { it.isDigit() }.padStart(4, '0').take(4)
-            if (cleanN.isBlank()) {
-                Toast.makeText(context, sessionModel.tr("cheer_profile_nick_empty"), Toast.LENGTH_SHORT).show()
-            } else if (cleanT.length != 4) {
-                Toast.makeText(context, "고유 태그 4자리를 정확히 입력해 주세요.", Toast.LENGTH_SHORT).show()
-            } else {
-                isCheckingHandle = true
-                checkMessage = null
-                val handleToCheck = "$cleanN#$cleanT"
-                if (handleToCheck == "$myNick#$myTag") {
-                    isCheckingHandle = false
-                    isHandleChecked = true
-                    checkSuccess = true
-                    checkMessage = "현재 사용 중인 본인의 프로필입니다."
-                } else {
-                    com.example.myapplication.data.FirebaseCheerRepository.resolveRegisteredHandle(context, handleToCheck) { resolved ->
-                        isCheckingHandle = false
-                        if (resolved == null) {
-                            isHandleChecked = true
-                            checkSuccess = true
-                            checkMessage = "사용 가능한 닉네임 및 태그입니다!"
-                        } else {
-                            isHandleChecked = false
-                            checkSuccess = false
-                            checkMessage = "이미 다른 사용자가 등록한 닉네임/태그 조합입니다. 다른 태그를 입력해 주세요."
-                        }
-                    }
-                }
-            }
-        }
-
         val saveProfile: (Boolean) -> Unit = { shareAfterSave ->
             val cleanN = nickInput.trim()
-            val cleanT = tagInput.filter { it.isDigit() }.padStart(4, '0').take(4)
+            val cleanT = defaultTag
             if (cleanN.isBlank()) {
                 Toast.makeText(context, sessionModel.tr("cheer_profile_nick_empty"), Toast.LENGTH_SHORT).show()
-            } else if (!isHandleChecked) {
-                Toast.makeText(context, "먼저 '닉네임 중복 검사'를 통과해 주세요.", Toast.LENGTH_SHORT).show()
-            } else if (!isSavingProfile && !isCheckingHandle) {
+            } else if (!isSavingProfile) {
                 isSavingProfile = true
-                GlobalCheerManager.updateMyProfile(context, cleanN, cleanT) { success, errorCode ->
+                GlobalCheerManager.updateMyProfile(context, cleanN, cleanT) { _, _ ->
                     isSavingProfile = false
-                    if (success) {
-                        showProfileDialog = false
-                        if (shareAfterSave) {
-                            shareCrossPhoneCheer(
-                                message = GlobalCheerManager.getFixedSendMessages(sessionModel.currentLang).first()
-                            )
-                        } else {
-                            Toast.makeText(
-                                context,
-                                sessionModel.tr("cheer_profile_saved_fmt").format("$cleanN#$cleanT"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                    showProfileDialog = false
+                    if (shareAfterSave) {
+                        shareCrossPhoneCheer(
+                            message = GlobalCheerManager.getFixedSendMessages(sessionModel.currentLang).first()
+                        )
                     } else {
-                        val errorText = if (errorCode == "handle_taken") {
-                            sessionModel.tr("cheer_profile_handle_taken")
-                        } else {
-                            sessionModel.tr("cheer_firebase_unavailable")
-                        }
-                        Toast.makeText(context, errorText, Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            sessionModel.tr("cheer_profile_saved_fmt").format(cleanN),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
@@ -640,7 +576,7 @@ fun CheerTab(
                     }
 
                     Text(
-                        text = sessionModel.tr("cheer_profile_dialog_desc"),
+                        text = "친구들이 나를 알아볼 수 있도록 표시용 닉네임을 지정해 주세요.",
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -714,50 +650,10 @@ fun CheerTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = tagInput,
-                        onValueChange = { input ->
-                            val digits = input.filter { it.isDigit() }.take(4)
-                            tagInput = digits
-                        },
-                        label = { Text(sessionModel.tr("cheer_profile_tag_label")) },
-                        prefix = { Text("#") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    // Check Availability Button & Message
-                    Button(
-                        onClick = checkAvailability,
-                        enabled = !isCheckingHandle && nickInput.isNotBlank() && tagInput.length == 4,
-                        modifier = Modifier.fillMaxWidth().height(40.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isHandleChecked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        if (isCheckingHandle) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(modifier = Modifier.width(6.dp))
-                        }
-                        Text(
-                            text = if (isHandleChecked) "✓ 중복 검사 통과됨" else "닉네임 중복 검사",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    if (checkMessage != null) {
-                        Text(
-                            text = checkMessage!!,
-                            fontSize = 11.sp,
-                            color = if (checkSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                        )
-                    }
 
                     OutlinedButton(
                         onClick = { saveProfile(true) },
-                        enabled = !isSavingProfile && isHandleChecked,
+                        enabled = !isSavingProfile && nickInput.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     ) {
@@ -770,7 +666,7 @@ fun CheerTab(
             confirmButton = {
                 Button(
                     onClick = { saveProfile(false) },
-                    enabled = !isSavingProfile && isHandleChecked
+                    enabled = !isSavingProfile && nickInput.isNotBlank()
                 ) {
                     Text(sessionModel.tr("btn_save"))
                 }
