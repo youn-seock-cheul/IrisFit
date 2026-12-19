@@ -612,11 +612,11 @@ fun CheerTab(
                                         com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
                                         isGoogleLinked = false
                                         googleEmail = ""
-                                        Toast.makeText(context, "Google 계정 연동이 해제되었습니다. 다른 계정으로 연결해 보세요.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Google 계정 연동이 해제되었습니다.", Toast.LENGTH_SHORT).show()
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text("계정 변경", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("연동 해제", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
