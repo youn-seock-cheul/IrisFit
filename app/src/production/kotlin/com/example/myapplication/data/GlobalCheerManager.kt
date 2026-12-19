@@ -319,17 +319,17 @@ object GlobalCheerManager {
             return
         }
 
+        // Local First Update: Immediately reflect on device
+        _myNicknameState.value = cleanNick
+        _myTagCodeState.value = cleanTag
+        runCatching {
+            val appPrefs = PreferencesManager(context)
+            appPrefs.userNickname = cleanNick
+            appPrefs.userTagCode = cleanTag
+        }
+        registerOrUpdateUserProfile(context, cleanNick, cleanTag)
+
         FirebaseCheerRepository.registerProfile(context, cleanNick, cleanTag) { success, errorCode ->
-            if (success) {
-                _myNicknameState.value = cleanNick
-                _myTagCodeState.value = cleanTag
-                runCatching {
-                    val appPrefs = PreferencesManager(context)
-                    appPrefs.userNickname = cleanNick
-                    appPrefs.userTagCode = cleanTag
-                }
-                registerOrUpdateUserProfile(context, cleanNick, cleanTag)
-            }
             onResult(success, errorCode)
         }
     }

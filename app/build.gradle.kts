@@ -50,7 +50,7 @@ android {
 
     defaultConfig {
 
-        applicationId = "com.example.myapplication"
+        applicationId = "com.irisfit.app"
         minSdk = 33
         targetSdk = 36
         versionCode = 26112920
@@ -238,6 +238,11 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.functions)
+
+    // AndroidX Credential Manager & Google ID for Social Authentication
+    implementation(libs.cred.core)
+    implementation(libs.cred.play)
+    implementation(libs.cred.googleid)
 
     // Android 기본 및 UI 라이브러리
     implementation(libs.androidx.core.ktx)

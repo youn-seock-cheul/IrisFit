@@ -11,6 +11,8 @@ composeBom = "2026.02.01"
 playBilling = "9.2.1"
 firebaseBom = "35.3.0"
 googleGmsGoogleServices = "4.6.0"
+credentials = "1.6.0"
+googleid = "1.2.1"
 
 [libraries]
 play-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "playBilling" }
@@ -33,6 +35,9 @@ androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-te
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 firebase-functions = { group = "com.google.firebase", name = "firebase-functions" }
+cred-core = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
+cred-play = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
+cred-googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -211,7 +211,7 @@ fun CheerTab(
                     )
                     Column {
                         Text(
-                            text = "${unlockedZodiacCount} / ${SnowmanGalleryManager.TOTAL_ZODIAC_THEMES}",
+                            text = "$unlockedZodiacCount / ${SnowmanGalleryManager.TOTAL_ZODIAC_THEMES}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -526,6 +526,14 @@ fun CheerTab(
         var isHandleChecked by remember { mutableStateOf(false) }
         var checkMessage by remember { mutableStateOf<String?>(null) }
         var checkSuccess by remember { mutableStateOf(false) }
+        var syncStatusState by remember { mutableIntStateOf(0) } // 0: checking, 1: ok, 2: error
+
+        LaunchedEffect(Unit) {
+            syncStatusState = 0
+            com.example.myapplication.data.FirebaseCheerRepository.checkConnectionStatus { success, _ ->
+                syncStatusState = if (success) 1 else 2
+            }
+        }
 
         // Reset check status when inputs change
         LaunchedEffect(nickInput, tagInput) {
@@ -608,19 +616,24 @@ fun CheerTab(
             title = { Text(sessionModel.tr("cheer_profile_dialog_title"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Subtle Firestore sync status indicator
+                    // Dynamic Firestore sync status indicator
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier.padding(bottom = 2.dp)
                     ) {
+                        val (dotColor, statusText) = when (syncStatusState) {
+                            1 -> androidx.compose.ui.graphics.Color(0xFF4CAF50) to "Firestore 서버 동기화 정상"
+                            2 -> androidx.compose.ui.graphics.Color(0xFFF44336) to "Firestore 서버 연결 오류 (인증/네트워크 확인 필요)"
+                            else -> androidx.compose.ui.graphics.Color(0xFFFF9800) to "Firestore 서버 연결 상태 확인 중…"
+                        }
                         Box(
                             modifier = Modifier
                                 .size(7.dp)
-                                .background(androidx.compose.ui.graphics.Color(0xFF4CAF50), CircleShape)
+                                .background(dotColor, CircleShape)
                         )
                         Text(
-                            text = "Firestore 서버 동기화 정상",
+                            text = statusText,
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                         )
@@ -631,6 +644,69 @@ fun CheerTab(
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    // Option A: Google Account Ownership Card / Button at the top
+                    val firebaseUser = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }
+                    var isGoogleLinked by remember {
+                        mutableStateOf(firebaseUser?.providerData?.any { it.providerId == "google.com" } == true)
+                    }
+                    var googleEmail by remember {
+                        mutableStateOf(firebaseUser?.providerData?.firstOrNull { it.providerId == "google.com" }?.email.orEmpty())
+                    }
+                    var isGoogleConnecting by remember { mutableStateOf(false) }
+
+                    if (isGoogleLinked) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("🔵", fontSize = 14.sp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Google 소셜 계정 연동됨", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Text(googleEmail.ifBlank { "프로필 안전 보관 중" }, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                isGoogleConnecting = true
+                                com.example.myapplication.data.GoogleAuthManager.signInWithGoogle(context) { success, user, errorMsg ->
+                                    isGoogleConnecting = false
+                                    if (success && user != null) {
+                                        isGoogleLinked = true
+                                        googleEmail = user.email.orEmpty()
+                                        val gName = user.displayName.orEmpty()
+                                        if (gName.isNotBlank()) {
+                                            nickInput = gName.take(16)
+                                        }
+                                        syncStatusState = 1
+                                        Toast.makeText(context, "Google 계정과 연동되었습니다! (구글 이름으로 자동 입력됨)", Toast.LENGTH_SHORT).show()
+                                    } else if (errorMsg != null) {
+                                        Toast.makeText(context, "Google 연동 안내: $errorMsg", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            enabled = !isGoogleConnecting,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            if (isGoogleConnecting) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                            } else {
+                                Text("G ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text("Google 계정 연결하기", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
                     OutlinedTextField(
                         value = nickInput,
                         onValueChange = { if (it.length <= 16) nickInput = it },

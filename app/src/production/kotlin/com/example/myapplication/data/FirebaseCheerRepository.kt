@@ -94,6 +94,27 @@ object FirebaseCheerRepository {
         )
     }
 
+    /** Dynamically verifies anonymous auth and Firestore connectivity. */
+    fun checkConnectionStatus(
+        onResult: (Boolean, String?) -> Unit
+    ) {
+        ensureAuthenticated(
+            onSuccess = { uid ->
+                db.collection(USERS).document(uid).get()
+                    .addOnSuccessListener {
+                        onResult(true, null)
+                    }
+                    .addOnFailureListener { error ->
+                        Log.w(TAG, "Firestore ping check failed", error)
+                        onResult(false, error.message ?: "firestore_error")
+                    }
+            },
+            onFailure = { error ->
+                onResult(false, error.message ?: "authentication_failed")
+            }
+        )
+    }
+
     fun registerProfile(
         context: Context,
         nickname: String,
