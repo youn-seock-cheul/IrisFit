@@ -71,7 +71,21 @@
 
 ---
 
-## 4. 핵심 기능 및 기술 구현 요약
-*   **실시간 중복 체크:** 0.4초 디바운스를 거쳐 `FirebaseCheerRepository.resolveRegisteredHandle` 호출. 타인의 점유가 확인되면 저장 버튼 잠금 및 에러 메시지 표출.
-*   **전화번호 태그 기본값:** `TelephonyManager.line1Number`를 통해 유저의 전화번호 뒷자리 4자리를 추출하여 최초 태그로 제안. 정보 없을 시 랜덤 4자리 생성.
-*   **동기화 상태 뱃지:** 팝업 오픈 시점의 인증 및 Firestore 연동 상태를 초록색 인디케이터로 가볍게 노출.
+## 4. 액션 흐름 및 이벤트 처리 (Action Flow)
+
+### 4.1 저장 버튼 클릭 시 (`saveProfile`) 동작 순서
+1. **입력값 정제 (Sanitization):** 
+   * 닉네임: 좌우 공백 제거(`trim()`), 최대 16자 제한.
+   * 태그: 숫자만 필터링(`isDigit()`) 후 4자리 패딩(`padStart(4, '0').take(4)`).
+2. **1차 유효성 검사:** 
+   * 닉네임이 공백(`isBlank`)인 경우 토스트 메시지(`"프로필 닉네임을 입력해주세요"`)를 띄우고 저장 중단.
+   * 실시간 중복 체크(`isHandleTaken`)가 참인 경우 저장 차단.
+3. **로딩 상태 진입:** 
+   * `isSavingProfile = true`로 전환하여 저장 중 상태 표시 (버튼 비활성화로 중복 클릭 방지).
+4. **Firestore 트랜잭션 실행 (`GlobalCheerManager.updateMyProfile` ➔ `FirebaseCheerRepository.registerProfile`):**
+   * 서버 측에서 동일한 핸들(`nickname#tag`)이 타인에 의해 이미 점유되었는지 원자적으로 재검증.
+   * 점유된 경우 `handle_taken` 에러 반환.
+   * 정상인 경우 로컬 `PreferencesManager` 갱신 및 Firestore `users`, `handles` 문서 갱신 완료.
+5. **결과 처리:**
+   * **성공 시:** 팝업 닫기(`showProfileDialog = false`), 성공 토스트 팝업 표출 (`"프로필이 성공적으로 저장되었습니다"` 또는 공유 링크 플로우 연계).
+   * **실패 시 (`handle_taken` 등):** `isSavingProfile = false` 복원 후 상황에 맞는 에러 토스트 안내(`"이미 사용 중인 닉네임과 태그 조합입니다"`).
