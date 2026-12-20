@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.myapplication.MainActivity
@@ -125,6 +126,10 @@ object GlobalCheerManager {
 
     fun tr(context: Context, key: String): String =
         AppLocalization.get(resolveLang(context), key)
+
+    fun setMyNicknameInMemory(nickname: String) {
+        _myNicknameState.value = nickname
+    }
 
     fun getMyHandle(context: Context): String {
         val prefs = getPrefs(context)
@@ -960,6 +965,23 @@ object GlobalCheerManager {
             .build()
 
         runCatching { notificationManager.notify(notifId, notification) }
+    }
+
+    fun openNotificationChannelSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, "irisfit_cheer_channel_v2")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        runCatching {
+            context.startActivity(intent)
+        }.onFailure {
+            val fallbackIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            runCatching { context.startActivity(fallbackIntent) }
+        }
     }
 
     fun showFatigueAlertNotification(context: Context, title: String, messageText: String, actionType: String) {

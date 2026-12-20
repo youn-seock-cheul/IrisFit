@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.RingtoneManager
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.pow
@@ -63,8 +64,19 @@ object SnowmanSoundManager {
 
     fun playSendCheerSound(context: Context, isSoundEnabled: Boolean = true) {
         if (!canPlaySound(context, isSoundEnabled)) return
-        val pcm = sparkleChimePcm ?: generateSparkleChime().also { sparkleChimePcm = it }
-        playPcmBuffer(pcm)
+        val playedSystemSound = runCatching {
+            val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = RingtoneManager.getRingtone(context, defaultUri)
+            if (ringtone != null) {
+                ringtone.play()
+                true
+            } else false
+        }.getOrDefault(false)
+
+        if (!playedSystemSound) {
+            val pcm = sparkleChimePcm ?: generateSparkleChime().also { sparkleChimePcm = it }
+            playPcmBuffer(pcm)
+        }
     }
 
     private fun canPlaySound(context: Context, isSoundEnabled: Boolean): Boolean {
@@ -177,10 +189,38 @@ object SnowmanSoundManager {
         duration = 1.15, decay = 4.2, harmonicRatio = 0.22, harmonicMult = 2.0, volume = 0.38
     )
 
-    private fun generateSparkleChime(): ShortArray = synthesizePolyphonicNotes(
-        listOf(783.99 to 0.00, 987.77 to 0.06, 1174.66 to 0.12, 1479.98 to 0.18, 1760.00 to 0.25),
-        duration = 1.10, decay = 4.8, harmonicRatio = 0.30, harmonicMult = 2.5, volume = 0.35
+    private fun generateSparkleChime(): ShortArray = synthesizeWarmGentleChime(
+        listOf(523.25 to 0.00, 659.25 to 0.07, 783.99 to 0.14, 1046.50 to 0.22, 1318.51 to 0.30),
+        duration = 1.25, decay = 3.5, volume = 0.32
     )
+
+    private fun synthesizeWarmGentleChime(
+        notes: List<Pair<Double, Double>>,
+        duration: Double,
+        decay: Double,
+        volume: Double
+    ): ShortArray {
+        val numSamples = (SAMPLE_RATE * duration).toInt()
+        val out = ShortArray(numSamples)
+        for (i in 0 until numSamples) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var mix = 0.0
+            for ((freq, startTime) in notes) {
+                if (t >= startTime) {
+                    val dt = t - startTime
+                    // Soft, gentle attack over 25ms + smooth exponential decay
+                    val attack = (dt / 0.025).coerceAtMost(1.0)
+                    val env = attack * exp(-dt * decay)
+                    val pureTone = sin(2.0 * PI * freq * dt)
+                    val warmHarmonic = 0.12 * sin(2.0 * PI * (freq * 2.0) * dt) * exp(-dt * (decay * 1.5))
+                    mix += (pureTone + warmHarmonic) * env
+                }
+            }
+            out[i] = (mix * volume * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
 
     private fun synthesizePolyphonicNotes(
         notes: List<Pair<Double, Double>>,

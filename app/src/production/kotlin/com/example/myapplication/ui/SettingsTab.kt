@@ -154,6 +154,16 @@ fun SettingsTab(
                 isUnlocked = true,
                 onOpenPaywall = onOpenPaywall
             )
+            IrisRowDivider()
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_notifications,
+                title = "휴대폰 시스템 알림음 설정",
+                subtitle = "스마트폰에서 원하는 알림음 및 멜로디 직접 선택",
+                onClick = {
+                    com.example.myapplication.data.GlobalCheerManager.openNotificationChannelSettings(context)
+                },
+                trailing = { IrisChevron() }
+            )
         }
 
         IrisSectionLabel(sessionModel.tr("settings_section_general"))
