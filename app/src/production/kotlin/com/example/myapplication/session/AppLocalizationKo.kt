@@ -923,7 +923,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "cheer_err_user_not_found_fmt" to "'%s' 프로필을 찾을 수 없어요. 연결된 친구를 선택하거나 링크로 먼저 연결해 주세요.",
     "cheer_sent_daily_cap_fmt" to "'%s' 님에게 응원을 보냈어요! (오늘 보내기 성장 +1은 완료 · 친구 답장 시 보너스 +1)",
     "cheer_reply_daily_cap_fmt" to "'%s' 님에게 감사 답장을 보냈어요! (오늘 답장 성장 +1은 이미 완료)",
-    "cheer_user_not_found_hint" to "일치하는 연결된 친구가 없어요. 닉네임#태그 오타를 확인하거나, 아래 '다른 폰으로 응원 링크 보내기'로 먼저 연결해 보세요.",
+    "cheer_user_not_found_hint" to "일치하는 연결된 친구가 없어요. 닉네임 오타를 확인하거나, 아래 '다른 폰으로 응원 링크 보내기'로 먼저 연결해 보세요.",
     "cheer_pick_verified_chip_hint" to "오타 방지를 위해 위 목록에서 실제 친구 프로필을 탭해 선택해 주세요.",
     "cheer_no_friends_yet_hint" to "아직 연결된 친구가 없어요. 아래 '다른 폰으로 응원 링크 보내기'로 링크를 공유해 첫 친구와 연결해 보세요!",
     "cheer_link_daily_cap_toast" to "링크는 계속 보낼 수 있어요! (오늘 보내기 성장 +1은 이미 완료)",

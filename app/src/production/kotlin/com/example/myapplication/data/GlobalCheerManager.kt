@@ -115,6 +115,7 @@ object GlobalCheerManager {
     private var cooldownJob: Job? = null
     private var cheerSendInFlight: Boolean = false
     private val replyInFlightIds = mutableSetOf<String>()
+    private val notifiedCheerMessageIds = mutableSetOf<String>()
 
     private fun getPrefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -122,7 +123,7 @@ object GlobalCheerManager {
     private fun resolveLang(context: Context): String =
         AppLocalization.resolveEffectiveLang(LanguageManager.effectiveLanguage(context))
 
-    private fun tr(context: Context, key: String): String =
+    fun tr(context: Context, key: String): String =
         AppLocalization.get(resolveLang(context), key)
 
     fun getMyHandle(context: Context): String {
@@ -527,6 +528,18 @@ object GlobalCheerManager {
         pendingQueue.addAll(eligibleQueue.takeLast(MAX_PENDING_QUEUE))
         persistInbox(context)
         persistPendingQueue(context)
+
+        messages.forEach { message ->
+            if (notifiedCheerMessageIds.add(message.id)) {
+                showCheerNotification(
+                    context = context,
+                    senderMaskedId = message.senderHandle,
+                    countryFlag = "",
+                    messageText = message.message,
+                    messageId = message.id
+                )
+            }
+        }
     }
 
     private fun refillSlotFromQueue(context: Context) {
@@ -880,7 +893,13 @@ object GlobalCheerManager {
         }
     }
 
-    fun showCheerNotification(context: Context, senderMaskedId: String, countryFlag: String, messageText: String) {
+    fun showCheerNotification(
+        context: Context,
+        senderMaskedId: String,
+        countryFlag: String,
+        messageText: String,
+        messageId: String? = null
+    ) {
         if (!_isReceivingEnabled.value) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -894,20 +913,38 @@ object GlobalCheerManager {
         val channel = NotificationChannel(
             channelId,
             tr(context, "cheer_notif_channel_name"),
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = tr(context, "cheer_notif_channel_desc")
+            enableVibration(true)
         }
         notificationManager.createNotificationChannel(channel)
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("target_screen", "cheer")
+            if (!messageId.isNullOrBlank()) {
+                putExtra("clear_message_id", messageId)
+            }
         }
+        val notifId = messageId.hashCode().takeIf { it != 0 } ?: 1001
         val pendingIntent = PendingIntent.getActivity(
             context,
-            1001,
+            notifId,
             intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val deleteIntent = Intent(context, com.example.myapplication.receiver.CheerNotificationDeleteReceiver::class.java).apply {
+            action = "com.irisfit.app.ACTION_DELETE_CHEER_NOTIFICATION"
+            if (!messageId.isNullOrBlank()) {
+                putExtra("message_id", messageId)
+            }
+        }
+        val deletePendingIntent = PendingIntent.getBroadcast(
+            context,
+            notifId,
+            deleteIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -915,12 +952,14 @@ object GlobalCheerManager {
             .setSmallIcon(R.drawable.ic_stat_irisfit)
             .setContentTitle(tr(context, "cheer_notif_title_fmt").format(senderMaskedId))
             .setContentText(messageText)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(pendingIntent)
+            .setDeleteIntent(deletePendingIntent)
             .setAutoCancel(true)
             .build()
 
-        runCatching { notificationManager.notify(1001, notification) }
+        runCatching { notificationManager.notify(notifId, notification) }
     }
 
     fun showFatigueAlertNotification(context: Context, title: String, messageText: String, actionType: String) {

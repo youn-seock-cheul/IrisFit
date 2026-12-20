@@ -96,6 +96,12 @@ object AdminManager {
         com.example.myapplication.data.GlobalCheerManager.getRemainingCooldownSeconds(context)
     }
 
+    fun resetDailyCheerLimit(context: Context) {
+        if (!BuildConfig.DEBUG || !isSessionAuthenticated) return
+        com.example.myapplication.data.GlobalCheerManager.resetSentCountForTesting(context)
+        com.example.myapplication.data.GlobalCheerManager.resetCooldownAtomic(context)
+    }
+
     fun getLockoutRemainingText(): String? {
         if (!BuildConfig.DEBUG) return null
         val now = System.currentTimeMillis()
