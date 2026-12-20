@@ -10,6 +10,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
@@ -25,21 +27,32 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.myapplication.data.FirebaseCheerRepository
+import com.example.myapplication.data.GlobalCheerManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -203,15 +216,12 @@ fun IrisQuickProfileDialog(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val systemDark = isSystemInDarkTheme()
 
-    val displayName = remember(prefs.userNickname, prefs.userTagCode, sessionModel.currentLang) {
-        val nick = prefs.userNickname.trim()
-        val tag = prefs.userTagCode.trim()
-        when {
-            nick.isNotBlank() && tag.isNotBlank() -> "$nick#$tag"
-            nick.isNotBlank() -> nick
-            else -> sessionModel.tr("quick_profile_default_user")
-        }
-    }
+    val liveNick by GlobalCheerManager.myNicknameState.collectAsState()
+    val currentNickname = liveNick.ifBlank { prefs.userNickname.trim().ifBlank { "IrisUser" } }
+    var isEditingName by remember { mutableStateOf(false) }
+    var nameInput by remember(currentNickname) { mutableStateOf(currentNickname) }
+    var isSavingName by remember { mutableStateOf(false) }
+
     val activeSpec = remember(effectiveId) { SnowmanZodiacCatalog.forThemeId(effectiveId) }
 
     Dialog(
@@ -235,7 +245,7 @@ fun IrisQuickProfileDialog(
                     .padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Header: Active Zodiac Portrait + Nickname + Close
+                // 1. Header: Active Zodiac Portrait + Pure Nickname + Inline Name Editor + Close
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -243,7 +253,7 @@ fun IrisQuickProfileDialog(
                 ) {
                     ZodiacFaceAvatar(
                         themeId = effectiveId,
-                        size = 54.dp,
+                        size = 52.dp,
                         selected = true
                     )
                     Column(
@@ -258,14 +268,34 @@ fun IrisQuickProfileDialog(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = displayName,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = currentNickname,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!isEditingName) {
+                                OutlinedButton(
+                                    onClick = {
+                                        nameInput = currentNickname
+                                        isEditingName = true
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 1.dp),
+                                    modifier = Modifier.height(26.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(11.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text("이름 변경", fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
                         Text(
                             text = sessionModel.tr(activeSpec.titleKey),
                             style = MaterialTheme.typography.labelSmall,
@@ -280,6 +310,68 @@ fun IrisQuickProfileDialog(
                             contentDescription = sessionModel.tr("btn_close"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                if (isEditingName) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = nameInput,
+                                onValueChange = { if (it.length <= 16) nameInput = it },
+                                placeholder = { Text("변경할 프로필 이름 입력", fontSize = 12.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val clean = nameInput.trim()
+                                    if (clean.isNotBlank()) {
+                                        isSavingName = true
+                                        prefs.userNickname = clean
+                                        GlobalCheerManager.setMyNicknameInMemory(clean)
+                                        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                                        if (uid.isNotBlank()) {
+                                            FirebaseCheerRepository.registerProfileForUid(uid, clean, "") { _, _ ->
+                                                isSavingName = false
+                                                isEditingName = false
+                                                Toast.makeText(context, "프로필 이름이 '$clean'(으)로 변경되었습니다!", Toast.LENGTH_SHORT).show()
+                                            }
+                                        } else {
+                                            isSavingName = false
+                                            isEditingName = false
+                                            Toast.makeText(context, "프로필 이름이 '$clean'(으)로 변경되었습니다!", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                enabled = nameInput.trim().isNotBlank() && !isSavingName,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                if (isSavingName) {
+                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Text("저장", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { isEditingName = false },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text("취소", fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
 
@@ -637,6 +729,51 @@ fun IrisQuickProfileDialog(
                     }
                     sessionModel.colorToneError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+                // 5. System Notification Sound Settings
+                Surface(
+                    onClick = {
+                        GlobalCheerManager.openNotificationChannelSettings(context)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "휴대폰 시스템 알림음 설정",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "스마트폰에서 원하는 알림음 및 멜로디 직접 선택",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
 

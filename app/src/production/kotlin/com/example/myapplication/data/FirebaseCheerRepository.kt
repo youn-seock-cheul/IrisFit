@@ -134,10 +134,10 @@ object FirebaseCheerRepository {
         )
     }
 
-    private fun registerProfileForUid(
+    fun registerProfileForUid(
         uid: String,
         nickname: String,
-        tagCode: String,
+        tagCode: String = "",
         onResult: (Boolean, String?) -> Unit
     ) {
         val cleanNickname = nickname.trim().take(16)
