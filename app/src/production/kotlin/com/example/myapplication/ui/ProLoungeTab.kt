@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,7 +61,6 @@ fun ProSubscriptionTab(
 
     var activeIconIndex by remember { mutableIntStateOf(DynamicIconManager.getActiveIconIndex(context)) }
 
-    val stats = sessionModel.eyeBatteryStats
     val totalRecordsCount = sessionModel.records.size
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
@@ -136,6 +136,123 @@ fun ProSubscriptionTab(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    val aiCoachVipCard: @Composable () -> Unit = {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(Color(0xFFFFD700), Color(0xFF38BDF8), Color(0xFFA855F7))))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF311042))
+                        )
+                    )
+                    .padding(20.dp)
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = Color(0xFFFFD700).copy(alpha = 0.2f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFFD700),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "AI 코치 '루미' (PRO VIP)",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "Gemini Nano 온디바이스 인공지능",
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF93C5FD)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF9333EA),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "EXCLUSIVE",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "• 실시간 맞춤 웰니스 챗봇 상담 및 24시간 안구 건강 케어\n• 유튜브·웹서핑 중에도 화면 귀퉁이에 떠다니는 '눈먼지 외출 모드'\n• 서버 비용 0원, 기기 내 초고속 온디바이스 보안 프로세싱",
+                        fontSize = 12.5.sp,
+                        color = Color(0xFFE2E8F0),
+                        lineHeight = 18.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
+                                    com.example.myapplication.service.IrisBuddyOverlayService.start(context)
+                                    Toast.makeText(context, "🛸 루미 외출 모드(눈먼지)가 실행되었습니다!", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "다른 앱 위에 그리기 권한이 필요합니다.", Toast.LENGTH_LONG).show()
+                                    com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
+                        ) {
+                            Icon(imageVector = Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("🛸 눈먼지 외출 모드", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+
+                        Button(
+                            onClick = onOpenAiCoach,
+                            modifier = Modifier.weight(1f).height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA))
+                        ) {
+                            Icon(imageVector = Icons.AutoMirrored.Rounded.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("💬 루미 1:1 챗팅", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -310,13 +427,16 @@ fun ProSubscriptionTab(
             headerSubtitle
         )
 
-        // 1. Exact Original Membership Pass Banner at the Very Top
+        // 1. Membership Pass Banner at the Very Top
         membershipBanner()
 
-        // 2. Lumi Friends Gallery with Interactive 3D Carousel (2nd Position)
+        // 2. AI Coach Lumi VIP Promotion Card (2nd Position)
+        aiCoachVipCard()
+
+        // 3. Lumi Friends Gallery with Interactive 3D Carousel (3rd Position)
         lumiFriendsCarouselCard()
 
-        // 3. Sanctuary Icons Card
+        // 4. Sanctuary Icons Card
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
