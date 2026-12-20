@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
@@ -44,10 +46,9 @@ object LumiDockState {
 }
 
 /**
- * Living Floating AI Eye Coach Dock "Lumi" (루미) v3.0
- * - Harmonized soft 3D clay kawaii Lumi with rich dynamic expressions (happy, cheer, wink, grumpy, sleeping, dragging).
- * - Tail-anchored speech bubble that pops organically from Lumi's cheek and auto-flips Left/Right.
- * - Translucent peaceful sleep mode (0.50f) when phone rests flat on desk.
+ * Living Floating AI Eye Coach Dock "Lumi" (루미) v3.0 — Glowing Firefly Dust Orb Edition
+ * - Permanently rendered as the glowing firefly dust orb (independent of profile avatar changes).
+ * - Full dragging, touch gestures, smooth vertical floating animation, and speech bubble auto-flips.
  */
 @Composable
 fun IrisBuddyFloatingView(
@@ -72,7 +73,6 @@ fun IrisBuddyFloatingView(
     var isSleeping by remember { mutableStateOf(false) }
     var isBeingDragged by remember { mutableStateOf(false) }
     var showSpeechBubble by remember { mutableStateOf(true) }
-    var playfulWink by remember { mutableStateOf(false) }
 
     val currentPose = sessionModel.poseDetector.currentPose
     val isFlatOnDesk = currentPose == com.example.myapplication.data.DevicePose.DEVICE_FLAT ||
@@ -83,20 +83,6 @@ fun IrisBuddyFloatingView(
         showSpeechBubble = true
         delay(if (isFlatOnDesk) 3200L else 4800L)
         showSpeechBubble = false
-    }
-
-    // Occasional playful wink when Lumi is awake and happy
-    LaunchedEffect(isSleeping, isBeingDragged, score) {
-        if (isSleeping || isBeingDragged || score in 0..55) {
-            playfulWink = false
-            return@LaunchedEffect
-        }
-        while (true) {
-            delay((8500..13500).random().toLong())
-            playfulWink = true
-            delay(950L)
-            playfulWink = false
-        }
     }
 
     val dockAlpha by animateFloatAsState(
@@ -152,71 +138,42 @@ fun IrisBuddyFloatingView(
             if (maxWidthPx > 0f && maxHeightPx > 0f) {
                 val savedX = prefs.lumiPositionX
                 val savedY = prefs.lumiPositionY
-                val isLegacyTopDefault = kotlin.math.abs(savedX - 0.88f) < 0.001f && kotlin.math.abs(savedY - 0.12f) < 0.001f
-                val hasCustomPos = !isLegacyTopDefault && savedX in 0.01f..0.99f && savedY in 0.05f..0.99f
-                val startX = if (hasCustomPos) (savedX * maxWidthPx).coerceIn(16f, defaultX) else defaultX
-                val startY = if (hasCustomPos) (savedY * maxHeightPx).coerceIn(minTopSafePx, defaultY) else defaultY
-                if (initialized && resetNonce > 0) {
-                    launch { animX.animateTo(startX, tween(320)) }
-                    launch { animY.animateTo(startY, tween(320)) }
-                } else {
-                    animX.snapTo(startX)
-                    animY.snapTo(startY)
-                }
+                val startX = if (savedX >= 0f) savedX * maxWidthPx else defaultX
+                val startY = if (savedY >= 0f) savedY * maxHeightPx else defaultY
+                animX.snapTo(startX.coerceIn(16f, defaultX))
+                animY.snapTo(startY.coerceIn(minTopSafePx, defaultY))
                 initialized = true
             }
         }
 
         if (initialized) {
-            val isLeftSide = animX.value < (maxWidthPx / 2f)
-
-            // 1. Tail-Anchored Speech Bubble snugly docked next to Lumi's cheek (hides cleanly while dragging!)
-            val pillX = if (isLeftSide) {
-                (animX.value + lumiSizePx + bubbleGapPx).coerceAtMost((maxWidthPx - bubbleMaxWidthPx - 12f).coerceAtLeast(12f))
+            val currentX = animX.value
+            val isLeftSide = currentX < maxWidthPx * 0.45f
+            val bubbleOffsetX = if (isLeftSide) {
+                currentX + lumiSizePx + bubbleGapPx
             } else {
-                (animX.value - bubbleMaxWidthPx - bubbleGapPx).coerceAtLeast(12f)
+                (currentX - bubbleMaxWidthPx - bubbleGapPx).coerceAtLeast(12f)
             }
-            val pillY = (animY.value + floatOffset + lumiSizePx * 0.14f).coerceIn(56f, (maxHeightPx - 88f).coerceAtLeast(56f))
+            val bubbleOffsetY = (animY.value + floatOffset - 12f).coerceAtMost(maxHeightPx - 110f)
 
-            Box(
+            // 1. Speech Bubble
+            AnimatedVisibility(
+                visible = showSpeechBubble && !isBeingDragged,
+                enter = fadeIn(tween(300)) + scaleIn(tween(300), transformOrigin = TransformOrigin(if (isLeftSide) 0f else 1f, 1f)),
+                exit = fadeOut(tween(250)) + scaleOut(tween(250)),
                 modifier = Modifier
-                    .offset { IntOffset(pillX.roundToInt(), pillY.roundToInt()) }
-                    .width(bubbleMaxWidthDp)
-                    .graphicsLayer { alpha = dockAlpha },
-                contentAlignment = if (isLeftSide) Alignment.CenterStart else Alignment.CenterEnd
+                    .offset { IntOffset(bubbleOffsetX.roundToInt(), bubbleOffsetY.roundToInt()) }
+                    .widthIn(max = bubbleMaxWidthDp)
             ) {
-                AnimatedVisibility(
-                    visible = showSpeechBubble && !isBeingDragged,
-                    enter = fadeIn(tween(240)) + scaleIn(
-                        initialScale = 0.84f,
-                        transformOrigin = TransformOrigin(if (isLeftSide) 0f else 1f, 0.5f),
-                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f)
-                    ),
-                    exit = fadeOut(tween(200)) + scaleOut(
-                        targetScale = 0.88f,
-                        transformOrigin = TransformOrigin(if (isLeftSide) 0f else 1f, 0.5f)
-                    )
-                ) {
-                    LumiAnchoredSpeechBubble(
-                        text = contextualSpeech,
-                        accentColor = primaryColor,
-                        tailPointsLeft = isLeftSide,
-                        onClick = onOpenChat
-                    )
-                }
+                LumiAnchoredSpeechBubble(
+                    text = contextualSpeech,
+                    accentColor = primaryColor,
+                    tailPointsLeft = isLeftSide,
+                    onClick = onOpenChat
+                )
             }
 
-            // 2. Lumi Floating Avatar Dock (wears smart glasses only when analyzing caution tips!)
-            val activeState = when {
-                isBeingDragged -> LumiState.DRAGGING
-                isSleeping -> LumiState.SLEEPING
-                score in 0..44 -> LumiState.GRUMPY
-                score in 45..64 -> LumiState.ANALYZE
-                playfulWink -> LumiState.PEEK
-                score >= 88 && stats.restCount > 0 -> LumiState.CHEER
-                else -> LumiState.HAPPY_POP
-            }
-
+            // 2. Glowing Firefly Dust Floating Orb (Fixed: No longer changes with profile avatar)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -261,15 +218,7 @@ fun IrisBuddyFloatingView(
                         .clip(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    LumiAvatarCanvas(
-                        lumiState = activeState,
-                        batteryScore = if (score >= 0) score else 90,
-                        growthProgress = 1.0f,
-                        isWearingGlasses = activeState == LumiState.ANALYZE,
-                        avatarSizeDp = lumiSizeDp,
-                        onClick = null,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    LumiDustFloatingOrbCanvas(modifier = Modifier.fillMaxSize())
                 }
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -287,6 +236,48 @@ fun IrisBuddyFloatingView(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun LumiDustFloatingOrbCanvas(
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "floating_dust_orb")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    listOf(
+                        Color(0xFF6EE7B7).copy(alpha = 0.85f),
+                        Color(0xFF38BDF8).copy(alpha = 0.45f),
+                        Color.Transparent
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.65f * pulse)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color.White, Color(0xFFA7F3D0))
+                    )
+                )
+        )
     }
 }
 
