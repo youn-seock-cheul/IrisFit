@@ -124,6 +124,12 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
+        val clearMsgId = intent.getStringExtra("clear_message_id")
+        if (!clearMsgId.isNullOrBlank()) {
+            intent.removeExtra("clear_message_id")
+            com.example.myapplication.data.FirebaseCheerRepository.deleteCheerMessage(this, clearMsgId)
+        }
+
         val targetScreen = intent.getStringExtra("target_screen")
         if (!targetScreen.isNullOrBlank() && targetScreen != "home") {
             intent.removeExtra("target_screen")

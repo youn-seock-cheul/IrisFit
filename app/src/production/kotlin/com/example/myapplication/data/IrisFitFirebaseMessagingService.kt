@@ -19,12 +19,14 @@ class IrisFitFirebaseMessagingService : FirebaseMessagingService() {
         val body = message.notification?.body ?: data["message"].orEmpty()
         if (body.isBlank()) return
 
+        val messageId = data["messageId"] ?: data["cheerId"] ?: message.messageId.orEmpty()
         GlobalCheerManager.init(applicationContext)
         GlobalCheerManager.showCheerNotification(
             context = applicationContext,
             senderMaskedId = senderHandle.ifBlank { getString(com.example.myapplication.R.string.app_name) },
             countryFlag = "",
-            messageText = body
+            messageText = body,
+            messageId = messageId
         )
     }
 }

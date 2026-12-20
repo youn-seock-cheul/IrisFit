@@ -303,6 +303,14 @@
         </activity-alias>
 
         <receiver
+            android:name="com.example.myapplication.receiver.CheerNotificationDeleteReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.irisfit.app.ACTION_DELETE_CHEER_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name="com.example.myapplication.reminder.BreakReminderReceiver"
             android:exported="false" />
 

@@ -19,6 +19,7 @@
 | | **따뜻한 응원 보내기 바텀시트** | 수신자 닉네임 검색 & 응원 전송 | `[x]` 완료 | `GlobalCheerManager`, `FirebaseCheerRepository` | 실시간 수신자 검증, 딥링크 공유 연동 | [send_cheer_bottom_sheet.md](docs/design/send_cheer_bottom_sheet.md) |
 | **Pro 탭** | Pro 라운지 메인 카드 | 멤버십 구독 & AI 코치(루미) | `[x]` 완료 | Google Play Billing, Gemini Nano | AICore 로컬 프롬프트 및 인앱 결제 연동 | - |
 | **설정 탭** | 설정 메인 카드 | 권한 관리 및 로컬 데이터 초기화 | `[x]` 완료 | `SharedPreferences`, `AtomicFile` | 앱 데이터 영구 파기 및 시스템 권한 링크 | - |
+| | **관리자 모드 컨트롤 타워** | QA 테스트 & 일일 응원 제한 횟수 초기화 | `[x]` 완료 | `AdminControlTowerDialog`, `AdminManager` | 암호 인증, 일일 응원 보내기/답장 횟수 리셋, 쿨타임 리셋 | [admin_mode_reset.md](docs/design/admin_mode_reset.md) |
 
 ---
 

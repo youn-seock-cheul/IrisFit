@@ -289,6 +289,29 @@ fun AdminControlTowerDialog(
                             )
                         }
 
+                        // 3-1. 일일 응원 보내기/답장 횟수 초기화
+                        OutlinedButton(
+                            onClick = {
+                                AdminManager.resetDailyCheerLimit(context)
+                                Toast.makeText(context, "오늘의 응원 보내기 및 답장 횟수가 0개로 초기화되었습니다!", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(42.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "일일 응원 보내기/답장 횟수 초기화",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
                         // 4. 수신 눈송이 보호 큐 초기화
                         Button(
                             onClick = { showClearConfirmDialog = true },

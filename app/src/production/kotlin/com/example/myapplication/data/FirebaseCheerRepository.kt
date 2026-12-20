@@ -408,6 +408,25 @@ object FirebaseCheerRepository {
         )
     }
 
+    fun deleteCheerMessage(context: Context, rawMessageId: String) {
+        val cleanId = rawMessageId.removePrefix("firestore_")
+        if (cleanId.isBlank()) return
+        ensureAuthenticated(
+            onSuccess = {
+                db.collection(CHEER_MESSAGES).document(cleanId).delete()
+                    .addOnSuccessListener {
+                        Log.i(TAG, "Cheer message $cleanId successfully deleted from Firestore.")
+                    }
+                    .addOnFailureListener { error ->
+                        Log.w(TAG, "Failed to delete cheer message $cleanId", error)
+                    }
+            },
+            onFailure = { error ->
+                Log.w(TAG, "Auth failed while deleting cheer message $cleanId", error)
+            }
+        )
+    }
+
     /** Marks only an expired queued remote cheer as seen; active inbox slots remain untouched. */
     fun expireQueuedCheer(
         context: Context,

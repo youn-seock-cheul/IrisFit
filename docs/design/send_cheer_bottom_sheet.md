@@ -1,9 +1,9 @@
 # [상세 설계서] 따뜻한 응원 보내기 바텀시트 (Send Cheer BottomSheet)
 
 - **문서 ID**: `DES-SHEET-SEND-CHEER-01`
-- **관련 파일**: `CheerTab.kt`, `GlobalCheerManager.kt`, `FirebaseCheerRepository.kt`, `IrisFitFirebaseMessagingService.kt`
-- **설계 모델**: **검색 버튼 기반 수신자 검증 & 라디오 카드 스타일 응원 문구 UX & 감사 답장 상단 배너 파이프라인**
-- **상태**: `[x]` 현행 스펙 반영, 감사 답장 전용 상단 배너 단독 표출 및 원본 DB 삭제 로직 완비
+- **관련 파일**: `CheerTab.kt`, `GlobalCheerManager.kt`, `FirebaseCheerRepository.kt`, `IrisFitFirebaseMessagingService.kt`, `CheerNotificationDeleteReceiver.kt`
+- **설계 모델**: **검색 버튼 기반 수신자 검증 & 라디오 카드 스타일 응원 문구 UX & FCM 푸시 & 상단 알림 지우기 DB 연동**
+- **상태**: `[x]` 현행 스펙 반영, 상단 알림 스와이프 지우기 시 DB 자동 삭제 및 감사 답장 배너 단독 파이프라인 완비
 
 ---
 
@@ -76,13 +76,13 @@
 2. **`[📱 다른 폰으로 응원 링크 보내기 (카톡/문자)]` 버튼**:
    - 언제나 활성화되며, 안드로이드 시스템 공유 팝업(`Intent.ACTION_SEND`) 호출 ➔ `https://irisfit-c05e5.web.app/cheer?from=...` 딥링크 문구 발송.
 
-### 3.4 감사 답장 단독 상단 배너 알림 파이프라인 (`cheer_reactions`)
-1. **수신함 슬롯 완전 비생성 정책 (No Inbox Slot for Thanks)**:
-   - 사용자가 `[감사 답장 (+1)]`을 클릭할 때, 상대방의 수신함 인박스 슬롯을 더럽히지 않고 오직 **상단 배너 알림(Heads-Up Banner Push Notification)**으로만 일회성 즉시 발송됩니다.
-2. **`cheer_messages` DB 잔재 삭제 (`transaction.delete`)**:
-   - 감사 답장이 승인되면 Firestore 트랜잭션 내에서 `cheer_messages` 컬렉션의 원본 응원 문서를 완전 삭제(`transaction.delete(messageRef)`)하여, DB에 확인된 메시지가 쌓이거나 다시 남아있지 않도록 보장합니다.
-3. **`cheer_reactions` 실시간 리스너 수신**:
-   - 상대방 앱의 `startReactionListener`가 `cheer_reactions`에 등록된 나에게 온 답장을 감지하면 **`"zedie 님이 감사 답장을 보냈습니다! 💕 (+1)"` 상단 배너 알림**을 띄우고 해당 반응 문서를 즉시 삭제하여 단 1회의 상단 팝업만 노출합니다.
+### 3.4 응원 수신 상단 배너 알림 & 알림 지우기 DB 자동 삭제 파이프라인
+1. **응원 수신 시 상단 배너 알림 즉시 팝업 (`syncFirestoreInbox`)**:
+   - Firestore에서 새 응원 메시지가 들어오는 즉시 `syncFirestoreInbox`가 `notifiedCheerMessageIds` 캐싱을 통해 **상단 헤드업 배너 알림(`showCheerNotification`)**을 소리/진동과 함께 팝업합니다.
+2. **알림 스와이프 지우기 시 DB 자동 삭제 (`CheerNotificationDeleteReceiver`)**:
+   - 안드로이드 시스템 알림 바에서 사용자가 알림을 스와이프하여 지울 때 `setDeleteIntent`를 통해 `CheerNotificationDeleteReceiver`가 작동하여, Firestore `cheer_messages` 문서를 **DB에서 즉시 자동 삭제**합니다.
+3. **감사 답장 단독 상단 배너 알림 (`cheer_reactions`)**:
+   - 수신자가 `[감사 답장 (+1)]`을 누르는 즉시 `cheer_messages` 원본 문서를 DB에서 삭제하고, 상대방 폰 상단 배너 알림에 따뜻한 고마움 문구(`"보내주신 따뜻한 눈 휴식 응원 정말 고마워요! 덕분에 눈이 한결 편안해졌어요. 💕"`)를 단독 표출합니다.
 
 ---
 
@@ -94,4 +94,5 @@
   - [x] 순수 닉네임(`zedie`) 입력 후 `[검색]` 버튼 클릭 시 `✓ 수신자 확인됨: zedie` 단일 결과 카드 정상 표출 검증.
   - [x] 응원 문구 선택 시 `✔` 체크 및 `선택됨` 뱃지 시각적 구별감 확인.
   - [x] `[응원 보내고 눈사람 키우기]` 클릭 시 Firestore `cheer_messages` 정상 저장 및 **3D 눈사람 Stage 3 성장(오늘 보내기 1/1 완료)** 실기기 구동 검증 완료.
+  - [x] 응원 수신 시 상단 배너 알림 즉시 팝업 및 알림 스와이프 지우기 시 **Firestore DB 메시지 자동 삭제** 실기기 동작 검증 완료.
   - [x] `[감사 답장 (+1)]` 클릭 시 `cheer_messages` 원본 문서 삭제 및 상대방 폰 **상단 배너 알림 단독 수신 파이프라인** 적용 완료.
