@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -270,124 +271,150 @@ fun ProSubscriptionTab(
     }
 
     val lumiFriendsCarouselCard: @Composable () -> Unit = {
-        val pagerState = rememberPagerState(pageCount = { 12 })
-
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
                 title = sessionModel.tr("gallery_title"),
-                subtitle = "아트토이 조디악 컬렉션 12종 수평 슬라이딩",
-                badge = "${snowmanCollection.size}/12"
+                subtitle = "루미 프랜즈 3D 아트토이 도감",
+                badge = "${snowmanCollection.size}/12 수집"
             )
-            IrisBodyText("좌우로 슬라이딩하여 루미 프랜즈 12종 아트토이 컬렉션을 감상하세요.")
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            HorizontalPager(
-                state = pagerState,
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                pageSpacing = 12.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(300.dp)
-            ) { page ->
-                val themeId = page + 1
-                val normalizedId = SnowmanGalleryManager.normalizeThemeId(themeId)
-                val isCollected = snowmanCollection.any { SnowmanGalleryManager.normalizeThemeId(it.themeId) == normalizedId }
-                val collectedItem = snowmanCollection.find { SnowmanGalleryManager.normalizeThemeId(it.themeId) == normalizedId }
-
-                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
-                val scale = kotlin.math.max(0.85f, 1f - pageOffset * 0.15f)
-                val alpha = kotlin.math.max(0.5f, 1f - pageOffset * 0.35f)
-
-                val zodiacResId = when (normalizedId) {
-                    1 -> R.drawable.snowman_zodiac_01
-                    2 -> R.drawable.snowman_zodiac_02
-                    3 -> R.drawable.snowman_zodiac_03
-                    4 -> R.drawable.snowman_zodiac_04
-                    5 -> R.drawable.snowman_zodiac_05
-                    6 -> R.drawable.snowman_zodiac_06
-                    7 -> R.drawable.snowman_zodiac_07
-                    8 -> R.drawable.snowman_zodiac_08
-                    9 -> R.drawable.snowman_zodiac_09
-                    10 -> R.drawable.snowman_zodiac_10
-                    11 -> R.drawable.snowman_zodiac_11
-                    else -> R.drawable.snowman_zodiac_12
-                }
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            this.alpha = alpha
-                        },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.2.dp, if (isCollected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            if (snowmanCollection.isEmpty()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(150.dp)
-                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = zodiacResId),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(110.dp)
-                                    .clip(CircleShape),
-                                contentScale = ContentScale.Crop
-                            )
-                            Surface(
-                                color = if (isCollected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    text = if (isCollected) "COLLECTED" else "LOCKED",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isCollected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "아직 수집된 루미 프랜즈가 없습니다.",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp
+                        )
+                        Text(
+                            text = "눈 휴식과 훈련을 완료하여 미스터리 3D 아트토이를 수집해 보세요!",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                val pagerState = rememberPagerState(pageCount = { snowmanCollection.size })
 
+                Spacer(modifier = Modifier.height(4.dp))
+
+                HorizontalPager(
+                    state = pagerState,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    pageSpacing = 16.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(380.dp) // Screen-filling immersive height matching art toy screenshots
+                ) { page ->
+                    val item = snowmanCollection[page]
+                    val normalizedId = SnowmanGalleryManager.normalizeThemeId(item.themeId)
+
+                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                    val scale = kotlin.math.max(0.92f, 1f - pageOffset * 0.12f)
+                    val alpha = kotlin.math.max(0.6f, 1f - pageOffset * 0.3f)
+
+                    val zodiacResId = when (normalizedId) {
+                        1 -> R.drawable.snowman_zodiac_01
+                        2 -> R.drawable.snowman_zodiac_02
+                        3 -> R.drawable.snowman_zodiac_03
+                        4 -> R.drawable.snowman_zodiac_04
+                        5 -> R.drawable.snowman_zodiac_05
+                        6 -> R.drawable.snowman_zodiac_06
+                        7 -> R.drawable.snowman_zodiac_07
+                        8 -> R.drawable.snowman_zodiac_08
+                        9 -> R.drawable.snowman_zodiac_09
+                        10 -> R.drawable.snowman_zodiac_10
+                        11 -> R.drawable.snowman_zodiac_11
+                        else -> R.drawable.snowman_zodiac_12
+                    }
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                this.alpha = alpha
+                            },
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                    ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                .fillMaxSize()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = "No.%02d 루미 프랜즈 조디악".format(normalizedId),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (isCollected) {
-                                    "수집 완료 (Star Level: ${collectedItem?.starLevel ?: 1})"
-                                } else {
-                                    "눈 휴식 및 훈련을 통해 해제 가능"
-                                },
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                lineHeight = 15.sp
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = "No.%02d".format(normalizedId),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "★ Star Level ${item.starLevel}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFFC107)
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(200.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = zodiacResId),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(175.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr(item.themeTitleKey).ifBlank { "루미 프랜즈 조디악 #%02d".format(normalizedId) },
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "수집 일시: ${item.completedAtStr}",
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -552,7 +579,7 @@ fun ProSubscriptionTab(
             }
         }
 
-        // 3. Lumi Friends Horizontal Sliding Carousel Card
+        // 3. Lumi Friends Horizontal Sliding Carousel Card (Showing only collected items in large screen-filling style)
         lumiFriendsCarouselCard()
     }
 }
