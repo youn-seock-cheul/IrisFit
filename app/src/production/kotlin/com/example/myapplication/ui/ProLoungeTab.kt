@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.example.myapplication.R
+import com.example.myapplication.ai.GeminiNanoCoachManager
 import com.example.myapplication.data.AppIconTheme
 import com.example.myapplication.data.DynamicIconManager
 import com.example.myapplication.data.PreferencesManager
@@ -61,6 +62,7 @@ fun ProSubscriptionTab(
 
     var activeIconIndex by remember { mutableIntStateOf(DynamicIconManager.getActiveIconIndex(context)) }
 
+    val stats = sessionModel.eyeBatteryStats
     val totalRecordsCount = sessionModel.records.size
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
@@ -234,24 +236,20 @@ fun ProSubscriptionTab(
                                     com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
                                 }
                             },
-                            modifier = Modifier.weight(1f).height(44.dp),
+                            modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
                         ) {
-                            Icon(imageVector = Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("🛸 눈먼지 외출 모드", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("눈먼지 외출 모드", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
                         Button(
                             onClick = onOpenAiCoach,
-                            modifier = Modifier.weight(1f).height(44.dp),
+                            modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA))
                         ) {
-                            Icon(imageVector = Icons.AutoMirrored.Rounded.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("💬 루미 1:1 챗팅", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("루미 1:1 챗팅", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
