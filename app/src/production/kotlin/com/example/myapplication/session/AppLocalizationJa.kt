@@ -1048,5 +1048,6 @@ internal val stringsJa: Map<String, String> = mapOf(
     "firestore_sync_err" to "Firestoreサーバー接続エラー",
     "firestore_sync_checking" to "Firestoreサーバー接続状態の確認中…",
     "admin_reset_daily_cheer" to "1日あたりのエール送信・返信回数リセット",
-    "admin_reset_daily_cheer_toast" to "本日のエール送信・返信制限回数が0回にリセットされました！"
+    "admin_reset_daily_cheer_toast" to "本日のエール送信・返信制限回数が0回にリセットされました！",
+    "lumi_first_open_briefing_fmt" to "こんにちは！本日もよろしくお願いします。😊\n\n今日の目の健康ブリーフィングです！\n現在の目のバッテリーは %d%%、画面使用時間は %s、休憩 %d回、訓練 %d回を達成しました。今日も目を大切に過ごしましょう！💕"
 )

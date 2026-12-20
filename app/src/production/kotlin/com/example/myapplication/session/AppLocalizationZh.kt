@@ -1048,5 +1048,6 @@ internal val stringsZh: Map<String, String> = mapOf(
     "firestore_sync_err" to "Firestore 服务器连接错误",
     "firestore_sync_checking" to "正在检查 Firestore 服务器连接状态…",
     "admin_reset_daily_cheer" to "重置每日发送/回复应援次数",
-    "admin_reset_daily_cheer_toast" to "今日发送和回复应援次数已重置为 0 次！"
+    "admin_reset_daily_cheer_toast" to "今日发送和回复应援次数已重置为 0 次！",
+    "lumi_first_open_briefing_fmt" to "你好！今天第一次与你见面。😊\n\n这是今天的护眼简报！\n当前眼睛电量为 %d%%，屏幕使用时长为 %s，已完成休息 %d 次、训练 %d 次。今天也要记得经常给眼睛休息哦！💕"
 )

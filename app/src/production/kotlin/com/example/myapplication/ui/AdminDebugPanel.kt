@@ -27,7 +27,6 @@ fun AdminDebugPanel(
     sessionModel: GuidedSessionViewModel,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val entitlementManager = sessionModel.entitlementManager
     val state by entitlementManager.subscriptionState.collectAsState()
 
@@ -44,9 +43,6 @@ fun AdminDebugPanel(
     var trialDaysSlider by remember { mutableStateOf(state.trialDaysRemaining.toFloat().coerceIn(1f, 90f)) }
     var isHostRole by remember(state.planType) { mutableStateOf(state.planType == PlanType.FAMILY_HOST) }
     var companionCountSlider by remember { mutableStateOf(state.memberEmails.size.toFloat().coerceIn(0f, 3f)) }
-
-    var showClearConfirmDialog by remember { mutableStateOf(false) }
-    var pendingQueueSize by remember { mutableIntStateOf(GlobalCheerManager.getPendingQueueSize()) }
 
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -154,71 +150,6 @@ fun AdminDebugPanel(
                     }
                 }
             }
-
-            HorizontalDivider(color = Color(0xFF334155), modifier = Modifier.padding(vertical = 4.dp))
-
-            // 수신 눈송이 보호 큐 초기화 (Clear Pending Cheer Queue)
-            Button(
-                onClick = { showClearConfirmDialog = true },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().height(42.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteSweep,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "수신 눈송이 큐 초기화 (대기 중: ${pendingQueueSize}개)",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
         }
-    }
-
-    if (showClearConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirmDialog = false },
-            title = {
-                Text(
-                    text = "수신 눈송이 큐 초기화",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = "대기 중인 수신 눈송이 큐와 중복 처리 이력을 모두 초기화할까요?",
-                    fontSize = 13.5.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        GlobalCheerManager.clearPendingQueueAndInbox(context)
-                        pendingQueueSize = GlobalCheerManager.getPendingQueueSize()
-                        showClearConfirmDialog = false
-                        Toast.makeText(context, "수신 눈송이 큐가 성공적으로 초기화되었습니다.", Toast.LENGTH_SHORT).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
-                ) {
-                    Text("초기화", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showClearConfirmDialog = false }) {
-                    Text("취소")
-                }
-            }
-        )
     }
 }

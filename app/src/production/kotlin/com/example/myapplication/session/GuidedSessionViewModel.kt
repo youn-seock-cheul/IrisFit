@@ -450,6 +450,17 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
     val todayPursuitCount: Int
         get() = records.count { it.completedLocalDate == today && it.routineId == "smooth_pursuit" }
 
+    val todayWorkoutCount: Int
+        get() = todayFocusCount + todayPursuitCount
+
+    val currentBatteryPercent: Int
+        get() = eyeBatteryStats.eyeHealthScore
+
+    val currentScreenTimeText: String
+        get() = (screenTimeResult as? ScreenTimeQueryResult.Success)?.let {
+            "${it.minutes / 60}시간 ${it.minutes % 60}분"
+        } ?: "0분"
+
     val todayPursuitSeconds: Int
         get() = records.filter { it.completedLocalDate == today && it.routineId == "smooth_pursuit" }.sumOf { it.plannedDurationSeconds }
 

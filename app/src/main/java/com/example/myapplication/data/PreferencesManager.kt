@@ -224,6 +224,18 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean("is_outing_video_reading_only", true)
         set(value) = prefs.edit().putBoolean("is_outing_video_reading_only", value).apply()
 
+    var customGeminiSystemPrompt: String
+        get() = prefs.getString("custom_gemini_system_prompt", "") ?: ""
+        set(value) = prefs.edit().putString("custom_gemini_system_prompt", value).apply()
+
+    var chatRetentionDays: Int
+        get() = prefs.getInt("chat_retention_days", 7)
+        set(value) = prefs.edit().putInt("chat_retention_days", value).apply()
+
+    var lastDailyLumiBriefingDate: String
+        get() = prefs.getString("last_daily_lumi_briefing_date", "") ?: ""
+        set(value) = prefs.edit().putString("last_daily_lumi_briefing_date", value).apply()
+
     /**
      * 앱 업데이트 감지 및 1회성 웰컴 이벤트 체크 (versionCode 상승 감지)
      */

@@ -23,6 +23,12 @@ data class ChatMessage(
  * 6-language prompts, and smart local persona fallback.
  */
 object GeminiNanoCoachManager {
+    const val DEFAULT_SYSTEM_PROMPT = """You are Lumi, the on-device eye-rest wellness companion inside IrisFit.
+Strict rules:
+- Never diagnose disease, prescribe medication, or claim medical treatment.
+- Keep responses concise (2-3 sentences), warm, and actionable.
+- Start your answer with one action tag: [ACTION:HAPPY_POP], [ACTION:CHEER], [ACTION:SPARKLE], or [ACTION:ANALYZE_GLASSES]."""
+
     enum class ModelState { UNKNOWN, AVAILABLE, DOWNLOADABLE, DOWNLOADING, UNAVAILABLE, ERROR }
 
     @Volatile private var model: GenerativeModel? = null
@@ -83,6 +89,7 @@ object GeminiNanoCoachManager {
     }
 
     suspend fun getCoachResponse(
+        context: Context,
         userQuery: String,
         currentFatigueScore: Int,
         tone: String = "friendly",
@@ -109,14 +116,13 @@ object GeminiNanoCoachManager {
         val activeModel = model
         if (activeModel != null && state == ModelState.AVAILABLE) {
             try {
+                val prefs = PreferencesManager(context)
                 val langRule = languageInstructionFor(lang, tone)
                 val batteryInfo = if (currentFatigueScore >= 0) "$currentFatigueScore%" else "unmeasured"
+                val customPrompt = prefs.customGeminiSystemPrompt.trim()
+                val systemInstruction = if (customPrompt.isNotBlank()) customPrompt else DEFAULT_SYSTEM_PROMPT
                 val prompt = """
-                    You are Lumi, the on-device eye-rest wellness companion inside IrisFit.
-                    Strict rules:
-                    - Never diagnose disease, prescribe medication, or claim medical treatment.
-                    - Keep responses concise (2-3 sentences), warm, and actionable.
-                    - Start your answer with one action tag: [ACTION:HAPPY_POP], [ACTION:CHEER], [ACTION:SPARKLE], or [ACTION:ANALYZE_GLASSES].
+                    $systemInstruction
                     - User's current Eye Battery score: $batteryInfo.
                     - Language instruction: $langRule
                     User message: $query
@@ -244,9 +250,16 @@ object GeminiNanoCoachManager {
 
     fun saveChatHistory(context: Context, messages: List<ChatMessage>) {
         val prefs = PreferencesManager(context)
+        val retentionDays = prefs.chatRetentionDays
+        val now = System.currentTimeMillis()
+        val cutoffMs = if (retentionDays > 0) now - (retentionDays * 24 * 60 * 60 * 1000L) else 0L
+
+        val validMessages = messages
+            .filter { it.timestampMs >= cutoffMs }
+            .takeLast(40)
+
         val array = JSONArray()
-        val recentMessages = messages.takeLast(40)
-        for (msg in recentMessages) {
+        for (msg in validMessages) {
             val obj = JSONObject().apply {
                 put("id", msg.id)
                 put("sender", msg.sender)
@@ -261,21 +274,28 @@ object GeminiNanoCoachManager {
     fun loadChatHistory(context: Context): List<ChatMessage> {
         val prefs = PreferencesManager(context)
         val historyJson = prefs.savedChatHistory
+        val retentionDays = prefs.chatRetentionDays
+        val now = System.currentTimeMillis()
+        val cutoffMs = if (retentionDays > 0) now - (retentionDays * 24 * 60 * 60 * 1000L) else 0L
+
         val list = mutableListOf<ChatMessage>()
         if (historyJson.isNotBlank()) {
             try {
                 val array = JSONArray(historyJson)
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    val storedId = obj.optString("id").takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
-                    list.add(
-                        ChatMessage(
-                            sender = obj.getString("sender"),
-                            message = obj.getString("message"),
-                            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
-                            id = storedId
+                    val timestamp = obj.optLong("timestampMs", now)
+                    if (timestamp >= cutoffMs) {
+                        val storedId = obj.optString("id").takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+                        list.add(
+                            ChatMessage(
+                                sender = obj.getString("sender"),
+                                message = obj.getString("message"),
+                                timestampMs = timestamp,
+                                id = storedId
+                            )
                         )
-                    )
+                    }
                 }
             } catch (_: Exception) {}
         }
