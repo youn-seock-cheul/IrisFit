@@ -1,13 +1,13 @@
 package com.example.myapplication.ui
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +42,7 @@ import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.data.SnowmanGalleryManager
 import com.example.myapplication.model.PlanType
 import com.example.myapplication.session.GuidedSessionViewModel
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 
 @Composable
@@ -267,6 +269,132 @@ fun ProSubscriptionTab(
         }
     }
 
+    val lumiFriendsCarouselCard: @Composable () -> Unit = {
+        val pagerState = rememberPagerState(pageCount = { 12 })
+
+        IrisCard {
+            IrisCardHeader(
+                icon = R.drawable.ic_ms_workspace_premium,
+                title = sessionModel.tr("gallery_title"),
+                subtitle = "아트토이 조디악 컬렉션 12종 수평 슬라이딩",
+                badge = "${snowmanCollection.size}/12"
+            )
+            IrisBodyText("좌우로 슬라이딩하여 루미 프랜즈 12종 아트토이 컬렉션을 감상하세요.")
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 24.dp),
+                pageSpacing = 12.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+            ) { page ->
+                val themeId = page + 1
+                val normalizedId = SnowmanGalleryManager.normalizeThemeId(themeId)
+                val isCollected = snowmanCollection.any { SnowmanGalleryManager.normalizeThemeId(it.themeId) == normalizedId }
+                val collectedItem = snowmanCollection.find { SnowmanGalleryManager.normalizeThemeId(it.themeId) == normalizedId }
+
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                val scale = kotlin.math.max(0.85f, 1f - pageOffset * 0.15f)
+                val alpha = kotlin.math.max(0.5f, 1f - pageOffset * 0.35f)
+
+                val zodiacResId = when (normalizedId) {
+                    1 -> R.drawable.snowman_zodiac_01
+                    2 -> R.drawable.snowman_zodiac_02
+                    3 -> R.drawable.snowman_zodiac_03
+                    4 -> R.drawable.snowman_zodiac_04
+                    5 -> R.drawable.snowman_zodiac_05
+                    6 -> R.drawable.snowman_zodiac_06
+                    7 -> R.drawable.snowman_zodiac_07
+                    8 -> R.drawable.snowman_zodiac_08
+                    9 -> R.drawable.snowman_zodiac_09
+                    10 -> R.drawable.snowman_zodiac_10
+                    11 -> R.drawable.snowman_zodiac_11
+                    else -> R.drawable.snowman_zodiac_12
+                }
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            this.alpha = alpha
+                        },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    border = BorderStroke(1.2.dp, if (isCollected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = zodiacResId),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(110.dp)
+                                    .clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                            Surface(
+                                color = if (isCollected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(12.dp)
+                            ) {
+                                Text(
+                                    text = if (isCollected) "COLLECTED" else "LOCKED",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isCollected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "No.%02d 루미 프랜즈 조디악".format(normalizedId),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (isCollected) {
+                                    "수집 완료 (Star Level: ${collectedItem?.starLevel ?: 1})"
+                                } else {
+                                    "눈 휴식 및 훈련을 통해 해제 가능"
+                                },
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     IrisAdaptiveScrollContainer(modifier = modifier) { metrics ->
         val headerSubtitle = when (subscriptionState.planType) {
             PlanType.FREE_TRIAL -> sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining)
@@ -424,227 +552,8 @@ fun ProSubscriptionTab(
             }
         }
 
-        // 3. 24h Biometric Insights
-        insightsCard()
-
-        // 4. Lumi Friends Gallery Card
-        IrisCard {
-            IrisCardHeader(
-                icon = R.drawable.ic_ms_workspace_premium,
-                title = sessionModel.tr("gallery_title"),
-                subtitle = "아트토이 조디악 컬렉션 12종 수집 현황",
-                badge = "${snowmanCollection.size}/12"
-            )
-            IrisBodyText("눈 휴식 및 훈련을 통해 수집한 귀여운 루미 프랜즈 아트토이 컬렉션을 만나보세요.")
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "현재 수집된 루미 프랜즈: ${snowmanCollection.size}개",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                    IrisPill(if (snowmanCollection.size >= 12) "COMPLETE" else "COLLECTING")
-                }
-            }
-        }
-    }
-
-    // Professional High-End Deep Analysis Report Dialog with Charts, Metrics & Email Export
-    if (showFatigueReportDialog) {
-        AlertDialog(
-            onDismissRequest = { showFatigueReportDialog = false },
-            title = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Verified,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(sessionModel.tr("pro_report_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
-                    IrisPill("CLINICAL GRADE")
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 480.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // Report Metadata Header
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Report ID: #IRIS-REP-${System.currentTimeMillis() % 100000}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "분석 엔진: 온디바이스 Gemini Nano (Beta) · 기기 내 보안 처리",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Biometric Distribution Chart Bar
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("24시간 생체 시력 컨디션 분포", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(16.dp)
-                                .clip(RoundedCornerShape(8.dp)),
-                            horizontalArrangement = Arrangement.spacedBy(1.dp)
-                        ) {
-                            listOf(
-                                dangerMins to Color(0xFFFF5252),
-                                warningMins to Color(0xFFFF9800),
-                                cautionMins to Color(0xFFFFC107),
-                                optimalMins to Color(0xFF00E676)
-                            ).forEach { (mins, color) ->
-                                if (mins > 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(mins.toFloat() / totalElapsedSlotMins)
-                                            .fillMaxHeight()
-                                            .background(color)
-                                    )
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("최적 ${optimalMins / 60}h", fontSize = 10.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
-                            Text("주의 ${cautionMins / 60}h", fontSize = 10.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Bold)
-                            Text("경고 ${warningMins / 60}h", fontSize = 10.sp, color = Color(0xFFEA580C), fontWeight = FontWeight.Bold)
-                            Text("위험 ${dangerMins / 60}h", fontSize = 10.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    // Key Metrics Grid
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("눈 배터리 점수", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${stats.eyeHealthScore.coerceAtLeast(0)}%", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("누적 훈련 횟수", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${totalRecordsCount}회", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    // AI Narrative Insights
-                    Text("AI 심층 분석 코멘트", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                    if (isGeneratingReport) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(120.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    } else {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = fatigueReportText,
-                                fontSize = 12.5.sp,
-                                lineHeight = 18.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Email Export Button
-                    Button(
-                        onClick = {
-                            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse("mailto:")
-                                putExtra(Intent.EXTRA_SUBJECT, "[IrisFit] 24시간 AI 눈 피로 심층 분석 리포트")
-                                putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    "=== IrisFit Clinical Vision Wellness Report ===\n\n${fatigueReportText}\n\n[Biometric Summary]\n- Optimal: ${optimalMins / 60}h\n- Caution: ${cautionMins / 60}h\n- Warning: ${warningMins / 60}h\n- Danger: ${dangerMins / 60}h\n- Eye Battery Score: ${stats.eyeHealthScore}%\n\nGenerated securely via On-Device Gemini Nano."
-                                )
-                            }
-                            try {
-                                context.startActivity(emailIntent)
-                            } catch (_: Exception) {
-                                Toast.makeText(context, "이메일 앱을 실행할 수 없습니다.", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(imageVector = Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("✉️ 심층 리포트 이메일로 전송 (Email)", fontWeight = FontWeight.Bold)
-                    }
-
-                    TextButton(
-                        onClick = { showFatigueReportDialog = false },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        )
+        // 3. Lumi Friends Horizontal Sliding Carousel Card
+        lumiFriendsCarouselCard()
     }
 }
 
