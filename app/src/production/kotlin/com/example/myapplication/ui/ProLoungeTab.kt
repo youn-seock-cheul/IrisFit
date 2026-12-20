@@ -90,6 +90,53 @@ fun ProSubscriptionTab(
 
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
+    val membershipBanner: @Composable () -> Unit = {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IrisPill(
+                        text = when (subscriptionState.planType) {
+                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
+                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_trial_badge")
+                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_free_badge")
+                        }
+                    )
+                    Text(
+                        text = when (subscriptionState.planType) {
+                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title").format(subscriptionState.trialDaysRemaining)
+                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
+                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
+                        },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+                Button(
+                    onClick = onOpenPaywall,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = sessionModel.tr(if (isUnlocked) "pro_pass_manage_btn" else "pro_pass_upgrade_btn"),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+    }
+
     val insightsCard: @Composable () -> Unit = {
         IrisCard {
             Row(
@@ -198,7 +245,10 @@ fun ProSubscriptionTab(
             headerSubtitle
         )
 
-        // 1. Moved to Top: Iris Aura & 10 Dynamic App Icon Sanctuary
+        // 1. Moved to Very Top: Membership Pass Summary Banner
+        membershipBanner()
+
+        // 2. Sanctuary Icons Card
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
@@ -341,10 +391,10 @@ fun ProSubscriptionTab(
             }
         }
 
-        // 2. 24h Biometric Insights
+        // 3. 24h Biometric Insights
         insightsCard()
 
-        // 3. Lumi Friends Gallery Card
+        // 4. Lumi Friends Gallery Card
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
@@ -369,52 +419,6 @@ fun ProSubscriptionTab(
                         fontSize = 13.sp
                     )
                     IrisPill(if (snowmanCollection.size >= 12) "COMPLETE" else "COLLECTING")
-                }
-            }
-        }
-
-        // 4. Membership Pass Summary Banner
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IrisPill(
-                        text = when (subscriptionState.planType) {
-                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
-                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_trial_badge")
-                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_free_badge")
-                        }
-                    )
-                    Text(
-                        text = when (subscriptionState.planType) {
-                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title").format(subscriptionState.trialDaysRemaining)
-                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
-                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
-                        },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                }
-                Button(
-                    onClick = onOpenPaywall,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = sessionModel.tr(if (isUnlocked) "pro_pass_manage_btn" else "pro_pass_upgrade_btn"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
                 }
             }
         }
@@ -485,9 +489,7 @@ private fun MetricMiniStat(label: String, value: String, color: Color) {
             modifier = Modifier
                 .size(8.dp)
                 .background(color, CircleShape)
-        ) {
-            // Circle shape background
-        }
+        )
         Spacer(modifier = Modifier.height(3.dp))
         Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Text(text = label, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
