@@ -1,12 +1,7 @@
 package com.example.myapplication.ui
 
 import android.widget.Toast
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -442,7 +437,7 @@ fun ProSubscriptionTab(
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
-                title = sessionModel.tr("sanctuary_icons_title"),
+                title = "IrisFit 앱 아이콘 모음",
                 subtitle = sessionModel.tr("sanctuary_icons_sub"),
                 badge = if (!isUnlocked) "PRO" else "$totalRecordsCount",
                 badgeIcon = if (!isUnlocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_check_circle
