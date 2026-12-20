@@ -168,7 +168,7 @@ fun GymAndExamTab(
             )
         }
 
-        // 2. Moved to 2nd position: "눈동자 자가 점검" (Professional Expert Exam Card, no version label)
+        // 2. Moved to 2nd position: "눈동자 자가 점검"
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_ophthalmology,
@@ -220,7 +220,7 @@ fun GymAndExamTab(
             }
         }
 
-        // 3. Focus Training Card (Large multi-sentence rich action button, no sub-buttons, no expert badge)
+        // 3. Focus Training Card
         val focusCard: @Composable () -> Unit = {
             IrisCard {
                 IrisCardHeader(
@@ -263,7 +263,7 @@ fun GymAndExamTab(
             }
         }
 
-        // 4. Pursuit Training Card (Large multi-sentence rich action button, no sub-buttons, no expert badge)
+        // 4. Pursuit Training Card
         val pursuitCard: @Composable () -> Unit = {
             IrisCard {
                 IrisCardHeader(
@@ -319,5 +319,8 @@ fun GymAndExamTab(
             focusCard()
             pursuitCard()
         }
+
+        // 5. Moved from Home Tab: Goal Achievement Card at the very bottom
+        GoalAchievementCard(sessionModel)
     }
 }

@@ -164,8 +164,7 @@ fun MainScreen(
                         sessionModel = sessionModel,
                         modifier = tabModifier,
                         onOpenPaywall = { showPaywall = true },
-                        onOpenAiCoach = { showAiBuddyChat = true },
-                        onOpenSmartEyeCheck = { showSmartEyeCheck = true }
+                        onOpenAiCoach = { showAiBuddyChat = true }
                     )
                     4 -> SettingsTab(
                         sessionModel = sessionModel,
