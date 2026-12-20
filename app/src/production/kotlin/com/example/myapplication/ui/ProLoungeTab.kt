@@ -125,7 +125,7 @@ fun ProSubscriptionTab(
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White)
                     ) {
                         Text(
-                            text = "정식 멤버십 구독", // Single-line fit as requested
+                            text = "정식 멤버십 구독",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             color = Color(0xFF0F172A),
@@ -587,13 +587,7 @@ fun ProSubscriptionTab(
         AlertDialog(
             onDismissRequest = { showOutingPreviewDialog = false },
             title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(imageVector = Icons.Rounded.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("🛸 루미 눈먼지 외출 모드 체험", fontWeight = FontWeight.Bold)
-                }
+                Text("루미 눈먼지 외출 모드 시작", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
             text = {
                 Column(
@@ -692,20 +686,6 @@ private fun InAppDustOrbPreview() {
                     )
                 )
         )
-    }
-}
-
-@Composable
-private fun MetricMiniStat(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(color, CircleShape)
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Text(text = label, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
