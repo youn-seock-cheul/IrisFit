@@ -222,7 +222,18 @@ class MainActivity : ComponentActivity() {
                     }
 
                     when (currentScreen) {
-                        "exam" -> EyeExamScreen(sessionModel, onBack = { currentScreen = "home" })
+                        "exam" -> EyeExamScreen(
+                            sessionModel = sessionModel,
+                            onNavigateToGym = {
+                                eyeGymModeIdx = -1
+                                currentScreen = "gym"
+                            },
+                            onNavigateToPursuit = {
+                                pursuitModeIdx = -1
+                                currentScreen = "pursuit"
+                            },
+                            onBack = { currentScreen = "home" }
+                        )
                         "gym" -> EyeGymGameScreen(
                             sessionModel = sessionModel,
                             initialMode = eyeGymModeIdx,

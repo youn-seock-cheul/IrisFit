@@ -13,7 +13,7 @@
 | | 눈 배터리 타임라인 카드 | 24시간 배터리 추이 및 통계 | `[x]` 완료 | Jetpack Compose Canvas, LazyGrid | 30분 단위 바 차트 및 상태별 누적 시간 | - |
 | | 오늘의 눈 건강 목표 카드 | 게이미피케이션 도전 과제 | `[x]` 완료 | `GoalAchievementCard.kt` | 레벨별 과제 진척도 표시 | - |
 | **훈련 탭** | 눈동자 훈련 루틴 카드 | 원근 조절 & 시선 추적 미니게임 | `[x]` 완료 | Compose Canvas Animation (60fps) | 맥동, 점멸, 파동, 교차 등 총 8종 훈련 | - |
-| | 화면 자가 확인 카드 | 시표 체험 및 응답 요약 | `[x]` 완료 | `SmartDistanceEyeCheckDialog` | 7단계 시표 검사 및 진단 이력 | - |
+| | **눈동자 자가 점검 (Vision 2.0)** | 4대 프리미엄 시야 및 시력 전문가 진단 | `[x]` 완료 | CameraX, ML Kit Face Detection, 3D Canvas | 스마트 40cm 거리 측정, AR 캐릭터 가면, 3D 회전 격자 큐브, 6개국어 다국어화 | - |
 | **응원 탭** | **3D 눈사람 & 글로벌 릴레이 카드** | 3D 눈사람 게이미피케이션 & 릴레이 응원 | `[x]` 완료 | Firebase Firestore, 3D Canvas, Credential Manager | 360도 회전 3D 눈사람, 12종 수집, 10초 쿨다운 | [snowflake_cheer_tab.md](docs/design/snowflake_cheer_tab.md) |
 | | **내 프로필 이름 설정 팝업** | Google 연동 & Display Name 닉네임 설정 | `[x]` 완료 | `GoogleAuthManager`, `FirebaseCheerRepository` | Google 연동, 실시간 동기화 인디케이터, 태그 제거 간소화 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
 | | **따뜻한 응원 보내기 바텀시트** | 수신자 닉네임 검색 & 응원 전송 | `[x]` 완료 | `GlobalCheerManager`, `FirebaseCheerRepository` | 실시간 수신자 검증, 딥링크 공유 연동 | [send_cheer_bottom_sheet.md](docs/design/send_cheer_bottom_sheet.md) |
@@ -25,8 +25,8 @@
 
 ## 2. 코어 엔진 및 인프라 요약
 
-*   **듀얼 파이프라인 다국어 번역 (`AppLocalization.kt`):** 한국어, 영어, 일본어, 스페인어, 프랑스어, 중국어 등 총 6개 국어 완벽 지원.
-*   **홈 화면 위젯 (`IrisFitWidget1Provider`):** 4x2 오늘의 눈 건강 요약 위젯 1종 단일 운용.
+*   **듀얼 파이프라인 다국어 번역 (`AppLocalization.kt`):** 한국어, 영어, 일본어, 스페인어, 프랑스어, 중국어 등 총 6개 국어 완벽 지원 (`EyeExamScreen` 및 모든 자가 진단/훈련 화면 다국어 키 100% 매핑 완료).
+*   **스마트 카메라 & AR 캘리브레이션 (`CameraXLiveView`):** 전면 카메라와 ML Kit 얼굴 인식을 통한 실시간 40cm(35~45cm) 거리 통제 및 프로필 캐릭터(루미) AR 가면 필터 장착.
 *   **온디바이스 AI (`GeminiNanoCoachManager`):** 클라우드 서버 없이 기기 내부 Gemini Nano를 활용한 프롬프트 코칭 (의학적 진단 고지 포함).
 
 ---
