@@ -1061,5 +1061,5 @@ internal val stringsZh: Map<String, String> = mapOf(
     "lumi_explain_font" to "字体大小设置！\n调整为眼睛最舒适的字体大小。",
     "lumi_explain_profile" to "个人资料与色彩主题设置！\n自定义你的专属色彩主题与昵称。",
     "lumi_explain_cheer" to "雪花应援接力与3D图鉴！\n与好友互赠护眼应援，收集神秘3D雪人。",
-    "lumi_btn_launch_fmt" to "🚀 跳转到 %s"
+    "lumi_btn_launch_fmt" to "跳转到 %s"
 )
