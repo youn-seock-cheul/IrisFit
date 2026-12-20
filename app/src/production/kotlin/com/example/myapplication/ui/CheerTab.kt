@@ -180,7 +180,7 @@ fun CheerTab(
                     shape = RoundedCornerShape(999.dp)
                 ) {
                     Text(
-                        text = "$unlockedZodiacCount / ${SnowmanGalleryManager.TOTAL_ZODIAC_THEMES} 해금",
+                        text = sessionModel.tr("quick_profile_unlocked_fmt").format(unlockedZodiacCount, SnowmanGalleryManager.TOTAL_ZODIAC_THEMES),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -668,19 +668,40 @@ fun CheerTab(
         }
         var selectedMsgIndex by remember { mutableIntStateOf(0) }
 
+        LaunchedEffect(showSendSheet) {
+            if (showSendSheet) {
+                searchQuery = ""
+                selectedTarget = ""
+                remoteVerifiedTarget = ""
+                hasSearched = false
+                isCheckingHandle = false
+            }
+        }
+
+        val isSelfTyped = searchQuery.isNotBlank() && GlobalCheerManager.isSelfHandle(context, searchQuery)
+
         val performSearch: () -> Unit = {
             val query = searchQuery.trim()
-            if (query.isNotBlank() && !GlobalCheerManager.isSelfHandle(context, query)) {
+            if (query.isNotBlank()) {
                 hasSearched = true
-                isCheckingHandle = true
-                remoteVerifiedTarget = ""
-                val sequence = ++lookupSequence
-                GlobalCheerManager.resolveRegisteredRecipient(context, query) { handle ->
-                    if (sequence == lookupSequence) {
-                        remoteVerifiedTarget = handle.orEmpty()
-                        isCheckingHandle = false
-                        if (!handle.isNullOrBlank()) {
-                            selectedTarget = handle
+                if (GlobalCheerManager.isSelfHandle(context, query)) {
+                    isCheckingHandle = false
+                    remoteVerifiedTarget = ""
+                    selectedTarget = ""
+                } else {
+                    isCheckingHandle = true
+                    remoteVerifiedTarget = ""
+                    val sequence = ++lookupSequence
+                    GlobalCheerManager.resolveRegisteredRecipient(context, query) { handle ->
+                        if (sequence == lookupSequence) {
+                            isCheckingHandle = false
+                            if (!handle.isNullOrBlank() && !GlobalCheerManager.isSelfHandle(context, handle)) {
+                                remoteVerifiedTarget = handle
+                                selectedTarget = handle
+                            } else {
+                                remoteVerifiedTarget = ""
+                                selectedTarget = ""
+                            }
                         }
                     }
                 }
@@ -689,14 +710,14 @@ fun CheerTab(
 
         val localSearchResults = remember(searchQuery, recentFriends) {
             GlobalCheerManager.searchUsersByPrefix(searchQuery, context)
+                .filterNot { GlobalCheerManager.isSelfHandle(context, it) }
         }
         val searchResults = (localSearchResults + remoteVerifiedTarget)
-            .filter { it.isNotBlank() }
+            .filter { it.isNotBlank() && !GlobalCheerManager.isSelfHandle(context, it) }
             .distinctBy { it.lowercase() }
-        val isVerifiedSelected = selectedTarget.isNotBlank() &&
+        val isVerifiedSelected = selectedTarget.isNotBlank() && !isSelfTyped &&
             (GlobalCheerManager.isVerifiedRecipient(context, selectedTarget) ||
                 selectedTarget.equals(remoteVerifiedTarget, ignoreCase = true))
-        val isSelfTyped = searchQuery.isNotBlank() && GlobalCheerManager.isSelfHandle(context, searchQuery)
 
         ModalBottomSheet(onDismissRequest = { showSendSheet = false }) {
             Column(
@@ -753,7 +774,7 @@ fun CheerTab(
                         if (isCheckingHandle) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         } else {
-                            Text("검색", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text(sessionModel.tr("btn_search"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -822,7 +843,7 @@ fun CheerTab(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "✓ 수신자 확인됨: $selectedTarget",
+                                text = sessionModel.tr("cheer_verified_recipient_fmt").format(selectedTarget),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -864,7 +885,7 @@ fun CheerTab(
 
                 // Preset Message Selection (Clear Radio Card Style)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("보낼 응원 문구 선택", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(sessionModel.tr("cheer_select_preset_title"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     presetMessages.forEachIndexed { idx, msg ->
                         val isSelected = selectedMsgIndex == idx
                         Surface(
@@ -902,7 +923,7 @@ fun CheerTab(
                                         shape = RoundedCornerShape(6.dp)
                                     ) {
                                         Text(
-                                            text = "선택됨",
+                                            text = sessionModel.tr("cheer_selected_label"),
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onPrimary,

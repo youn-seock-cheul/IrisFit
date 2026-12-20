@@ -1034,5 +1034,19 @@ internal val stringsEn: Map<String, String> = mapOf(
     "lumi_reply_open_pro" to "Opening IrisFit Pro benefits for you.",
     "lumi_reply_briefing_fmt" to "Here is your eye briefing! Battery: %s, Screen time: %s, Rests: %d, Trainings: %d. %s",
     "lumi_reply_briefing_good" to "You're doing great! Keep up this healthy rhythm.",
-    "lumi_reply_briefing_need_rest" to "Eye fatigue is building up. How about a quick 30-second rest right now?"
+    "lumi_reply_briefing_need_rest" to "Eye fatigue is building up. How about a quick 30-second rest right now?",
+    "btn_change_name" to "Change Name",
+    "hint_enter_new_nickname" to "Enter new profile name",
+    "profile_saved_toast_fmt" to "Profile name changed to '%s'!",
+    "settings_sys_notif_sound_title" to "System Notification Sound",
+    "settings_sys_notif_sound_desc" to "Choose your preferred ringtone and melody from phone settings",
+    "btn_search" to "Search",
+    "cheer_verified_recipient_fmt" to "✓ Recipient verified: %s",
+    "cheer_select_preset_title" to "Select Cheer Message",
+    "cheer_selected_label" to "Selected",
+    "firestore_sync_ok" to "Firestore server synced",
+    "firestore_sync_err" to "Firestore connection error",
+    "firestore_sync_checking" to "Checking Firestore connection…",
+    "admin_reset_daily_cheer" to "Reset Daily Cheer Send/Reply Limit",
+    "admin_reset_daily_cheer_toast" to "Today's cheer send & reply limits reset to 0!"
 )

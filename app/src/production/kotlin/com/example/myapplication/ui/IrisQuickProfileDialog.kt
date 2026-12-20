@@ -292,7 +292,7 @@ fun IrisQuickProfileDialog(
                                 ) {
                                     Icon(imageVector = Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(11.dp))
                                     Spacer(modifier = Modifier.width(3.dp))
-                                    Text("이름 변경", fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(sessionModel.tr("btn_change_name"), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -328,7 +328,7 @@ fun IrisQuickProfileDialog(
                             OutlinedTextField(
                                 value = nameInput,
                                 onValueChange = { if (it.length <= 16) nameInput = it },
-                                placeholder = { Text("변경할 프로필 이름 입력", fontSize = 12.sp) },
+                                placeholder = { Text(sessionModel.tr("hint_enter_new_nickname"), fontSize = 12.sp) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f)
@@ -341,16 +341,17 @@ fun IrisQuickProfileDialog(
                                         prefs.userNickname = clean
                                         GlobalCheerManager.setMyNicknameInMemory(clean)
                                         val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                                        val toastMsg = sessionModel.tr("profile_saved_toast_fmt").format(clean)
                                         if (uid.isNotBlank()) {
                                             FirebaseCheerRepository.registerProfileForUid(uid, clean, "") { _, _ ->
                                                 isSavingName = false
                                                 isEditingName = false
-                                                Toast.makeText(context, "프로필 이름이 '$clean'(으)로 변경되었습니다!", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
                                             }
                                         } else {
                                             isSavingName = false
                                             isEditingName = false
-                                            Toast.makeText(context, "프로필 이름이 '$clean'(으)로 변경되었습니다!", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 },
@@ -361,7 +362,7 @@ fun IrisQuickProfileDialog(
                                 if (isSavingName) {
                                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Text("저장", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(sessionModel.tr("btn_save"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             OutlinedButton(
@@ -369,7 +370,7 @@ fun IrisQuickProfileDialog(
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                             ) {
-                                Text("취소", fontSize = 12.sp)
+                                Text(sessionModel.tr("btn_cancel"), fontSize = 12.sp)
                             }
                         }
                     }
@@ -757,13 +758,13 @@ fun IrisQuickProfileDialog(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "휴대폰 시스템 알림음 설정",
+                                text = sessionModel.tr("settings_sys_notif_sound_title"),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "스마트폰에서 원하는 알림음 및 멜로디 직접 선택",
+                                text = sessionModel.tr("settings_sys_notif_sound_desc"),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

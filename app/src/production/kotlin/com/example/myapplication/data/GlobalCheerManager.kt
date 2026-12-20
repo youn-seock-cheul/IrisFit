@@ -144,8 +144,19 @@ object GlobalCheerManager {
     }
 
     fun isSelfHandle(context: Context, handle: String): Boolean {
-        val myHandle = getMyHandle(context)
-        return myHandle.isNotBlank() && handle.trim().equals(myHandle, ignoreCase = true)
+        val prefs = getPrefs(context)
+        val appPrefs = runCatching { PreferencesManager(context) }.getOrNull()
+        val nick = _myNicknameState.value.ifBlank {
+            prefs.getString("user_nickname", "") ?: appPrefs?.userNickname.orEmpty()
+        }.trim()
+        val input = handle.trim()
+        if (input.isBlank()) return false
+        if (nick.isNotBlank() && input.equals(nick, ignoreCase = true)) return true
+        val myHandle = getMyHandle(context).trim()
+        if (myHandle.isNotBlank() && input.equals(myHandle, ignoreCase = true)) return true
+        val handleNick = input.substringBefore('#').trim()
+        if (nick.isNotBlank() && handleNick.equals(nick, ignoreCase = true)) return true
+        return false
     }
 
     fun init(context: Context) {
