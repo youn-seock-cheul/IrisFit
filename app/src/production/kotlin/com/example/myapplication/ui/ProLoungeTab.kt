@@ -171,13 +171,13 @@ fun ProSubscriptionTab(
                             }
                             Column {
                                 Text(
-                                    text = "AI 코치 '루미' (PRO VIP)",
+                                    text = sessionModel.tr("pro_vip_card_title"),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White
                                 )
                                 Text(
-                                    text = "Gemini Nano 온디바이스 인공지능",
+                                    text = sessionModel.tr("pro_vip_card_sub"),
                                     fontSize = 11.5.sp,
                                     color = Color(0xFF93C5FD)
                                 )
@@ -188,7 +188,7 @@ fun ProSubscriptionTab(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "EXCLUSIVE",
+                                text = sessionModel.tr("badge_exclusive"),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -198,7 +198,7 @@ fun ProSubscriptionTab(
                     }
 
                     Text(
-                        text = "• 실시간 맞춤 웰니스 챗봇 상담 및 24시간 안구 건강 케어\n• 유튜브·웹서핑 중에도 화면 귀퉁이에 떠다니는 '눈먼지 외출 모드'\n• 서버 비용 0원, 기기 내 초고속 온디바이스 보안 프로세싱",
+                        text = sessionModel.tr("pro_vip_card_bullets"),
                         fontSize = 12.5.sp,
                         color = Color(0xFFE2E8F0),
                         lineHeight = 18.sp
@@ -216,7 +216,7 @@ fun ProSubscriptionTab(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
                         ) {
-                            Text("눈먼지 외출 모드", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(sessionModel.tr("pro_vip_btn_outing"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
                         Button(
@@ -225,7 +225,7 @@ fun ProSubscriptionTab(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA))
                         ) {
-                            Text("루미 1:1 챗팅", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(sessionModel.tr("pro_vip_btn_chat"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
@@ -239,11 +239,11 @@ fun ProSubscriptionTab(
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
-                title = "루미 프랜즈 갤러리",
-                subtitle = "3D 아트토이 조디악 컬렉션 12종 (360° 인터랙티브)",
+                title = sessionModel.tr("gallery_title"),
+                subtitle = sessionModel.tr("gallery_subtitle"),
                 badge = "${snowmanCollection.size}/12 수집"
             )
-            IrisBodyText("👉 카드를 좌우로 슬라이딩하고, 손가락으로 3D 아트토이를 360° 회전해 보세요.")
+            IrisBodyText(sessionModel.tr("gallery_instruction"))
 
             Spacer(modifier = Modifier.height(6.dp))
 
@@ -414,7 +414,7 @@ fun ProSubscriptionTab(
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
-                title = "IrisFit 앱 아이콘 모음",
+                title = sessionModel.tr("sanctuary_card_title"),
                 subtitle = sessionModel.tr("sanctuary_icons_sub"),
                 badge = if (!isUnlocked) "PRO" else "$totalRecordsCount",
                 badgeIcon = if (!isUnlocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_check_circle
@@ -559,7 +559,7 @@ fun ProSubscriptionTab(
         AlertDialog(
             onDismissRequest = { showOutingPreviewDialog = false },
             title = {
-                Text("루미 눈먼지 외출 모드 시작", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(sessionModel.tr("pro_vip_btn_outing") + " 시작", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
             text = {
                 Column(
@@ -612,7 +612,7 @@ fun ProSubscriptionTab(
                         onClick = { showOutingPreviewDialog = false },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("닫기", fontWeight = FontWeight.Bold)
+                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
                     }
                 }
             }

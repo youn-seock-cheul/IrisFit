@@ -1123,5 +1123,14 @@ internal val stringsKo: Map<String, String> = mapOf(
     "restart_exam" to "다시 검사하기",
     "unmeasured" to "미측정",
     "normal" to "정상",
-    "good" to "양호"
+    "good" to "양호",
+    "pro_vip_card_title" to "AI 코치 '루미' (PRO VIP)",
+    "pro_vip_card_sub" to "Gemini Nano 온디바이스 인공지능",
+    "badge_exclusive" to "EXCLUSIVE",
+    "pro_vip_card_bullets" to "• 실시간 맞춤 웰니스 챗봇 상담 및 24시간 안구 건강 케어\n• 유튜브·웹서핑 중에도 화면 귀퉁이에 떠다니는 '눈먼지 외출 모드'\n• 서버 비용 0원, 기기 내 초고속 온디바이스 보안 프로세싱",
+    "pro_vip_btn_outing" to "눈먼지 외출 모드",
+    "pro_vip_btn_chat" to "루미 1:1 챗팅",
+    "gallery_subtitle" to "3D 아트토이 조디악 컬렉션 12종 (360° 인터랙티브)",
+    "gallery_instruction" to "👉 카드를 좌우로 슬라이딩하고, 손가락으로 3D 아트토이를 360° 회전해 보세요.",
+    "sanctuary_card_title" to "IrisFit 앱 아이콘 모음"
 )

@@ -1123,5 +1123,14 @@ internal val stringsEn: Map<String, String> = mapOf(
     "restart_exam" to "Retest",
     "unmeasured" to "Unmeasured",
     "normal" to "Normal",
-    "good" to "Good"
+    "good" to "Good",
+    "pro_vip_card_title" to "AI Coach 'Lumi' (PRO VIP)",
+    "pro_vip_card_sub" to "Gemini Nano On-Device AI",
+    "badge_exclusive" to "EXCLUSIVE",
+    "pro_vip_card_bullets" to "• Real-time personalized wellness chat & 24/7 eye care\n• Floating dust outing mode while using YouTube or browsing\n• Zero server costs, secure high-speed on-device processing",
+    "pro_vip_btn_outing" to "Floating Outing Mode",
+    "pro_vip_btn_chat" to "Lumi 1:1 Chat",
+    "gallery_subtitle" to "3D Art Toy Zodiac Collection (360° Interactive)",
+    "gallery_instruction" to "👉 Swipe cards left/right and rotate the 3D art toy 360° with your finger.",
+    "sanctuary_card_title" to "IrisFit App Icon Collection"
 )
