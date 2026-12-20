@@ -1,12 +1,14 @@
 package com.example.myapplication.data
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.util.Log
 import java.util.Locale
+import kotlin.math.roundToInt
 
 enum class TtsState {
     NOT_INITIALIZED, INITIALIZING, READY, FAILED
@@ -275,18 +277,43 @@ object IrisVoiceManager {
         }
     }
 
+    private fun isMaleTone(tone: String): Boolean {
+        val t = tone.lowercase(Locale.ROOT)
+        return t.contains("male") || t == "male_1" || t == "male_2"
+    }
+
     private fun findVoice(context: Context, engine: TextToSpeech, locale: Locale, tone: String): Voice? {
-        // 1. User explicitly mapped a verified voice for this tone profile
         val mappedDetails = getMappedVoiceDetails(context, tone, locale.language)
         if (mappedDetails != null) {
             val (mappedName, mappedEngine, mappedLocale) = mappedDetails
-            return findMatchingVoice(engine, mappedEngine, mappedName, mappedLocale)
+            val verified = findMatchingVoice(engine, mappedEngine, mappedName, mappedLocale)
+            if (verified != null) return verified
         }
 
-        // PM Guideline:
-        // Do not fallback to gender=male or gender=female implicitly if not explicitly mapped.
-        // If there is no exact user mapping (or it mismatches on engine/locale), return null.
-        return null
+        val voices = engine.voices?.filter { it.locale.language == locale.language } ?: emptyList()
+        if (voices.isEmpty()) return null
+
+        val wantMale = isMaleTone(tone)
+        if (wantMale) {
+            val maleVoice = voices.firstOrNull { v ->
+                val name = v.name.lowercase(Locale.ROOT)
+                val features = v.features?.toString()?.lowercase(Locale.ROOT).orEmpty()
+                name.contains("male") || features.contains("male") ||
+                    name.contains("-b-") || name.contains("-c-") || name.contains("-d-") || name.contains("-m-") ||
+                    name.contains("kof") || name.contains("kog")
+            }
+            if (maleVoice != null) return maleVoice
+        } else {
+            val femaleVoice = voices.firstOrNull { v ->
+                val name = v.name.lowercase(Locale.ROOT)
+                val features = v.features?.toString()?.lowercase(Locale.ROOT).orEmpty()
+                name.contains("female") || features.contains("female") ||
+                    name.contains("-a-") || name.contains("-f-") || name.contains("-g-")
+            }
+            if (femaleVoice != null) return femaleVoice
+        }
+
+        return voices.firstOrNull { !it.isNetworkConnectionRequired } ?: voices.firstOrNull()
     }
 
     /**
@@ -309,6 +336,7 @@ object IrisVoiceManager {
         volume: Float = 1.0f
     ) {
         if (!ttsEnabled && !forcePlay) return
+        if (volume <= 0.01f && !forcePlay) return
 
         // Manner policy: check ringer mode
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -322,39 +350,83 @@ object IrisVoiceManager {
             if (engine == null || state != TtsState.READY) return@init
 
             val locale = getLocale(lang)
-            val langAvailable = engine.isLanguageAvailable(locale)
-            if (langAvailable == TextToSpeech.LANG_MISSING_DATA || langAvailable == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Log.e(TAG, "Language $locale is not supported or missing data on this device.")
-                return@init
+            val candidates = when (locale.language) {
+                "zh" -> listOf(Locale.CHINA, Locale.SIMPLIFIED_CHINESE, Locale.CHINESE, Locale("zh", "CN"), Locale("zh"))
+                "ja" -> listOf(Locale.JAPAN, Locale.JAPANESE, Locale("ja", "JP"), Locale("ja"))
+                "ko" -> listOf(Locale.KOREA, Locale.KOREAN, Locale("ko", "KR"), Locale("ko"))
+                "es" -> listOf(Locale("es", "ES"), Locale("es", "MX"), Locale("es"))
+                "fr" -> listOf(Locale.FRANCE, Locale.FRENCH, Locale("fr", "FR"), Locale("fr"))
+                "en" -> listOf(Locale.US, Locale.ENGLISH, Locale("en", "US"), Locale("en"))
+                else -> listOf(locale, Locale(locale.language))
             }
-            engine.language = locale
+
+            var languageSetSuccess = false
+            for (loc in candidates) {
+                val result = engine.setLanguage(loc)
+                if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+                    languageSetSuccess = true
+                    Log.i(TAG, "Successfully set TTS language to $loc for lang=$lang")
+                    break
+                }
+            }
+
+            if (!languageSetSuccess) {
+                Log.w(TAG, "TTS language set failed for $lang ($locale)")
+            }
 
             val targetVoice = findVoice(context, engine, locale, tone)
             if (targetVoice != null) {
                 engine.voice = targetVoice
-            } else {
-                // Graceful fallback to system default voice for the requested locale so TTS works out of the box
-                val fallbackVoice = engine.voices?.firstOrNull {
-                    it.locale.language == locale.language && !it.isNetworkConnectionRequired
-                } ?: engine.voices?.firstOrNull { it.locale.language == locale.language }
-                if (fallbackVoice != null) {
-                    engine.voice = fallbackVoice
-                }
             }
 
-            when (tone) {
-                "calm_male", "calm" -> {
-                    engine.setPitch(0.98f)
+            val wantMale = isMaleTone(tone)
+            val isCalm = tone.contains("calm")
+
+            // Perceptual Loudness Curve (Stevens's Power Law) for dramatic volume differentiation on phone speakers
+            val volCoerced = volume.coerceIn(0.01f, 1.0f)
+            val perceptVol = Math.pow(volCoerced.toDouble(), 0.38).toFloat().coerceIn(0.01f, 1.0f)
+            val dynamicPitchBoost = (volCoerced - 0.5f) * 0.06f
+
+            when {
+                wantMale && isCalm -> {
+                    engine.setPitch(0.78f + dynamicPitchBoost)
+                    engine.setSpeechRate(0.92f)
+                }
+                wantMale -> {
+                    engine.setPitch(0.82f + dynamicPitchBoost)
+                    engine.setSpeechRate(0.98f)
+                }
+                isCalm -> {
+                    engine.setPitch(0.96f + dynamicPitchBoost)
                     engine.setSpeechRate(0.94f)
                 }
                 else -> {
-                    engine.setPitch(1.02f)
+                    engine.setPitch(1.06f + dynamicPitchBoost)
                     engine.setSpeechRate(1.02f)
                 }
             }
 
+            // Hardware Stream Volume adjustment for 100% audible volume differentiation on physical phones
+            if (audioManager != null) {
+                val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                if (maxVol > 0) {
+                    val targetVol = (maxVol * volCoerced).roundToInt().coerceIn(1, maxVol)
+                    runCatching {
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                    }
+                }
+            }
+
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+            engine.setAudioAttributes(attributes)
+
             val params = Bundle().apply {
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0.0f, 1.0f))
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, perceptVol)
+                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+                putString("volume", perceptVol.toString())
             }
             val sanitized = text.replace(Regex("[*#•—~`_]"), " ").trim()
             engine.speak(sanitized, TextToSpeech.QUEUE_FLUSH, params, "IrisVoiceId_${System.currentTimeMillis()}")

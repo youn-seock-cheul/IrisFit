@@ -1049,5 +1049,17 @@ internal val stringsEs: Map<String, String> = mapOf(
     "firestore_sync_checking" to "Comprobando la conexión con Firestore…",
     "admin_reset_daily_cheer" to "Restablecer límite diario de envío/respuesta de saludos",
     "admin_reset_daily_cheer_toast" to "¡Límites diarios de envío y respuesta restablecidos a 0!",
-    "lumi_first_open_briefing_fmt" to "¡Hola! Bienvenido de nuevo hoy. 😊\n\n¡Aquí está tu resumen de salud ocular!\nBatería ocular: %d%%, Tiempo de pantalla: %s, Descansos: %d, Ejercicios: %d. ¡Recuerda descansar la vista a menudo! 💕"
+    "lumi_first_open_briefing_fmt" to "¡Hola! Bienvenido de nuevo hoy. 😊\n\n¡Aquí está tu resumen de salud ocular!\nBatería ocular: %d%%, Tiempo de pantalla: %s, Descansos: %d, Ejercicios: %d. ¡Recuerda descansar la vista a menudo! 💕",
+    "lumi_help_btn" to "❓ Guía",
+    "lumi_help_guide_intro" to "¡Aquí tienes la guía de funciones principales de IrisFit! 💡\nToca cualquier función a continuación para leer sobre ella:",
+    "lumi_explain_rest" to "¡Temporizador de descanso ocular de 30s!\nAlivia la fatiga ocular acumulada frente a la pantalla.",
+    "lumi_explain_briefing" to "¡Resumen de salud ocular en tiempo real!\nRevisa tu batería ocular, tiempo de pantalla y descansos.",
+    "lumi_explain_focus" to "¡Entrenamiento de enfoque!\nFortalece los músculos de enfoque alternando la vista entre cerca y lejos.",
+    "lumi_explain_pursuit" to "¡Entrenamiento de seguimiento visual!\nRelaja la tensión ocular siguiendo un punto en movimiento.",
+    "lumi_explain_clarity" to "¡Autochequeo de claridad visual a 40cm!\nVerifica la claridad visual manteniendo 40cm de distancia.",
+    "lumi_explain_outing" to "¡Modo salida de Lumi!\nUn punto flotante te acompaña discretamente durante tus apps de video o lectura.",
+    "lumi_explain_font" to "¡Ajuste de tamaño de fuente!\nAjusta el texto a un tamaño cómodo para tus ojos.",
+    "lumi_explain_profile" to "¡Ajustes de perfil y tono de color!\nPersonaliza tu tono de color y nombre de perfil.",
+    "lumi_explain_cheer" to "¡Colección 3D y saludos entre amigos!\nIntercambia saludos de descanso visual y colecciona muñecos 3D.",
+    "lumi_btn_launch_fmt" to "🚀 Abrir %s"
 )

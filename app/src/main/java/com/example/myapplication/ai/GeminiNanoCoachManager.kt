@@ -15,7 +15,8 @@ data class ChatMessage(
     val sender: String,
     val message: String,
     val timestampMs: Long = System.currentTimeMillis(),
-    val id: String = UUID.randomUUID().toString()
+    val id: String = UUID.randomUUID().toString(),
+    val targetAction: LumiAction? = null
 )
 
 /**
@@ -146,12 +147,12 @@ Strict rules:
         return when {
             wantsDryBlink -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_dry_blink$suffix")}"
             wantsScreenRules -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_screen_rules$suffix")}"
-            wantsTraining -> "[ACTION:SPARKLE] ${AppLocalization.get(lang, "local_ai_training$suffix")}"
+            wantsTraining -> "[ACTION:SPARKLE] ${AppLocalization.get(lang, "local_ai_training_advice$suffix")}"
             wantsFatigue || currentFatigueScore in 0..55 -> {
                 val scoreDisplay = if (currentFatigueScore >= 0) currentFatigueScore else 60
-                "[ACTION:CHEER] ${AppLocalization.get(lang, "local_ai_fatigue$suffix").format(scoreDisplay)}"
+                "[ACTION:CHEER] ${AppLocalization.get(lang, "local_ai_fatigue_advice$suffix").format(scoreDisplay)}"
             }
-            else -> "[ACTION:HAPPY_POP] ${AppLocalization.get(lang, "local_ai_default$suffix")}"
+            else -> "[ACTION:HAPPY_POP] ${AppLocalization.get(lang, "local_ai_default_advice$suffix")}"
         }
     }
 
@@ -168,6 +169,24 @@ Strict rules:
         }
         val cleanText = response.replace(regex, "").trim()
         return Pair(actionState, cleanText)
+    }
+
+    fun parseTargetAction(response: String): LumiAction? {
+        val regex = Regex("\\[ACTION:GO_([A-Z_]+)]")
+        val match = regex.find(response)
+        val tag = match?.groupValues?.getOrNull(1) ?: return null
+        return when (tag) {
+            "REST" -> LumiAction.StartRest30s
+            "BRIEFING" -> LumiAction.ShowLiveBriefing
+            "FOCUS" -> LumiAction.StartFocusShift(-1)
+            "PURSUIT" -> LumiAction.StartSmoothPursuit(-1)
+            "CLARITY" -> LumiAction.OpenEyeClarityCheck
+            "OUTING" -> LumiAction.ToggleOutingMode(true)
+            "FONT" -> LumiAction.ChangeFontScale(LumiAction.FontDirection.UP)
+            "PROFILE" -> LumiAction.OpenQuickProfile
+            "CHEER" -> LumiAction.OpenCheerTab
+            else -> null
+        }
     }
 
     suspend fun generate24hFatigueReport(
