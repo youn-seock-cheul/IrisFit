@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.example.myapplication.R
-import com.example.myapplication.ai.GeminiNanoCoachManager
 import com.example.myapplication.data.AppIconTheme
 import com.example.myapplication.data.DynamicIconManager
 import com.example.myapplication.data.PreferencesManager
@@ -59,40 +58,10 @@ fun ProSubscriptionTab(
     val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
     val isUnlocked = subscriptionState.isUnlocked
 
-    var showFatigueReportDialog by remember { mutableStateOf(false) }
     var activeIconIndex by remember { mutableIntStateOf(DynamicIconManager.getActiveIconIndex(context)) }
 
-    var fatigueReportText by remember { mutableStateOf("") }
-    var isGeneratingReport by remember { mutableStateOf(false) }
-    var reportModelState by remember { mutableStateOf(GeminiNanoCoachManager.ModelState.UNKNOWN) }
-
     val stats = sessionModel.eyeBatteryStats
-    val effectiveHealth = sessionModel.effectiveHealthSignals
-
-    // Unified 48-slot breakdown directly from ViewModel
-    val slotStatuses = remember(stats, sessionModel.records, effectiveHealth) {
-        sessionModel.computeTodaySlotBreakdown()
-    }
-    val (dangerMins, warningMins, cautionMins, optimalMins) = remember(slotStatuses) {
-        var danger = 0
-        var warning = 0
-        var caution = 0
-        var optimal = 0
-        slotStatuses.forEach { st ->
-            when (st) {
-                com.example.myapplication.session.EyeFatigueStatus.OPTIMAL -> optimal += 30
-                com.example.myapplication.session.EyeFatigueStatus.CAUTION -> caution += 30
-                com.example.myapplication.session.EyeFatigueStatus.WARNING -> warning += 30
-                com.example.myapplication.session.EyeFatigueStatus.DANGER -> danger += 30
-                com.example.myapplication.session.EyeFatigueStatus.UNMEASURED -> Unit
-            }
-        }
-        listOf(danger, warning, caution, optimal)
-    }
-
     val totalRecordsCount = sessionModel.records.size
-    val totalElapsedSlotMins = (dangerMins + warningMins + cautionMins + optimalMins).coerceAtLeast(30)
-
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
     val membershipBanner: @Composable () -> Unit = {
@@ -169,103 +138,6 @@ fun ProSubscriptionTab(
                         )
                     }
                 }
-            }
-        }
-    }
-
-    val insightsCard: @Composable () -> Unit = {
-        IrisCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Insights,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = sessionModel.tr("pro_toolkit_report_title"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                IrisPill("BETA")
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(14.dp)
-                    .clip(RoundedCornerShape(7.dp)),
-                horizontalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                listOf(
-                    dangerMins to Color(0xFFFF5252),
-                    warningMins to Color(0xFFFF9800),
-                    cautionMins to Color(0xFFFFC107),
-                    optimalMins to Color(0xFF00E676)
-                ).forEach { (mins, color) ->
-                    if (mins > 0) {
-                        Box(
-                            modifier = Modifier
-                                .weight(mins.toFloat() / totalElapsedSlotMins)
-                                .fillMaxHeight()
-                                .background(color)
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                MetricMiniStat(sessionModel.tr("status_optimal"), "${optimalMins / 60}h${optimalMins % 60}m", Color(0xFF10B981))
-                MetricMiniStat(sessionModel.tr("status_caution"), "${cautionMins / 60}h${cautionMins % 60}m", Color(0xFFD97706))
-                MetricMiniStat(sessionModel.tr("status_warning"), "${warningMins / 60}h${warningMins % 60}m", Color(0xFFEA580C))
-                MetricMiniStat(sessionModel.tr("status_danger"), "${dangerMins / 60}h${dangerMins % 60}m", Color(0xFFDC2626))
-            }
-
-            Button(
-                onClick = {
-                    if (isUnlocked) {
-                        showFatigueReportDialog = true
-                        isGeneratingReport = true
-                        scope.launch {
-                            reportModelState = GeminiNanoCoachManager.checkAvailability(context)
-                            fatigueReportText = GeminiNanoCoachManager.generate24hFatigueReport(
-                                context = context,
-                                dangerMinutes = dangerMins,
-                                warningMinutes = warningMins,
-                                cautionMinutes = cautionMins,
-                                optimalMinutes = optimalMins,
-                                currentBattery = stats.eyeHealthScore.coerceAtLeast(0),
-                                tone = PreferencesManager(context).aiTone,
-                                lang = sessionModel.currentLang
-                            )
-                            isGeneratingReport = false
-                        }
-                    } else {
-                        Toast.makeText(context, sessionModel.tr("pro_trial_locked_badge"), Toast.LENGTH_SHORT).show()
-                        onOpenPaywall()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(imageVector = Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = sessionModel.tr("pro_generate_ai_report_btn"),
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
     }
@@ -441,7 +313,7 @@ fun ProSubscriptionTab(
         // 1. Exact Original Membership Pass Banner at the Very Top
         membershipBanner()
 
-        // 2. Moved to 2nd Position: Lumi Friends Gallery with Interactive 3D Carousel
+        // 2. Lumi Friends Gallery with Interactive 3D Carousel (2nd Position)
         lumiFriendsCarouselCard()
 
         // 3. Sanctuary Icons Card
@@ -586,23 +458,6 @@ fun ProSubscriptionTab(
                 }
             }
         }
-
-        // 4. 24h Biometric Insights
-        insightsCard()
-    }
-}
-
-@Composable
-private fun MetricMiniStat(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(color, CircleShape)
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Text(text = label, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
