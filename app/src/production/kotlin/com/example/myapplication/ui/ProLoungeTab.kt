@@ -93,45 +93,76 @@ fun ProSubscriptionTab(
     val membershipBanner: @Composable () -> Unit = {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(18.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Color(0xFF334155))
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IrisPill(
-                        text = when (subscriptionState.planType) {
-                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
-                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_trial_badge")
-                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_free_badge")
-                        }
-                    )
+                    Surface(
+                        color = Color(0xFF334155),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = "웰컴 체험 중",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE2E8F0),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                     Text(
-                        text = when (subscriptionState.planType) {
-                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title").format(subscriptionState.trialDaysRemaining)
-                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
-                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
-                        },
+                        text = "WELCOME PRO · D-${subscriptionState.trialDaysRemaining.coerceAtLeast(1)} 남음",
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        color = Color.White
                     )
                 }
-                Button(
-                    onClick = onOpenPaywall,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp)
+
+                Text(
+                    text = "90일 무료 체험 기간 중입니다.",
+                    fontSize = 12.5.sp,
+                    color = Color(0xFF94A3B8)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = sessionModel.tr(if (isUnlocked) "pro_pass_manage_btn" else "pro_pass_upgrade_btn"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
+                    Button(
+                        onClick = onOpenPaywall,
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White)
+                    ) {
+                        Text(
+                            text = "정식 멤버십 미리 구독",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenPaywall,
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.2.dp, Color(0xFF475569)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFCBD5E1))
+                    ) {
+                        Text(
+                            text = "기존 구독 복원",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
             }
         }
@@ -245,7 +276,7 @@ fun ProSubscriptionTab(
             headerSubtitle
         )
 
-        // 1. Moved to Very Top: Membership Pass Summary Banner
+        // 1. Exact Original Membership Pass Banner at the Very Top
         membershipBanner()
 
         // 2. Sanctuary Icons Card
