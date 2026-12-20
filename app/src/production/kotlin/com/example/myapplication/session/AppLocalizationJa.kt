@@ -1061,5 +1061,5 @@ internal val stringsJa: Map<String, String> = mapOf(
     "lumi_explain_font" to "文字サイズ・フォント設定です！\n目にやさしい見やすい文字サイズに調整できます。",
     "lumi_explain_profile" to "プロフィール名・カラー設定です！\nお好みのカラーテーマとニックネームを変更できます。",
     "lumi_explain_cheer" to "スノーフレークエール＆3D図鑑です！\n友だちとエールを送り合い、3D雪だるまを集めましょう。",
-    "lumi_btn_launch_fmt" to "🚀 %s へ移動"
+    "lumi_btn_launch_fmt" to "%s へ移動"
 )

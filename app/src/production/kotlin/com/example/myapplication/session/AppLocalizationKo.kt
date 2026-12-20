@@ -1061,5 +1061,5 @@ internal val stringsKo: Map<String, String> = mapOf(
     "lumi_explain_font" to "글씨 크기 및 폰트 설정이에요!\n눈이 편안한 글씨 크기로 유연하게 변경해 보세요.",
     "lumi_explain_profile" to "프로필 이름 및 화면 컬러톤 설정이에요!\n나만의 퍼스널 컬러 테마와 닉네임을 변경할 수 있어요.",
     "lumi_explain_cheer" to "눈송이 응원 릴레이 & 3D 도감이에요!\n친구와 눈 휴식 응원을 주고받고 미스터리 3D 눈사람을 모아보세요.",
-    "lumi_btn_launch_fmt" to "🚀 %s (이동하기)"
+    "lumi_btn_launch_fmt" to "%s (이동하기)"
 )

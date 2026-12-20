@@ -1061,5 +1061,5 @@ internal val stringsFr: Map<String, String> = mapOf(
     "lumi_explain_font" to "Réglage de taille de police !\nAjustez le texte pour un confort visuel optimal.",
     "lumi_explain_profile" to "Réglages de profil et nuance de couleur !\nPersonnalisez votre thème de couleur et votre nom.",
     "lumi_explain_cheer" to "Relais d'encouragements et collection 3D !\nÉchangez des encouragements et collectionnez les bonhommes 3D.",
-    "lumi_btn_launch_fmt" to "🚀 Ouvrir %s"
+    "lumi_btn_launch_fmt" to "Ouvrir %s"
 )
