@@ -406,6 +406,7 @@ fun AiCoachBottomSheet(
         headerLumiState = LumiState.ANALYZE
         scope.launch {
             val rawResponse = GeminiNanoCoachManager.getCoachResponse(
+                context = context,
                 userQuery = text,
                 currentFatigueScore = currentFatigueScore,
                 tone = prefs.aiTone,
@@ -553,6 +554,15 @@ fun AiCoachBottomSheet(
         }
     }
 
+    var lastSpokenMessageId by remember { mutableStateOf("") }
+
+    val speakNewMessageIfAllowed: (ChatMessage) -> Unit = { msg ->
+        if (msg.id != lastSpokenMessageId) {
+            lastSpokenMessageId = msg.id
+            speakIfAllowed(msg.message)
+        }
+    }
+
     LaunchedEffect(Unit) {
         aiModelState = GeminiNanoCoachManager.checkAvailability(context)
         prefs.lumiInteractionCount++
@@ -561,6 +571,9 @@ fun AiCoachBottomSheet(
         val isUpdated = prefs.checkAndTriggerUpdateWelcome(BuildConfig.VERSION_CODE)
 
         val savedMessages = GeminiNanoCoachManager.loadChatHistory(context)
+        val todayStr = java.time.LocalDate.now().toString()
+        val isFirstOpenToday = prefs.lastDailyLumiBriefingDate != todayStr
+
         if (savedMessages.isNotEmpty()) {
             messages.addAll(savedMessages)
             if (isUpdated) {
@@ -568,17 +581,37 @@ fun AiCoachBottomSheet(
                 messages.add(ChatMessage("coach", updateMsg))
                 saveHistory()
             }
-            if (messages.isNotEmpty()) {
-                listState.scrollToItem(messages.size - 1)
-            }
         } else {
             val welcomeMsg = tr("buddy_chat_welcome")
             messages.add(ChatMessage("coach", welcomeMsg))
             saveHistory()
         }
+
+        if (isFirstOpenToday) {
+            prefs.lastDailyLumiBriefingDate = todayStr
+            val batteryPct = sessionModel.currentBatteryPercent
+            val screenTime = sessionModel.currentScreenTimeText
+            val restCnt = sessionModel.todayRestCount
+            val workoutCnt = sessionModel.todayWorkoutCount
+            val briefingText = tr("lumi_first_open_briefing_fmt").format(
+                batteryPct,
+                screenTime,
+                restCnt,
+                workoutCnt
+            )
+            val briefingMsg = ChatMessage("coach", briefingText)
+            messages.add(briefingMsg)
+            saveHistory()
+            speakNewMessageIfAllowed(briefingMsg)
+        } else {
+            messages.lastOrNull()?.let { lastMsg ->
+                speakNewMessageIfAllowed(lastMsg)
+            }
+        }
+
         initialLoaded = true
-        if (!ttsMuted && messages.isNotEmpty()) {
-            speakIfAllowed(messages.last().message)
+        if (messages.isNotEmpty()) {
+            listState.scrollToItem(messages.size - 1)
         }
     }
 

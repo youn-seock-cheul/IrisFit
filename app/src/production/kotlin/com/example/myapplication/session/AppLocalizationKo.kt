@@ -1048,5 +1048,6 @@ internal val stringsKo: Map<String, String> = mapOf(
     "firestore_sync_err" to "Firestore 서버 연결 오류",
     "firestore_sync_checking" to "Firestore 서버 연결 상태 확인 중…",
     "admin_reset_daily_cheer" to "일일 응원 보내기/답장 횟수 초기화",
-    "admin_reset_daily_cheer_toast" to "오늘의 응원 보내기 및 답장 횟수가 0개로 초기화되었습니다!"
+    "admin_reset_daily_cheer_toast" to "오늘의 응원 보내기 및 답장 횟수가 0개로 초기화되었습니다!",
+    "lumi_first_open_briefing_fmt" to "안녕하세요! 오늘 처음 인사드려요. 😊\n\n오늘의 눈 건강 브리핑이에요!\n현재 눈 배터리는 %d%%, 화면 사용시간은 %s, 눈 휴식 %d회, 훈련 %d회를 완료했어요. 오늘 하루도 눈을 위해 자주 쉬어주세요! 💕"
 )

@@ -156,9 +156,6 @@ fun AdminControlTowerDialog(
     onDismissRequest: () -> Unit
 ) {
     val context = LocalContext.current
-    val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
-    val isPro = subscriptionState.isUnlocked
-
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var pendingQueueSize by remember { mutableIntStateOf(GlobalCheerManager.getPendingQueueSize()) }
 
@@ -209,35 +206,7 @@ fun AdminControlTowerDialog(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // 1. Pro 승격 / 해제
-                        Button(
-                            onClick = {
-                                val newIsPro = AdminManager.toggleProStatus(sessionModel.entitlementManager)
-                                val msg = if (newIsPro) "이 기기가 영구 Pro로 승격되었습니다!" else "기본(Free) 상태로 변경되었습니다."
-                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isPro) Color(0xFFFF5252) else Color(0xFF00E676)
-                            ),
-                            modifier = Modifier.fillMaxWidth().height(42.dp),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_ms_star),
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isPro) "이 기기 Pro 해제 (Free 전환)" else "이 기기 영구 Pro 승격",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-
-                        // 2. 배터리 15% 위험 상태 강제 시뮬레이션
+                        // 1. 배터리 15% 위험 상태 강제 시뮬레이션
                         OutlinedButton(
                             onClick = {
                                 if (AdminManager.forcedBatteryLevel == null) {
@@ -377,6 +346,89 @@ fun AdminControlTowerDialog(
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.Black
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 3-2. Gemini Nano AI 페르소나 지침 & 대화 보관기간 설정 카세트
+                val prefs = remember { com.example.myapplication.data.PreferencesManager(context) }
+                val defaultPrompt = com.example.myapplication.ai.GeminiNanoCoachManager.DEFAULT_SYSTEM_PROMPT
+                var personaPromptInput by remember { mutableStateOf(prefs.customGeminiSystemPrompt.ifBlank { defaultPrompt }) }
+                var currentRetentionDays by remember { mutableIntStateOf(prefs.chatRetentionDays) }
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "🤖 Gemini Nano AI 페르소나 지침 설정",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        OutlinedTextField(
+                            value = personaPromptInput,
+                            onValueChange = { personaPromptInput = it },
+                            placeholder = { Text(defaultPrompt, fontSize = 11.sp) },
+                            modifier = Modifier.fillMaxWidth().height(110.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    personaPromptInput = defaultPrompt
+                                    prefs.customGeminiSystemPrompt = ""
+                                    Toast.makeText(context, "AI 페르소나 지침이 기본값으로 복원되었습니다.", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(1f).height(38.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("기본값 복원", fontSize = 11.5.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    prefs.customGeminiSystemPrompt = personaPromptInput.trim()
+                                    Toast.makeText(context, "AI 페르소나 지침이 저장되었습니다!", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(1f).height(38.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("지침 저장", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Text(
+                            text = "💬 루미 대화내용 보관기간 설정",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(3 to "3일", 7 to "7일", 14 to "14일", 30 to "30일", 0 to "영구").forEach { (days, label) ->
+                                val isSelected = currentRetentionDays == days
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        currentRetentionDays = days
+                                        prefs.chatRetentionDays = days
+                                        Toast.makeText(context, "대화 보관기간이 $label 로 변경되었습니다.", Toast.LENGTH_SHORT).show()
+                                    },
+                                    label = { Text(label, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) }
                                 )
                             }
                         }

@@ -1048,5 +1048,6 @@ internal val stringsEn: Map<String, String> = mapOf(
     "firestore_sync_err" to "Firestore connection error",
     "firestore_sync_checking" to "Checking Firestore connection…",
     "admin_reset_daily_cheer" to "Reset Daily Cheer Send/Reply Limit",
-    "admin_reset_daily_cheer_toast" to "Today's cheer send & reply limits reset to 0!"
+    "admin_reset_daily_cheer_toast" to "Today's cheer send & reply limits reset to 0!",
+    "lumi_first_open_briefing_fmt" to "Hello! Welcome back today. 😊\n\nHere is your daily eye health briefing!\nEye battery: %d%%, Screen time: %s, Rests: %d, Trainings: %d. Remember to take frequent eye breaks today! 💕"
 )
