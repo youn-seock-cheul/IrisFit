@@ -276,11 +276,11 @@ fun ProSubscriptionTab(
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
-                title = sessionModel.tr("gallery_title"),
-                subtitle = "루미 프랜즈 3D 아트토이 도감 (12종)",
+                title = "루미 프랜즈 갤러리",
+                subtitle = "3D 아트토이 조디악 컬렉션 12종 (360° 인터랙티브)",
                 badge = "${snowmanCollection.size}/12 수집"
             )
-            IrisBodyText("👉 좌우로 슬라이딩하여 조디악 아트토이 12종 도감을 확인하세요.")
+            IrisBodyText("👉 카드를 좌우로 슬라이딩하고, 손가락으로 3D 아트토이를 360° 회전해 보세요.")
 
             Spacer(modifier = Modifier.height(6.dp))
 
@@ -290,7 +290,7 @@ fun ProSubscriptionTab(
                 pageSpacing = 16.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(380.dp)
+                    .height(410.dp)
             ) { page ->
                 val themeId = page + 1
                 val normalizedId = SnowmanGalleryManager.normalizeThemeId(themeId)
@@ -300,21 +300,6 @@ fun ProSubscriptionTab(
                 val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
                 val scale = kotlin.math.max(0.92f, 1f - pageOffset * 0.12f)
                 val alpha = kotlin.math.max(0.6f, 1f - pageOffset * 0.3f)
-
-                val zodiacResId = when (normalizedId) {
-                    1 -> R.drawable.snowman_zodiac_01
-                    2 -> R.drawable.snowman_zodiac_02
-                    3 -> R.drawable.snowman_zodiac_03
-                    4 -> R.drawable.snowman_zodiac_04
-                    5 -> R.drawable.snowman_zodiac_05
-                    6 -> R.drawable.snowman_zodiac_06
-                    7 -> R.drawable.snowman_zodiac_07
-                    8 -> R.drawable.snowman_zodiac_08
-                    9 -> R.drawable.snowman_zodiac_09
-                    10 -> R.drawable.snowman_zodiac_10
-                    11 -> R.drawable.snowman_zodiac_11
-                    else -> R.drawable.snowman_zodiac_12
-                }
 
                 Card(
                     modifier = Modifier
@@ -336,9 +321,9 @@ fun ProSubscriptionTab(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(20.dp),
+                            .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -358,59 +343,44 @@ fun ProSubscriptionTab(
                                 )
                             }
                             Text(
-                                text = if (isCollected) "★ Star Level ${collectedItem?.starLevel ?: 1}" else "🔒 Locked",
+                                text = if (isCollected) "★ Star Level ${collectedItem.starLevel}" else "🔒 Locked",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isCollected) Color(0xFFFFC107) else MaterialTheme.colorScheme.outline
                             )
                         }
 
+                        // Interactive 3D Canvas Showcase
                         Box(
                             modifier = Modifier
-                                .size(200.dp)
+                                .fillMaxWidth()
+                                .height(220.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(MaterialTheme.colorScheme.background.copy(alpha = if (isCollected) 0.5f else 0.2f)),
+                                .background(MaterialTheme.colorScheme.background.copy(alpha = if (isCollected) 0.6f else 0.25f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (isCollected) {
-                                Image(
-                                    painter = painterResource(id = zodiacResId),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(175.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            } else {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Lock,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.outline,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                    Text(
-                                        text = "수집 미완료",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.outline
-                                    )
-                                }
-                            }
+                            Snowman3DInteractiveCanvas(
+                                progressStage = 5,
+                                themeId = normalizedId,
+                                size = 190.dp,
+                                interactive = isCollected,
+                                show3DBadge = isCollected,
+                                lockedSilhouette = !isCollected,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
 
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
                                 text = if (isCollected) {
-                                    sessionModel.tr(collectedItem!!.themeTitleKey).ifBlank { "루미 프랜즈 조디악 #%02d".format(normalizedId) }
+                                    sessionModel.tr(collectedItem.themeTitleKey).ifBlank { "루미 프랜즈 조디악 #%02d".format(normalizedId) }
                                 } else {
                                     "루미 프랜즈 #%02d (미수집)".format(normalizedId)
                                 },
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isCollected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
                                 maxLines = 1,
@@ -418,11 +388,11 @@ fun ProSubscriptionTab(
                             )
                             Text(
                                 text = if (isCollected) {
-                                    "수집 일시: ${collectedItem?.completedAtStr}"
+                                    "수집 완료: ${collectedItem.completedAtStr}"
                                 } else {
                                     "눈 휴식 및 훈련을 완료하면 해제됩니다"
                                 },
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -432,7 +402,7 @@ fun ProSubscriptionTab(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Swipe / Page Indicator Dots (Showing all 12 dots)
+            // Swipe / Page Indicator Dots
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -471,7 +441,10 @@ fun ProSubscriptionTab(
         // 1. Exact Original Membership Pass Banner at the Very Top
         membershipBanner()
 
-        // 2. Sanctuary Icons Card
+        // 2. Moved to 2nd Position: Lumi Friends Gallery with Interactive 3D Carousel
+        lumiFriendsCarouselCard()
+
+        // 3. Sanctuary Icons Card
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
@@ -614,8 +587,8 @@ fun ProSubscriptionTab(
             }
         }
 
-        // 3. Lumi Friends Horizontal Sliding Carousel Card (Showing all 12 items with Locked/Collected state + dot indicators)
-        lumiFriendsCarouselCard()
+        // 4. 24h Biometric Insights
+        insightsCard()
     }
 }
 
