@@ -19,9 +19,9 @@
 | | **내 프로필 이름 설정 팝업** | Google 연동 & Display Name 닉네임 설정 | `[x]` 완료 | `GoogleAuthManager`, `FirebaseCheerRepository` | Google 연동, 실시간 동기화 인디케이터, 태그 제거 간소화 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
 | | **따뜻한 응원 보내기 바텀시트** | 수신자 닉네임 검색 & 응원 전송 | `[x]` 완료 | `GlobalCheerManager`, `FirebaseCheerRepository` | 실시간 수신자 검증, 딥링크 공유 연동 | [send_cheer_bottom_sheet.md](docs/design/send_cheer_bottom_sheet.md) |
 | **Pro 탭** | **멤버십 구독 패스 배너** (1단) | 체험 상태 및 '정식 멤버십 구독' 단일 버튼 | `[x]` 완료 | Google Play Billing | Pro 라운지 맨 상단 배치 | [ai_coach_lumi_v3.md](docs/design/ai_coach_lumi_v3.md) |
-| | **AI 코치 루미 VIP 프로모션 카드** (2단) | 외출 모드 런처 & 1:1 챗팅 숏컷 | `[x]` 완료 | `IrisBuddyOverlayService`, Gemini Nano | 화려한 PRO VIP 그라데이션 디자인, 인앱 반딧불이 프리미엄 팝업 | - |
-| | **루미 프랜즈 갤러리 3D 캐러셀** (3단) | 3D 아트토이 조디악 컬렉션 12종 (360° 회전) | `[x]` 완료 | `Snowman3DInteractiveCanvas`, `HorizontalPager` | 수집/잠금 상태 표시, 360도 인터랙티브 회전 | - |
-| | **IrisFit 앱 아이콘 모음** (4단) | 10종 다이내믹 앱 아이콘 변경 | `[x]` 완료 | `DynamicIconManager` | 앱 아이콘 커스텀 생츄어리 | - |
+| | **AI 코치 루미 VIP 프로모션 카드** (2단) | 외출 모드 런처 & 1:1 챗팅 숏컷 | `[x]` 완료 | `IrisBuddyOverlayService`, Gemini Nano | 화려한 PRO VIP 그라데이션 디자인, 인앱 반딧불이 프리미엄 팝업 | [ai_coach_lumi_vip_card.md](docs/design/ai_coach_lumi_vip_card.md) |
+| | **루미 프랜즈 갤러리 3D 캐러셀** (3단) | 3D 아트토이 조디악 컬렉션 12종 (360° 회전) | `[x]` 완료 | `Snowman3DInteractiveCanvas`, `HorizontalPager` | 수집/잠금 상태 표시, 360도 인터랙티브 회전 | [lumi_friends_3d_gallery.md](docs/design/lumi_friends_3d_gallery.md) |
+| | **IrisFit 앱 아이콘 모음** (4단) | 10종 다이내믹 앱 아이콘 변경 | `[x]` 완료 | `DynamicIconManager` | 앱 아이콘 커스텀 생츄어리 | [irisfit_app_icon_sanctuary.md](docs/design/irisfit_app_icon_sanctuary.md) |
 | **설정 탭** | 설정 메인 카드 | 권한 관리 및 로컬 데이터 초기화 | `[x]` 완료 | `SharedPreferences`, `AtomicFile` | 앱 데이터 영구 파기 및 시스템 권한 링크 | - |
 | | **생활밀착 AI 친구 (루미) 설정** | 페르소나, 음성 및 AI 페르소나 커스텀 | `[x]` 완료 | `IrisVoiceManager`, `PreferencesManager` | 설정 탭 내 페르소나 및 음성 설정 메뉴 | - |
 | | **관리자 모드 컨트롤 타워** | QA 테스트 & AI 페르소나/보관기간 & 리셋 v2 | `[x]` 완료 | `AdminControlTowerDialog`, `AdminManager` | 중복 요소 제거, Gemini Nano 페르소나, 대화 보관기간 설정 | [admin_control_tower_v2.md](docs/design/admin_control_tower_v2.md) |
