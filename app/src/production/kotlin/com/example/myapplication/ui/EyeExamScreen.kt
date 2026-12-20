@@ -1,6 +1,10 @@
 package com.example.myapplication.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,19 +21,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,8 +51,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,12 +63,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.myapplication.R
 import com.example.myapplication.data.EyeCheckHistoryStore
 import com.example.myapplication.session.GuidedSessionViewModel
@@ -90,7 +100,7 @@ fun EyeExamScreen(
     var centralVisionResult by rememberSaveable { mutableStateOf<String?>(null) }
     var contrastResult by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
 
     LaunchedEffect(currentPhase) {
         if (currentPhase == 2 && leftAcuity != null) {
@@ -154,7 +164,21 @@ fun EyeExamScreen(
 
 @Composable
 private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
+    val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+    }
+
     var isFaceDetected by rememberSaveable { mutableStateOf(false) }
     var realCameraDistanceCm by rememberSaveable { mutableIntStateOf(0) }
     val isDistanceOptimal = isFaceDetected && realCameraDistanceCm in 35..45
@@ -166,92 +190,131 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
             text = tr("exam_intro_banner_text")
         )
 
-        // Smart Camera Distance Calibration Card
+        // Smart Camera Distance Calibration Card with Permission Check
         IrisCard {
             IrisCardHeader(R.drawable.ic_ms_visibility, tr("exam_sensor_title"))
             IrisBodyText(tr("exam_sensor_sub"))
 
-            Surface(
-                color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            if (!hasCameraPermission) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(360.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(
-                                2.dp,
-                                if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error,
-                                RoundedCornerShape(14.dp)
-                            ),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        CameraXLiveView(
-                            lifecycleOwner = lifecycleOwner,
-                            onFaceResult = { detected, distanceCm ->
-                                isFaceDetected = detected
-                                realCameraDistanceCm = distanceCm
-                            }
+                        Icon(
+                            imageVector = Icons.Rounded.CameraAlt,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(36.dp)
                         )
-
-                        // AR Face Mask Overlay
-                        if (isFaceDetected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(130.dp)
-                                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                                    .border(2.5.dp, Color(0xFF00E676), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.lumi_origin_00),
-                                    contentDescription = "AR Profile Character Mask",
-                                    modifier = Modifier
-                                        .size(110.dp)
-                                        .clip(CircleShape),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
+                        Text(
+                            text = "스마트 40cm 거리 측정과 AR 마스크 기능을 위해 카메라 권한이 필요합니다.",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Icon(imageVector = Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("📷 카메라 권한 허용 및 연결하기", fontWeight = FontWeight.Bold)
                         }
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                }
+            } else {
+                Surface(
+                    color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = if (isFaceDetected) tr("exam_face_detected_fmt").format(realCameraDistanceCm) else tr("exam_face_not_detected"),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(360.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(
+                                    2.dp,
+                                    if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error,
+                                    RoundedCornerShape(14.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CameraXLiveView(
+                                lifecycleOwner = lifecycleOwner,
+                                onFaceResult = { detected, distanceCm ->
+                                    isFaceDetected = detected
+                                    realCameraDistanceCm = distanceCm
+                                }
+                            )
 
-                        Surface(
-                            color = if (isDistanceOptimal) Color(0xFF00E676).copy(alpha = 0.2f) else MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(6.dp)
+                            // AR Face Mask Overlay
+                            if (isFaceDetected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(130.dp)
+                                        .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                                        .border(2.5.dp, Color(0xFF00E676), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.lumi_origin_00),
+                                        contentDescription = "AR Profile Character Mask",
+                                        modifier = Modifier
+                                            .size(110.dp)
+                                            .clip(CircleShape),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = when {
-                                    !isFaceDetected -> tr("exam_status_not_detected")
-                                    realCameraDistanceCm < 35 -> tr("exam_status_too_close_fmt").format(realCameraDistanceCm)
-                                    realCameraDistanceCm > 45 -> tr("exam_status_too_far_fmt").format(realCameraDistanceCm)
-                                    else -> tr("exam_status_optimal")
-                                },
-                                fontSize = 11.sp,
+                                text = if (isFaceDetected) tr("exam_face_detected_fmt").format(realCameraDistanceCm) else tr("exam_face_not_detected"),
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                textAlign = TextAlign.Center
+                                color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error
                             )
+
+                            Surface(
+                                color = if (isDistanceOptimal) Color(0xFF00E676).copy(alpha = 0.2f) else MaterialTheme.colorScheme.errorContainer,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        !isFaceDetected -> tr("exam_status_not_detected")
+                                        realCameraDistanceCm < 35 -> tr("exam_status_too_close_fmt").format(realCameraDistanceCm)
+                                        realCameraDistanceCm > 45 -> tr("exam_status_too_far_fmt").format(realCameraDistanceCm)
+                                        else -> tr("exam_status_optimal")
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
@@ -269,9 +332,13 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
         }
 
         IrisPrimaryButton(
-            text = if (isDistanceOptimal) tr("exam_start_active") else tr("exam_start_inactive"),
+            text = if (isDistanceOptimal || !hasCameraPermission) {
+                if (hasCameraPermission) tr("exam_start_active") else "카메라 연결 후 검사 시작"
+            } else {
+                tr("exam_start_inactive")
+            },
             icon = R.drawable.ic_ms_arrow_forward,
-            enabled = isDistanceOptimal,
+            enabled = isDistanceOptimal || !hasCameraPermission,
             onClick = onStart
         )
     }
@@ -497,7 +564,7 @@ private fun Astigmatism3DAssessmentScreen(tr: (String) -> String, onNext: (Strin
             OutlinedButton(
                 onClick = { response = choice },
                 modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                 )
             ) { Text(choice, fontSize = 12.sp) }
@@ -620,7 +687,7 @@ private fun CentralVisionClinicalGridCubeAssessmentScreen(tr: (String) -> String
             OutlinedButton(
                 onClick = { response = choice },
                 modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                 )
             ) { Text(choice, fontSize = 12.sp) }
@@ -662,7 +729,7 @@ private fun Contrast3DAssessmentScreen(tr: (String) -> String, onNext: (String) 
             OutlinedButton(
                 onClick = { response = choice },
                 modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                 )
             ) { Text(choice, fontSize = 12.sp) }
@@ -712,7 +779,7 @@ private fun VisionReportScreen(
             IrisBodyText(tr("report_coaching_sub"))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 IrisPrimaryButton(text = tr("report_train_1"), icon = R.drawable.ic_ms_center_focus_strong, onClick = onNavigateToGym)
-                IrisPrimaryButton(text = tr("report_train_2"), icon = R.drawable.ic_ms_all_inclusive, onClick = onNavigateToPursuit)
+                IrisPrimaryButton(text = "시선 추적 훈련 시작", icon = R.drawable.ic_ms_all_inclusive, onClick = onNavigateToPursuit)
             }
         }
 
