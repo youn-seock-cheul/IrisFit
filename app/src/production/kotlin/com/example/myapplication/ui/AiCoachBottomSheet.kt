@@ -26,6 +26,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.res.painterResource
+import com.example.myapplication.R
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -33,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Help
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SelfImprovement
@@ -386,6 +390,73 @@ fun AiCoachBottomSheet(
         }
     }
 
+    fun postFeatureExplanation(action: LumiAction) {
+        val key = when (action) {
+            LumiAction.StartRest30s -> "lumi_explain_rest"
+            LumiAction.ShowLiveBriefing -> "lumi_explain_briefing"
+            is LumiAction.StartFocusShift -> "lumi_explain_focus"
+            is LumiAction.StartSmoothPursuit -> "lumi_explain_pursuit"
+            LumiAction.OpenEyeClarityCheck -> "lumi_explain_clarity"
+            is LumiAction.ToggleOutingMode -> "lumi_explain_outing"
+            is LumiAction.ChangeFontScale -> "lumi_explain_font"
+            LumiAction.OpenQuickProfile -> "lumi_explain_profile"
+            LumiAction.OpenCheerTab -> "lumi_explain_cheer"
+            else -> "lumi_explain_rest"
+        }
+        val text = tr(key)
+        val msg = ChatMessage("coach", text, targetAction = action)
+        messages.add(msg)
+        saveHistory()
+        speakIfAllowed(text)
+    }
+
+    fun executeDirectLaunch(action: LumiAction) {
+        stopInlineSpeech()
+        IrisVoiceManager.stop()
+        closeSheet()
+        when (action) {
+            LumiAction.StartRest30s -> onStartRest()
+            is LumiAction.StartFocusShift -> onNavigateToGym(action.modeIndex)
+            is LumiAction.StartSmoothPursuit -> onNavigateToPursuit()
+            LumiAction.OpenEyeClarityCheck -> onOpenEyeClarityCheck()
+            LumiAction.ShowLiveBriefing -> {
+                appendCoachReply(
+                    tr("lumi_reply_briefing_fmt").format(
+                        sessionModel.currentBatteryPercent,
+                        sessionModel.currentScreenTimeText,
+                        sessionModel.todayRestCount,
+                        sessionModel.todayWorkoutCount,
+                        tr("lumi_reply_briefing_good")
+                    ),
+                    LumiState.CHEER
+                )
+            }
+            is LumiAction.ToggleOutingMode -> {
+                if (action.enable) {
+                    if (IrisBuddyOverlayService.canDrawOverlays(context)) {
+                        prefs.isLumiOutingEnabled = true
+                        IrisBuddyOverlayService.start(context)
+                        Toast.makeText(context, tr("lumi_outing_started_toast"), Toast.LENGTH_SHORT).show()
+                    } else {
+                        IrisBuddyOverlayService.openOverlayPermissionSettings(context)
+                    }
+                } else {
+                    prefs.isLumiOutingEnabled = false
+                    IrisBuddyOverlayService.stop(context)
+                    Toast.makeText(context, tr("lumi_outing_stopped_toast"), Toast.LENGTH_SHORT).show()
+                }
+            }
+            is LumiAction.ChangeFontScale -> {
+                val step = AppFontScaleManager.setStep(context, AppFontScaleStep.LARGE)
+                Toast.makeText(context, tr("font_scale_changed_toast_fmt").format(tr(step.labelKey), step.percentLabel), Toast.LENGTH_SHORT).show()
+            }
+            LumiAction.OpenQuickProfile -> onOpenQuickProfile()
+            LumiAction.OpenCheerTab -> onOpenCheerTab()
+            LumiAction.OpenPaywall -> onOpenPaywall()
+            else -> onStartRest()
+        }
+    }
+
     fun send(promptOverride: String? = null) {
         val text = (promptOverride ?: input).trim()
         if (text.isEmpty() || busy) return
@@ -441,9 +512,12 @@ fun AiCoachBottomSheet(
 
     fun launchSystemVoiceFallback() {
         try {
+            val localeTag = speechLocaleTagFor(lang)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLocaleTagFor(lang))
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
+                putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, tr("lumi_mic_listening"))
             }
             systemSpeechLauncher.launch(intent)
@@ -475,16 +549,9 @@ fun AiCoachBottomSheet(
                     voiceRmsLevel = 0.25f
                 }
                 override fun onError(error: Int) {
-                    val shouldFallbackToSystem = error == SpeechRecognizer.ERROR_NETWORK ||
-                        error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
-                        error == SpeechRecognizer.ERROR_CLIENT ||
-                        error == SpeechRecognizer.ERROR_SERVER
                     stopInlineSpeech()
-                    if (shouldFallbackToSystem) {
-                        launchSystemVoiceFallback()
-                    } else if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                        Toast.makeText(context, tr("lumi_mic_no_match"), Toast.LENGTH_SHORT).show()
-                    }
+                    // Fallback to system voice recognition dialog on ANY error (missing offline language pack, network, timeout, etc.)
+                    launchSystemVoiceFallback()
                 }
                 override fun onResults(results: Bundle?) {
                     val spoken = results
@@ -496,7 +563,7 @@ fun AiCoachBottomSheet(
                     if (spoken.isNotBlank()) {
                         send(spoken)
                     } else {
-                        Toast.makeText(context, tr("lumi_mic_no_match"), Toast.LENGTH_SHORT).show()
+                        launchSystemVoiceFallback()
                     }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
@@ -511,11 +578,12 @@ fun AiCoachBottomSheet(
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
+            val localeTag = speechLocaleTagFor(lang)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLocaleTagFor(lang))
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeTag)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
             speechRecognizer = recognizer
@@ -605,7 +673,7 @@ fun AiCoachBottomSheet(
             speakNewMessageIfAllowed(briefingMsg)
         } else {
             messages.lastOrNull()?.let { lastMsg ->
-                speakNewMessageIfAllowed(lastMsg)
+                lastSpokenMessageId = lastMsg.id
             }
         }
 
@@ -756,13 +824,34 @@ fun AiCoachBottomSheet(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { showVolumeBar = !showVolumeBar }) {
+                            IconButton(
+                                onClick = {
+                                    val helpIntro = tr("lumi_help_guide_intro")
+                                    val helpMsg = ChatMessage("coach", helpIntro)
+                                    messages.add(helpMsg)
+                                    saveHistory()
+                                    speakNewMessageIfAllowed(helpMsg)
+                                }
+                            ) {
                                 Icon(
-                                    imageVector = when {
-                                        ttsMuted || ttsVolume <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
-                                        ttsVolume < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
-                                        else -> Icons.AutoMirrored.Rounded.VolumeUp
-                                    },
+                                    imageVector = Icons.AutoMirrored.Rounded.Help,
+                                    contentDescription = tr("lumi_help_btn"),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    ttsMuted = !ttsMuted
+                                    prefs.isTtsEnabled = !ttsMuted
+                                    if (ttsMuted) {
+                                        IrisVoiceManager.stop()
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (ttsMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                                     contentDescription = tr("lumi_volume_label"),
                                     tint = if (ttsMuted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                                 )
@@ -774,80 +863,6 @@ fun AiCoachBottomSheet(
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                        }
-                    }
-
-                    // 1.5 Compact Voice Volume Control Slider Bar
-                    AnimatedVisibility(visible = showVolumeBar) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .padding(horizontal = 14.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                onClick = {
-                                    ttsMuted = !ttsMuted
-                                    prefs.isTtsEnabled = !ttsMuted
-                                    if (ttsMuted) {
-                                        IrisVoiceManager.stop()
-                                    } else {
-                                        if (ttsVolume <= 0.05f) {
-                                            ttsVolume = 0.75f
-                                            prefs.lumiTtsVolume = ttsVolume
-                                        }
-                                        messages.lastOrNull { it.sender == "coach" }?.let {
-                                            speakIfAllowed(it.message, forcePlay = false)
-                                        }
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = if (ttsMuted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(30.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = when {
-                                            ttsMuted || ttsVolume <= 0.01f -> Icons.AutoMirrored.Rounded.VolumeOff
-                                            ttsVolume < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
-                                            else -> Icons.AutoMirrored.Rounded.VolumeUp
-                                        },
-                                        contentDescription = tr("pro_tts_switch_label"),
-                                        tint = if (ttsMuted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = tr("lumi_volume_label"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                            Slider(
-                                value = if (ttsMuted) 0f else ttsVolume,
-                                onValueChange = { next ->
-                                    ttsVolume = next
-                                    ttsMuted = next <= 0.01f
-                                    prefs.lumiTtsVolume = next
-                                    prefs.isTtsEnabled = !ttsMuted
-                                    if (ttsMuted) IrisVoiceManager.stop()
-                                },
-                                valueRange = 0f..1f,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(28.dp)
-                            )
-                            Text(
-                                text = "${if (ttsMuted) 0 else (ttsVolume * 100).roundToInt()}%",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (ttsMuted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.width(34.dp)
-                            )
                         }
                     }
 
@@ -909,13 +924,11 @@ fun AiCoachBottomSheet(
                                 message = message.copy(message = cleanMsgText),
                                 lang = lang,
                                 partnerThemeId = activePartnerId,
-                                onInlineTrainingClick = {
-                                    closeSheet()
-                                    onNavigateToGym(-1)
+                                onActionClick = { action ->
+                                    executeDirectLaunch(action)
                                 },
-                                onInlinePursuitClick = {
-                                    closeSheet()
-                                    onNavigateToPursuit()
+                                onExplainRequested = { action ->
+                                    postFeatureExplanation(action)
                                 }
                             )
                         }
@@ -926,47 +939,6 @@ fun AiCoachBottomSheet(
                                         modifier = Modifier.size(24.dp),
                                         strokeWidth = 2.dp,
                                         color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 3. 1-Tap App Action Concierge Ribbon (Controls entire app from Lumi!)
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(quickActions) { spec ->
-                            val label = tr(spec.labelKey)
-                            Surface(
-                                onClick = {
-                                    if (!busy) executeAction(spec.action(), addUserEchoLabel = label)
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = spec.icon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = label,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 1
                                     )
                                 }
                             }

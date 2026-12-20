@@ -1049,5 +1049,17 @@ internal val stringsJa: Map<String, String> = mapOf(
     "firestore_sync_checking" to "Firestoreサーバー接続状態の確認中…",
     "admin_reset_daily_cheer" to "1日あたりのエール送信・返信回数リセット",
     "admin_reset_daily_cheer_toast" to "本日のエール送信・返信制限回数が0回にリセットされました！",
-    "lumi_first_open_briefing_fmt" to "こんにちは！本日もよろしくお願いします。😊\n\n今日の目の健康ブリーフィングです！\n現在の目のバッテリーは %d%%、画面使用時間は %s、休憩 %d回、訓練 %d回を達成しました。今日も目を大切に過ごしましょう！💕"
+    "lumi_first_open_briefing_fmt" to "こんにちは！本日もよろしくお願いします。😊\n\n今日の目の健康ブリーフィングです！\n現在の目のバッテリーは %d%%、画面使用時間は %s、休憩 %d回、訓練 %d回を達成しました。今日も目を大切に過ごしましょう！💕",
+    "lumi_help_btn" to "❓ ガイド",
+    "lumi_help_guide_intro" to "IrisFitの主な目の健康機能ガイドです！💡\n以下の機能をタップすると説明を確認できます：",
+    "lumi_explain_rest" to "30秒の目の休息タイマーです！\n長時間の画面注視で疲れた目の筋肉をやさしくほぐします。",
+    "lumi_explain_briefing" to "本日のリアルタイム目の健康ブリーフィングです！\n現在のバッテリー残量、画面使用時間、達成度を確認できます。",
+    "lumi_explain_focus" to "遠近調節トレーニングです！\n近く・遠くを交互に見て目のピント調節筋を鍛えます。",
+    "lumi_explain_pursuit" to "視線追従トレーニングです！\n動く点を目で追いかけ、外眼筋の緊張をやさしく和らげます。",
+    "lumi_explain_clarity" to "40cm視力鮮明度セルフチェックです！\nスマホとの距離を保ち、視標の鮮明度を確認します。",
+    "lumi_explain_outing" to "ルミお出かけモードです！\n動画視聴や読書中も画面の隅で小さなルミが目の休息をサポートします。",
+    "lumi_explain_font" to "文字サイズ・フォント設定です！\n目にやさしい見やすい文字サイズに調整できます。",
+    "lumi_explain_profile" to "プロフィール名・カラー設定です！\nお好みのカラーテーマとニックネームを変更できます。",
+    "lumi_explain_cheer" to "スノーフレークエール＆3D図鑑です！\n友だちとエールを送り合い、3D雪だるまを集めましょう。",
+    "lumi_btn_launch_fmt" to "🚀 %s へ移動"
 )

@@ -1049,5 +1049,17 @@ internal val stringsFr: Map<String, String> = mapOf(
     "firestore_sync_checking" to "Vérification de la connexion à Firestore…",
     "admin_reset_daily_cheer" to "Réinitialiser la limite quotidienne d'envoi/réponse d'encouragements",
     "admin_reset_daily_cheer_toast" to "Limites quotidiennes d'envoi et de réponse réinitialisées à 0 !",
-    "lumi_first_open_briefing_fmt" to "Bonjour ! Ravis de vous retrouver aujourd'hui. 😊\n\nVoici votre bilan santé visuelle du jour !\nBatterie visuelle : %d%%, Écran : %s, Pauses : %d, Exercices : %d. Pensez à faire des pauses régulières ! 💕"
+    "lumi_first_open_briefing_fmt" to "Bonjour ! Ravis de vous retrouver aujourd'hui. 😊\n\nVoici votre bilan santé visuelle du jour !\nBatterie visuelle : %d%%, Écran : %s, Pauses : %d, Exercices : %d. Pensez à faire des pauses régulières ! 💕",
+    "lumi_help_btn" to "❓ Guide",
+    "lumi_help_guide_intro" to "Voici le guide des fonctionnalités clés d'IrisFit ! 💡\nAppuyez sur une fonctionnalité ci-dessous pour en savoir plus :",
+    "lumi_explain_rest" to "Minuteur de pause oculaire de 30s !\nSoulage la fatigue musculaire oculaire causée par l'écran.",
+    "lumi_explain_briefing" to "Bilan santé visuelle en direct !\nConsultez votre batterie visuelle, temps d'écran et pauses.",
+    "lumi_explain_focus" to "Entraînement d'accommodation !\nRenforce les muscles oculaires en alternant vision de près et de loin.",
+    "lumi_explain_pursuit" to "Entraînement de poursuite visuelle !\nRelâche la tension oculaire en suivant un point en mouvement.",
+    "lumi_explain_clarity" to "Auto-test de clarté visuelle à 40 cm !\nVérifiez votre clarté visuelle en gardant 40 cm de distance.",
+    "lumi_explain_outing" to "Mode Sortie de Lumi !\nUn point flottant vous accompagne discrètement pendant vos vidéos ou lectures.",
+    "lumi_explain_font" to "Réglage de taille de police !\nAjustez le texte pour un confort visuel optimal.",
+    "lumi_explain_profile" to "Réglages de profil et nuance de couleur !\nPersonnalisez votre thème de couleur et votre nom.",
+    "lumi_explain_cheer" to "Relais d'encouragements et collection 3D !\nÉchangez des encouragements et collectionnez les bonhommes 3D.",
+    "lumi_btn_launch_fmt" to "🚀 Ouvrir %s"
 )

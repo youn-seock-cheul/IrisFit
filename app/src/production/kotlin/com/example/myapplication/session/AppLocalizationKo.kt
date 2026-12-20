@@ -1049,5 +1049,17 @@ internal val stringsKo: Map<String, String> = mapOf(
     "firestore_sync_checking" to "Firestore 서버 연결 상태 확인 중…",
     "admin_reset_daily_cheer" to "일일 응원 보내기/답장 횟수 초기화",
     "admin_reset_daily_cheer_toast" to "오늘의 응원 보내기 및 답장 횟수가 0개로 초기화되었습니다!",
-    "lumi_first_open_briefing_fmt" to "안녕하세요! 오늘 처음 인사드려요. 😊\n\n오늘의 눈 건강 브리핑이에요!\n현재 눈 배터리는 %d%%, 화면 사용시간은 %s, 눈 휴식 %d회, 훈련 %d회를 완료했어요. 오늘 하루도 눈을 위해 자주 쉬어주세요! 💕"
+    "lumi_first_open_briefing_fmt" to "안녕하세요! 오늘 처음 인사드려요. 😊\n\n오늘의 눈 건강 브리핑이에요!\n현재 눈 배터리는 %d%%, 화면 사용시간은 %s, 눈 휴식 %d회, 훈련 %d회를 완료했어요. 오늘 하루도 눈을 위해 자주 쉬어주세요! 💕",
+    "lumi_help_btn" to "❓ 도움말",
+    "lumi_help_guide_intro" to "IrisFit의 주요 눈 건강 기능 가이드예요! 💡\n아래 원하시는 기능을 터치하시면 상세 안내를 받으실 수 있어요:",
+    "lumi_explain_rest" to "30초 눈 휴식 타이머예요!\n장시간 화면 응시로 지친 눈 근육을 부드럽게 쉬어줍니다.",
+    "lumi_explain_briefing" to "오늘의 눈 건강 실시간 브리핑이에요!\n현재 배터리 잔량, 화면 사용시간, 휴식 및 훈련 달성도를 확인하세요.",
+    "lumi_explain_focus" to "원근 조절 훈련이에요!\n가까운 곳과 먼 곳을 번갈아 바라보며 눈 초점 근육(모체근)을 단련합니다.",
+    "lumi_explain_pursuit" to "시선 추적 훈련이에요!\n움직이는 점을 눈동자로 따라가며 외안근 긴장을 부드럽게 풀어줍니다.",
+    "lumi_explain_clarity" to "40cm 시력 선명도 셀프 점검이에요!\n스마트폰과의 거리를 유지하고 시표 선명도를 체크해 보세요.",
+    "lumi_explain_outing" to "루미 외출 모드예요!\n유튜브 시청이나 독서 중에도 화면 구석에 작은 먼지 루미가 떠다니며 눈 휴식을 도와드려요.",
+    "lumi_explain_font" to "글씨 크기 및 폰트 설정이에요!\n눈이 편안한 글씨 크기로 유연하게 변경해 보세요.",
+    "lumi_explain_profile" to "프로필 이름 및 화면 컬러톤 설정이에요!\n나만의 퍼스널 컬러 테마와 닉네임을 변경할 수 있어요.",
+    "lumi_explain_cheer" to "눈송이 응원 릴레이 & 3D 도감이에요!\n친구와 눈 휴식 응원을 주고받고 미스터리 3D 눈사람을 모아보세요.",
+    "lumi_btn_launch_fmt" to "🚀 %s (이동하기)"
 )

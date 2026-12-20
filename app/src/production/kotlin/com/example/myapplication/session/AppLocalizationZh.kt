@@ -1049,5 +1049,17 @@ internal val stringsZh: Map<String, String> = mapOf(
     "firestore_sync_checking" to "正在检查 Firestore 服务器连接状态…",
     "admin_reset_daily_cheer" to "重置每日发送/回复应援次数",
     "admin_reset_daily_cheer_toast" to "今日发送和回复应援次数已重置为 0 次！",
-    "lumi_first_open_briefing_fmt" to "你好！今天第一次与你见面。😊\n\n这是今天的护眼简报！\n当前眼睛电量为 %d%%，屏幕使用时长为 %s，已完成休息 %d 次、训练 %d 次。今天也要记得经常给眼睛休息哦！💕"
+    "lumi_first_open_briefing_fmt" to "你好！今天第一次与你见面。😊\n\n这是今天的护眼简报！\n当前眼睛电量为 %d%%，屏幕使用时长为 %s，已完成休息 %d 次、训练 %d 次。今天也要记得经常给眼睛休息哦！💕",
+    "lumi_help_btn" to "❓ 功能指南",
+    "lumi_help_guide_intro" to "这是 IrisFit 的主要护眼功能指南！💡\n点击下方任意功能即可查看说明：",
+    "lumi_explain_rest" to "30秒闭目休息计时器！\n舒缓长时间看屏幕带来的眼部肌肉紧张。",
+    "lumi_explain_briefing" to "今日护眼实时简报！\n查看当前眼睛电量、屏幕使用时长和休息完成度。",
+    "lumi_explain_focus" to "远近调节训练！\n远近交替远眺，锻炼眼部焦点调节肌肉。",
+    "lumi_explain_pursuit" to "视线追踪训练！\n双眼跟随移动红点，放松眼外肌紧张。",
+    "lumi_explain_clarity" to "40cm 视力清晰度自测！\n保持40cm用眼距离，自我检查视标清晰度。",
+    "lumi_explain_outing" to "露米外出模式！\n看视频或阅读时，小露米会在屏幕角落贴心提示休息。",
+    "lumi_explain_font" to "字体大小设置！\n调整为眼睛最舒适的字体大小。",
+    "lumi_explain_profile" to "个人资料与色彩主题设置！\n自定义你的专属色彩主题与昵称。",
+    "lumi_explain_cheer" to "雪花应援接力与3D图鉴！\n与好友互赠护眼应援，收集神秘3D雪人。",
+    "lumi_btn_launch_fmt" to "🚀 跳转到 %s"
 )

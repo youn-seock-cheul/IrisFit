@@ -1049,5 +1049,17 @@ internal val stringsEn: Map<String, String> = mapOf(
     "firestore_sync_checking" to "Checking Firestore connection…",
     "admin_reset_daily_cheer" to "Reset Daily Cheer Send/Reply Limit",
     "admin_reset_daily_cheer_toast" to "Today's cheer send & reply limits reset to 0!",
-    "lumi_first_open_briefing_fmt" to "Hello! Welcome back today. 😊\n\nHere is your daily eye health briefing!\nEye battery: %d%%, Screen time: %s, Rests: %d, Trainings: %d. Remember to take frequent eye breaks today! 💕"
+    "lumi_first_open_briefing_fmt" to "Hello! Welcome back today. 😊\n\nHere is your daily eye health briefing!\nEye battery: %d%%, Screen time: %s, Rests: %d, Trainings: %d. Remember to take frequent eye breaks today! 💕",
+    "lumi_help_btn" to "❓ Help Guide",
+    "lumi_help_guide_intro" to "Here is IrisFit's key eye health feature guide! 💡\nTap any feature below to read about it:",
+    "lumi_explain_rest" to "30-Second Eye Rest Timer!\nRelieves eye muscle strain caused by prolonged screen viewing.",
+    "lumi_explain_briefing" to "Live Eye Health Briefing!\nCheck your current eye battery, screen time, and break completions.",
+    "lumi_explain_focus" to "Focus Shift Training!\nStrengthens eye focusing muscles by alternating focus between near and far.",
+    "lumi_explain_pursuit" to "Smooth Pursuit Training!\nRelieves extraocular muscle tension by following a moving dot with your eyes.",
+    "lumi_explain_clarity" to "40cm Visual Clarity Self-Check!\nCheck your eye clarity while maintaining a 40cm screen distance.",
+    "lumi_explain_outing" to "Lumi Outing Mode!\nA floating eye-rest dot stays quietly in the screen corner during video or reading apps.",
+    "lumi_explain_font" to "Font Size & Scale Settings!\nAdjust text size to a comfortable level for your eyes.",
+    "lumi_explain_profile" to "Profile & Screen Color Tone Settings!\nCustomize your personal color theme and profile name.",
+    "lumi_explain_cheer" to "Snowflake Cheer Relay & 3D Collection!\nExchange eye-rest cheers with friends and collect mystery 3D snowmen.",
+    "lumi_btn_launch_fmt" to "🚀 Open %s"
 )

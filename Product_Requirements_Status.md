@@ -17,7 +17,7 @@
 | **응원 탭** | **3D 눈사람 & 글로벌 릴레이 카드** | 3D 눈사람 게이미피케이션 & 릴레이 응원 | `[x]` 완료 | Firebase Firestore, 3D Canvas, Credential Manager | 360도 회전 3D 눈사람, 12종 수집, 10초 쿨다운 | [snowflake_cheer_tab.md](docs/design/snowflake_cheer_tab.md) |
 | | **내 프로필 이름 설정 팝업** | Google 연동 & Display Name 닉네임 설정 | `[x]` 완료 | `GoogleAuthManager`, `FirebaseCheerRepository` | Google 연동, 실시간 동기화 인디케이터, 태그 제거 간소화 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
 | | **따뜻한 응원 보내기 바텀시트** | 수신자 닉네임 검색 & 응원 전송 | `[x]` 완료 | `GlobalCheerManager`, `FirebaseCheerRepository` | 실시간 수신자 검증, 딥링크 공유 연동 | [send_cheer_bottom_sheet.md](docs/design/send_cheer_bottom_sheet.md) |
-| **Pro 탭** | Pro 라운지 메인 카드 | 멤버십 구독 & AI 코치(루미) | `[x]` 완료 | Google Play Billing, Gemini Nano | AICore 로컬 프롬프트, 일일 브리핑, 대화 보관기간 | [ai_coach_lumi_and_admin_v2.md](docs/design/ai_coach_lumi_and_admin_v2.md) |
+| **Pro 탭** | Pro 라운지 메인 카드 | 멤버십 구독 & AI 코치(루미 v3) | `[x]` 완료 | Google Play Billing, Gemini Nano | 6개국어 STT/TTS, 도움말 인라인 카드, 일일 브리핑 | [ai_coach_lumi_v3.md](docs/design/ai_coach_lumi_v3.md) |
 | **설정 탭** | 설정 메인 카드 | 권한 관리 및 로컬 데이터 초기화 | `[x]` 완료 | `SharedPreferences`, `AtomicFile` | 앱 데이터 영구 파기 및 시스템 권한 링크 | - |
 | | **관리자 모드 컨트롤 타워** | QA 테스트 & AI 페르소나/보관기간 & 리셋 v2 | `[x]` 완료 | `AdminControlTowerDialog`, `AdminManager` | 중복 요소 제거, Gemini Nano 페르소나, 대화 보관기간 설정 | [admin_control_tower_v2.md](docs/design/admin_control_tower_v2.md) |
 
