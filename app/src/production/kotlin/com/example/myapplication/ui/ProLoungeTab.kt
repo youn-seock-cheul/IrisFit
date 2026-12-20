@@ -1,6 +1,12 @@
 package com.example.myapplication.ui
 
 import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,8 +67,8 @@ fun ProSubscriptionTab(
     val isUnlocked = subscriptionState.isUnlocked
 
     var activeIconIndex by remember { mutableIntStateOf(DynamicIconManager.getActiveIconIndex(context)) }
+    var showOutingPreviewDialog by remember { mutableStateOf(false) }
 
-    val stats = sessionModel.eyeBatteryStats
     val totalRecordsCount = sessionModel.records.size
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
@@ -119,10 +125,12 @@ fun ProSubscriptionTab(
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White)
                     ) {
                         Text(
-                            text = "정식 멤버십 미리 구독",
+                            text = "정식 멤버십 구독", // Single-line fit as requested
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = Color(0xFF0F172A)
+                            color = Color(0xFF0F172A),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -136,7 +144,9 @@ fun ProSubscriptionTab(
                         Text(
                             text = "기존 구독 복원",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -228,13 +238,7 @@ fun ProSubscriptionTab(
                     ) {
                         Button(
                             onClick = {
-                                if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
-                                    com.example.myapplication.service.IrisBuddyOverlayService.start(context)
-                                    Toast.makeText(context, "🛸 루미 외출 모드(눈먼지)가 실행되었습니다!", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, "다른 앱 위에 그리기 권한이 필요합니다.", Toast.LENGTH_LONG).show()
-                                    com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
-                                }
+                                showOutingPreviewDialog = true
                             },
                             modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(12.dp),
@@ -576,6 +580,132 @@ fun ProSubscriptionTab(
                 }
             }
         }
+    }
+
+    // In-App Floating Dust Outing Mode Preview Dialog
+    if (showOutingPreviewDialog) {
+        AlertDialog(
+            onDismissRequest = { showOutingPreviewDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(imageVector = Icons.Rounded.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("🛸 루미 눈먼지 외출 모드 체험", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "유튜브 시청이나 웹서핑 중에도 화면 귀퉁이에 귀여운 눈먼지 루미가 떠다니며 20초 휴식을 제안합니다!",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+
+                    // Glowing Dust Orb Preview Animation
+                    InAppDustOrbPreview()
+
+                    Text(
+                        text = "아래 버튼을 눌러 시스템 오버레이 모드를 활성화하세요.",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            },
+            confirmButton = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            showOutingPreviewDialog = false
+                            if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
+                                com.example.myapplication.service.IrisBuddyOverlayService.start(context)
+                                Toast.makeText(context, "🛸 루미 눈먼지 외출 모드가 실행되었습니다!", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "다른 앱 위에 그리기 권한이 필요합니다.", Toast.LENGTH_LONG).show()
+                                com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("오버레이 서비스 시작하기", fontWeight = FontWeight.Bold)
+                    }
+
+                    TextButton(
+                        onClick = { showOutingPreviewDialog = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("닫기", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun InAppDustOrbPreview() {
+    val infiniteTransition = rememberInfiniteTransition(label = "in_app_dust")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dust_pulse"
+    )
+
+    Box(
+        modifier = Modifier
+            .size(130.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    listOf(
+                        Color(0xFF6EE7B7).copy(alpha = 0.8f),
+                        Color(0xFF38BDF8).copy(alpha = 0.4f),
+                        Color.Transparent
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size((65 * pulse).dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color.White, Color(0xFFA7F3D0))
+                    )
+                )
+        )
+    }
+}
+
+@Composable
+private fun MetricMiniStat(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(color, CircleShape)
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(text = label, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
