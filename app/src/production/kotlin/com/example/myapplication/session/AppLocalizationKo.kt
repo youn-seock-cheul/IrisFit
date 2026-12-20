@@ -1034,5 +1034,19 @@ internal val stringsKo: Map<String, String> = mapOf(
     "lumi_reply_open_pro" to "IrisFit Pro 혜택 안내 화면을 열어드릴게요.",
     "lumi_reply_briefing_fmt" to "오늘 눈 건강 브리핑이에요! 현재 배터리 %s, 화면 사용 %s, 휴식 %d회, 훈련 %d회 완료했어요. %s",
     "lumi_reply_briefing_good" to "아주 잘 관리하고 계세요! 이 리듬을 유지해 봐요.",
-    "lumi_reply_briefing_need_rest" to "눈 피로가 쌓여가고 있어요. 지금 30초 눈 휴식 한 번 하실래요?"
+    "lumi_reply_briefing_need_rest" to "눈 피로가 쌓여가고 있어요. 지금 30초 눈 휴식 한 번 하실래요?",
+    "btn_change_name" to "이름 변경",
+    "hint_enter_new_nickname" to "변경할 프로필 이름 입력",
+    "profile_saved_toast_fmt" to "프로필 이름이 '%s'(으)로 변경되었습니다!",
+    "settings_sys_notif_sound_title" to "휴대폰 시스템 알림음 설정",
+    "settings_sys_notif_sound_desc" to "스마트폰에서 원하는 알림음 및 멜로디 직접 선택",
+    "btn_search" to "검색",
+    "cheer_verified_recipient_fmt" to "✓ 수신자 확인됨: %s",
+    "cheer_select_preset_title" to "보낼 응원 문구 선택",
+    "cheer_selected_label" to "선택됨",
+    "firestore_sync_ok" to "Firestore 서버 동기화 정상",
+    "firestore_sync_err" to "Firestore 서버 연결 오류",
+    "firestore_sync_checking" to "Firestore 서버 연결 상태 확인 중…",
+    "admin_reset_daily_cheer" to "일일 응원 보내기/답장 횟수 초기화",
+    "admin_reset_daily_cheer_toast" to "오늘의 응원 보내기 및 답장 횟수가 0개로 초기화되었습니다!"
 )

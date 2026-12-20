@@ -1034,5 +1034,19 @@ internal val stringsZh: Map<String, String> = mapOf(
     "lumi_reply_open_pro" to "正在为你打开 IrisFit Pro 会员权益页。",
     "lumi_reply_briefing_fmt" to "今日护眼简报：当前电量 %s，屏幕使用 %s，已休息 %d 次、训练 %d 次。%s",
     "lumi_reply_briefing_good" to "保持得非常棒！继续维持这个好节奏吧。",
-    "lumi_reply_briefing_need_rest" to "眼部疲劳正在累积，现在来做一次30秒护眼休息吧？"
+    "lumi_reply_briefing_need_rest" to "眼部疲劳正在累积，现在来做一次30秒护眼休息吧？",
+    "btn_change_name" to "更改名称",
+    "hint_enter_new_nickname" to "输入新个人资料名称",
+    "profile_saved_toast_fmt" to "个人资料名称已更改为“%s”！",
+    "settings_sys_notif_sound_title" to "手机系统通知音设置",
+    "settings_sys_notif_sound_desc" to "在手机设置中直接选择喜爱的通知音和旋律",
+    "btn_search" to "搜索",
+    "cheer_verified_recipient_fmt" to "✓ 接收方已确认: %s",
+    "cheer_select_preset_title" to "选择要发送的应援语",
+    "cheer_selected_label" to "已选择",
+    "firestore_sync_ok" to "Firestore 服务器同步正常",
+    "firestore_sync_err" to "Firestore 服务器连接错误",
+    "firestore_sync_checking" to "正在检查 Firestore 服务器连接状态…",
+    "admin_reset_daily_cheer" to "重置每日发送/回复应援次数",
+    "admin_reset_daily_cheer_toast" to "今日发送和回复应援次数已重置为 0 次！"
 )

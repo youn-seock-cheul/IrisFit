@@ -1034,5 +1034,19 @@ internal val stringsEs: Map<String, String> = mapOf(
     "lumi_reply_open_pro" to "Abriendo los beneficios de IrisFit Pro.",
     "lumi_reply_briefing_fmt" to "¡Tu resumen ocular de hoy! Batería: %s, Pantalla: %s, Descansos: %d, Ejercicios: %d. %s",
     "lumi_reply_briefing_good" to "¡Lo estás haciendo genial! Mantén este buen ritmo.",
-    "lumi_reply_briefing_need_rest" to "Se acumula la fatiga visual. ¿Hacemos un descanso de 30 segundos ahora?"
+    "lumi_reply_briefing_need_rest" to "Se acumula la fatiga visual. ¿Hacemos un descanso de 30 segundos ahora?",
+    "btn_change_name" to "Cambiar nombre",
+    "hint_enter_new_nickname" to "Ingresa el nuevo nombre de perfil",
+    "profile_saved_toast_fmt" to "¡Nombre de perfil cambiado a '%s'!",
+    "settings_sys_notif_sound_title" to "Sonido de notificación del sistema",
+    "settings_sys_notif_sound_desc" to "Elige tu tono de llamada y melodía preferidos en el teléfono",
+    "btn_search" to "Buscar",
+    "cheer_verified_recipient_fmt" to "✓ Destinatario verificado: %s",
+    "cheer_select_preset_title" to "Selecciona el mensaje de ánimo",
+    "cheer_selected_label" to "Seleccionado",
+    "firestore_sync_ok" to "Sincronización del servidor Firestore normal",
+    "firestore_sync_err" to "Error de conexión con el servidor Firestore",
+    "firestore_sync_checking" to "Comprobando la conexión con Firestore…",
+    "admin_reset_daily_cheer" to "Restablecer límite diario de envío/respuesta de saludos",
+    "admin_reset_daily_cheer_toast" to "¡Límites diarios de envío y respuesta restablecidos a 0!"
 )

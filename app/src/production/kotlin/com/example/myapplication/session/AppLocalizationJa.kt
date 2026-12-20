@@ -1034,5 +1034,19 @@ internal val stringsJa: Map<String, String> = mapOf(
     "lumi_reply_open_pro" to "IrisFit Proの特典画面を開きますね。",
     "lumi_reply_briefing_fmt" to "今日の目のブリーフィングです！バッテリー %s、画面使用 %s、休憩 %d回、訓練 %d回です。%s",
     "lumi_reply_briefing_good" to "とても良いペースです！このリズムを続けましょう。",
-    "lumi_reply_briefing_need_rest" to "目の疲れが溜まってきています。今30秒だけ休んでみませんか？"
+    "lumi_reply_briefing_need_rest" to "目の疲れが溜まってきています。今30秒だけ休んでみませんか？",
+    "btn_change_name" to "名前変更",
+    "hint_enter_new_nickname" to "新しいプロファイル名を入力",
+    "profile_saved_toast_fmt" to "プロファイル名が「%s」に変更されました！",
+    "settings_sys_notif_sound_title" to "スマホシステム通知音設定",
+    "settings_sys_notif_sound_desc" to "スマホ設定からお好みの通知音やメロディを直接選択",
+    "btn_search" to "検索",
+    "cheer_verified_recipient_fmt" to "✓ 受信者確認済み: %s",
+    "cheer_select_preset_title" to "送信するエール文の選択",
+    "cheer_selected_label" to "選択済み",
+    "firestore_sync_ok" to "Firestoreサーバー同期正常",
+    "firestore_sync_err" to "Firestoreサーバー接続エラー",
+    "firestore_sync_checking" to "Firestoreサーバー接続状態の確認中…",
+    "admin_reset_daily_cheer" to "1日あたりのエール送信・返信回数リセット",
+    "admin_reset_daily_cheer_toast" to "本日のエール送信・返信制限回数が0回にリセットされました！"
 )

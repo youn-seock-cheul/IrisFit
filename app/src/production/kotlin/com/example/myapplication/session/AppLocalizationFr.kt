@@ -1034,5 +1034,19 @@ internal val stringsFr: Map<String, String> = mapOf(
     "lumi_reply_open_pro" to "J'ouvre la page des avantages IrisFit Pro.",
     "lumi_reply_briefing_fmt" to "Voici votre bilan du jour ! Batterie : %s, Écran : %s, Pauses : %d, Exercices : %d. %s",
     "lumi_reply_briefing_good" to "Excellent rythme ! Continuez comme ça.",
-    "lumi_reply_briefing_need_rest" to "La fatigue visuelle monte. Que diriez-vous d'une pause de 30 secondes maintenant ?"
+    "lumi_reply_briefing_need_rest" to "La fatigue visuelle monte. Que diriez-vous d'une pause de 30 secondes maintenant ?",
+    "btn_change_name" to "Changer de nom",
+    "hint_enter_new_nickname" to "Entrez le nouveau nom de profil",
+    "profile_saved_toast_fmt" to "Nom de profil changé en « %s » !",
+    "settings_sys_notif_sound_title" to "Son de notification système",
+    "settings_sys_notif_sound_desc" to "Choisissez votre sonnerie et mélodie préférées dans le téléphone",
+    "btn_search" to "Rechercher",
+    "cheer_verified_recipient_fmt" to "✓ Destinataire vérifié : %s",
+    "cheer_select_preset_title" to "Sélectionner le message d'encouragement",
+    "cheer_selected_label" to "Sélectionné",
+    "firestore_sync_ok" to "Serveur Firestore synchronisé",
+    "firestore_sync_err" to "Erreur de connexion au serveur Firestore",
+    "firestore_sync_checking" to "Vérification de la connexion à Firestore…",
+    "admin_reset_daily_cheer" to "Réinitialiser la limite quotidienne d'envoi/réponse d'encouragements",
+    "admin_reset_daily_cheer_toast" to "Limites quotidiennes d'envoi et de réponse réinitialisées à 0 !"
 )

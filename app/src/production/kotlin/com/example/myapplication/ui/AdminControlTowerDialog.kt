@@ -293,7 +293,7 @@ fun AdminControlTowerDialog(
                         OutlinedButton(
                             onClick = {
                                 AdminManager.resetDailyCheerLimit(context)
-                                Toast.makeText(context, "오늘의 응원 보내기 및 답장 횟수가 0개로 초기화되었습니다!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, sessionModel.tr("admin_reset_daily_cheer_toast"), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.fillMaxWidth().height(42.dp),
                             shape = RoundedCornerShape(10.dp)
@@ -306,7 +306,7 @@ fun AdminControlTowerDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "일일 응원 보내기/답장 횟수 초기화",
+                                text = sessionModel.tr("admin_reset_daily_cheer"),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
