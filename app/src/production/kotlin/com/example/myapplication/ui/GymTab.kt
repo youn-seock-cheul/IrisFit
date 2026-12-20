@@ -220,7 +220,7 @@ fun GymAndExamTab(
             }
         }
 
-        // 3. Focus Training Card
+        // 3. Focus Training Card (Centered button content, bullet points removed)
         val focusCard: @Composable () -> Unit = {
             IrisCard {
                 IrisCardHeader(
@@ -233,37 +233,28 @@ fun GymAndExamTab(
 
                 Button(
                     onClick = { onNavigateToGym(-1) },
-                    modifier = Modifier.fillMaxWidth().height(76.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(24.dp))
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "원근 조절 훈련 시작",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            )
-                            Text(
-                                text = "• 초점 조절 근육 이완\n• 장시간 응시 피로 해소",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                                lineHeight = 14.sp
-                            )
-                        }
+                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "원근 조절 훈련 시작",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
                     }
                 }
             }
         }
 
-        // 4. Pursuit Training Card
+        // 4. Pursuit Training Card (Centered button content, bullet points removed)
         val pursuitCard: @Composable () -> Unit = {
             IrisCard {
                 IrisCardHeader(
@@ -276,31 +267,22 @@ fun GymAndExamTab(
 
                 Button(
                     onClick = { onNavigateToPursuitMode(-1) },
-                    modifier = Modifier.fillMaxWidth().height(76.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(24.dp))
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "시선 추적 훈련 시작",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            )
-                            Text(
-                                text = "• 외안근 긴장 해소 및 유연성\n• 안구건조 및 시야 피로 예방",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                                lineHeight = 14.sp
-                            )
-                        }
+                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "시선 추적 훈련 시작",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
                     }
                 }
             }
@@ -320,7 +302,7 @@ fun GymAndExamTab(
             pursuitCard()
         }
 
-        // 5. Moved from Home Tab: Goal Achievement Card at the very bottom
+        // 5. Goal Achievement Card at the very bottom
         GoalAchievementCard(sessionModel)
     }
 }
