@@ -40,6 +40,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -445,13 +446,23 @@ class IrisBuddyOverlayService : Service() {
             elevation = dp(10f).toFloat()
         }
 
-        // Top Row: Cute Clay Lumi Face + Title + Collapse "×"
+        // Top Row: User's Profile Character Avatar + Title + Collapse "×"
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val lumiFace = LumiMiniFaceView(this).apply {
+        val zodiacId = PreferencesManager(this).selectedProfileZodiacId
+        val avatarResId = getProfileAvatarDrawableRes(zodiacId)
+        val avatarIv = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f))
+            setImageResource(avatarResId)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#2610B981"))
+                setStroke(dp(1.5f), Color.parseColor("#10B981"))
+            }
+            clipToOutline = true
         }
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -485,7 +496,7 @@ class IrisBuddyOverlayService : Service() {
                 showDustOrb()
             }
         }
-        headerRow.addView(lumiFace)
+        headerRow.addView(avatarIv)
         headerRow.addView(titleCol)
         headerRow.addView(closeTv)
         container.addView(headerRow)
@@ -521,7 +532,7 @@ class IrisBuddyOverlayService : Service() {
                 dp(42f)
             ).apply { topMargin = dp(12f) }
             setOnClickListener {
-                startInPlace20sMiniBreak(miniCueTv, this, lumiFace)
+                startInPlace20sMiniBreak(miniCueTv, this, avatarIv)
             }
         }
         container.addView(miniBreakBtn)
@@ -597,12 +608,12 @@ class IrisBuddyOverlayService : Service() {
         }
     }
 
-    private fun startInPlace20sMiniBreak(cueView: TextView, actionBtn: TextView, lumiFace: LumiMiniFaceView) {
+    private fun startInPlace20sMiniBreak(cueView: TextView, actionBtn: TextView, avatarIv: ImageView) {
         miniTimer?.cancel()
         cueView.visibility = View.VISIBLE
         actionBtn.isEnabled = false
         actionBtn.alpha = 0.6f
-        lumiFace.setHappyBlinking(true)
+        avatarIv.animate().scaleX(1.1f).scaleY(1.1f).setDuration(600L).start()
 
         miniTimer = object : CountDownTimer(20_000L, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
@@ -617,7 +628,7 @@ class IrisBuddyOverlayService : Service() {
 
             override fun onFinish() {
                 miniTimer = null
-                lumiFace.setHappyBlinking(false)
+                avatarIv.animate().scaleX(1f).scaleY(1f).setDuration(400L).start()
                 cueView.text = tr("lumi_outing_mini_done")
                 actionBtn.isEnabled = true
                 actionBtn.alpha = 1f
@@ -745,119 +756,21 @@ class IrisBuddyOverlayService : Service() {
         }
     }
 
-    /**
-     * Compact 3D Clay Kawaii Lumi Face drawn directly on Canvas inside the expanded outing panel.
-     */
-    private class LumiMiniFaceView(context: Context) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var happyBlinking = false
-
-        fun setHappyBlinking(enabled: Boolean) {
-            happyBlinking = enabled
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val cx = w * 0.5f
-            val cy = h * 0.55f
-            val r = min(w, h) * 0.36f
-
-            // Plush ears
-            paint.style = Paint.Style.FILL
-            paint.shader = null
-            paint.color = Color.parseColor("#ECFDF5")
-            canvas.drawCircle(cx - r * 0.64f, cy - r * 0.64f, r * 0.30f, paint)
-            canvas.drawCircle(cx + r * 0.64f, cy - r * 0.64f, r * 0.30f, paint)
-            paint.color = Color.parseColor("#A7F3D0")
-            canvas.drawCircle(cx - r * 0.64f, cy - r * 0.62f, r * 0.17f, paint)
-            canvas.drawCircle(cx + r * 0.64f, cy - r * 0.62f, r * 0.17f, paint)
-
-            // Marshmallow clay head
-            paint.shader = RadialGradient(
-                cx - r * 0.25f, cy - r * 0.30f, r * 1.45f,
-                intArrayOf(Color.WHITE, Color.parseColor("#ECFDF5"), Color.parseColor("#A7F3D0")),
-                floatArrayOf(0f, 0.62f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            val oval = RectF(cx - r * 1.04f, cy - r * 0.96f, cx + r * 1.04f, cy + r * 0.96f)
-            canvas.drawOval(oval, paint)
-
-            // Forehead emerald iris gem
-            paint.shader = null
-            paint.color = Color.parseColor("#FDE68A")
-            canvas.drawCircle(cx, cy - r * 0.66f, r * 0.16f, paint)
-            paint.color = Color.parseColor("#059669")
-            canvas.drawCircle(cx, cy - r * 0.66f, r * 0.12f, paint)
-
-            // Rosy cheeks
-            paint.color = Color.argb(120, 251, 113, 133)
-            canvas.drawCircle(cx - r * 0.56f, cy + r * 0.26f, r * 0.18f, paint)
-            canvas.drawCircle(cx + r * 0.56f, cy + r * 0.26f, r * 0.18f, paint)
-
-            // Glossy espresso eyes or smiling arcs
-            val eyeY = cy + r * 0.02f
-            val eyeDx = r * 0.38f
-            val eyeR = r * 0.21f
-            if (happyBlinking) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = r * 0.12f
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.color = Color.parseColor("#2E1A16")
-                val lp = Path().apply {
-                    moveTo(cx - eyeDx - eyeR, eyeY + eyeR * 0.15f)
-                    quadTo(cx - eyeDx, eyeY - eyeR * 0.9f, cx - eyeDx + eyeR, eyeY + eyeR * 0.15f)
-                }
-                val rp = Path().apply {
-                    moveTo(cx + eyeDx - eyeR, eyeY + eyeR * 0.15f)
-                    quadTo(cx + eyeDx, eyeY - eyeR * 0.9f, cx + eyeDx + eyeR, eyeY + eyeR * 0.15f)
-                }
-                canvas.drawPath(lp, paint)
-                canvas.drawPath(rp, paint)
-            } else {
-                paint.style = Paint.Style.FILL
-                paint.color = Color.parseColor("#2E1A16")
-                canvas.drawCircle(cx - eyeDx, eyeY, eyeR, paint)
-                canvas.drawCircle(cx + eyeDx, eyeY, eyeR, paint)
-                paint.color = Color.WHITE
-                canvas.drawCircle(cx - eyeDx - eyeR * 0.3f, eyeY - eyeR * 0.3f, eyeR * 0.34f, paint)
-                canvas.drawCircle(cx + eyeDx - eyeR * 0.3f, eyeY - eyeR * 0.3f, eyeR * 0.34f, paint)
-            }
-
-            // Cute cat-smile mouth
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = r * 0.10f
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.color = Color.parseColor("#2E1A16")
-            val mp = Path().apply {
-                moveTo(cx - r * 0.18f, cy + r * 0.30f)
-                quadTo(cx - r * 0.08f, cy + r * 0.44f, cx, cy + r * 0.32f)
-                quadTo(cx + r * 0.08f, cy + r * 0.44f, cx + r * 0.18f, cy + r * 0.30f)
-            }
-            canvas.drawPath(mp, paint)
-
-            // Put on big thin-wire smart glasses only while actively coaching the 20s mini break!
-            if (happyBlinking) {
-                val glassR = r * 0.375f
-                val lensY = eyeY + r * 0.03f
-                val leftLx = cx - r * 0.44f
-                val rightLx = cx + r * 0.44f
-                paint.style = Paint.Style.FILL
-                paint.color = Color.argb(32, 255, 255, 255)
-                canvas.drawCircle(leftLx, lensY, glassR, paint)
-                canvas.drawCircle(rightLx, lensY, glassR, paint)
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = r * 0.048f
-                paint.color = Color.parseColor("#475569")
-                canvas.drawCircle(leftLx, lensY, glassR, paint)
-                canvas.drawCircle(rightLx, lensY, glassR, paint)
-                val bp = Path().apply {
-                    moveTo(leftLx + glassR, lensY - glassR * 0.06f)
-                    quadTo(cx, lensY - glassR * 0.24f, rightLx - glassR, lensY - glassR * 0.06f)
-                }
-                canvas.drawPath(bp, paint)
-            }
+    private fun getProfileAvatarDrawableRes(zodiacId: Int): Int {
+        return when (zodiacId) {
+            1 -> R.drawable.snowman_zodiac_01
+            2 -> R.drawable.snowman_zodiac_02
+            3 -> R.drawable.snowman_zodiac_03
+            4 -> R.drawable.snowman_zodiac_04
+            5 -> R.drawable.snowman_zodiac_05
+            6 -> R.drawable.snowman_zodiac_06
+            7 -> R.drawable.snowman_zodiac_07
+            8 -> R.drawable.snowman_zodiac_08
+            9 -> R.drawable.snowman_zodiac_09
+            10 -> R.drawable.snowman_zodiac_10
+            11 -> R.drawable.snowman_zodiac_11
+            12 -> R.drawable.snowman_zodiac_12
+            else -> R.drawable.lumi_origin_00
         }
     }
 }

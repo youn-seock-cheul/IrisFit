@@ -167,7 +167,7 @@ fun SmartDistanceEyeCheckDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(176.dp)
+                                    .height(340.dp)
                                     .clip(RoundedCornerShape(18.dp))
                                     .border(
                                         width = 2.dp,

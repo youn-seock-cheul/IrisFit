@@ -1,9 +1,16 @@
 package com.example.myapplication.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -11,23 +18,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
+import com.example.myapplication.ai.GeminiNanoCoachManager
+import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.RestHistory
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import kotlinx.coroutines.launch
 
 @Composable
 fun RestHistoryCard(
     sessionModel: GuidedSessionViewModel,
     onOpenPaywall: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
+    val isUnlocked = subscriptionState.isUnlocked
+
+    var showFatigueReportDialog by remember { mutableStateOf(false) }
+    var fatigueReportText by remember { mutableStateOf("") }
+    var isGeneratingReport by remember { mutableStateOf(false) }
+    var reportModelState by remember { mutableStateOf(GeminiNanoCoachManager.ModelState.UNKNOWN) }
+
     val todayDate = LocalDate.parse(sessionModel.today)
     val month = YearMonth.from(todayDate)
 
@@ -37,7 +59,7 @@ fun RestHistoryCard(
     // 30분 단위 24시간 타임라인 (00:00 ~ 24:00, 총 48개 슬롯)
     val nowTime = LocalTime.now()
     val currentMinutesToday = nowTime.hour * 60 + nowTime.minute
-    val currentSlotIndex = (currentMinutesToday / 30).coerceIn(0, 47) // 00:00~현재 시각 30분 슬롯
+    val currentSlotIndex = (currentMinutesToday / 30).coerceIn(0, 47)
 
     val isDarkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val elapsedStatuses = remember(sessionModel.eyeBatteryStats, sessionModel.records, currentSlotIndex) {
@@ -68,10 +90,10 @@ fun RestHistoryCard(
     elapsedStatuses.forEach { st ->
         when (st) {
             EyeFatigueStatus.DANGER -> dangerSlots++
-            com.example.myapplication.session.EyeFatigueStatus.WARNING -> warningSlots++
-            com.example.myapplication.session.EyeFatigueStatus.CAUTION -> cautionSlots++
-            com.example.myapplication.session.EyeFatigueStatus.OPTIMAL -> optimalSlots++
-            com.example.myapplication.session.EyeFatigueStatus.UNMEASURED -> Unit
+            EyeFatigueStatus.WARNING -> warningSlots++
+            EyeFatigueStatus.CAUTION -> cautionSlots++
+            EyeFatigueStatus.OPTIMAL -> optimalSlots++
+            EyeFatigueStatus.UNMEASURED -> Unit
         }
     }
 
@@ -79,6 +101,7 @@ fun RestHistoryCard(
     val warningMins = warningSlots * 30
     val cautionMins = cautionSlots * 30
     val optimalMins = optimalSlots * 30
+    val totalElapsedSlotMins = (dangerMins + warningMins + cautionMins + optimalMins).coerceAtLeast(30)
 
     val dangerStr = sessionModel.tr("duration_hours_minutes").format(dangerMins / 60, dangerMins % 60)
     val warningStr = sessionModel.tr("duration_hours_minutes").format(warningMins / 60, warningMins % 60)
@@ -89,6 +112,8 @@ fun RestHistoryCard(
 
     val currentStatus = sessionModel.eyeBatteryStats.fatigueStatus
     val currentStatusText = sessionModel.tr(currentStatus.labelKey)
+    val stats = sessionModel.eyeBatteryStats
+    val totalRecordsCount = sessionModel.records.size
 
     IrisCard {
         IrisCardHeader(
@@ -150,7 +175,7 @@ fun RestHistoryCard(
                 }
             }
 
-            // Status-aware insight callout (celebrates Optimal, neutral when Unmeasured, warns on Danger/Warning)
+            // Status-aware insight callout
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(12.dp),
@@ -168,9 +193,9 @@ fun RestHistoryCard(
                         modifier = Modifier.size(18.dp)
                     )
                     val calloutText = when (currentStatus) {
-                        com.example.myapplication.session.EyeFatigueStatus.UNMEASURED ->
+                        EyeFatigueStatus.UNMEASURED ->
                             sessionModel.tr("history_unmeasured_callout")
-                        com.example.myapplication.session.EyeFatigueStatus.OPTIMAL ->
+                        EyeFatigueStatus.OPTIMAL ->
                             sessionModel.tr("history_optimal_callout_fmt").format(currentHourStr, optimalStr)
                         else ->
                             sessionModel.tr("history_danger_callout_fmt").format(currentHourStr, currentStatusText, dangerStr)
@@ -185,7 +210,7 @@ fun RestHistoryCard(
                 }
             }
 
-            // 3. Responsive 1-Row Summary Pills (centered vertical stack prevents character-by-character wrapping)
+            // 3. Responsive 1-Row Summary Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -209,7 +234,229 @@ fun RestHistoryCard(
                     modifier = Modifier.weight(1f)
                 )
             }
+
+            // 4. AI 24h Deep Fatigue Analysis Report Button (Moved from Pro Lounge)
+            Button(
+                onClick = {
+                    if (isUnlocked) {
+                        showFatigueReportDialog = true
+                        isGeneratingReport = true
+                        scope.launch {
+                            reportModelState = GeminiNanoCoachManager.checkAvailability(context)
+                            fatigueReportText = GeminiNanoCoachManager.generate24hFatigueReport(
+                                context = context,
+                                dangerMinutes = dangerMins,
+                                warningMinutes = warningMins,
+                                cautionMinutes = cautionMins,
+                                optimalMinutes = optimalMins,
+                                currentBattery = stats.eyeHealthScore.coerceAtLeast(0),
+                                tone = PreferencesManager(context).aiTone,
+                                lang = sessionModel.currentLang
+                            )
+                            isGeneratingReport = false
+                        }
+                    } else {
+                        Toast.makeText(context, sessionModel.tr("pro_trial_locked_badge"), Toast.LENGTH_SHORT).show()
+                        onOpenPaywall()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(imageVector = Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = sessionModel.tr("pro_generate_ai_report_btn"),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp
+                )
+            }
         }
+    }
+
+    // High-End Clinical Deep Analysis Report Dialog
+    if (showFatigueReportDialog) {
+        AlertDialog(
+            onDismissRequest = { showFatigueReportDialog = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(sessionModel.tr("pro_report_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                    IrisPill("CLINICAL GRADE")
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Report ID: #IRIS-REP-${System.currentTimeMillis() % 100000}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "분석 엔진: 온디바이스 Gemini Nano (Beta) · 기기 내 보안 처리",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("24시간 생체 시력 컨디션 분포", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            listOf(
+                                dangerMins to Color(0xFFFF5252),
+                                warningMins to Color(0xFFFF9800),
+                                cautionMins to Color(0xFFFFC107),
+                                optimalMins to Color(0xFF00E676)
+                            ).forEach { (mins, color) ->
+                                if (mins > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(mins.toFloat() / totalElapsedSlotMins)
+                                            .fillMaxHeight()
+                                            .background(color)
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("최적 ${optimalMins / 60}h", fontSize = 10.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                            Text("주의 ${cautionMins / 60}h", fontSize = 10.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Bold)
+                            Text("경고 ${warningMins / 60}h", fontSize = 10.sp, color = Color(0xFFEA580C), fontWeight = FontWeight.Bold)
+                            Text("위험 ${dangerMins / 60}h", fontSize = 10.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("눈 배터리 점수", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${stats.eyeHealthScore.coerceAtLeast(0)}%", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("누적 훈련 횟수", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${totalRecordsCount}회", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Text("AI 심층 분석 코멘트", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    if (isGeneratingReport) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(120.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = fatigueReportText,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:")
+                                putExtra(Intent.EXTRA_SUBJECT, "[IrisFit] 24시간 AI 눈 피로 심층 분석 리포트")
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "=== IrisFit Clinical Vision Wellness Report ===\n\n${fatigueReportText}\n\n[Biometric Summary]\n- Optimal: ${optimalMins / 60}h\n- Caution: ${cautionMins / 60}h\n- Warning: ${warningMins / 60}h\n- Danger: ${dangerMins / 60}h\n- Eye Battery Score: ${stats.eyeHealthScore}%\n\nGenerated securely via On-Device Gemini Nano."
+                                )
+                            }
+                            try {
+                                context.startActivity(emailIntent)
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "이메일 앱을 실행할 수 없습니다.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(imageVector = Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("✉️ 심층 리포트 이메일로 전송 (Email)", fontWeight = FontWeight.Bold)
+                    }
+
+                    TextButton(
+                        onClick = { showFatigueReportDialog = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        )
     }
 }
 
@@ -232,7 +479,7 @@ private fun HistoryLegendPill(
             color = color,
             maxLines = 1,
             softWrap = false,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = duration,
@@ -241,7 +488,7 @@ private fun HistoryLegendPill(
             color = color.copy(alpha = 0.85f),
             maxLines = 1,
             softWrap = false,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -277,7 +524,7 @@ private fun HistoryCompactPill(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
@@ -286,7 +533,7 @@ private fun HistoryCompactPill(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 softWrap = false,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

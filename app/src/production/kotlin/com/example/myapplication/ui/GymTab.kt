@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +43,6 @@ fun GymAndExamTab(
     val context = LocalContext.current
     val isFocusUnlocked = sessionModel.entitlementManager.isFocusShiftUnlocked()
     val isPursuitUnlocked = sessionModel.entitlementManager.isSmoothPursuitUnlocked()
-    var showSmartEyeCheckDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         EyeCheckHistoryStore.init(context)
@@ -91,178 +91,92 @@ fun GymAndExamTab(
         !isFocusUnlocked && recommendation.modeIndex > 0
     }
 
-    val focusRxModes = remember {
-        listOf(
-            GymRxCardItem(R.drawable.ic_ms_all_inclusive, "gym_focus_rx_1_title", "gym_focus_rx_1_desc", "gym_focus_rx_1_badge", Icons.Rounded.DesktopWindows),
-            GymRxCardItem(R.drawable.ic_ms_bolt, "gym_focus_rx_2_title", "gym_focus_rx_2_desc", "gym_focus_rx_2_badge", Icons.Rounded.WaterDrop),
-            GymRxCardItem(R.drawable.ic_ms_radio_button_unchecked, "gym_focus_rx_3_title", "gym_focus_rx_3_desc", "gym_focus_rx_3_badge", Icons.Rounded.Spa),
-            GymRxCardItem(R.drawable.ic_ms_target, "gym_focus_rx_4_title", "gym_focus_rx_4_desc", "gym_focus_rx_4_badge", Icons.Rounded.Smartphone)
-        )
-    }
-
-    val pursuitRxModes = remember {
-        listOf(
-            GymRxCardItem(R.drawable.ic_ms_all_inclusive, "pursuit_rx_1_title", "pursuit_rx_1_desc", "pursuit_rx_1_badge", Icons.Rounded.DesktopWindows),
-            GymRxCardItem(R.drawable.ic_ms_gesture, "pursuit_rx_2_title", "pursuit_rx_2_desc", "pursuit_rx_2_badge", Icons.Rounded.Smartphone),
-            GymRxCardItem(R.drawable.ic_ms_radio_button_unchecked, "pursuit_rx_3_title", "pursuit_rx_3_desc", "pursuit_rx_3_badge", Icons.Rounded.Visibility),
-            GymRxCardItem(R.drawable.ic_ms_show_chart, "pursuit_rx_4_title", "pursuit_rx_4_desc", "pursuit_rx_4_badge", Icons.Rounded.Bedtime)
-        )
-    }
-
     IrisAdaptiveScrollContainer(modifier = modifier) { metrics ->
         IrisScreenHeader(sessionModel.tr("gym_header"), sessionModel.tr("gym_sub"))
 
-        // 1. Sleek 1-Line Smart Prescription Strip
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    if (isRecLocked) {
-                        onOpenPaywall()
-                    } else if (recommendation.isPursuit) {
-                        onNavigateToPursuitMode(recommendation.modeIndex)
-                    } else {
-                        onNavigateToGym(recommendation.modeIndex)
-                    }
-                },
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-        ) {
-            Row(
+        // 1. Sleek 1-Line Smart Prescription Strip with clear explanation
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .clickable {
+                        if (isRecLocked) {
+                            onOpenPaywall()
+                        } else if (recommendation.isPursuit) {
+                            onNavigateToPursuitMode(recommendation.modeIndex)
+                        } else {
+                            onNavigateToGym(recommendation.modeIndex)
+                        }
+                    },
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape,
-                    modifier = Modifier.size(38.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = recommendation.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp)
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = recommendation.icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = sessionModel.tr("gym_situation_title"),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = sessionModel.tr(recommendation.titleKey),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = sessionModel.tr("gym_situation_title"),
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = sessionModel.tr(recommendation.titleKey),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    painter = painterResource(id = if (isRecLocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_play_arrow),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-
-        val focusCard: @Composable () -> Unit = {
-            IrisCard {
-                IrisCardHeader(
-                    icon = R.drawable.ic_ms_center_focus_strong,
-                    title = sessionModel.tr("gym_focus_title"),
-                    subtitle = sessionModel.tr("gym_focus_meta"),
-                    badge = if (!isFocusUnlocked) "PRO" else null
-                )
-
-                GymRxModeGrid(
-                    sessionModel = sessionModel,
-                    rxModes = focusRxModes,
-                    isUnlocked = isFocusUnlocked,
-                    onNavigate = onNavigateToGym,
-                    onOpenPaywall = onOpenPaywall,
-                    columns = if (metrics.isTwoPane) 1 else metrics.rxGridColumns
-                )
-
-                OutlinedButton(
-                    onClick = { onNavigateToGym(-1) },
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = sessionModel.tr("gym_focus_btn"),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                    Icon(
+                        painter = painterResource(id = if (isRecLocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_play_arrow),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
+            Text(
+                text = "💡 현재 눈 피로도와 시간대를 실시간 분석하여, 지금 가장 필요한 1탭 맞춤 훈련을 즉시 실행해 드립니다.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
         }
 
-        val pursuitCard: @Composable () -> Unit = {
-            IrisCard {
-                IrisCardHeader(
-                    icon = R.drawable.ic_ms_all_inclusive,
-                    title = sessionModel.tr("gym_pursuit_title"),
-                    subtitle = sessionModel.tr("gym_pursuit_meta"),
-                    badge = if (!isPursuitUnlocked) "PRO" else null
-                )
-
-                GymRxModeGrid(
-                    sessionModel = sessionModel,
-                    rxModes = pursuitRxModes,
-                    isUnlocked = isPursuitUnlocked,
-                    onNavigate = onNavigateToPursuitMode,
-                    onOpenPaywall = onOpenPaywall,
-                    columns = if (metrics.isTwoPane) 1 else metrics.rxGridColumns
-                )
-
-                OutlinedButton(
-                    onClick = { onNavigateToPursuitMode(-1) },
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = sessionModel.tr("gym_pursuit_btn"),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-        }
-
-        if (metrics.isTwoPane) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(metrics.sectionSpacing),
-                verticalAlignment = Alignment.Top
-            ) {
-                Box(modifier = Modifier.weight(1f)) { focusCard() }
-                Box(modifier = Modifier.weight(1f)) { pursuitCard() }
-            }
-        } else {
-            focusCard()
-            pursuitCard()
-        }
-
-        // 3. Compact 40cm Posture & Screen Clarity Self-Check Card + Latest History Pill
+        // 2. Moved to 2nd position: "눈동자 자가 점검"
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_ophthalmology,
-                title = sessionModel.tr("gym_exam_title"),
+                title = "눈동자 자가 점검",
                 subtitle = sessionModel.tr("gym_exam_meta")
             )
+
+            IrisBodyText("4대 정밀 안과 자가 검진(시력, 난시, 중심시야, 대비 감도)을 통해 현재 시각 컨디션을 객관적으로 점검합니다.")
 
             checkHistory.firstOrNull()?.let { latest ->
                 Surface(
@@ -291,48 +205,104 @@ fun GymAndExamTab(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Button(
+                onClick = onNavigateToExam,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp)
             ) {
+                Icon(painter = painterResource(id = R.drawable.ic_ms_check_circle), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "눈동자 자가 점검 시작하기",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp
+                )
+            }
+        }
+
+        // 3. Focus Training Card (Centered button content, bullet points removed)
+        val focusCard: @Composable () -> Unit = {
+            IrisCard {
+                IrisCardHeader(
+                    icon = R.drawable.ic_ms_center_focus_strong,
+                    title = sessionModel.tr("gym_focus_title"),
+                    subtitle = sessionModel.tr("gym_focus_meta")
+                )
+
+                IrisBodyText("가까운 곳과 먼 곳을 교대로 응시하며 초점 조절 근육(모체근)의 긴장을 부드럽게 이완하고 장시간 화면 응시 피로를 즉시 해소합니다.")
+
                 Button(
-                    onClick = { showSmartEyeCheckDialog = true },
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    onClick = { onNavigateToGym(-1) },
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Icon(imageVector = Icons.Rounded.Straighten, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = sessionModel.tr("camera_exam_btn_test_start"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                OutlinedButton(
-                    onClick = onNavigateToExam,
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(painter = painterResource(id = R.drawable.ic_ms_check_circle), contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = sessionModel.tr("gym_exam_btn"),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "원근 조절 훈련 시작",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         }
-    }
 
-    if (showSmartEyeCheckDialog) {
-        SmartDistanceEyeCheckDialog(
-            sessionModel = sessionModel,
-            onDismiss = { showSmartEyeCheckDialog = false }
-        )
+        // 4. Pursuit Training Card (Centered button content, bullet points removed)
+        val pursuitCard: @Composable () -> Unit = {
+            IrisCard {
+                IrisCardHeader(
+                    icon = R.drawable.ic_ms_all_inclusive,
+                    title = sessionModel.tr("gym_pursuit_title"),
+                    subtitle = sessionModel.tr("gym_pursuit_meta")
+                )
+
+                IrisBodyText("움직이는 표적을 눈동자로 부드럽게 따라가며 외안근 긴장을 풀고 안구 유연성을 높여 안구건조 및 시야 좁아짐을 예방합니다.")
+
+                Button(
+                    onClick = { onNavigateToPursuitMode(-1) },
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "시선 추적 훈련 시작",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        if (metrics.isTwoPane) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(metrics.sectionSpacing),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(modifier = Modifier.weight(1f)) { focusCard() }
+                Box(modifier = Modifier.weight(1f)) { pursuitCard() }
+            }
+        } else {
+            focusCard()
+            pursuitCard()
+        }
+
+        // 5. Goal Achievement Card at the very bottom
+        GoalAchievementCard(sessionModel)
     }
 }

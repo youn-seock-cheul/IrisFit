@@ -1,12 +1,16 @@
 package com.example.myapplication.ui
 
 import android.widget.Toast
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,13 +21,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,19 +41,11 @@ import com.example.myapplication.R
 import com.example.myapplication.ai.GeminiNanoCoachManager
 import com.example.myapplication.data.AppIconTheme
 import com.example.myapplication.data.DynamicIconManager
-import com.example.myapplication.data.IrisVoiceManager
-import com.example.myapplication.data.MappingStatus
 import com.example.myapplication.data.PreferencesManager
-import com.example.myapplication.data.PreviewState
+import com.example.myapplication.data.SnowmanGalleryManager
 import com.example.myapplication.model.PlanType
 import com.example.myapplication.session.GuidedSessionViewModel
-import com.example.myapplication.session.RestHistory
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 
 @Composable
@@ -54,8 +53,7 @@ fun ProSubscriptionTab(
     sessionModel: GuidedSessionViewModel,
     modifier: Modifier = Modifier,
     onOpenPaywall: () -> Unit = {},
-    onOpenAiCoach: () -> Unit = {},
-    onOpenSmartEyeCheck: () -> Unit = {}
+    onOpenAiCoach: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -63,250 +61,330 @@ fun ProSubscriptionTab(
     val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
     val isUnlocked = subscriptionState.isUnlocked
 
-    var showLumiStudioDialog by remember { mutableStateOf(false) }
-    var showFatigueReportDialog by remember { mutableStateOf(false) }
-    var showReportAiDialog by remember { mutableStateOf(false) }
     var activeIconIndex by remember { mutableIntStateOf(DynamicIconManager.getActiveIconIndex(context)) }
+    var showOutingPreviewDialog by remember { mutableStateOf(false) }
 
-    var fatigueReportText by remember { mutableStateOf("") }
-    var isGeneratingReport by remember { mutableStateOf(false) }
-    var reportModelState by remember { mutableStateOf(GeminiNanoCoachManager.ModelState.UNKNOWN) }
-
-    val todayDate = LocalDate.parse(sessionModel.today)
-    val stats = sessionModel.eyeBatteryStats
-    val isMeasured = stats.screenTimeMeasured
-    val effectiveHealth = sessionModel.effectiveHealthSignals
-
-    // Unified 48-slot breakdown directly from ViewModel (100% consistent with Home RestHistoryCard; zero fake Optimal when unmeasured)
-    val slotStatuses = remember(stats, sessionModel.records, effectiveHealth) {
-        sessionModel.computeTodaySlotBreakdown()
-    }
-    val (dangerMins, warningMins, cautionMins, optimalMins) = remember(slotStatuses) {
-        var danger = 0
-        var warning = 0
-        var caution = 0
-        var optimal = 0
-        slotStatuses.forEach { st ->
-            when (st) {
-                com.example.myapplication.session.EyeFatigueStatus.OPTIMAL -> optimal += 30
-                com.example.myapplication.session.EyeFatigueStatus.CAUTION -> caution += 30
-                com.example.myapplication.session.EyeFatigueStatus.WARNING -> warning += 30
-                com.example.myapplication.session.EyeFatigueStatus.DANGER -> danger += 30
-                com.example.myapplication.session.EyeFatigueStatus.UNMEASURED -> Unit
-            }
-        }
-        listOf(danger, warning, caution, optimal)
-    }
-
-    // Real 7-Day Recovery Activity Trend
-    val sevenDayPoints = remember(sessionModel.records, todayDate, sessionModel.currentLang) {
-        val locale = Locale.forLanguageTag(sessionModel.currentLang)
-        (6 downTo 0).map { offset ->
-            val date = todayDate.minusDays(offset.toLong())
-            val counts = RestHistory.counts(sessionModel.records, date, date)
-            val totalActions = counts.rests + counts.exercises
-            val label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
-            Triple(label, totalActions, offset == 0)
-        }
-    }
-    val streakDays = remember(sessionModel.records, todayDate) {
-        RestHistory.currentRestStreak(sessionModel.records, todayDate)
-    }
     val totalRecordsCount = sessionModel.records.size
-    val totalElapsedSlotMins = (dangerMins + warningMins + cautionMins + optimalMins).coerceAtLeast(30)
+    val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
-    val insightsCard: @Composable () -> Unit = {
-        IrisCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    val membershipBanner: @Composable () -> Unit = {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Color(0xFF334155))
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Insights,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                    Surface(
+                        color = Color(0xFF334155),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = "웰컴 체험 중",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE2E8F0),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                     Text(
-                        text = sessionModel.tr("pro_toolkit_report_title"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        text = "WELCOME PRO · D-${subscriptionState.trialDaysRemaining.coerceAtLeast(1)} 남음",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                 }
-                IrisPill("BETA")
+
+                Text(
+                    text = "90일 무료 체험 기간 중입니다.",
+                    fontSize = 12.5.sp,
+                    color = Color(0xFF94A3B8)
+                )
+
+                Button(
+                    onClick = onOpenPaywall,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White)
+                ) {
+                    Text(
+                        text = "정식 멤버십 구독",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                }
+            }
+        }
+    }
+
+    val aiCoachVipCard: @Composable () -> Unit = {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(Color(0xFFFFD700), Color(0xFF38BDF8), Color(0xFFA855F7))))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF311042))
+                        )
+                    )
+                    .padding(20.dp)
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = Color(0xFFFFD700).copy(alpha = 0.2f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFFD700),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = sessionModel.tr("pro_vip_card_title"),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = sessionModel.tr("pro_vip_card_sub"),
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF93C5FD)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF9333EA),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = sessionModel.tr("badge_exclusive"),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = sessionModel.tr("pro_vip_card_bullets"),
+                        fontSize = 12.5.sp,
+                        color = Color(0xFFE2E8F0),
+                        lineHeight = 18.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                showOutingPreviewDialog = true
+                            },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
+                        ) {
+                            Text(sessionModel.tr("pro_vip_btn_outing"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+
+                        Button(
+                            onClick = onOpenAiCoach,
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA))
+                        ) {
+                            Text(sessionModel.tr("pro_vip_btn_chat"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val lumiFriendsCarouselCard: @Composable () -> Unit = {
+        val pagerState = rememberPagerState(pageCount = { 12 })
+
+        IrisCard {
+            IrisCardHeader(
+                icon = R.drawable.ic_ms_workspace_premium,
+                title = sessionModel.tr("gallery_title"),
+                subtitle = sessionModel.tr("gallery_subtitle"),
+                badge = "${snowmanCollection.size}/12 수집"
+            )
+            IrisBodyText(sessionModel.tr("gallery_instruction"))
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                pageSpacing = 16.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(410.dp)
+            ) { page ->
+                val themeId = page + 1
+                val normalizedId = SnowmanGalleryManager.normalizeThemeId(themeId)
+                val collectedItem = snowmanCollection.find { SnowmanGalleryManager.normalizeThemeId(it.themeId) == normalizedId }
+                val isCollected = collectedItem != null
+
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                val scale = kotlin.math.max(0.92f, 1f - pageOffset * 0.12f)
+                val alpha = kotlin.math.max(0.6f, 1f - pageOffset * 0.3f)
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            this.alpha = alpha
+                        },
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isCollected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ),
+                    border = BorderStroke(
+                        1.5.dp,
+                        if (isCollected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = if (isCollected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "No.%02d".format(normalizedId),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isCollected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isCollected) "★ Star Level ${collectedItem.starLevel}" else "🔒 Locked",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCollected) Color(0xFFFFC107) else MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        // Interactive 3D Canvas Showcase
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.background.copy(alpha = if (isCollected) 0.6f else 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Snowman3DInteractiveCanvas(
+                                progressStage = 5,
+                                themeId = normalizedId,
+                                size = 190.dp,
+                                interactive = isCollected,
+                                show3DBadge = isCollected,
+                                lockedSilhouette = !isCollected,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = if (isCollected) {
+                                    sessionModel.tr(collectedItem.themeTitleKey).ifBlank { "루미 프랜즈 조디악 #%02d".format(normalizedId) }
+                                } else {
+                                    "루미 프랜즈 #%02d (미수집)".format(normalizedId)
+                                },
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCollected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (isCollected) {
+                                    "수집 완료: ${collectedItem.completedAtStr}"
+                                } else {
+                                    "눈 휴식 및 훈련을 완료하면 해제됩니다"
+                                },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
 
-            // Proportional 24h Distribution Bar
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Swipe / Page Indicator Dots
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(14.dp)
-                    .clip(RoundedCornerShape(7.dp)),
-                horizontalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                listOf(
-                    dangerMins to Color(0xFFFF5252),
-                    warningMins to Color(0xFFFF9800),
-                    cautionMins to Color(0xFFFFC107),
-                    optimalMins to Color(0xFF00E676)
-                ).forEach { (mins, color) ->
-                    if (mins > 0) {
-                        Box(
-                            modifier = Modifier
-                                .weight(mins.toFloat() / totalElapsedSlotMins)
-                                .fillMaxHeight()
-                                .background(color)
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                MetricMiniStat(sessionModel.tr("status_optimal"), "${optimalMins / 60}h${optimalMins % 60}m", Color(0xFF10B981))
-                MetricMiniStat(sessionModel.tr("status_caution"), "${cautionMins / 60}h${cautionMins % 60}m", Color(0xFFD97706))
-                MetricMiniStat(sessionModel.tr("status_warning"), "${warningMins / 60}h${warningMins % 60}m", Color(0xFFEA580C))
-                MetricMiniStat(sessionModel.tr("status_danger"), "${dangerMins / 60}h${dangerMins % 60}m", Color(0xFFDC2626))
-            }
-
-            if (!isMeasured) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = sessionModel.tr("history_unmeasured_callout"),
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-            } else if (sessionModel.healthBatterySummary.isNotEmpty()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = sessionModel.healthBatterySummary.joinToString(" · "),
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-            }
-
-            Button(
-                onClick = {
-                    if (isUnlocked) {
-                        showFatigueReportDialog = true
-                        isGeneratingReport = true
-                        scope.launch {
-                            reportModelState = GeminiNanoCoachManager.checkAvailability(context)
-                            fatigueReportText = GeminiNanoCoachManager.generate24hFatigueReport(
-                                context = context,
-                                dangerMinutes = dangerMins,
-                                warningMinutes = warningMins,
-                                cautionMinutes = cautionMins,
-                                optimalMinutes = optimalMins,
-                                currentBattery = stats.eyeHealthScore.coerceAtLeast(0),
-                                tone = PreferencesManager(context).aiTone,
-                                lang = sessionModel.currentLang
-                            )
-                            isGeneratingReport = false
-                        }
-                    } else {
-                        Toast.makeText(context, sessionModel.tr("pro_trial_locked_badge"), Toast.LENGTH_SHORT).show()
-                        onOpenPaywall()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(imageVector = Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = sessionModel.tr("pro_generate_ai_report_btn"),
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-
-    val rhythmCard: @Composable () -> Unit = {
-        IrisCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = sessionModel.tr("pro_7day_rhythm_title"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                repeat(12) { index ->
+                    val isSelected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(if (isSelected) 8.dp else 5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
                     )
-                    Text(
-                        text = sessionModel.tr("pro_7day_rhythm_sub_fmt").format(streakDays, totalRecordsCount),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IrisPill(
-                    text = "${streakDays}d",
-                    icon = R.drawable.ic_ms_local_fire_department
-                )
-            }
-
-            val maxDaily = (sevenDayPoints.maxOfOrNull { it.second } ?: 1).coerceAtLeast(3)
-            Row(
-                modifier = Modifier.fillMaxWidth().height(92.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                sevenDayPoints.forEach { (dayLabel, count, isToday) ->
-                    val ratio = (count.toFloat() / maxDaily.toFloat()).coerceIn(0.08f, 1f)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom
-                    ) {
-                        Text(
-                            text = if (count > 0) "$count" else "-",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.62f)
-                                .height((52 * ratio).dp)
-                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                .background(
-                                    if (count > 0) {
-                                        if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    }
-                                )
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = dayLabel,
-                            fontSize = 10.5.sp,
-                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
         }
@@ -323,67 +401,20 @@ fun ProSubscriptionTab(
             headerSubtitle
         )
 
-        // 1 & 2. 24h Biometric Insights & 7-Day Rhythm (2-Pane on Fold/Tablet)
-        if (metrics.isTwoPane) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(metrics.sectionSpacing),
-                verticalAlignment = Alignment.Top
-            ) {
-                Box(modifier = Modifier.weight(1.1f)) { insightsCard() }
-                Box(modifier = Modifier.weight(0.9f)) { rhythmCard() }
-            }
-        } else {
-            insightsCard()
-            rhythmCard()
-        }
+        // 1. Membership Pass Banner at the Very Top
+        membershipBanner()
 
-        // 3. Dedicated Pro Studios (Zero duplication with Settings: Lumi Studio + 40cm Visual Clarity Studio)
-        if (metrics.sizeClass == IrisScreenSizeClass.NARROW) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProToolkitCard(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = sessionModel.tr("pro_toolkit_buddy_title"),
-                    subtitle = sessionModel.tr("pro_toolkit_buddy_sub"),
-                    isUnlocked = true,
-                    onClick = { showLumiStudioDialog = true },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                ProToolkitCard(
-                    icon = Icons.Rounded.CenterFocusStrong,
-                    title = sessionModel.tr("pro_toolkit_eye_check_title"),
-                    subtitle = sessionModel.tr("pro_toolkit_eye_check_sub"),
-                    isUnlocked = true,
-                    onClick = onOpenSmartEyeCheck,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProToolkitCard(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = sessionModel.tr("pro_toolkit_buddy_title"),
-                    subtitle = sessionModel.tr("pro_toolkit_buddy_sub"),
-                    isUnlocked = true,
-                    onClick = { showLumiStudioDialog = true },
-                    modifier = Modifier.weight(1f)
-                )
-                ProToolkitCard(
-                    icon = Icons.Rounded.CenterFocusStrong,
-                    title = sessionModel.tr("pro_toolkit_eye_check_title"),
-                    subtitle = sessionModel.tr("pro_toolkit_eye_check_sub"),
-                    isUnlocked = true,
-                    onClick = onOpenSmartEyeCheck,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
+        // 2. AI Coach Lumi VIP Promotion Card (2nd Position)
+        aiCoachVipCard()
 
-        // 4. Iris Aura & 10 Dynamic App Icon Sanctuary (1:1 Exact Launcher Icon Preview)
+        // 3. Lumi Friends Gallery with Interactive 3D Carousel (3rd Position)
+        lumiFriendsCarouselCard()
+
+        // 4. Sanctuary Icons Card
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_workspace_premium,
-                title = sessionModel.tr("sanctuary_icons_title"),
+                title = sessionModel.tr("sanctuary_card_title"),
                 subtitle = sessionModel.tr("sanctuary_icons_sub"),
                 badge = if (!isUnlocked) "PRO" else "$totalRecordsCount",
                 badgeIcon = if (!isUnlocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_check_circle
@@ -521,733 +552,160 @@ fun ProSubscriptionTab(
                 }
             }
         }
-
-        // 5. Membership Pass Summary Banner
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IrisPill(
-                        text = when (subscriptionState.planType) {
-                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
-                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_trial_badge")
-                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_free_badge")
-                        }
-                    )
-                    Text(
-                        text = when (subscriptionState.planType) {
-                            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title").format(subscriptionState.trialDaysRemaining)
-                            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
-                            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Text(
-                    text = when (subscriptionState.planType) {
-                        PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_sub")
-                        PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_sub")
-                        PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (subscriptionState.planType != PlanType.FAMILY_HOST && subscriptionState.planType != PlanType.FAMILY_MEMBER) {
-                        Button(
-                            onClick = onOpenPaywall,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = if (subscriptionState.planType == PlanType.FREE_TRIAL) {
-                                    sessionModel.tr("pro_pass_subscribe_ahead")
-                                } else {
-                                    sessionModel.tr("pro_pass_upgrade_btn")
-                                },
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                if (!com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)) {
-                                    Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = sessionModel.tr("billing_manage_sub_short"),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            sessionModel.billingManager.restorePurchases { restored ->
-                                val msgKey = if (restored) "paywall_restore_found" else "paywall_restore_empty"
-                                Toast.makeText(context, sessionModel.tr(msgKey), Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            sessionModel.tr("paywall_restore_btn"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
     }
 
-    // Polished AI Eye Friend "Lumi" Studio Dialog (Direct Chat CTA + Tone/Voice Personas + Collapsible Advanced TTS)
-    if (showLumiStudioDialog) {
-        val prefs = remember { PreferencesManager(context) }
-        var ttsEnabled by remember { mutableStateOf(prefs.isTtsEnabled) }
-        var currentTone by remember { mutableStateOf(prefs.aiTone) }
-        var showAdvancedVoices by remember { mutableStateOf(false) }
-
-        var availableVoices by remember { mutableStateOf<List<android.speech.tts.Voice>>(emptyList()) }
-        var currentEngine by remember { mutableStateOf("") }
-        var mappedVoiceName by remember(currentTone, sessionModel.currentLang) {
-            mutableStateOf(IrisVoiceManager.getMappedVoice(context, currentTone, sessionModel.currentLang))
-        }
-        val previewStates = remember { mutableStateMapOf<String, PreviewState>() }
-
-        LaunchedEffect(Unit) {
-            IrisVoiceManager.setPreviewStateListener { voiceName, state ->
-                previewStates[voiceName] = state
-            }
-        }
-
-        LaunchedEffect(sessionModel.currentLang) {
-            IrisVoiceManager.getAvailableVoices(context, sessionModel.currentLang) { voices, engineName ->
-                availableVoices = voices
-                currentEngine = engineName
-            }
-        }
-
-        val toneList = listOf(
-            "friendly" to sessionModel.tr("voice_female_friendly"),
-            "calm" to sessionModel.tr("voice_female_calm"),
-            "friendly_male" to sessionModel.tr("voice_male_friendly"),
-            "calm_male" to sessionModel.tr("voice_male_calm")
-        )
-        val currentToneShortTitle = toneList.firstOrNull { it.first == currentTone }?.second?.lineSequence()?.firstOrNull()
-            ?: sessionModel.tr("pro_tone_friendly")
-
+    // In-App Floating Dust Outing Mode Preview Dialog
+    if (showOutingPreviewDialog) {
         AlertDialog(
-            onDismissRequest = { showLumiStudioDialog = false },
+            onDismissRequest = { showOutingPreviewDialog = false },
             title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Text(sessionModel.tr("pro_vip_btn_outing") + " 시작", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    LumiAvatarCanvas(
-                        lumiState = LumiState.HAPPY_POP,
-                        batteryScore = stats.eyeHealthScore.coerceAtLeast(80),
-                        modifier = Modifier.size(38.dp)
+                    Text(
+                        text = "유튜브 시청이나 웹서핑 중에도 화면 귀퉁이에 귀여운 눈먼지 루미가 떠다니며 20초 휴식을 제안합니다!",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
-                    Column {
-                        Text(sessionModel.tr("pro_toolkit_buddy_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(
-                            sessionModel.tr("pro_toolkit_buddy_sub"),
-                            fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+
+                    // Glowing Dust Orb Preview Animation
+                    InAppDustOrbPreview()
+
+                    Text(
+                        text = "아래 버튼을 눌러 시스템 오버레이 모드를 활성화하세요.",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
                 }
             },
-            text = {
+            confirmButton = {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // 1. Direct 1:1 Lumi AI Consultation CTA Card
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = sessionModel.tr("lumi_studio_hero_desc"),
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Button(
-                                onClick = {
-                                    showLumiStudioDialog = false
-                                    onOpenAiCoach()
-                                },
-                                modifier = Modifier.fillMaxWidth().height(42.dp),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(imageVector = Icons.AutoMirrored.Rounded.Chat, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(sessionModel.tr("pro_open_chat_btn"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            }
-                        }
-                    }
-
-                    // 2. Dust Lumi Outing Mode (Optional Video/Reading App Floating Eye Helper)
-                    val outingRunning by com.example.myapplication.service.IrisBuddyOverlayService.isRunning.collectAsState()
-                    var outingChecked by remember(outingRunning) {
-                        mutableStateOf(outingRunning || (prefs.isLumiOutingEnabled && com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)))
-                    }
-                    var videoReadingOnly by remember { mutableStateOf(prefs.isOutingVideoReadingOnly) }
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        text = sessionModel.tr("lumi_outing_toggle_title"),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = sessionModel.tr("lumi_outing_toggle_desc"),
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = outingChecked,
-                                    onCheckedChange = { enable ->
-                                        if (enable) {
-                                            if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
-                                                com.example.myapplication.service.IrisBuddyOverlayService.start(context)
-                                                outingChecked = true
-                                                Toast.makeText(context, sessionModel.tr("lumi_outing_started_toast"), Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                outingChecked = false
-                                                Toast.makeText(context, sessionModel.tr("lumi_outing_perm_needed_toast"), Toast.LENGTH_LONG).show()
-                                                com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
-                                            }
-                                        } else {
-                                            com.example.myapplication.service.IrisBuddyOverlayService.stop(context)
-                                            outingChecked = false
-                                            Toast.makeText(context, sessionModel.tr("lumi_outing_stopped_toast"), Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = sessionModel.tr("lumi_outing_video_only_label"),
-                                    fontSize = 11.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Switch(
-                                    checked = videoReadingOnly,
-                                    onCheckedChange = { only ->
-                                        videoReadingOnly = only
-                                        prefs.isOutingVideoReadingOnly = only
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // 3. TTS Toggle & Floating Dock Reset
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(sessionModel.tr("pro_tts_switch_label"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Switch(checked = ttsEnabled, onCheckedChange = {
-                            ttsEnabled = it
-                            prefs.isTtsEnabled = it
-                        })
-                    }
-
-                    OutlinedButton(
+                    Button(
                         onClick = {
-                            prefs.lumiPositionX = -1f
-                            prefs.lumiPositionY = -1f
-                            LumiDockState.requestReset()
-                            Toast.makeText(context, sessionModel.tr("lumi_position_reset_toast"), Toast.LENGTH_SHORT).show()
+                            showOutingPreviewDialog = false
+                            if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
+                                com.example.myapplication.service.IrisBuddyOverlayService.start(context)
+                                Toast.makeText(context, "🛸 루미 눈먼지 외출 모드가 실행되었습니다!", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "다른 앱 위에 그리기 권한이 필요합니다.", Toast.LENGTH_LONG).show()
+                                com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
+                            }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(imageVector = Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(sessionModel.tr("lumi_position_reset_btn"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("오버레이 서비스 시작하기", fontWeight = FontWeight.Bold)
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    // 3. Persona Voice & Tone Cards
-                    Text(sessionModel.tr("voice_select_title"), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(sessionModel.tr("voice_select_sub"), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        toneList.forEach { (toneKey, toneLabel) ->
-                            val (status, mappedName) = IrisVoiceManager.getMappingStatus(context, toneKey, sessionModel.currentLang)
-                            val isSelected = currentTone == toneKey
-
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        currentTone = toneKey
-                                        prefs.aiTone = toneKey
-                                        val previewText = when (toneKey) {
-                                            "friendly" -> sessionModel.tr("voice_preview_female_friendly")
-                                            "calm" -> sessionModel.tr("voice_preview_female_calm")
-                                            "friendly_male" -> sessionModel.tr("voice_preview_male_friendly")
-                                            else -> sessionModel.tr("voice_preview_male_calm")
-                                        }
-                                        IrisVoiceManager.speak(context, previewText, sessionModel.currentLang, toneKey, ttsEnabled = true, forcePlay = true)
-                                    },
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                                border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        modifier = Modifier.weight(1f).padding(end = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isSelected) Icons.Rounded.GraphicEq else Icons.Rounded.RecordVoiceOver,
-                                            contentDescription = null,
-                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(text = toneLabel, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    }
-
-                                    Surface(
-                                        color = when (status) {
-                                            MappingStatus.CONNECTED -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                            MappingStatus.ENGINE_MISMATCH -> MaterialTheme.colorScheme.errorContainer
-                                            MappingStatus.NOT_CONNECTED -> MaterialTheme.colorScheme.surface
-                                        },
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        val badgeColor = when (status) {
-                                            MappingStatus.CONNECTED -> MaterialTheme.colorScheme.primary
-                                            MappingStatus.ENGINE_MISMATCH -> MaterialTheme.colorScheme.error
-                                            MappingStatus.NOT_CONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = when (status) {
-                                                    MappingStatus.CONNECTED -> Icons.Rounded.CheckCircle
-                                                    MappingStatus.ENGINE_MISMATCH -> Icons.Rounded.WarningAmber
-                                                    MappingStatus.NOT_CONNECTED -> Icons.Rounded.Info
-                                                },
-                                                contentDescription = null,
-                                                tint = badgeColor,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text(
-                                                text = when (status) {
-                                                    MappingStatus.CONNECTED -> sessionModel.tr("tts_status_connected_fmt").format(mappedName?.take(8) ?: "")
-                                                    MappingStatus.ENGINE_MISMATCH -> sessionModel.tr("tts_status_engine_mismatch")
-                                                    MappingStatus.NOT_CONNECTED -> sessionModel.tr("tts_status_not_connected")
-                                                },
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = badgeColor
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 4. Collapsible Advanced System TTS Voice Mapping
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showAdvancedVoices = !showAdvancedVoices },
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(10.dp)
+                    TextButton(
+                        onClick = { showOutingPreviewDialog = false },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = sessionModel.tr("tts_installed_voices_title"),
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Icon(
-                                imageVector = if (showAdvancedVoices) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    if (showAdvancedVoices) {
-                        Text(
-                            text = sessionModel.tr("tts_installed_voices_sub_fmt").format(currentToneShortTitle),
-                            fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        if (availableVoices.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                availableVoices.forEachIndexed { idx, voice ->
-                                    val isMapped = mappedVoiceName == voice.name
-                                    Surface(
-                                        color = if (isMapped) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                                                text = sessionModel.tr("tts_voice_name_fmt").format("#${idx + 1} · ${voice.locale.displayName}"),
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp
-                                            )
-                                            Text(
-                                                text = sessionModel.tr("tts_voice_network_fmt").format(
-                                                    sessionModel.tr(if (voice.isNetworkConnectionRequired) "tts_net_required" else "tts_net_not_required")
-                                                ),
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-
-                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                                val previewState = previewStates[voice.name]
-                                                val hasPreviewed = previewState == PreviewState.DONE
-                                                val isPreviewing = previewState == PreviewState.STARTED
-                                                val isError = previewState == PreviewState.ERROR
-
-                                                TextButton(onClick = {
-                                                    previewStates[voice.name] = PreviewState.STARTED
-                                                    IrisVoiceManager.previewVoice(
-                                                        context,
-                                                        voice.name,
-                                                        currentEngine,
-                                                        voice.locale.toString(),
-                                                        sessionModel.tr("tts_preview_sample_sentence")
-                                                    )
-                                                }) {
-                                                    Text(
-                                                        sessionModel.tr(
-                                                            when {
-                                                                isPreviewing -> "tts_btn_previewing"
-                                                                isError -> "tts_btn_retry"
-                                                                else -> "tts_btn_preview"
-                                                            }
-                                                        )
-                                                    )
-                                                }
-
-                                                TextButton(
-                                                    onClick = {
-                                                        IrisVoiceManager.setMappedVoice(
-                                                            context,
-                                                            currentTone,
-                                                            sessionModel.currentLang,
-                                                            voice.name,
-                                                            currentEngine,
-                                                            voice.locale.toString()
-                                                        )
-                                                        mappedVoiceName = voice.name
-                                                        val previewText = when (currentTone) {
-                                                            "friendly" -> sessionModel.tr("voice_preview_female_friendly")
-                                                            "calm" -> sessionModel.tr("voice_preview_female_calm")
-                                                            "friendly_male" -> sessionModel.tr("voice_preview_male_friendly")
-                                                            else -> sessionModel.tr("voice_preview_male_calm")
-                                                        }
-                                                        IrisVoiceManager.speak(context, previewText, sessionModel.currentLang, currentTone, ttsEnabled = true, forcePlay = true)
-                                                    },
-                                                    enabled = hasPreviewed || isMapped
-                                                ) {
-                                                    Text(
-                                                        sessionModel.tr(
-                                                            when {
-                                                                isMapped -> "tts_btn_connected"
-                                                                hasPreviewed -> "tts_btn_connect"
-                                                                else -> "tts_btn_preview_first"
-                                                            }
-                                                        )
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Text(
-                                text = sessionModel.tr("tts_no_voices_installed"),
-                                color = MaterialTheme.colorScheme.error,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showLumiStudioDialog = false },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
-    // 24h AI Eye Fatigue Deep Report Dialog
-    if (showFatigueReportDialog) {
-        AlertDialog(
-            onDismissRequest = { showFatigueReportDialog = false },
-            title = { Text(sessionModel.tr("pro_report_dialog_title"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val statusMsg = if (reportModelState == GeminiNanoCoachManager.ModelState.AVAILABLE) {
-                        sessionModel.tr("ai_status_on_device_active")
-                    } else {
-                        sessionModel.tr("ai_status_local_fallback")
-                    }
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = statusMsg,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                    if (isGeneratingReport) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(120.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    } else {
-                        Text(
-                            text = fatigueReportText,
-                            fontSize = 13.5.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = 20.sp
-                        )
-                        Text(
-                            text = sessionModel.tr("buddy_chat_disclaimer"),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { showFatigueReportDialog = false }) {
-                    Text(sessionModel.tr("btn_close"))
-                }
-            },
-            dismissButton = {
-                if (!isGeneratingReport) {
-                    TextButton(onClick = { showReportAiDialog = true }) {
-                        Text(sessionModel.tr("ai_report_btn"))
+                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
-        )
-    }
-
-    if (showReportAiDialog) {
-        AiResponseReportDialog(
-            tr = sessionModel::tr,
-            onHideOnly = {
-                showReportAiDialog = false
-                showFatigueReportDialog = false
-                Toast.makeText(context, sessionModel.tr("ai_report_submitted_toast"), Toast.LENGTH_SHORT).show()
-            },
-            onSendEmail = { reason ->
-                showReportAiDialog = false
-                openAiReportEmail(
-                    context = context,
-                    reason = reason,
-                    excerpt = fatigueReportText,
-                    fallbackMessage = sessionModel.tr("settings_feedback_no_app")
-                )
-            },
-            onDismiss = { showReportAiDialog = false }
         )
     }
 }
 
-/**
- * Renders the EXACT adaptive launcher icon drawable registered in AndroidManifest.xml
- * so the in-app Sanctuary preview matches the user's home screen icon 1:1.
- */
 @Composable
-fun AdaptiveLauncherIconPreview(
-    theme: AppIconTheme,
-    size: Dp = 40.dp
-) {
-    val context = LocalContext.current
-    val bitmap = remember(theme.launcherIconRes) {
-        runCatching {
-            ContextCompat.getDrawable(context, theme.launcherIconRes)?.toBitmap(width = 144, height = 144)?.asImageBitmap()
-        }.getOrNull()
-    }
+private fun InAppDustOrbPreview() {
+    val infiniteTransition = rememberInfiniteTransition(label = "in_app_dust")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dust_pulse"
+    )
+
     Box(
         modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(10.dp)),
+            .size(130.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    listOf(
+                        Color(0xFF6EE7B7).copy(alpha = 0.8f),
+                        Color(0xFF38BDF8).copy(alpha = 0.4f),
+                        Color.Transparent
+                    )
+                )
+            ),
         contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size((65 * pulse).dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color.White, Color(0xFFA7F3D0))
+                    )
+                )
+        )
+    }
+}
+
+@Composable
+private fun AdaptiveLauncherIconPreview(theme: AppIconTheme, size: Dp) {
+    val context = LocalContext.current
+    val bitmap = remember(theme.index) {
+        try {
+            val drawableId = when (theme.index) {
+                1 -> R.drawable.ic_launcher_theme_1
+                2 -> R.drawable.ic_launcher_theme_2
+                3 -> R.drawable.ic_launcher_theme_3
+                4 -> R.drawable.ic_launcher_theme_4
+                5 -> R.drawable.ic_launcher_theme_5
+                6 -> R.drawable.ic_launcher_theme_6
+                7 -> R.drawable.ic_launcher_theme_7
+                8 -> R.drawable.ic_launcher_theme_8
+                9 -> R.drawable.ic_launcher_theme_9
+                else -> R.drawable.ic_launcher_theme_10
+            }
+            ContextCompat.getDrawable(context, drawableId)?.toBitmap()?.asImageBitmap()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    Surface(
+        modifier = Modifier.size(size),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
         if (bitmap != null) {
             Image(
                 bitmap = bitmap,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().padding(6.dp),
+                contentScale = ContentScale.Fit
             )
         } else {
-            Icon(
-                painter = painterResource(id = theme.backgroundRes),
-                contentDescription = null,
-                tint = Color.Unspecified,
-                modifier = Modifier.fillMaxSize()
-            )
-            Icon(
-                painter = painterResource(id = theme.foregroundRes),
-                contentDescription = null,
-                tint = Color.Unspecified,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
-}
-
-@Composable
-private fun MetricMiniStat(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
-    }
-}
-
-@Composable
-private fun ProToolkitCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    isUnlocked: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                if (!isUnlocked) {
-                    IrisPill("PRO")
-                }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.WorkspacePremium,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
             }
-            Text(text = title, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(text = subtitle, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -350,7 +350,7 @@ fun CameraEyeExamDialog(
  * CameraX 실제 전면 카메라 Live 캡처 & ML Kit 얼굴 센서 거리 계산 뷰어
  */
 @Composable
-private fun CameraXLiveView(
+internal fun CameraXLiveView(
     lifecycleOwner: androidx.lifecycle.LifecycleOwner,
     onFaceResult: (isFaceDetected: Boolean, distanceCm: Int) -> Unit
 ) {
