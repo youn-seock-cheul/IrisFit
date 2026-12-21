@@ -587,8 +587,8 @@ fun EyeGymGameScreen(
                             )
                             IrisTonalButton(
                                 text = sessionModel.tr("gym_home"),
-                                icon = R.drawable.ic_ms_home,
-                                onClick = { leaveTraining(true) },
+                                icon = R.drawable.ic_ms_arrow_back,
+                                onClick = { leaveTraining(false) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
