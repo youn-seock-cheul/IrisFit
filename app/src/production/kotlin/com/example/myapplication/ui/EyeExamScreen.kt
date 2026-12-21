@@ -247,7 +247,7 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(360.dp)
+                                .height(240.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .border(
                                     2.dp,
