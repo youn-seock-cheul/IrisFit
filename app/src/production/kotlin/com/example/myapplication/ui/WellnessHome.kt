@@ -85,7 +85,6 @@ import java.time.LocalDate
 
 private val TileLabelAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
 private val TileValueAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 16.sp, stepSize = 0.5.sp)
-private val TileEffectAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)
 
 @Composable
 fun EyePedometerCard(
@@ -285,24 +284,16 @@ fun EyePedometerCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(painter = painterResource(id = R.drawable.ic_ms_lightbulb), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = sessionModel.tr(stats.fatigueStatus.descKey),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "💡 휴식 습관이 좋습니다.",
-                            fontSize = 11.sp,
-                            color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = sessionModel.tr(stats.fatigueStatus.descKey),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
-            // 3 ACTION MINI-CARDS ROW
-            val gainFormat = sessionModel.tr("home_battery_gain")
+            // 3 ACTION MINI-CARDS ROW (Without battery gain percentages and without AI Lumi badge)
             val restFmt = sessionModel.tr("fmt_rest_completed")
             val actionTileBg = if (isDark) Color(0xFF1B232E) else Color.White
             val actionTileBorder = BorderStroke(1.2.dp, if (isDark) Color(0xFF2A3646) else statusColor.copy(alpha = 0.48f))
@@ -320,8 +311,8 @@ fun EyePedometerCard(
                     border = actionTileBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -331,22 +322,6 @@ fun EyePedometerCard(
                         Text(sessionModel.tr("rest_completed"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
                         val restTxt = String.format(java.util.Locale.getDefault(), restFmt, stats.restCount, stats.restCount * 30)
                         Text(restTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Surface(
-                            color = statusColor.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(999.dp)
-                        ) {
-                            Text(
-                                gainFormat.format(EyeBatteryEngine.REST_RECOVERY_PERCENT),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = statusColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                autoSize = TileEffectAutoSize,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
                     }
                 }
 
@@ -359,8 +334,8 @@ fun EyePedometerCard(
                     border = actionTileBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -370,26 +345,10 @@ fun EyePedometerCard(
                         Text(sessionModel.tr("home_card_focus"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
                         val focusTxt = String.format(java.util.Locale.getDefault(), restFmt, sessionModel.todayFocusCount, sessionModel.todayFocusCount * 20)
                         Text(focusTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Surface(
-                            color = statusColor.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(999.dp)
-                        ) {
-                            Text(
-                                gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = statusColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                autoSize = TileEffectAutoSize,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
                     }
                 }
 
-                // 3. Smooth Pursuit Tile (with AI Lumi badge)
+                // 3. Smooth Pursuit Tile
                 Surface(
                     onClick = { onNavigateToPursuit() },
                     modifier = Modifier.weight(1f),
@@ -397,49 +356,18 @@ fun EyePedometerCard(
                     shape = RoundedCornerShape(14.dp),
                     border = actionTileBorder
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                                Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
-                            }
-                            Text(sessionModel.tr("home_card_pursuit"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                            val pursuitTxt = String.format(java.util.Locale.getDefault(), restFmt, sessionModel.todayPursuitCount, sessionModel.todayPursuitCount * 20)
-                            Text(pursuitTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                            Surface(
-                                color = statusColor.copy(alpha = 0.15f),
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
-                                Text(
-                                    gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = statusColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    autoSize = TileEffectAutoSize,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
-                            }
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
                         }
-                        Surface(
-                            color = Color(0xFF9333EA).copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
-                        ) {
-                            Text(
-                                text = "AI 루미",
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
+                        Text(sessionModel.tr("home_card_pursuit"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
+                        val pursuitTxt = String.format(java.util.Locale.getDefault(), restFmt, sessionModel.todayPursuitCount, sessionModel.todayPursuitCount * 20)
+                        Text(pursuitTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
                     }
                 }
             }
