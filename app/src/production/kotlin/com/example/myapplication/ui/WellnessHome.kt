@@ -489,10 +489,15 @@ fun EyePedometerCard(
                         }
                     }
 
-                    val singleLineHealthSummary = if (healthSummaries.isNotEmpty()) {
-                        healthSummaries.joinToString("  ·  ")
-                    } else {
-                        "수면 기록 없음 (잔류 100%)  ·  오늘 41걸음 (+0%)"
+                    // Combined Single Line formatted Sleep Record & Step Count Record
+                    val singleLineHealthSummary = remember(healthSummaries) {
+                        if (healthSummaries.isEmpty()) {
+                            "수면 기록 없음 (잔류 100%)  ·  오늘 0걸음 (+0%)"
+                        } else if (healthSummaries.size == 1) {
+                            "${healthSummaries[0]}  ·  오늘 0걸음 (+0%)"
+                        } else {
+                            healthSummaries.joinToString("  ·  ")
+                        }
                     }
                     Text(
                         text = singleLineHealthSummary,

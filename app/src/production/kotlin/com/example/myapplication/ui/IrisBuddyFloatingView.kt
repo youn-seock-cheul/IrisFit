@@ -126,7 +126,6 @@ fun IrisBuddyFloatingView(
         val marginEndPx = with(density) { 14.dp.toPx() }
         val marginBottomPx = with(density) { 18.dp.toPx() }
         val bubbleMaxWidthDp = if (maxWidth < 360.dp) 172.dp else 198.dp
-        val bubbleMaxWidthPx = with(density) { bubbleMaxWidthDp.toPx() }
         val bubbleGapPx = with(density) { 4.dp.toPx() }
 
         val defaultX = (maxWidthPx - lumiSizePx - marginEndPx).coerceAtLeast(16f)
@@ -149,31 +148,51 @@ fun IrisBuddyFloatingView(
         if (initialized) {
             val currentX = animX.value
             val isLeftSide = currentX < maxWidthPx * 0.45f
-            val bubbleOffsetX = if (isLeftSide) {
-                currentX + lumiSizePx + bubbleGapPx
-            } else {
-                (currentX - bubbleMaxWidthPx - bubbleGapPx).coerceAtLeast(12f)
-            }
             val bubbleOffsetY = (animY.value + floatOffset - 12f).coerceAtMost(maxHeightPx - 110f)
 
-            // 1. Speech Bubble
-            AnimatedVisibility(
-                visible = showSpeechBubble && !isBeingDragged,
-                enter = fadeIn(tween(300)) + scaleIn(tween(300), transformOrigin = TransformOrigin(if (isLeftSide) 0f else 1f, 1f)),
-                exit = fadeOut(tween(250)) + scaleOut(tween(250)),
-                modifier = Modifier
-                    .offset { IntOffset(bubbleOffsetX.roundToInt(), bubbleOffsetY.roundToInt()) }
-                    .widthIn(max = bubbleMaxWidthDp)
-            ) {
-                LumiAnchoredSpeechBubble(
-                    text = contextualSpeech,
-                    accentColor = primaryColor,
-                    tailPointsLeft = isLeftSide,
-                    onClick = onOpenChat
-                )
+            // 1. Speech Bubble Anchored Perfectly to Lumi's Left/Right Edge
+            if (isLeftSide) {
+                val bubbleOffsetX = currentX + lumiSizePx + bubbleGapPx
+                AnimatedVisibility(
+                    visible = showSpeechBubble && !isBeingDragged,
+                    enter = fadeIn(tween(300)) + scaleIn(tween(300), transformOrigin = TransformOrigin(0f, 0.5f)),
+                    exit = fadeOut(tween(250)) + scaleOut(tween(250)),
+                    modifier = Modifier
+                        .offset { IntOffset(bubbleOffsetX.roundToInt(), bubbleOffsetY.roundToInt()) }
+                        .widthIn(max = bubbleMaxWidthDp)
+                ) {
+                    LumiAnchoredSpeechBubble(
+                        text = contextualSpeech,
+                        accentColor = primaryColor,
+                        tailPointsLeft = true,
+                        onClick = onOpenChat
+                    )
+                }
+            } else {
+                val rightBoundaryPx = (currentX - bubbleGapPx).coerceAtLeast(12f)
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(0, bubbleOffsetY.roundToInt()) }
+                        .width(with(density) { rightBoundaryPx.toDp() }),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    AnimatedVisibility(
+                        visible = showSpeechBubble && !isBeingDragged,
+                        enter = fadeIn(tween(300)) + scaleIn(tween(300), transformOrigin = TransformOrigin(1f, 0.5f)),
+                        exit = fadeOut(tween(250)) + scaleOut(tween(250)),
+                        modifier = Modifier.widthIn(max = bubbleMaxWidthDp)
+                    ) {
+                        LumiAnchoredSpeechBubble(
+                            text = contextualSpeech,
+                            accentColor = primaryColor,
+                            tailPointsLeft = false,
+                            onClick = onOpenChat
+                        )
+                    }
+                }
             }
 
-            // 2. Glowing Firefly Dust Floating Orb (Fixed: No longer changes with profile avatar)
+            // 2. Glowing Firefly Dust Floating Orb
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
