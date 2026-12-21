@@ -13,6 +13,7 @@
 | | 눈 배터리 타임라인 카드 (`RestHistoryCard`) | 24시간 타임라인 & **AI 심층 리포트 버튼** | `[x]` 완료 | Jetpack Compose Canvas, Gemini Nano | **AI 24시간 심층 리포트 보기 (Beta)** 버튼 및 하이엔드 임상 리포트/이메일 전송 연동 | - |
 | | 최근 7일 회복 리듬 카드 | 주간 회복 및 연속 달성 통계 | `[x]` 완료 | Jetpack Compose Bar Chart | 홈 탭 3번째 위치 배치 완료 | - |
 | **훈련 탭** | **눈동자 훈련 탭 종합 (Eye Gym Tab)** | 스마트 처방, 자가 점검, 원근 조절/시선 추적 훈련 | `[x]` 완료 | Compose Canvas, CameraX, ML Kit | 1탭 맞춤 처방, 4대 자가 점검, 훈련 팝업 연계 및 **[이전으로 돌아가기]** 네비게이션 | [eye_gym_tab_comprehensive_spec.md](docs/design/eye_gym_tab_comprehensive_spec.md) |
+| | **스마트 카메라 40cm 권한 연결** | 런타임 카메라 권한 연결 및 스마트 240dp 캘리브레이션 | `[x]` 완료 | CameraX, `RequestPermission` | 미연동 시 카메라 권한 허용 가이드 카드 노출 | [system_integrations_and_outing_restore_spec.md](docs/design/system_integrations_and_outing_restore_spec.md) |
 | **응원 탭** | **3D 눈사람 & 글로벌 릴레이 카드** | 3D 눈사람 게이미피케이션 & 릴레이 응원 | `[x]` 완료 | Firebase Firestore, 3D Canvas, Credential Manager | 360도 회전 3D 눈사람, 12종 수집, 10초 쿨다운 | [snowflake_cheer_tab.md](docs/design/snowflake_cheer_tab.md) |
 | | **내 프로필 이름 설정 팝업** | Google 연동 & Display Name 닉네임 설정 | `[x]` 완료 | `GoogleAuthManager`, `FirebaseCheerRepository` | Google 연동, 실시간 동기화 인디케이터, 태그 제거 간소화 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
 | | **따뜻한 응원 보내기 바텀시트** | 수신자 닉네임 검색 & 응원 전송 | `[x]` 완료 | `GlobalCheerManager`, `FirebaseCheerRepository` | 실시간 수신자 검증, 딥링크 공유 연동 | [send_cheer_bottom_sheet.md](docs/design/send_cheer_bottom_sheet.md) |
@@ -20,6 +21,7 @@
 | | **AI 코치 루미 VIP 프로모션 카드** (2단) | 외출 모드 런처 & 1:1 챗팅 숏컷 | `[x]` 완료 | `IrisBuddyOverlayService`, Gemini Nano | 화려한 PRO VIP 그라데이션 디자인, 인앱 반딧불이 프리미엄 팝업 | [ai_coach_lumi_vip_card.md](docs/design/ai_coach_lumi_vip_card.md) |
 | | **루미 프랜즈 갤러리 3D 캐러셀** (3단) | 3D 아트토이 조디악 컬렉션 12종 (360° 회전) | `[x]` 완료 | `Snowman3DInteractiveCanvas`, `HorizontalPager` | 수집/잠금 상태 표시, 360도 인터랙티브 회전 | [lumi_friends_3d_gallery.md](docs/design/lumi_friends_3d_gallery.md) |
 | | **IrisFit 앱 아이콘 모음** (4단) | 10종 다이내믹 앱 아이콘 변경 | `[x]` 완료 | `DynamicIconManager` | 앱 아이콘 커스텀 생츄어리 | [irisfit_app_icon_sanctuary.md](docs/design/irisfit_app_icon_sanctuary.md) |
+| **시스템** | **외출 모드 자동 복원 수신기** | 앱 배포/업데이트 및 재부팅 후 서비스 자동 복원 | `[x]` 완료 | `BroadcastReceiver`, `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` | 사용자가 켜둔 외출 모드 상태 자동 복원 | [system_integrations_and_outing_restore_spec.md](docs/design/system_integrations_and_outing_restore_spec.md) |
 | **설정 탭** | 설정 메인 카드 | 권한 관리 및 로컬 데이터 초기화 | `[x]` 완료 | `SharedPreferences`, `AtomicFile` | 앱 데이터 영구 파기 및 시스템 권한 링크 | - |
 | | **생활밀착 AI 친구 (루미) 설정** | 페르소나, 음성 및 AI 페르소나 커스텀 | `[x]` 완료 | `IrisVoiceManager`, `PreferencesManager` | 설정 탭 내 페르소나 및 음성 설정 메뉴 | - |
 | | **관리자 모드 컨트롤 타워** | QA 테스트 & AI 페르소나/보관기간 & 리셋 v2 | `[x]` 완료 | `AdminControlTowerDialog`, `AdminManager` | 중복 요소 제거, Gemini Nano 페르소나, 대화 보관기간 설정 | [admin_control_tower_v2.md](docs/design/admin_control_tower_v2.md) |
@@ -29,6 +31,7 @@
 ## 2. 코어 엔진 및 인프라 요약
 
 *   **탭 간 최적화된 아키텍처 재배치:** Pro 라운지(멤버십 패스 -> AI 코치 VIP 카드 -> 루미 프랜즈 3D 캐러셀 -> IrisFit 앱 아이콘 모음), 홈 탭(눈 배터리 타임라인 + AI 심층 리포트 버튼 & 7일 리듬), 눈동자 훈련 탭(자가 점검 + 훈련 카드 + 건강 목표 맨 하단), 설정 탭(AI 친구 설정 추가) 완료.
+*   **시스템 내구성 강화:** 앱 배포/업데이트 및 재부팅 시에도 사용자의 외출 모드를 자동으로 복원하는 `IrisOutingRestoreReceiver` 탑재.
 *   **듀얼 파이프라인 다국어 번역 (`AppLocalization.kt`):** 한국어, 영어, 일본어, 스페인어, 프랑스어, 중국어 등 총 6개 국어 완벽 지원.
 *   **온디바이스 AI (`GeminiNanoCoachManager`):** 클라우드 서버 없이 기기 내부 Gemini Nano를 활용한 프롬프트 코칭 및 24시간 눈 피로 심층 분석 리포트(이메일 내보내기 포함).
 
