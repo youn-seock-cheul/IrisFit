@@ -12,9 +12,7 @@
 | | 건강 웰니스 참고 지표 카드 | Health Connect 연동 | `[x]` 완료 | `HealthConnectManager` | `READ_SLEEP`, `READ_STEPS` 2종 한정 | [Architecture_Data_Flow.md](Architecture_Data_Flow.md) |
 | | 눈 배터리 타임라인 카드 (`RestHistoryCard`) | 24시간 타임라인 & **AI 심층 리포트 버튼** | `[x]` 완료 | Jetpack Compose Canvas, Gemini Nano | **AI 24시간 심층 리포트 보기 (Beta)** 버튼 및 하이엔드 임상 리포트/이메일 전송 연동 | - |
 | | 최근 7일 회복 리듬 카드 | 주간 회복 및 연속 달성 통계 | `[x]` 완료 | Jetpack Compose Bar Chart | 홈 탭 3번째 위치 배치 완료 | - |
-| **훈련 탭** | 눈동자 훈련 루틴 카드 | 원근 조절 & 시선 추적 미니게임 | `[x]` 완료 | Compose Canvas Animation (60fps) | 맥동, 점멸, 파동, 교차 등 총 8종 훈련 | - |
-| | **눈동자 자가 점검 (Vision 2.0)** | 4대 프리미엄 시야 및 시력 전문가 진단 | `[x]` 완료 | CameraX, ML Kit Face Detection, 3D Canvas | 스마트 40cm 거리 측정, AR 캐릭터 가면, 3D 회전 격자 큐브 | - |
-| | 오늘의 눈 건강 목표 카드 | 게이미피케이션 도전 과제 | `[x]` 완료 | `GoalAchievementCard.kt` | 눈동자 훈련 탭 맨 하단 배치 완료 | - |
+| **훈련 탭** | **눈동자 훈련 탭 종합 (Eye Gym Tab)** | 스마트 처방, 자가 점검, 원근 조절/시선 추적 훈련 | `[x]` 완료 | Compose Canvas, CameraX, ML Kit | 1탭 맞춤 처방, 4대 자가 점검, 훈련 팝업 연계 및 **[이전으로 돌아가기]** 네비게이션 | [eye_gym_tab_comprehensive_spec.md](docs/design/eye_gym_tab_comprehensive_spec.md) |
 | **응원 탭** | **3D 눈사람 & 글로벌 릴레이 카드** | 3D 눈사람 게이미피케이션 & 릴레이 응원 | `[x]` 완료 | Firebase Firestore, 3D Canvas, Credential Manager | 360도 회전 3D 눈사람, 12종 수집, 10초 쿨다운 | [snowflake_cheer_tab.md](docs/design/snowflake_cheer_tab.md) |
 | | **내 프로필 이름 설정 팝업** | Google 연동 & Display Name 닉네임 설정 | `[x]` 완료 | `GoogleAuthManager`, `FirebaseCheerRepository` | Google 연동, 실시간 동기화 인디케이터, 태그 제거 간소화 | [profile_settings_dialog.md](docs/design/profile_settings_dialog.md) |
 | | **따뜻한 응원 보내기 바텀시트** | 수신자 닉네임 검색 & 응원 전송 | `[x]` 완료 | `GlobalCheerManager`, `FirebaseCheerRepository` | 실시간 수신자 검증, 딥링크 공유 연동 | [send_cheer_bottom_sheet.md](docs/design/send_cheer_bottom_sheet.md) |
