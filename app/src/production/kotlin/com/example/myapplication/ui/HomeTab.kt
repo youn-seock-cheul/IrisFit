@@ -90,10 +90,13 @@ import com.example.myapplication.data.HealthConnectManager
 import com.example.myapplication.data.ScreenTimeManager
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.EyeBatteryCalculator
+import com.example.myapplication.session.RestHistory
 import com.example.myapplication.ui.theme.LegacyBatteryTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun WellnessHomeTab(
@@ -108,6 +111,22 @@ fun WellnessHomeTab(
     val stats = sessionModel.eyeBatteryStats
     var showFatigueStartupDialog by remember { mutableStateOf(false) }
     var hasShownStartupPopup by rememberSaveable { mutableStateOf(false) }
+
+    val todayDate = remember { LocalDate.parse(sessionModel.today) }
+    val sevenDayPoints = remember(sessionModel.records, todayDate, sessionModel.currentLang) {
+        val locale = Locale.forLanguageTag(sessionModel.currentLang)
+        (6 downTo 0).map { offset ->
+            val date = todayDate.minusDays(offset.toLong())
+            val counts = RestHistory.counts(sessionModel.records, date, date)
+            val totalActions = counts.rests + counts.exercises
+            val label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+            Triple(label, totalActions, offset == 0)
+        }
+    }
+    val streakDays = remember(sessionModel.records, todayDate) {
+        RestHistory.currentRestStreak(sessionModel.records, todayDate)
+    }
+    val totalRecordsCount = sessionModel.records.size
 
     LaunchedEffect(stats.fatigueStatus) {
         if (!hasShownStartupPopup && (stats.fatigueStatus == com.example.myapplication.session.EyeFatigueStatus.WARNING ||
@@ -233,7 +252,78 @@ fun WellnessHomeTab(
         }
     }
 
-    IrisAdaptiveScrollContainer(modifier = modifier) { _ ->
+    val rhythmCard: @Composable () -> Unit = {
+        IrisCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = sessionModel.tr("pro_7day_rhythm_title"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = sessionModel.tr("pro_7day_rhythm_sub_fmt").format(streakDays, totalRecordsCount),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IrisPill(
+                    text = "${streakDays}d",
+                    icon = R.drawable.ic_ms_local_fire_department
+                )
+            }
+
+            val maxDaily = (sevenDayPoints.maxOfOrNull { it.second } ?: 1).coerceAtLeast(3)
+            Row(
+                modifier = Modifier.fillMaxWidth().height(92.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                sevenDayPoints.forEach { (dayLabel, count, isToday) ->
+                    val ratio = (count.toFloat() / maxDaily.toFloat()).coerceIn(0.08f, 1f)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Text(
+                            text = if (count > 0) "$count" else "-",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.62f)
+                                .height((52 * ratio).dp)
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                .background(
+                                    if (count > 0) {
+                                        if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                )
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = dayLabel,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    IrisAdaptiveScrollContainer(modifier = modifier) { metrics ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -246,7 +336,11 @@ fun WellnessHomeTab(
             ) {
                 Text(
                     sessionModel.tr("home_title"),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = if (metrics.sizeClass == IrisScreenSizeClass.NARROW) {
+                        MaterialTheme.typography.headlineSmall
+                    } else {
+                        MaterialTheme.typography.headlineMedium
+                    },
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -287,14 +381,41 @@ fun WellnessHomeTab(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // Clean, unified single card dashboard matching the reference design
-        LegacyBatteryTheme {
-            EyePedometerCard(
-                sessionModel = sessionModel,
-                onNavigateToGym = { onNavigateToGym(-1) },
-                onNavigateToPursuit = onNavigateToPursuit,
-                onOpenPaywall = onOpenPaywall
-            )
+        if (metrics.isTwoPane) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(metrics.sectionSpacing),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(modifier = Modifier.weight(1.1f)) {
+                    LegacyBatteryTheme {
+                        EyePedometerCard(
+                            sessionModel = sessionModel,
+                            onNavigateToGym = { onNavigateToGym(-1) },
+                            onNavigateToPursuit = onNavigateToPursuit,
+                            onOpenPaywall = onOpenPaywall
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(0.9f),
+                    verticalArrangement = Arrangement.spacedBy(metrics.sectionSpacing)
+                ) {
+                    RestHistoryCard(sessionModel, onOpenPaywall = onOpenPaywall)
+                    rhythmCard()
+                }
+            }
+        } else {
+            LegacyBatteryTheme {
+                EyePedometerCard(
+                    sessionModel = sessionModel,
+                    onNavigateToGym = { onNavigateToGym(-1) },
+                    onNavigateToPursuit = onNavigateToPursuit,
+                    onOpenPaywall = onOpenPaywall
+                )
+            }
+            RestHistoryCard(sessionModel, onOpenPaywall = onOpenPaywall)
+            rhythmCard()
         }
     }
 
