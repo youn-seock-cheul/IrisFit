@@ -84,7 +84,6 @@ import com.example.myapplication.session.GuidedSessionViewModel
 import java.time.LocalDate
 
 private val TileLabelAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
-private val TileValueAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 16.sp, stepSize = 0.5.sp)
 
 @Composable
 fun EyePedometerCard(
@@ -258,7 +257,7 @@ fun EyePedometerCard(
                 }
             }
 
-            // GAUGE PROGRESS BAR (Clean & Uncluttered, no extra labels below)
+            // GAUGE PROGRESS BAR (Clean & Uncluttered)
             val isGaugeMeasured = stats.fatigueStatus != EyeFatigueStatus.UNMEASURED && stats.eyeHealthScore >= 0
             LinearProgressIndicator(
                 progress = { if (isGaugeMeasured) (stats.eyeHealthScore.toFloat() / 100f).coerceIn(0f, 1.0f) else 0f },
@@ -293,8 +292,7 @@ fun EyePedometerCard(
                 }
             }
 
-            // 3 ACTION MINI-CARDS ROW (Without battery gain percentages and without AI Lumi badge)
-            val restFmt = sessionModel.tr("fmt_rest_completed")
+            // 3 ACTION MINI-CARDS ROW (Icon + Title Only)
             val actionTileBg = if (isDark) Color(0xFF1B232E) else Color.White
             val actionTileBorder = BorderStroke(1.2.dp, if (isDark) Color(0xFF2A3646) else statusColor.copy(alpha = 0.48f))
 
@@ -311,17 +309,24 @@ fun EyePedometerCard(
                     border = actionTileBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_self_improvement), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_self_improvement), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(sessionModel.tr("rest_completed"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        val restTxt = String.format(java.util.Locale.getDefault(), restFmt, stats.restCount, stats.restCount * 30)
-                        Text(restTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
+                        Text(
+                            sessionModel.tr("rest_completed"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color.White else statusColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            autoSize = TileLabelAutoSize
+                        )
                     }
                 }
 
@@ -334,17 +339,24 @@ fun EyePedometerCard(
                     border = actionTileBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(sessionModel.tr("home_card_focus"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        val focusTxt = String.format(java.util.Locale.getDefault(), restFmt, sessionModel.todayFocusCount, sessionModel.todayFocusCount * 20)
-                        Text(focusTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
+                        Text(
+                            sessionModel.tr("home_card_focus"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color.White else statusColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            autoSize = TileLabelAutoSize
+                        )
                     }
                 }
 
@@ -357,17 +369,24 @@ fun EyePedometerCard(
                     border = actionTileBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(sessionModel.tr("home_card_pursuit"), style = MaterialTheme.typography.bodySmall, color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        val pursuitTxt = String.format(java.util.Locale.getDefault(), restFmt, sessionModel.todayPursuitCount, sessionModel.todayPursuitCount * 20)
-                        Text(pursuitTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
+                        Text(
+                            sessionModel.tr("home_card_pursuit"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color.White else statusColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            autoSize = TileLabelAutoSize
+                        )
                     }
                 }
             }
@@ -470,61 +489,18 @@ fun EyePedometerCard(
                         }
                     }
 
-                    if (healthSummaries.isNotEmpty()) {
-                        healthSummaries.forEach { summaryText ->
-                            Text(
-                                summaryText,
-                                fontSize = 11.5.sp,
-                                color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    val singleLineHealthSummary = if (healthSummaries.isNotEmpty()) {
+                        healthSummaries.joinToString("  ·  ")
                     } else {
-                        Text(
-                            text = "수면 기록 없음 -> 시작 잔류 100% · 오늘 41걸음 -> 활동 보너스 +0%",
-                            fontSize = 11.5.sp,
-                            color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        "수면 기록 없음 (잔류 100%)  ·  오늘 41걸음 (+0%)"
                     }
-
-                    if (!sessionModel.hasSleepDataFromHealthConnect) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = sessionModel.tr("manual_sleep_label"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            listOf(6, 7, 8).forEach { hours ->
-                                val mins = hours * 60
-                                val isSelected = sessionModel.manualSleepMinutes == mins
-                                Surface(
-                                    modifier = Modifier.clickable {
-                                        sessionModel.updateManualSleepMinutes(if (isSelected) null else mins)
-                                        sessionModel.refreshBattery()
-                                    },
-                                    color = if (isSelected) statusColor else if (isDark) Color(0xFF25303E) else MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSelected) statusColor else if (isDark) Color(0xFF334155) else MaterialTheme.colorScheme.outlineVariant
-                                    )
-                                ) {
-                                    Text(
-                                        text = sessionModel.tr("manual_sleep_hours_fmt").format(hours),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.Black else if (isDark) Color(0xFFE2E8F0) else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Text(
+                        text = singleLineHealthSummary,
+                        fontSize = 11.5.sp,
+                        color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
