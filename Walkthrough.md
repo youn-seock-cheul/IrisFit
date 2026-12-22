@@ -41,6 +41,8 @@
 ### 🧱 코어 앱 쉘 & 네비게이션 (Core Shell)
 * **[코어 앱 쉘, 네비게이션 & 적응형 레이아웃 상세 설계서](docs/design/core_navigation_and_adaptive_shell_spec.md)** (`DES-CORE-NAV-01`)
   - `MainActivity`, `MainScreen` 5탭 적응형(`NavigationBar` / `NavigationRail`), 딥링크/푸시 라우팅, `AppFontScaleManager`, 데드 `OnboardingScreen`.
+* **[폴더블·S시리즈 일관 Look & Feel 적응형 UX 개선 상세 설계서](docs/design/adaptive_foldable_ux_spec.md)** (`DES-UI-ADAPTIVE-01`)
+  - 확정 기획: 1열 `520.dp` 가운데 정렬, 좌측 `NavigationRail` 유지, 실측 폭 기반 3단계 버튼 적응형(짧은 문구→`12.sp` 축소[확대 글꼴 비축소]→2줄 안전망), 하단 흐림+`▼ 더 보기` 스크롤 단서, 전 12개 화면/시트/팝업 적용.
 
 ### 🏠 홈 탭 (Home Tab)
 * **[홈 탭 대시보드 & 눈 건강 배터리 엔진 상세 설계서](docs/design/home_tab_eye_battery_spec.md)** (`DES-TAB-HOME-01`)

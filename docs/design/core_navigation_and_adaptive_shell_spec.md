@@ -2,6 +2,7 @@
 
 - **문서 ID**: `DES-CORE-NAV-01`
 - **관련 파일**: `MainActivity.kt`, `MainScreen.kt`, `IrisAdaptiveLayout.kt`, `IrisComponents.kt`, `AppFontScale.kt`, `LanguageManager.kt`, `OnboardingScreen.kt` (Dead), `BetaNoticeDialog` (Dead)
+- **하위 적응형 UX 개편 설계**: [adaptive_foldable_ux_spec.md](adaptive_foldable_ux_spec.md) (`DES-UI-ADAPTIVE-01` — 1열 `520.dp` 통일, 3단계 버튼 적응형, 스크롤 단서)
 - **빌드 사양**: `applicationId = "com.irisfit.app"`, `namespace = "com.example.myapplication"`, `minSdk = 33`, `targetSdk = 36`, `compileSdk = 36`, `versionName = "1.0.0"`, `versionCode = 26112920`
 - **상태**: `[~]` 프로덕션 코어 동작 중 (일부 데드 코드 및 `IrisComponents.kt` 미커밋 컴파일 오류 확인)
 
