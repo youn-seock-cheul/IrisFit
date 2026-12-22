@@ -49,22 +49,21 @@
 
 ## 3. 전수 감사 결함 원장 (Prioritized Remediation Backlog)
 
-### 🔴 P0 — 빌드 / 릴리스 / 백엔드 치명적 차단 결함 (Release Blockers)
+### 🔴 P0 — 빌드 / 릴리스 / 백엔드 치명적 차단 결함 (Release Blockers — 해결 완료)
 1. ~~**`IrisComponents.kt:191` 미커밋 컴파일 오류**~~: *(해결 완료 — 상단 `import` 정리 및 적응형 버튼 재구축)*
-2. **Release 컴파일 차단 (`EyeExamScreen.kt:78, 259`)**: Debug 전용 `CameraXLiveView` 제거 → `SmartCameraDistanceProvider`로 통합.
-3. **`VerifyReleaseBoundary` 위반 (`main/AndroidManifest.xml:18`)**: `CAMERA` 권한을 `main`에서 제거 (`debug/AndroidManifest.xml`에만 유지).
-4. **Firestore / Cloud Functions 6대 계약 불일치 (`FirebaseCheerRepository.kt` vs `firestore.rules` & `functions/index.js`)**:
-   - 프로필 `#tagCode` 규격 통일(Display Name vs `nickname#1234`), `cheer_messages` 생성 시 `status = "pending"` 준수, `delete` 대신 `recipientAcknowledged = true` 업데이트 적용, `cheer_reactions` 문서 ID=`messageId` & 스키마 준수, `user_devices`에 절삭된 FCM 토큰 대신 FID 또는 `functions/index.js` `token` 필드 일치화.
-5. **Vision 2.0 시력 검사 가짜 채점 & 좌/우안 스왑 (`EyeExamScreen.kt:369-437`)**: 실제 `answer == direction` 채점 및 좌/우안 매핑 수정.
-6. **Pro 라운지 1단 멤버십 배너 하드코딩 (`ProLoungeTab.kt:67-118`)**: `planType` (`FREE_TRIAL` / `FAMILY_HOST` / `EXPIRED` / `FREE`) 분기 및 `AppLocalization` 적용.
+2. ~~**Release 컴파일 차단 (`EyeExamScreen.kt`)**~~: *(해결 완료 — `SmartCameraDistancePreview`로 통합, `compileReleaseKotlin` 통과)*
+3. ~~**`VerifyReleaseBoundary` 위반 (`main/AndroidManifest.xml:18`)**~~: *(해결 완료 — `CAMERA` 권한 제거 및 `verifyReleaseBoundary` 통과)*
+4. ~~**Firestore / Cloud Functions 6대 계약 불일치**~~: *(해결 완료 — `#tagCode`, `status="pending"`, `delete`→`recipientAcknowledged=true`, `cheer_reactions/{messageId}`, `token` 및 `size()<=512` 일치)*
+5. ~~**Vision 2.0 시력 검사 가짜 채점 & 좌/우안 스왑 (`EyeExamScreen.kt`)**~~: *(해결 완료 — 3회 시행 `2/3` 채점 및 좌/우안 순서 복구)*
+6. ~~**Pro 라운지 1단 멤버십 배너 하드코딩 (`ProLoungeTab.kt`)**~~: *(해결 완료 — `PlanType` 분기 및 6개국어 `AppLocalization` 적용)*
 
 ### 🟠 P1 — 핵심 기능 · UX · 다국어 · 정책 결함 (High)
-7. **`IrisVoiceManager.kt:416-423` 하드웨어 미디어 볼륨 강제 덮어쓰기 제거** (사용자 물리 볼륨 존중).
-8. **`AiCoachBottomSheet.kt:417-432` `ShowLiveBriefing` 시트 선종료 버그 수정** (브리핑 시 시트 유지).
-9. **4개 언어(`Ja/Es/Zh/Fr`) 71개 번역 키 동기화 + 전 화면 한국어/영문 하드코딩 제거** (`GymTab`, `ProLoungeTab`, `RestHistoryCard`, `WellnessHome`, `EyeExamScreen`).
-10. **비즈니스 모델(유료 앱 평생 소장 vs 90일 체험 + 월/연간 정기구독) 최종 확정** 및 `.ai-roles/role-aso.md`, `role-policy.md`, `PRIVACY_POLICY.md`, `STORE_LISTING_DRAFT.md`, `PaywallScreen.kt` 단일화.
-11. **`IrisQuickProfileDialog.kt:339-350` 닉네임 저장소 동기화** (`iris_global_cheer_prefs` 동시 영속화) + `GoogleAuthManager` 연결 여부 결정.
-12. **`WellnessHome.kt` Health Connect 권한 런처 연결 & `UsageAccessDisclosureDialog` 사전 고지 복원** (Play 정책 준수).
+7. ~~**`IrisVoiceManager.kt` 하드웨어 미디어 볼륨 강제 덮어쓰기 제거**~~ *(해결 완료 — `KEY_PARAM_VOLUME`만 사용)*
+8. ~~**`AiCoachBottomSheet.kt` `ShowLiveBriefing` 시트 선종료 버그 수정**~~ *(해결 완료 — 시트 유지 및 `executeAction(ShowLiveBriefing)` 호출)*
+9. ~~**4개 언어(`Ja/Es/Zh/Fr`) 71개 번역 키 동기화**~~ *(해결 완료 — 6개 언어 키 100% 일치)* · *(잔여: 일부 화면 하드코딩 문자열 정리)*
+10. ~~**비즈니스 모델 문서 단일화**~~ *(해결 완료 — `90일 무료 웰컴 체험 + Google Play 정기구독` 기준으로 `.ai-roles/role-aso.md`, `role-policy.md`, `Walkthrough.md` 통일)*
+11. ~~**`IrisQuickProfileDialog.kt` 닉네임 저장소 동기화**~~ *(해결 완료 — `GlobalCheerManager.updateMyProfile`로 `iris_global_cheer_prefs` 및 `#tagCode` 동시 동기화)* · *(잔여: `GoogleAuthManager` 연결 결정)*
+12. ~~**`WellnessHome.kt` Health Connect 권한 런처 연결 & `UsageAccessDisclosureDialog` 사전 고지 복원**~~ *(해결 완료)*
 13. **`MainActivity.kt:127-131` 응원 알림 탭 시 `clear_message_id` 선삭제 수정** (수신함 감사 답장 보호).
 14. **`ProLoungeTab.kt` 2단 VIP 버튼 & 3단 3D 갤러리 `isUnlocked` Pro 게이트 일치화**.
 

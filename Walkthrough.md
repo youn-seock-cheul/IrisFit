@@ -13,11 +13,9 @@
 * **핵심 기술 스택**: Jetpack Compose Material 3, ML Kit GenAI Prompt API (Gemini Nano On-Device), Health Connect `1.1.0` (`READ_SLEEP`/`READ_STEPS`), Firebase BOM `35.3.0` (Auth/Firestore/FCM/Functions), Google Play Billing `9.2.1` (`SUBS`), Play Integrity `1.4.0`, Credential Manager `1.6.0`
 * **비의료 고지**: *IrisFit은 건강한 화면 휴식 습관 형성을 돕는 웰니스 소프트웨어이며 의료기기가 아닙니다. 질병이나 안과 질환의 진단, 치료, 예방 목적으로 사용할 수 없습니다.*
 
-> [!WARNING]
-> **비즈니스 모델 정렬 필요 (ASO/정책 결정 사항)**:
-> - **현행 코드 & `PRIVACY_POLICY.md`**: 광고 0% + **90일 카드 없는 무료 웰컴 체험** + **Google Play 월간/연간 개인 정기구독** (`irisfit_pro_monthly`, `irisfit_pro_yearly`, PBL `9.2.1`).
-> - **`.ai-roles/role-aso.md` & `role-policy.md`**: 선결제 유료 앱(Paid App / 1회 결제 평생 소장, 인앱 구독 0원)으로 기재.
-> - 출시 전 최종 수익화 모델을 확정하고 스토어/정책/결제 코드를 단일 기준으로 통일해야 합니다.
+> [!NOTE]
+> **비즈니스 모델 정렬 완료**:
+> - 코드, `PRIVACY_POLICY.md`, `.ai-roles/role-aso.md`, `.ai-roles/role-policy.md` 모두 **광고 0% + 90일 카드 없는 무료 웰컴 체험 + Google Play 월간/연간 정기구독** (`irisfit_pro_monthly`, `irisfit_pro_yearly`, PBL `9.2.1`) 기준으로 통일되었습니다.
 
 ---
 
@@ -67,16 +65,16 @@
 
 ---
 
-## 🚨 5. 전수 감사 핵심 발견 요약 (즉시 수정 권고 Top 10)
+## 🚨 5. 전수 감사 핵심 발견 요약 (즉시 수정 권고 Top 10 — 전 항목 해결 완료)
 
 전체 20건 결함 원장은 **[Product_Requirements_Status.md §3](Product_Requirements_Status.md)** 참조.
 1. ~~**[BUILD BLOCKER]** `IrisComponents.kt:191` 미커밋 변경 중 파일 중간 `import` 삽입 컴파일 오류.~~ *(해결 완료)*
-2. **[RELEASE BLOCKER]** `EyeExamScreen.kt`가 Debug 전용 `CameraXLiveView`를 직접 참조하여 Release 빌드 컴파일 실패.
-3. **[RELEASE BLOCKER]** `app/src/main/AndroidManifest.xml:18`에 `CAMERA` 권한 잔존 → `verifyReleaseBoundary` 무조건 실패.
-4. **[CRITICAL BACKEND]** `FirebaseCheerRepository.kt`와 `firestore.rules` / `functions/index.js` 간 6대 계약 불일치(`#tagCode`, `status="sent"` vs `"pending"`, `delete` 금지, `cheer_reactions` 문서 ID/필드, FCM 토큰 `take(128)` 절삭 vs FID).
-5. **[CRITICAL LOGIC]** `EyeExamScreen.kt` 란돌트 C 시력 검사 채점 미구현(항상 `1.3/1.1` 고정) + 좌/우안 스왑 버그.
-6. **[CRITICAL UI]** `ProLoungeTab.kt` 1단 멤버십 배너가 `planType`을 무시하고 유료/만료 사용자 모두에게 `"웰컴 체험 중"` 하드코딩 표출.
-7. **[HIGH UX]** `IrisVoiceManager.speak()`가 매 발화마다 기기 하드웨어 `STREAM_MUSIC` 볼륨을 85%로 강제 덮어쓰기.
-8. **[HIGH UX]** `AiCoachBottomSheet.executeDirectLaunch(ShowLiveBriefing)`가 브리핑 출력 전 시트를 닫아버려 브리핑 미노출.
-9. ~~**[HIGH I18N]** `AppLocalization{Ja,Es,Zh,Fr}.kt` 71개 키 누락~~ *(6개 국어 전체 키 정합성 복구 완료 — 단, `ProLoungeTab`/`RestHistoryCard`/`WellnessHome`/`EyeExamScreen` 일부 한국어/영문 하드코딩 잔존)*
-10. **[HIGH POLICY/DATA]** `UsageAccessDisclosureDialog` 미호출, `WellnessHome` Health Connect 권한 요청 데드 코드, `IrisQuickProfileDialog` 닉네임 `iris_global_cheer_prefs` 미저장, 비즈니스 모델(유료 앱 vs 정기구독) 문서 불일치.
+2. ~~**[RELEASE BLOCKER]** `EyeExamScreen.kt`가 Debug 전용 `CameraXLiveView`를 직접 참조하여 Release 빌드 컴파일 실패.~~ *(해결 완료 — `SmartCameraDistancePreview` 전환 및 `compileReleaseKotlin` 통과)*
+3. ~~**[RELEASE BLOCKER]** `app/src/main/AndroidManifest.xml:18`에 `CAMERA` 권한 잔존 → `verifyReleaseBoundary` 무조건 실패.~~ *(해결 완료 — `main` 매니페스트에서 제거 및 `verifyReleaseBoundary` 통과)*
+4. ~~**[CRITICAL BACKEND]** `FirebaseCheerRepository.kt`와 `firestore.rules` / `functions/index.js` 간 6대 계약 불일치(`#tagCode`, `status="sent"` vs `"pending"`, `delete` 금지, `cheer_reactions` 문서 ID/필드, FCM 토큰 `take(128)` 절삭 vs FID).~~ *(해결 완료 — 클라이언트·규칙·Cloud Functions 6대 계약 일치)*
+5. ~~**[CRITICAL LOGIC]** `EyeExamScreen.kt` 란돌트 C 시력 검사 채점 미구현(항상 `1.3/1.1` 고정) + 좌/우안 스왑 버그.~~ *(해결 완료 — 3회 시행 `2/3` 통과 기반 실제 시력 산출 및 좌/우안 매핑 복구)*
+6. ~~**[CRITICAL UI]** `ProLoungeTab.kt` 1단 멤버십 배너가 `planType`을 무시하고 유료/만료 사용자 모두에게 `"웰컴 체험 중"` 하드코딩 표출.~~ *(해결 완료 — `PlanType`별 배지·타이틀·구독 CTA 분기 및 다국어 적용)*
+7. ~~**[HIGH UX]** `IrisVoiceManager.speak()`가 매 발화마다 기기 하드웨어 `STREAM_MUSIC` 볼륨을 85%로 강제 덮어쓰기.~~ *(해결 완료 — 하드웨어 볼륨 덮어쓰기 제거, `KEY_PARAM_VOLUME` 사용)*
+8. ~~**[HIGH UX]** `AiCoachBottomSheet.executeDirectLaunch(ShowLiveBriefing)`가 브리핑 출력 전 시트를 닫아버려 브리핑 미노출.~~ *(해결 완료 — 브리핑 실행 시 시트 유지 및 `executeAction(ShowLiveBriefing)` 연결)*
+9. ~~**[HIGH I18N]** `AppLocalization{Ja,Es,Zh,Fr}.kt` 71개 키 누락~~ *(6개 국어 전체 키 정합성 복구 완료 — 단, `RestHistoryCard`/`WellnessHome`/`EyeExamScreen` 일부 한국어/영문 하드코딩은 P1 잔여 항목 관리)*
+10. ~~**[HIGH POLICY/DATA]** `UsageAccessDisclosureDialog` 미호출, `WellnessHome` Health Connect 권한 요청 데드 코드, `IrisQuickProfileDialog` 닉네임 `iris_global_cheer_prefs` 미저장, 비즈니스 모델(유료 앱 vs 정기구독) 문서 불일치.~~ *(해결 완료 — 사전 고지·런처·프로필 동기화·역할 문서 단일화)*
