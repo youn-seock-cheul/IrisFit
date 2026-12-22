@@ -123,7 +123,16 @@ fun EyeExamScreen(
             bottomExtraPadding = 24.dp
         ) { _ ->
             when (currentPhase) {
-                0 -> VisionIntroScreen(tr = tr, onStart = { currentPhase = 1 })
+                0 -> {
+                    IrisTrainingModeSwitcher(
+                        currentRoute = "exam",
+                        sessionModel = sessionModel,
+                        onSelectExam = {},
+                        onSelectGym = onNavigateToGym,
+                        onSelectPursuit = onNavigateToPursuit
+                    )
+                    VisionIntroScreen(tr = tr, onStart = { currentPhase = 1 })
+                }
                 1 -> VisionAssessmentFlow(
                     tr = tr,
                     assessmentIndex = currentAssessmentIndex,

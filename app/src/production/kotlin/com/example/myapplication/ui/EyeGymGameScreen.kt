@@ -48,6 +48,8 @@ fun EyeGymGameScreen(
     initialMode: Int = -1,
     onBack: () -> Unit,
     onGoHome: () -> Unit = onBack,
+    onNavigateToExam: () -> Unit = {},
+    onNavigateToPursuit: () -> Unit = {},
     onGameCompleted: (String) -> Unit,
     isUnlocked: Boolean = true,
     onOpenPaywall: () -> Unit = {}
@@ -248,101 +250,91 @@ fun EyeGymGameScreen(
             ) {
                 when (gameState) {
                     "READY" -> {
+                        val modeShortKeys = listOf(
+                            "focus_mode_pulse",
+                            "focus_mode_flash",
+                            "focus_mode_wave",
+                            "focus_mode_dual"
+                        )
+                        val quadrantOptions = (0..3).map { idx ->
+                            IrisQuadrantOption(
+                                index = idx,
+                                iconRes = modeIcons[idx],
+                                title = sessionModel.tr(modeShortKeys[idx]),
+                                tag = sessionModel.tr(modeBadgeKeys[idx]),
+                                targetAnatomy = sessionModel.tr(targetAnatomyKeys[idx]),
+                                clinicalMechanism = sessionModel.tr(scienceTipKeys[idx]),
+                                postureGuide = sessionModel.tr("focus_clinical_posture"),
+                                locked = !isUnlocked && idx > 0,
+                                recommended = idx == 0
+                            )
+                        }
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            if (initialMode !in 0..3) {
+                            IrisTrainingModeSwitcher(
+                                currentRoute = "gym",
+                                sessionModel = sessionModel,
+                                onSelectExam = onNavigateToExam,
+                                onSelectGym = {},
+                                onSelectPursuit = onNavigateToPursuit
+                            )
+
+                            IrisTrainingQuadrantSetupSection(
+                                sessionModel = sessionModel,
+                                options = quadrantOptions,
+                                selectedIndex = selectedMode,
+                                onSelectMode = { selectedMode = it },
+                                selectedLevel = selectedLevel,
+                                onSelectLevel = { selectedLevel = it },
+                                selectedDurationSec = totalDurationSeconds,
+                                onSelectDurationSec = {
+                                    totalDurationSeconds = it
+                                    remainingSeconds = it
+                                }
+                            )
+
+                            Button(
+                                onClick = {
+                                    if (isCurrentModeUnlocked) {
+                                        val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
+                                        if (id != null) {
+                                            workoutId = id
+                                            remainingSeconds = totalDurationSeconds
+                                            hasSpokenStart = false
+                                            gameState = "PLAYING"
+                                        }
+                                    } else {
+                                        onOpenPaywall()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                enabled = sessionModel.recordsReady && !sessionModel.busy
+                            ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    listOf(
-                                        "focus_mode_pulse",
-                                        "focus_mode_flash",
-                                        "focus_mode_wave",
-                                        "focus_mode_dual"
-                                    ).forEachIndexed { idx, modeKey ->
-                                        val locked = !isUnlocked && idx > 0
-                                        FilterChip(
-                                            selected = selectedMode == idx,
-                                            onClick = { selectedMode = idx },
-                                            leadingIcon = if (locked) {
-                                                { Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp)) }
-                                            } else null,
-                                            label = {
-                                                IrisAdaptiveButtonLabel(
-                                                    text = sessionModel.tr(modeKey),
-                                                    baseFontSize = 11.5.sp,
-                                                    minFontSizeSp = 10.5f,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-
-                            IrisCard {
-                                ClinicalTrainingSetupSection(
-                                    sessionModel = sessionModel,
-                                    modeIconRes = modeIcons[selectedMode],
-                                    modeTitle = sessionModel.tr(modeTitleKeys[selectedMode]),
-                                    modeTag = sessionModel.tr(modeBadgeKeys[selectedMode]),
-                                    targetAnatomy = sessionModel.tr(targetAnatomyKeys[selectedMode]),
-                                    clinicalMechanism = sessionModel.tr(scienceTipKeys[selectedMode]),
-                                    postureGuide = sessionModel.tr("focus_clinical_posture"),
-                                    selectedLevel = selectedLevel,
-                                    onSelectLevel = { selectedLevel = it },
-                                    selectedDurationSec = totalDurationSeconds,
-                                    onSelectDurationSec = {
-                                        totalDurationSeconds = it
-                                        remainingSeconds = it
-                                    }
-                                )
-
-                                Button(
-                                    onClick = {
-                                        if (isCurrentModeUnlocked) {
-                                            val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
-                                            if (id != null) {
-                                                workoutId = id
-                                                remainingSeconds = totalDurationSeconds
-                                                hasSpokenStart = false
-                                                gameState = "PLAYING"
-                                            }
-                                        } else {
-                                            onOpenPaywall()
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 50.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                    enabled = sessionModel.recordsReady && !sessionModel.busy
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        IrisAdaptiveButtonLabel(
-                                            text = sessionModel.tr("gym_start"),
-                                            baseFontSize = 15.sp,
-                                            color = MaterialTheme.colorScheme.onPrimary
-                                        )
-                                    }
+                                    Icon(
+                                        painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    IrisAdaptiveButtonLabel(
+                                        text = sessionModel.tr("gym_start"),
+                                        baseFontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
                                 }
                             }
                         }
@@ -593,6 +585,21 @@ fun EyeGymGameScreen(
                                     }
                                 },
                                 enabled = !sessionModel.busy && sessionModel.workoutSaved
+                            )
+                            IrisTonalButton(
+                                text = sessionModel.tr("training_other_mode_btn"),
+                                icon = R.drawable.ic_ms_center_focus_strong,
+                                onClick = {
+                                    remainingSeconds = totalDurationSeconds
+                                    gameState = "READY"
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            IrisTonalButton(
+                                text = sessionModel.tr("switcher_pursuit"),
+                                icon = R.drawable.ic_ms_all_inclusive,
+                                onClick = onNavigateToPursuit,
+                                modifier = Modifier.fillMaxWidth()
                             )
                             IrisTonalButton(
                                 text = sessionModel.tr("gym_home"),

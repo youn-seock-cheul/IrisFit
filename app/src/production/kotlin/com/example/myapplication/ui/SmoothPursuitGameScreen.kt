@@ -41,6 +41,8 @@ fun SmoothPursuitGameScreen(
     initialMode: Int = -1,
     onBack: () -> Unit,
     onGoHome: () -> Unit = onBack,
+    onNavigateToExam: () -> Unit = {},
+    onNavigateToGym: () -> Unit = {},
     onGameCompleted: (String) -> Unit,
     isUnlocked: Boolean = true,
     onOpenPaywall: () -> Unit = {}
@@ -185,6 +187,19 @@ fun SmoothPursuitGameScreen(
             when (gameState) {
                 "READY" -> {
                     val readyScrollState = rememberScrollState()
+                    val quadrantOptions = (0..3).map { idx ->
+                        IrisQuadrantOption(
+                            index = idx,
+                            iconRes = modeIcons[idx],
+                            title = modeNames[idx],
+                            tag = sessionModel.tr(modeBadgeKeys[idx]),
+                            targetAnatomy = sessionModel.tr(targetAnatomyKeys[idx]),
+                            clinicalMechanism = sessionModel.tr(mechanismKeys[idx]),
+                            postureGuide = sessionModel.tr("pursuit_posture_tip"),
+                            locked = !isUnlocked && idx > 0,
+                            recommended = idx == 0
+                        )
+                    }
                     IrisScrollMoreBox(
                         scrollState = readyScrollState,
                         fadeColor = MaterialTheme.colorScheme.background,
@@ -197,87 +212,63 @@ fun SmoothPursuitGameScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp, vertical = 14.dp)
                                 .verticalScroll(readyScrollState),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            if (initialMode !in 0..3) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    modeNames.forEachIndexed { idx, name ->
-                                        val locked = !isUnlocked && idx > 0
-                                        FilterChip(
-                                            selected = selectedMode == idx,
-                                            onClick = { selectedMode = idx },
-                                            leadingIcon = if (locked) {
-                                                { Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp)) }
-                                            } else null,
-                                            label = {
-                                                IrisAdaptiveButtonLabel(
-                                                    text = name,
-                                                    baseFontSize = 11.5.sp,
-                                                    minFontSizeSp = 10.5f,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
+                            IrisTrainingModeSwitcher(
+                                currentRoute = "pursuit",
+                                sessionModel = sessionModel,
+                                onSelectExam = onNavigateToExam,
+                                onSelectGym = onNavigateToGym,
+                                onSelectPursuit = {}
+                            )
+
+                            IrisTrainingQuadrantSetupSection(
+                                sessionModel = sessionModel,
+                                options = quadrantOptions,
+                                selectedIndex = selectedMode,
+                                onSelectMode = { selectedMode = it },
+                                selectedLevel = selectedLevel,
+                                onSelectLevel = { selectedLevel = it },
+                                selectedDurationSec = totalDurationSeconds,
+                                onSelectDurationSec = {
+                                    totalDurationSeconds = it
+                                    remainingSeconds = it
                                 }
-                            }
+                            )
 
-                            IrisCard {
-                                ClinicalTrainingSetupSection(
-                                    sessionModel = sessionModel,
-                                    modeIconRes = modeIcons[selectedMode],
-                                    modeTitle = sessionModel.tr(modeTitleKeys[selectedMode]),
-                                    modeTag = sessionModel.tr(modeBadgeKeys[selectedMode]),
-                                    targetAnatomy = sessionModel.tr(targetAnatomyKeys[selectedMode]),
-                                    clinicalMechanism = sessionModel.tr(mechanismKeys[selectedMode]),
-                                    postureGuide = sessionModel.tr("pursuit_posture_tip"),
-                                    selectedLevel = selectedLevel,
-                                    onSelectLevel = { selectedLevel = it },
-                                    selectedDurationSec = totalDurationSeconds,
-                                    onSelectDurationSec = {
-                                        totalDurationSeconds = it
-                                        remainingSeconds = it
-                                    }
-                                )
-
-                                Button(
-                                    onClick = {
-                                        if (isCurrentModeUnlocked) {
-                                            val id = sessionModel.prepareWorkoutSessionSafe("smooth_pursuit", totalDurationSeconds)
-                                            if (id != null) {
-                                                workoutId = id
-                                                remainingSeconds = totalDurationSeconds
-                                                currentElapsedNanos = 0L
-                                                hasSpokenStart = false
-                                                gameState = "PLAYING"
-                                            }
-                                        } else {
-                                            onOpenPaywall()
+                            Button(
+                                onClick = {
+                                    if (isCurrentModeUnlocked) {
+                                        val id = sessionModel.prepareWorkoutSessionSafe("smooth_pursuit", totalDurationSeconds)
+                                        if (id != null) {
+                                            workoutId = id
+                                            remainingSeconds = totalDurationSeconds
+                                            currentElapsedNanos = 0L
+                                            hasSpokenStart = false
+                                            gameState = "PLAYING"
                                         }
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 50.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                    enabled = sessionModel.recordsReady && !sessionModel.busy
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    IrisAdaptiveButtonLabel(
-                                        text = sessionModel.tr("pursuit_start"),
-                                        baseFontSize = 15.sp
-                                    )
-                                }
+                                    } else {
+                                        onOpenPaywall()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                enabled = sessionModel.recordsReady && !sessionModel.busy
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                IrisAdaptiveButtonLabel(
+                                    text = sessionModel.tr("pursuit_start"),
+                                    baseFontSize = 15.sp
+                                )
                             }
                         }
                     }
@@ -480,6 +471,22 @@ fun SmoothPursuitGameScreen(
                                         }
                                     },
                                     enabled = !sessionModel.busy && sessionModel.workoutSaved
+                                )
+                                IrisTonalButton(
+                                    text = sessionModel.tr("training_other_mode_btn"),
+                                    icon = R.drawable.ic_ms_all_inclusive,
+                                    onClick = {
+                                        remainingSeconds = totalDurationSeconds
+                                        currentElapsedNanos = 0L
+                                        gameState = "READY"
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                IrisTonalButton(
+                                    text = sessionModel.tr("switcher_gym"),
+                                    icon = R.drawable.ic_ms_center_focus_strong,
+                                    onClick = onNavigateToGym,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                                 IrisTonalButton(
                                     text = sessionModel.tr("gym_home"),

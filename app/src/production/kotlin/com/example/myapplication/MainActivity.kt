@@ -242,6 +242,11 @@ class MainActivity : ComponentActivity() {
                                 selectedTab = 0
                                 currentScreen = "home"
                             },
+                            onNavigateToExam = { currentScreen = "exam" },
+                            onNavigateToPursuit = {
+                                pursuitModeIdx = -1
+                                currentScreen = "pursuit"
+                            },
                             onGameCompleted = { id ->
                                 sessionModel.completeWorkout(id, "eye_gym") {
                                     Toast.makeText(this, sessionModel.tr("workout_saved"), Toast.LENGTH_SHORT).show()
@@ -257,6 +262,11 @@ class MainActivity : ComponentActivity() {
                             onGoHome = {
                                 selectedTab = 0
                                 currentScreen = "home"
+                            },
+                            onNavigateToExam = { currentScreen = "exam" },
+                            onNavigateToGym = {
+                                eyeGymModeIdx = -1
+                                currentScreen = "gym"
                             },
                             onGameCompleted = { id ->
                                 sessionModel.completeWorkout(id, "smooth_pursuit") {
