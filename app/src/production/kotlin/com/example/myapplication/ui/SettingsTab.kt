@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
@@ -98,8 +99,7 @@ import java.time.LocalDate
 fun SettingsTab(
     sessionModel: GuidedSessionViewModel,
     modifier: Modifier,
-    onOpenPaywall: () -> Unit = {},
-    onOpenCompanionGroup: () -> Unit = {}
+    onOpenPaywall: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -108,6 +108,7 @@ fun SettingsTab(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showHealthConnectDisclosure by remember { mutableStateOf(false) }
     var showHealthConnectDeniedDialog by remember { mutableStateOf(false) }
+    var tooltipKeyPrefix by remember { mutableStateOf<String?>(null) }
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showAdminPasswordDialog by remember { mutableStateOf(false) }
     var showAdminControlTowerDialog by remember { mutableStateOf(false) }
@@ -146,6 +147,28 @@ fun SettingsTab(
         IrisScreenHeader(sessionModel.tr("settings_header"))
 
         val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
+
+        // Top Membership Summary Card (Surfaced for immediate paid-value visibility)
+        IrisSettingsGroup {
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_workspace_premium,
+                title = sessionModel.tr("pro_status_header"),
+                subtitle = when (subscriptionState.planType) {
+                    com.example.myapplication.model.PlanType.FAMILY_HOST,
+                    com.example.myapplication.model.PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
+                    com.example.myapplication.model.PlanType.FREE_TRIAL -> sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining)
+                    com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
+                },
+                onClick = {
+                    if (subscriptionState.planType == com.example.myapplication.model.PlanType.FAMILY_HOST) {
+                        com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)
+                    } else {
+                        onOpenPaywall()
+                    }
+                },
+                trailing = { PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall) }
+            )
+        }
 
         IrisSectionLabel(sessionModel.tr("settings_section_noti"))
         IrisSettingsGroup {
@@ -187,7 +210,22 @@ fun SettingsTab(
                         showUsageDisclosureDialog = true
                     }
                 },
-                trailing = { IrisChevron() }
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        androidx.compose.material3.IconButton(
+                            onClick = { tooltipKeyPrefix = "settings_usage_tooltip" },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = sessionModel.tr("settings_usage_tooltip_title"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IrisChevron()
+                    }
+                }
             )
             IrisRowDivider()
             val isHealthConnectUnlocked = sessionModel.entitlementManager.isHealthConnectUnlocked()
@@ -198,8 +236,19 @@ fun SettingsTab(
                 trailing = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        androidx.compose.material3.IconButton(
+                            onClick = { tooltipKeyPrefix = "settings_health_tooltip" },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = sessionModel.tr("settings_health_tooltip_title"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         if (!isHealthConnectUnlocked) {
                             IrisPill("PRO")
                         }
@@ -236,8 +285,23 @@ fun SettingsTab(
                 title = sessionModel.tr("lumi_outing_toggle_title"),
                 subtitle = sessionModel.tr("lumi_outing_toggle_desc"),
                 trailing = {
-                    Switch(
-                        checked = outingEnabled,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        androidx.compose.material3.IconButton(
+                            onClick = { tooltipKeyPrefix = "settings_outing_tooltip" },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = sessionModel.tr("settings_outing_tooltip_title"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Switch(
+                            checked = outingEnabled,
                         onCheckedChange = { enable ->
                             if (enable) {
                                 if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
@@ -256,6 +320,7 @@ fun SettingsTab(
                             }
                         }
                     )
+                    }
                 }
             )
             IrisRowDivider()
@@ -287,25 +352,6 @@ fun SettingsTab(
         IrisSectionLabel(sessionModel.tr("settings_section_support"))
         IrisSettingsGroup {
             IrisSettingsRow(
-                icon = R.drawable.ic_ms_workspace_premium,
-                title = sessionModel.tr("pro_status_header"),
-                subtitle = when (subscriptionState.planType) {
-                    com.example.myapplication.model.PlanType.FAMILY_HOST,
-                    com.example.myapplication.model.PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
-                    com.example.myapplication.model.PlanType.FREE_TRIAL -> sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining)
-                    com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
-                },
-                onClick = {
-                    if (subscriptionState.planType == com.example.myapplication.model.PlanType.FAMILY_HOST) {
-                        com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)
-                    } else {
-                        onOpenPaywall()
-                    }
-                },
-                trailing = { PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall) }
-            )
-            IrisRowDivider()
-            IrisSettingsRow(
                 icon = R.drawable.ic_ms_mail,
                 title = sessionModel.tr("settings_feedback_title"),
                 subtitle = sessionModel.tr("settings_feedback_sub"),
@@ -330,7 +376,7 @@ fun SettingsTab(
             IrisSettingsRow(
                 icon = R.drawable.ic_ms_info,
                 title = sessionModel.tr("settings_version_row"),
-                subtitle = "IrisFit Official Production Release",
+                subtitle = sessionModel.tr("settings_version_release_sub"),
                 onClick = if (com.example.myapplication.BuildConfig.DEBUG) {
                     {
                         versionTapCount++
@@ -345,12 +391,27 @@ fun SettingsTab(
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IrisTrailingText("v${com.example.myapplication.BuildConfig.VERSION_NAME}")
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "(Build ${com.example.myapplication.BuildConfig.VERSION_CODE})",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
+                        if (com.example.myapplication.BuildConfig.DEBUG) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "(Build ${com.example.myapplication.BuildConfig.VERSION_CODE})",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                        }
+                    }
+                }
+            )
+        }
+
+        tooltipKeyPrefix?.let { prefix ->
+            AlertDialog(
+                onDismissRequest = { tooltipKeyPrefix = null },
+                title = { Text(sessionModel.tr("${prefix}_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                text = { Text(sessionModel.tr("${prefix}_body"), fontSize = 13.sp, lineHeight = 19.sp) },
+                confirmButton = {
+                    TextButton(onClick = { tooltipKeyPrefix = null }) {
+                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
                     }
                 }
             )

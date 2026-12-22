@@ -3,15 +3,12 @@ package com.example.myapplication.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FormatSize
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.ai.ChatMessage
@@ -22,10 +19,6 @@ fun ChatBubbleItem(
     message: ChatMessage,
     lang: String,
     partnerThemeId: Int = 0,
-    onInlineTrainingClick: () -> Unit = {},
-    onInlinePursuitClick: () -> Unit = {},
-    onOpenClarityCheckClick: () -> Unit = {},
-    onOpenCheerClick: () -> Unit = {},
     onActionClick: (com.example.myapplication.ai.LumiAction) -> Unit = {},
     onExplainRequested: (com.example.myapplication.ai.LumiAction) -> Unit = {}
 ) {
@@ -52,15 +45,11 @@ fun ChatBubbleItem(
     val isHelpGuide = !isUser && listOf(
         "가이드", "guide", "도움말", "기능", "指南", "ガイド", "guía"
     ).any(lower::contains)
+    val targetAction = if (!isUser) {
+        message.targetAction ?: com.example.myapplication.ai.GeminiNanoCoachManager.parseTargetAction(message.message)
+    } else null
 
-    val hasInlineCta = !isUser && (message.targetAction != null || isHelpGuide || listOf(
-        "훈련", "스트레칭", "휴식", "깜빡",
-        "training", "stretch", "rest", "blink", "exercise",
-        "トレーニング", "ストレッチ", "休憩", "まばたき",
-        "entrenamiento", "estira", "descans", "parpadeo",
-        "训练", "拉伸", "休息", "眨眼",
-        "entraînement", "étirement", "repos", "clign"
-    ).any(lower::contains))
+    val hasInlineCta = !isUser && (isHelpGuide || targetAction != null)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -120,28 +109,34 @@ fun ChatBubbleItem(
                                         IrisAdaptiveButtonLabel(
                                             text = label,
                                             baseFontSize = 12.sp,
-                                            minFontSizeSp = 12f,
+                                            minFontSizeSp = 10f,
                                             modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(11.dp)
                                         )
                                     }
                                 } else {
                                     OutlinedButton(
                                         onClick = { onExplainRequested(action) },
                                         shape = RoundedCornerShape(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                                        modifier = Modifier.weight(1f).heightIn(min = 34.dp)
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 36.dp)
                                     ) {
                                         Icon(
                                             painter = androidx.compose.ui.res.painterResource(id = iconRes),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(12.dp)
+                                            modifier = Modifier.size(13.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         IrisAdaptiveButtonLabel(
                                             text = label,
                                             baseFontSize = 12.sp,
-                                            minFontSizeSp = 12f,
+                                            minFontSizeSp = 10f,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
@@ -149,34 +144,33 @@ fun ChatBubbleItem(
                                 }
                             }
 
-                            // Rich 3x3 Compact Grid of All 9 IrisFit App Functions
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.StartRest30s, com.example.myapplication.R.drawable.ic_ms_self_improvement, "lumi_act_rest", primaryFilled = true)
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.ShowLiveBriefing, com.example.myapplication.R.drawable.ic_ms_description, "lumi_act_briefing")
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.StartFocusShift(-1), com.example.myapplication.R.drawable.ic_ms_center_focus_strong, "lumi_act_focus")
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.StartSmoothPursuit(-1), com.example.myapplication.R.drawable.ic_ms_all_inclusive, "lumi_act_pursuit")
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.OpenEyeClarityCheck, com.example.myapplication.R.drawable.ic_ms_visibility, "lumi_act_clarity")
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.ToggleOutingMode(true), com.example.myapplication.R.drawable.ic_ms_smartphone, "lumi_act_outing")
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.ChangeFontScale(com.example.myapplication.ai.LumiAction.FontDirection.UP), com.example.myapplication.R.drawable.ic_ms_settings, "lumi_act_font")
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.OpenQuickProfile, com.example.myapplication.R.drawable.ic_ms_light_mode, "lumi_act_profile")
-                                HelpGridItem(com.example.myapplication.ai.LumiAction.OpenCheerTab, com.example.myapplication.R.drawable.ic_ms_star, "lumi_act_cheer")
+                            // Comfortable 2-column grid for all 9 IrisFit functions
+                            val helpItems = listOf(
+                                Triple(com.example.myapplication.ai.LumiAction.StartRest30s, com.example.myapplication.R.drawable.ic_ms_self_improvement, "lumi_act_rest" to true),
+                                Triple(com.example.myapplication.ai.LumiAction.ShowLiveBriefing, com.example.myapplication.R.drawable.ic_ms_description, "lumi_act_briefing" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.StartFocusShift(-1), com.example.myapplication.R.drawable.ic_ms_center_focus_strong, "lumi_act_focus" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.StartSmoothPursuit(-1), com.example.myapplication.R.drawable.ic_ms_all_inclusive, "lumi_act_pursuit" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.OpenEyeClarityCheck, com.example.myapplication.R.drawable.ic_ms_visibility, "lumi_act_clarity" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.ToggleOutingMode(true), com.example.myapplication.R.drawable.ic_ms_smartphone, "lumi_act_outing" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.ChangeFontScale(com.example.myapplication.ai.LumiAction.FontDirection.UP), com.example.myapplication.R.drawable.ic_ms_settings, "lumi_act_font" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.OpenQuickProfile, com.example.myapplication.R.drawable.ic_ms_light_mode, "lumi_act_profile" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.OpenCheerTab, com.example.myapplication.R.drawable.ic_ms_star, "lumi_act_cheer" to false)
+                            )
+                            helpItems.chunked(2).forEach { rowPair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowPair.forEach { (action, iconRes, labelMeta) ->
+                                        HelpGridItem(action, iconRes, labelMeta.first, primaryFilled = labelMeta.second)
+                                    }
+                                    if (rowPair.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
 
-                        val targetAction = message.targetAction ?: com.example.myapplication.ai.GeminiNanoCoachManager.parseTargetAction(message.message)
                         if (targetAction != null) {
                             val targetLabel = when (targetAction) {
                                 com.example.myapplication.ai.LumiAction.StartRest30s -> AppLocalization.get(lang, "lumi_act_rest")

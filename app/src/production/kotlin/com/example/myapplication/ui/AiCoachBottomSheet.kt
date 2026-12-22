@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Visibility
@@ -690,7 +691,7 @@ fun AiCoachBottomSheet(
             QuickActionChipSpec("lumi_act_focus", Icons.Rounded.CenterFocusStrong) { LumiAction.StartFocusShift(-1) },
             QuickActionChipSpec("lumi_act_pursuit", Icons.Rounded.AllInclusive) { LumiAction.StartSmoothPursuit(-1) },
             QuickActionChipSpec("lumi_act_clarity", Icons.Rounded.Visibility) { LumiAction.OpenEyeClarityCheck },
-            QuickActionChipSpec("lumi_act_outing", Icons.Rounded.AutoAwesome) {
+            QuickActionChipSpec("lumi_act_outing", Icons.Rounded.PictureInPictureAlt) {
                 val currentlyOn = IrisBuddyOverlayService.isRunning.value || prefs.isLumiOutingEnabled
                 LumiAction.ToggleOutingMode(!currentlyOn)
             },
@@ -860,42 +861,45 @@ fun AiCoachBottomSheet(
                         }
                     }
 
-                    // On-Device Gemini Nano Status Banner
-                    val statusKey = when (aiModelState) {
-                        GeminiNanoCoachManager.ModelState.AVAILABLE -> "ai_status_gemini_nano_active"
-                        GeminiNanoCoachManager.ModelState.DOWNLOADABLE -> "ai_status_downloadable"
-                        GeminiNanoCoachManager.ModelState.DOWNLOADING -> "ai_status_downloading"
-                        else -> "ai_status_local_fallback"
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                            .padding(horizontal = 16.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    // Actionable Offline AI Model Download Banner (shown only when download needed/in progress)
+                    if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADABLE ||
+                        aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADING
                     ) {
-                        Text(
-                            text = tr(statusKey),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADABLE && !downloadingModel) {
-                            TextButton(
-                                onClick = {
-                                    downloadingModel = true
-                                    aiModelState = GeminiNanoCoachManager.ModelState.DOWNLOADING
-                                    scope.launch {
-                                        aiModelState = GeminiNanoCoachManager.downloadModel(context)
-                                        downloadingModel = false
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(tr("ai_download_btn"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        val statusKey = if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADING) {
+                            "ai_status_downloading"
+                        } else {
+                            "ai_status_downloadable"
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                .padding(horizontal = 16.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = tr(statusKey),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADABLE && !downloadingModel) {
+                                TextButton(
+                                    onClick = {
+                                        downloadingModel = true
+                                        aiModelState = GeminiNanoCoachManager.ModelState.DOWNLOADING
+                                        scope.launch {
+                                            aiModelState = GeminiNanoCoachManager.downloadModel(context)
+                                            downloadingModel = false
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(tr("ai_download_btn"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -932,12 +936,34 @@ fun AiCoachBottomSheet(
                             }
                             if (busy) {
                                 item {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(24.dp),
-                                            strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Start,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ZodiacFaceAvatar(themeId = activePartnerId, size = 30.dp)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(
+                                                    text = tr("coach_thinking_label"),
+                                                    fontSize = 12.5.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -948,6 +974,40 @@ fun AiCoachBottomSheet(
                             fadeColor = MaterialTheme.colorScheme.surface,
                             bottomPadding = 6.dp
                         )
+                    }
+
+                    // 3. Zero-Scroll 1-Tap Quick Action Chips Bar
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(quickActions) { spec ->
+                            AssistChip(
+                                onClick = {
+                                    val action = spec.action()
+                                    executeAction(action, addUserEchoLabel = tr(spec.labelKey))
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = spec.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = tr(spec.labelKey),
+                                        fontSize = 12.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            )
+                        }
                     }
 
                     // 3.5 Live Listening Equalizer Banner (visible while talking to Lumi!)
