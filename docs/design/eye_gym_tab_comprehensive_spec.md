@@ -1,97 +1,115 @@
-# 눈동자 훈련 탭 (Eye Gym & Vision Assessment Tab) 종합 상세 설계서
+# [상세 설계서] 눈동자 훈련 탭 종합 명세 (Eye Gym & Vision Assessment Tab)
 
-본 문서는 IrisFit 앱의 **눈동자 훈련 탭(`GymAndExamTab.kt`)**에 대한 전체 아키텍처, UI 컴포넌트 구조, 모든 버튼별 인터랙션 동작, 그리고 미니게임 및 자가 점검 팝업으로 연계되는 상세 실행 과정을 정의합니다.
+- **문서 ID**: `DES-TAB-GYM-01`
+- **관련 파일**: `GymTab.kt` (`GymAndExamTab`), `GoalAchievementCard.kt`, `GuidedSessionCard.kt`, `GuidedSession.kt`, `MarkerPath.kt`, `MarkerPreferences.kt`, `WorkoutCompletion.kt`, `CompletionRepository.kt`, `FileCompletionStorage.kt`, `EndSignalMode.kt`, `EndSignalPlayer.kt`, `EyeCheckHistoryStore.kt`
+- **연계 전체화면**: `EyeExamScreen.kt`, `EyeGymGameScreen.kt`, `SmoothPursuitGameScreen.kt` (세부 명세는 [vision_assessment_and_3d_gym_games_spec.md](vision_assessment_and_3d_gym_games_spec.md) 참조)
+- **미사용(Dead Code) 참조 파일**: `TrainingSetupCard.kt`, `GymRxModeSelectableList.kt`, `SharedGymComponents.kt`의 `GymRxModeGrid`
+- **상태**: `[~]` 프로덕션 탭 및 훈련 연계 완료 (하드코딩 한국어 6건 및 시간 갱신 버그 식별됨)
 
 ---
 
-## 1. 개요 및 목적 (Overview & Purpose)
-눈동자 훈련 탭은 사용자의 실시간 안구 피로도, 시간대(주간/야간), 화면 응시 패턴을 지능적으로 분석하여 **1탭 맞춤형 안구 운동(원근 조절 및 시선 추적)**을 제공하고, **4대 정밀 안과 자가 점검(Vision 2.0)**과 연계하여 시각 웰니스를 체계적으로 관리하는 핵심 탭입니다.
+## 1. 개요 (Overview)
+
+눈동자 훈련 탭(`GymTab.kt`의 `GymAndExamTab`)은 실시간 눈 건강 배터리 점수와 현재 시각을 기반으로 **1탭 스마트 맞춤 처방 스트립**을 제공하고, **눈동자 자가 점검(Vision 2.0)**, **원근 조절 훈련(Focus Shift)**, **시선 추적 훈련(Smooth Pursuit)** 진입 카드 및 **오늘의 눈 건강 목표 달성 카드(`GoalAchievementCard`)**를 통합 관리하는 훈련 허브 화면입니다.
 
 ---
 
-## 2. 화면 구성 및 컴포넌트 구조 (UI Component Architecture)
+## 2. 화면 설계 (Screen & Card Layout Architecture)
 
-눈동자 훈련 탭은 `IrisAdaptiveScrollContainer` 내에서 상단부터 하단까지 다음과 같은 순서로 카드가 배치됩니다.
+`IrisAdaptiveScrollContainer` 내부에서 상단부터 하단으로 5개 섹션이 배치됩니다. 태블릿/폴더블 펼침(`metrics.isTwoPane`)에서는 **원근 조절 카드**와 **시선 추적 카드**가 2열 `Row`로 나란히 배치됩니다.
 
 ```
-[ 눈동자 훈련 탭 헤더 ] (Title & Subtitle)
-  │
-  ├─ 1. 1탭 스마트 맞춤 처방 스트립 (Smart Recommendation Strip)
-  │      └─ 실시간 눈 피로도 및 시간대 분석 기반 추천 훈련 1탭 실행
-  │
-  ├─ 2. 눈동자 자가 점검 카드 (Vision 2.0 Assessment Card)
-  │      ├─ 4대 정밀 자가 진단 안내
-  │      ├─ 최근 측정 이력 및 총 횟수 뱃지
-  │      └─ [ 눈동자 자가 점검 시작하기 ] 버튼 -> EyeExamScreen 진입
-  │
-  ├─ 3. 원근 조절 훈련 카드 (Focus Shift Training Card)
-  │      ├─ 모양체근 이완 및 장시간 응시 피로 해소
-  │      └─ [ 원근 조절 훈련 시작 ] 버튼 (중앙 정렬) -> EyeGymGameScreen 팝업
-  │
-  ├─ 4. 시선 추적 훈련 카드 (Smooth Pursuit Training Card)
-  │      ├─ 외안근 긴장 해소 및 안구 유연성 향상
-  │      └─ [ 시선 추적 훈련 시작 ] 버튼 (중앙 정렬) -> SmoothPursuitGameScreen 팝업
-  │
-  └─ 5. 오늘의 눈 건강 목표 카드 (Goal Achievement Card)
-         └─ 게이미피케이션 도전 과제 및 일일 달성도 (맨 하단 배치)
+┌────────────────────────────────────────────────────────┐
+│  눈동자 훈련 (GymTab.kt)                                 │  <-- IrisScreenHeader(gym_header, gym_sub)
+├────────────────────────────────────────────────────────┤
+│ [1] 1탭 스마트 맞춤 처방 스트립                          │  <-- Surface(primaryContainer 0.65)
+│     (아이콘) 상황별 맞춤 추천 · 모니터 집중 모드    [▶/🔒]│
+│     💡 현재 눈 피로도와 시간대를 실시간 분석하여...      │
+├────────────────────────────────────────────────────────┤
+│ [2] 눈동자 자가 점검 카드 (IrisCard)                    │
+│     ├─ 최근 측정 기록 배너 (dateLabel · score/max · N건) │  <-- EyeCheckHistoryStore.records
+│     └─ [ ✓ 눈동자 자가 점검 시작하기 ] ──▶ EyeExamScreen │
+├────────────────────────────────────────────────────────┤
+│ [3] 원근 조절 훈련 카드      │ [4] 시선 추적 훈련 카드   │  <-- isTwoPane 시 좌우 2열 / 폰에서는 세로 스택
+│     모양체근 원근 교차 이완   │     외안근 유연성 추적     │
+│     [ 원근 조절 훈련 시작 ]   │     [ 시선 추적 훈련 시작 ]│
+│     ──▶ EyeGymGameScreen(-1) │     ──▶ SmoothPursuit(-1)│
+├────────────────────────────────────────────────────────┤
+│ [5] 오늘의 눈 건강 목표 카드 (GoalAchievementCard)       │
+│     ├─ 미완료 목표 최대 3개 (10단계 계층형 챌린지)       │
+│     └─ [ 전체 보기 ] ──▶ 10단계 전체 목표 팝업           │
+└────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 3. 버튼별 상세 인터랙션 및 훈련 팝업 연계 과정 (Button Actions & Workflow)
+## 3. 데이터 설계 (Data Models & Storage)
 
-아래는 사용자가 각 버튼을 터치했을 때 실행되는 구체적인 상태 전환 및 팝업 연계 흐름입니다.
+### 3.1 스마트 맞춤 처방 매트릭스 (`GymTab.kt` — `remember(score, hour)`)
+| 우선순위 | 조건 (`eyeHealthScore` / `hour`) | 추천 훈련 및 모드 인덱스 | Pro 잠금 여부 |
+| :---: | :--- | :--- | :---: |
+| 1 | `score < 0` (미측정) | 원근 조절 Mode `0` (`gym_sit_monitor_title`) | **무료** |
+| 2 | `hour >= 21 || hour < 5` (야간) | 원근 조절 Mode `2` (`gym_sit_night_title`, 파동) | **Pro 전용** |
+| 3 | `score in 0..55` (고피로) | 원근 조절 Mode `0` (`gym_sit_monitor_title`, 펄스) | **무료** |
+| 4 | `score in 56..75` (중피로) | 원근 조절 Mode `1` (`gym_sit_dry_title`, 완전 깜빡임) | **Pro 전용** |
+| 5 | `score > 75` (양호) | 시선 추적 Mode `1` (`gym_sit_scroll_title`, 수직 8자) | **Pro 전용** |
+
+* 잠금 판정: `isRecLocked = if (isPursuit) (!isPursuitUnlocked && modeIndex > 0) else (!isFocusUnlocked && modeIndex > 0)`. 잠김 시 탭하면 `PaywallScreen` 오픈.
+
+### 3.2 10단계 눈 건강 목표 (`GoalAchievementCard.kt` — `EyeGoalItem`)
+| 단계 | 조건 | 단계 | 조건 |
+| :---: | :--- | :---: | :--- |
+| Lv.1 | `battery >= 50` | Lv.6 | `todayRests >= 3` |
+| Lv.2 | `todayRests >= 1` | Lv.7 | `streak >= 7` |
+| Lv.3 | `streak >= 3` | Lv.8 | `todayExercises >= 2` |
+| Lv.4 | `todayExercises >= 1` | Lv.9 | `battery >= 85` |
+| Lv.5 | `battery >= 70` | Lv.10 | `streak >= 30` |
+
+* 3의 배수(`3, 6, 9`개) 달성 시 `goal_batch_completed_toast` 및 `GlobalCheerManager.showCheerNotification()` 발송.
+
+### 3.3 세션 완료 원장 및 기록 저장소
+| 저장소 | 파일 / 키 | 스키마 및 규칙 |
+| :--- | :--- | :--- |
+| `CompletionRepository` (`FileCompletionStorage`) | `filesDir/guided_sessions_v1.txt` (`AtomicFile`) | `"v1\n"` + TSV (`sessionId`, `epochMs`, `localDate`, `routineId` ∈ `{"screen_rest","eye_gym","smooth_pursuit"}`, `version=1`, `plannedDurationSeconds` ∈ `{20,30,40,60}`, `"user_confirmed"`). `sessionId` UUID 멱등성 보장. |
+| `EyeCheckHistoryStore` | `SharedPreferences("iris_eye_check_history_v1")` / `records_json` | 최신 **30건** JSON 배열 (`timestampMs`, `dateLabel`, `type`, `score`, `maxScore`, `note`). |
+| `MarkerPreferences` | `filesDir/marker_preferences_v1.txt` | `"v1,$speedStep,$rangeStep"` (`0..4`). 현행 프로덕션 UI에 편집 컨트롤 없음. |
+
+---
+
+## 4. 기능 설계 (Navigation & Session Lifecycle)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as 사용자 (User)
-    participant GymTab as 눈동자 훈련 탭 (GymAndExamTab)
-    participant ViewModel as GuidedSessionViewModel
-    participant ExamScr as 자가 진단 (EyeExamScreen)
-    participant GameScr as 훈련 미니게임 (EyeGym / Pursuit)
+    actor User as 사용자
+    participant GymTab as GymAndExamTab (Tab 1)
+    participant MainAct as MainActivity 라우터
+    participant Game as EyeGym / SmoothPursuit / EyeExam
+    participant VM as GuidedSessionViewModel
 
-    %% 1. Smart Prescription Strip
-    User->>GymTab: 스마트 맞춤 처방 스트립 터치
-    alt 잠긴 콘텐츠 (Pro Only)
-        GymTab-->>User: 프리미엄 결제 페이월(Paywall) 오픈
-    else 해제된 콘텐츠
-        GymTab->>ViewModel: prepareWorkoutSessionSafe() 호출
-        ViewModel-->>GameScr: 훈련 세션 준비 및 미니게임 팝업 오픈
-    end
-
-    %% 2. Self Check
-    User->>GymTab: [ 눈동자 자가 점검 시작하기 ] 터치
-    GymTab->>ExamScr: onNavigateToExam() -> Vision 2.0 3D 검진 진입
-    ExamScr-->>User: 40cm 카메라 거리 캘리브레이션 & 4대 검사 진행
-
-    %% 3. Focus Shift / Pursuit Training
-    User->>GymTab: [ 원근 조절 훈련 시작 ] 또는 [ 시선 추적 훈련 시작 ] 터치
-    GymTab->>ViewModel: prepareWorkoutSessionSafe() 실행
-    ViewModel-->>GameScr: 60fps Canvas 애니메이션 훈련 게임 화면 오픈
-    Note over GameScr: 20초간 호흡 초점 / 궤도 추적 훈련 진행
-    GameScr->>GameScr: 훈련 완료 및 세션 결과 자동 저장
-    User->>GameScr: [ 이전으로 돌아가기 ] 터치
-    GameScr-->>GymTab: leaveTraining(false) -> 눈동자 훈련 탭으로 복귀
+    User->>GymTab: [원근 조절/시선 추적 시작] 또는 [자가 점검] 탭
+    GymTab->>MainAct: currentScreen = "gym" / "pursuit" / "exam" (전체화면 전환)
+    Note over Game: READY 단계에서 ClinicalTrainingSetupSection(L1~L3, 20/40/60s) 설정
+    User->>Game: [훈련 시작] 탭
+    Game->>VM: prepareWorkoutSessionSafe(routineId, durationSec)
+    Note over Game: PLAYING (keepScreenOn=true, 백그라운드 시 자동 PAUSED)
+    Game->>VM: completeWorkout(id, routineId) ──▶ TSV 저장 + 배터리/위젯 갱신
+    User->>Game: [이전으로 돌아가기] 탭
+    Game->>MainAct: leaveTraining(false) ──▶ currentScreen = "home" (Tab 1 유지)
 ```
 
----
-
-## 4. 세부 컴포넌트별 동작 명세
-
-1. **스마트 맞춤 처방 스트립 (`SmartRecommendation`)**:
-   - 현재 시각과 `eyeHealthScore`(눈 배터리 점수)를 비교하여 `모니터 집중 사용자 모드`, `안구건조 예방 모드`, `야간 블루라이트 이완 모드` 중 최적의 훈련을 동적으로 추천합니다.
-   - 우측 화살표/잠금 아이콘을 통해 즉시 해당 미니게임으로 진입합니다.
-
-2. **눈동자 자가 점검 카드**:
-   - 란돌트 C 시표(시력), 방사형 스포크(난시), 3D 바둑판 큐브(중심시야), 저대비 명암(대비 감도)의 4대 검사를 지원합니다.
-   - 최근 측정 기록(`EyeCheckHistoryStore`)을 카드 내부에 실시간 요약하여 보여줍니다.
-
-3. **원근 조절 및 시선 추적 훈련 버튼**:
-   - 아이콘과 텍스트가 버튼 박스 정중앙에 위치하도록 수평 정렬(`Arrangement.Center`)되어 있습니다.
-   - 훈련 완료 시 나타나는 하단 버튼은 기존 홈 화면 강제 이동 방식에서 **`[ 이전으로 돌아가기 ]` (leaveTraining(false))**로 변경되어, 사용자가 머물던 눈동자 훈련 탭으로 곧바로 자연스럽게 복귀합니다.
+* **30초 가이드 휴식 세션 (`GuidedSession.kt` & `EndSignalPlayer.kt`)**:
+  - 단조 시계(`SystemClock::elapsedRealtime`) 기반 `HOME → READY → RUNNING ↔ PAUSED → CONFIRM → COMPLETED / ENDED`.
+  - `RUNNING → CONFIRM` 전환 시 `EndSignalPlayer`로 종료 신호 재생 (기본값 `EndSignalMode.VIBRATION` 180ms 진동, DND/무음 시 억제 후 토스트 안내). 현재 프로덕션 UI에 `EndSignalMode` 변경 선택기는 미노출.
 
 ---
 
-## 5. 다국어 지원 (Localization)
-- 훈련 탭의 모든 타이틀, 버튼 레이블, 안내 문구는 `AppLocalization` 엔진을 통해 한국어, 영어, 일본어 등 6개 국어 환경에서 완벽하게 호환됩니다.
+## 5. 현행 코드 감사 및 결함/개선 과제 (Code Audit Findings)
+
+| 심각도 | 위치 | 내용 |
+| :---: | :--- | :--- |
+| **HIGH** | `GymTab.kt` 전반 | 스마트 처방 하단 안내문, `"눈동자 자가 점검"`, 자가점검 카드 본문/버튼, 원근/시선 카드 본문 및 버튼 2종 등 **총 6개 이상의 문자열이 한국어 하드코딩**되어 6개 국어 다국어 미반영. |
+| **LOW** | `GymTab.kt` Focus 카드 본문 | 해부학 용어 오타: `"모양체근"`이 `"모체근"`으로 오기됨. |
+| **LOW** | `GymTab.kt` `remember(score, hour)` | `val hour = remember { LocalTime.now().hour }`가 최초 컴포지션 시 1회 고정되어 시간대가 바뀌어도 야간 처방으로 자동 전환되지 않음. |
+| **LOW** | `EndSignalMode.kt` | 열거형 레이블(`"무음"`, `"짧은 소리"` 등)이 한국어 하드코딩이며, 프로덕션 설정 UI에서 `signalMode` 변경 불가. |
+| **LOW** | `TrainingSetupCard.kt`, `GymRxModeSelectableList.kt`, `GymRxModeGrid` | 0개 호출부의 데드 코드. 정리 또는 아카이브 필요. |
