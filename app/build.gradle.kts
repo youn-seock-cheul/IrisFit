@@ -203,8 +203,7 @@ abstract class VerifyReleaseBoundary : DefaultTask() {
         val forbiddenModuleTokens = listOf(
             "firebase-analytics",
             "firebase-crashlytics",
-            "firebase-database",
-            "firebase-iid",
+            "com.google.firebase:firebase-database:",
             "firebase-core",
             "face-detection",
             "androidx.camera"

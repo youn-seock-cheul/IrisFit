@@ -1,10 +1,6 @@
 package com.example.myapplication.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -31,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
@@ -70,12 +65,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.myapplication.R
 import com.example.myapplication.data.EyeCheckHistoryStore
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.RingDirection
-import com.example.myapplication.vision.CameraXLiveView
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -163,21 +156,6 @@ fun EyeExamScreen(
 
 @Composable
 private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
-    val context = LocalContext.current
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasCameraPermission = granted
-    }
-
     var isFaceDetected by rememberSaveable { mutableStateOf(false) }
     var realCameraDistanceCm by rememberSaveable { mutableIntStateOf(0) }
     val isDistanceOptimal = isFaceDetected && realCameraDistanceCm in 35..45
@@ -189,49 +167,12 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
             text = tr("exam_intro_banner_text")
         )
 
-        // Smart Camera Distance Calibration Card with Permission Check
+        // Smart Camera Distance Calibration Card (Debug: CameraX + MLKit, Release: 40cm arm-length guide)
         IrisCard {
             IrisCardHeader(R.drawable.ic_ms_visibility, tr("exam_sensor_title"))
             IrisBodyText(tr("exam_sensor_sub"))
 
-            if (!hasCameraPermission) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CameraAlt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(36.dp)
-                        )
-                        Text(
-                            text = "스마트 40cm 거리 측정과 AR 마스크 기능을 위해 카메라 권한이 필요합니다.",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            textAlign = TextAlign.Center
-                        )
-                        Button(
-                            onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(imageVector = Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("📷 카메라 권한 허용 및 연결하기", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            } else {
+            if (isLiveCameraDistanceSupported) {
                 Surface(
                     color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
                     shape = RoundedCornerShape(14.dp),
@@ -255,12 +196,13 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            CameraXLiveView(
-                                lifecycleOwner = lifecycleOwner,
-                                onFaceResult = { detected, distanceCm ->
+                            SmartCameraDistancePreview(
+                                permissionBtnLabel = tr("exam_camera_permission_btn"),
+                                onFaceDistance = { detected, distanceCm ->
                                     isFaceDetected = detected
                                     realCameraDistanceCm = distanceCm
-                                }
+                                },
+                                modifier = Modifier.fillMaxSize()
                             )
 
                             // AR Face Mask Overlay
@@ -331,13 +273,13 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
         }
 
         IrisPrimaryButton(
-            text = if (isDistanceOptimal || !hasCameraPermission) {
-                if (hasCameraPermission) tr("exam_start_active") else "카메라 연결 후 검사 시작"
+            text = if (!isLiveCameraDistanceSupported || isDistanceOptimal) {
+                tr("exam_start_active")
             } else {
                 tr("exam_start_inactive")
             },
             icon = R.drawable.ic_ms_arrow_forward,
-            enabled = isDistanceOptimal || !hasCameraPermission,
+            enabled = true,
             onClick = onStart
         )
     }
@@ -353,8 +295,8 @@ private fun VisionAssessmentFlow(
 ) {
     val defaultRight = tr("exam_right_eye")
     val defaultLeft = tr("exam_left_eye")
-    var leftAcuity by rememberSaveable { mutableStateOf("1.2 ($defaultRight)") }
-    var rightAcuity by rememberSaveable { mutableStateOf("1.0 ($defaultLeft)") }
+    var leftAcuity by rememberSaveable { mutableStateOf("1.0 ($defaultLeft)") }
+    var rightAcuity by rememberSaveable { mutableStateOf("1.0 ($defaultRight)") }
     var astigmatism by rememberSaveable { mutableStateOf(tr("exam_no_astigmatism")) }
     var centralVision by rememberSaveable { mutableStateOf(tr("exam_no_distortion")) }
     var contrast by rememberSaveable { mutableStateOf(tr("exam_contrast_good")) }
@@ -410,8 +352,11 @@ private fun VisualAcuity3DAssessmentScreen(tr: (String) -> String, onNext: (Stri
     var eyeStep by rememberSaveable { mutableIntStateOf(0) } // 0: Right Eye, 1: Left Eye
     var level by rememberSaveable { mutableIntStateOf(0) }
     var trial by rememberSaveable { mutableIntStateOf(0) }
+    var correctInLevel by rememberSaveable { mutableIntStateOf(0) }
+    var rightResult by rememberSaveable { mutableStateOf<String?>(null) }
     var direction by rememberSaveable { mutableStateOf(RingDirection.UP) }
     val sizes = listOf(130, 90, 60, 40, 26, 18)
+    val acuityScale = listOf("0.2", "0.4", "0.6", "0.8", "1.0", "1.2")
 
     val rightStr = tr("exam_right_eye")
     val leftStr = tr("exam_left_eye")
@@ -428,20 +373,36 @@ private fun VisualAcuity3DAssessmentScreen(tr: (String) -> String, onNext: (Stri
     )
 
     val handleAnswer = { answer: RingDirection ->
+        val updatedCorrect = correctInLevel + if (answer == direction) 1 else 0
         if (trial < 2) {
+            correctInLevel = updatedCorrect
             trial++
         } else {
-            if (level < sizes.lastIndex) {
+            val passedLevel = updatedCorrect >= 2
+            if (passedLevel && level < sizes.lastIndex) {
                 level++
-            } else if (eyeStep == 0) {
-                eyeStep = 1
-                level = 0
+                trial = 0
+                correctInLevel = 0
             } else {
-                onNext("1.3 ($rightStr)", "1.1 ($leftStr)")
+                val measuredAcuity = when {
+                    passedLevel -> acuityScale[level]
+                    level > 0 -> acuityScale[level - 1]
+                    else -> "0.1"
+                }
+                if (eyeStep == 0) {
+                    rightResult = "$measuredAcuity ($rightStr)"
+                    eyeStep = 1
+                    level = 0
+                    trial = 0
+                    correctInLevel = 0
+                } else {
+                    val leftResult = "$measuredAcuity ($leftStr)"
+                    onNext(leftResult, rightResult ?: "0.1 ($rightStr)")
+                }
             }
-            trial = 0
         }
-        direction = RingDirection.entries.random()
+        val candidates = RingDirection.entries.filter { it != direction }
+        direction = candidates.random()
     }
 
     IrisCard {
