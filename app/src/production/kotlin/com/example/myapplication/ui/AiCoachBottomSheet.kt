@@ -726,8 +726,8 @@ fun AiCoachBottomSheet(
         ) {
             Surface(
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
-                    .widthIn(max = 640.dp)
                     .fillMaxHeight(0.90f)
                     .imePadding()
                     .graphicsLayer {
@@ -909,40 +909,51 @@ fun AiCoachBottomSheet(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     // 2. Chat Stream — Owns 100% of vertical scroll gestures (Zero jitter!)
-                    LazyColumn(
-                        state = listState,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(vertical = 14.dp)
                     ) {
-                        items(messages, key = { it.id }) { message ->
-                            val (_, cleanMsgText) = GeminiNanoCoachManager.parseActionTag(message.message)
-                            ChatBubbleItem(
-                                message = message.copy(message = cleanMsgText),
-                                lang = lang,
-                                partnerThemeId = activePartnerId,
-                                onActionClick = { action ->
-                                    executeDirectLaunch(action)
-                                },
-                                onExplainRequested = { action ->
-                                    postFeatureExplanation(action)
-                                }
-                            )
-                        }
-                        if (busy) {
-                            item {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            contentPadding = PaddingValues(vertical = 14.dp)
+                        ) {
+                            items(messages, key = { it.id }) { message ->
+                                val (_, cleanMsgText) = GeminiNanoCoachManager.parseActionTag(message.message)
+                                ChatBubbleItem(
+                                    message = message.copy(message = cleanMsgText),
+                                    lang = lang,
+                                    partnerThemeId = activePartnerId,
+                                    onActionClick = { action ->
+                                        executeDirectLaunch(action)
+                                    },
+                                    onExplainRequested = { action ->
+                                        postFeatureExplanation(action)
+                                    }
+                                )
+                            }
+                            if (busy) {
+                                item {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                         }
+
+                        IrisScrollMoreOverlay(
+                            listState = listState,
+                            fadeColor = MaterialTheme.colorScheme.surface,
+                            bottomPadding = 6.dp
+                        )
                     }
 
                     // 3.5 Live Listening Equalizer Banner (visible while talking to Lumi!)

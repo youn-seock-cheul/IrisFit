@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
@@ -185,91 +184,100 @@ fun SmoothPursuitGameScreen(
         ) {
             when (gameState) {
                 "READY" -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 20.dp, vertical = 14.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    val readyScrollState = rememberScrollState()
+                    IrisScrollMoreBox(
+                        scrollState = readyScrollState,
+                        fadeColor = MaterialTheme.colorScheme.background,
+                        bottomPadding = 10.dp,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        if (initialMode !in 0..3) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                modeNames.forEachIndexed { idx, name ->
-                                    val locked = !isUnlocked && idx > 0
-                                    FilterChip(
-                                        selected = selectedMode == idx,
-                                        onClick = { selectedMode = idx },
-                                        leadingIcon = if (locked) {
-                                            { Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp)) }
-                                        } else null,
-                                        label = {
-                                            Text(
-                                                text = name,
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 520.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 14.dp)
+                                .verticalScroll(readyScrollState),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            if (initialMode !in 0..3) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    modeNames.forEachIndexed { idx, name ->
+                                        val locked = !isUnlocked && idx > 0
+                                        FilterChip(
+                                            selected = selectedMode == idx,
+                                            onClick = { selectedMode = idx },
+                                            leadingIcon = if (locked) {
+                                                { Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(12.dp)) }
+                                            } else null,
+                                            label = {
+                                                IrisAdaptiveButtonLabel(
+                                                    text = name,
+                                                    baseFontSize = 11.5.sp,
+                                                    minFontSizeSp = 10.5f,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        IrisCard {
-                            ClinicalTrainingSetupSection(
-                                sessionModel = sessionModel,
-                                modeIconRes = modeIcons[selectedMode],
-                                modeTitle = sessionModel.tr(modeTitleKeys[selectedMode]),
-                                modeTag = sessionModel.tr(modeBadgeKeys[selectedMode]),
-                                targetAnatomy = sessionModel.tr(targetAnatomyKeys[selectedMode]),
-                                clinicalMechanism = sessionModel.tr(mechanismKeys[selectedMode]),
-                                postureGuide = sessionModel.tr("pursuit_posture_tip"),
-                                selectedLevel = selectedLevel,
-                                onSelectLevel = { selectedLevel = it },
-                                selectedDurationSec = totalDurationSeconds,
-                                onSelectDurationSec = {
-                                    totalDurationSeconds = it
-                                    remainingSeconds = it
-                                }
-                            )
-
-                            Button(
-                                onClick = {
-                                    if (isCurrentModeUnlocked) {
-                                        val id = sessionModel.prepareWorkoutSessionSafe("smooth_pursuit", totalDurationSeconds)
-                                        if (id != null) {
-                                            workoutId = id
-                                            remainingSeconds = totalDurationSeconds
-                                            currentElapsedNanos = 0L
-                                            hasSpokenStart = false
-                                            gameState = "PLAYING"
-                                        }
-                                    } else {
-                                        onOpenPaywall()
+                            IrisCard {
+                                ClinicalTrainingSetupSection(
+                                    sessionModel = sessionModel,
+                                    modeIconRes = modeIcons[selectedMode],
+                                    modeTitle = sessionModel.tr(modeTitleKeys[selectedMode]),
+                                    modeTag = sessionModel.tr(modeBadgeKeys[selectedMode]),
+                                    targetAnatomy = sessionModel.tr(targetAnatomyKeys[selectedMode]),
+                                    clinicalMechanism = sessionModel.tr(mechanismKeys[selectedMode]),
+                                    postureGuide = sessionModel.tr("pursuit_posture_tip"),
+                                    selectedLevel = selectedLevel,
+                                    onSelectLevel = { selectedLevel = it },
+                                    selectedDurationSec = totalDurationSeconds,
+                                    onSelectDurationSec = {
+                                        totalDurationSeconds = it
+                                        remainingSeconds = it
                                     }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                enabled = sessionModel.recordsReady && !sessionModel.busy
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = sessionModel.tr("pursuit_start"),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                )
+
+                                Button(
+                                    onClick = {
+                                        if (isCurrentModeUnlocked) {
+                                            val id = sessionModel.prepareWorkoutSessionSafe("smooth_pursuit", totalDurationSeconds)
+                                            if (id != null) {
+                                                workoutId = id
+                                                remainingSeconds = totalDurationSeconds
+                                                currentElapsedNanos = 0L
+                                                hasSpokenStart = false
+                                                gameState = "PLAYING"
+                                            }
+                                        } else {
+                                            onOpenPaywall()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    enabled = sessionModel.recordsReady && !sessionModel.busy
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    IrisAdaptiveButtonLabel(
+                                        text = sessionModel.tr("pursuit_start"),
+                                        baseFontSize = 15.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -391,7 +399,7 @@ fun SmoothPursuitGameScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        IrisCard(modifier = Modifier.fillMaxWidth(0.88f)) {
+                        IrisCard(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.88f)) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -425,7 +433,7 @@ fun SmoothPursuitGameScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        IrisCard(modifier = Modifier.fillMaxWidth(0.88f)) {
+                        IrisCard(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.88f)) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,

@@ -94,161 +94,84 @@ fun ChatBubbleItem(
                 if (hasInlineCta) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (isHelpGuide) {
+                            @Composable
+                            fun RowScope.HelpGridItem(
+                                action: com.example.myapplication.ai.LumiAction,
+                                @androidx.annotation.DrawableRes iconRes: Int,
+                                labelKey: String,
+                                primaryFilled: Boolean = false
+                            ) {
+                                val label = AppLocalization.get(lang, labelKey)
+                                if (primaryFilled) {
+                                    Button(
+                                        onClick = { onExplainRequested(action) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 34.dp)
+                                    ) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(id = iconRes),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        IrisAdaptiveButtonLabel(
+                                            text = label,
+                                            baseFontSize = 12.sp,
+                                            minFontSizeSp = 12f,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = { onExplainRequested(action) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 34.dp)
+                                    ) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(id = iconRes),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        IrisAdaptiveButtonLabel(
+                                            text = label,
+                                            baseFontSize = 12.sp,
+                                            minFontSizeSp = 12f,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                    }
+                                }
+                            }
+
                             // Rich 3x3 Compact Grid of All 9 IrisFit App Functions
-                            // Row 1: 30s Rest | Live Briefing | Focus Shift
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Button(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.StartRest30s) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_self_improvement),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_rest"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.ShowLiveBriefing) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_description),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_briefing"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.StartFocusShift(-1)) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_center_focus_strong),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_focus"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.StartRest30s, com.example.myapplication.R.drawable.ic_ms_self_improvement, "lumi_act_rest", primaryFilled = true)
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.ShowLiveBriefing, com.example.myapplication.R.drawable.ic_ms_description, "lumi_act_briefing")
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.StartFocusShift(-1), com.example.myapplication.R.drawable.ic_ms_center_focus_strong, "lumi_act_focus")
                             }
-
-                            // Row 2: Smooth Pursuit | Eye Clarity Check | Outing Mode
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.StartSmoothPursuit(-1)) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_all_inclusive),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_pursuit"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.OpenEyeClarityCheck) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_visibility),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_clarity"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.ToggleOutingMode(true)) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_smartphone),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_outing"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.StartSmoothPursuit(-1), com.example.myapplication.R.drawable.ic_ms_all_inclusive, "lumi_act_pursuit")
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.OpenEyeClarityCheck, com.example.myapplication.R.drawable.ic_ms_visibility, "lumi_act_clarity")
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.ToggleOutingMode(true), com.example.myapplication.R.drawable.ic_ms_smartphone, "lumi_act_outing")
                             }
-
-                            // Row 3: Font Scale UP | Profile Color Tone | Cheer Tab
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.ChangeFontScale(com.example.myapplication.ai.LumiAction.FontDirection.UP)) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_settings),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_font"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.OpenQuickProfile) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_light_mode),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_profile"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { onExplainRequested(com.example.myapplication.ai.LumiAction.OpenCheerTab) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                    modifier = Modifier.weight(1f).height(30.dp)
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_star),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(AppLocalization.get(lang, "lumi_act_cheer"), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                }
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.ChangeFontScale(com.example.myapplication.ai.LumiAction.FontDirection.UP), com.example.myapplication.R.drawable.ic_ms_settings, "lumi_act_font")
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.OpenQuickProfile, com.example.myapplication.R.drawable.ic_ms_light_mode, "lumi_act_profile")
+                                HelpGridItem(com.example.myapplication.ai.LumiAction.OpenCheerTab, com.example.myapplication.R.drawable.ic_ms_star, "lumi_act_cheer")
                             }
                         }
 
@@ -271,7 +194,7 @@ fun ChatBubbleItem(
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.fillMaxWidth().height(36.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp)
                             ) {
                                 Icon(
                                     painter = androidx.compose.ui.res.painterResource(id = com.example.myapplication.R.drawable.ic_ms_arrow_forward),
@@ -279,10 +202,9 @@ fun ChatBubbleItem(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(
+                                IrisAdaptiveButtonLabel(
                                     text = AppLocalization.get(lang, "lumi_btn_launch_fmt").format(targetLabel),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    baseFontSize = 12.5.sp,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                             }

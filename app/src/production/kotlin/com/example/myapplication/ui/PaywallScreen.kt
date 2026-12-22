@@ -62,18 +62,21 @@ fun PaywallScreen(
             )
         }
     ) { paddingValues ->
-        Box(
+        val paywallScrollState = rememberScrollState()
+        IrisScrollMoreBox(
+            scrollState = paywallScrollState,
+            fadeColor = MaterialTheme.colorScheme.background,
+            bottomPadding = 10.dp,
             modifier = modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            contentAlignment = Alignment.TopCenter
+                .padding(paddingValues)
         ) {
             Column(
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
-                    .widthIn(max = 600.dp)
                     .padding(horizontal = 20.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(paywallScrollState),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -297,15 +300,16 @@ fun PaywallScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Icon(Icons.Default.Star, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    IrisAdaptiveButtonLabel(
                         text = sessionModel.tr("billing_manage_sub_btn"),
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Bold
+                        shortText = sessionModel.tr("billing_manage_sub_short"),
+                        baseFontSize = 15.5.sp
                     )
                 }
             } else {
@@ -320,15 +324,16 @@ fun PaywallScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Icon(Icons.Default.Star, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    IrisAdaptiveButtonLabel(
                         text = if (selectedPlanIsAnnual) sessionModel.tr("paywall_cta_btn") else sessionModel.tr("paywall_cta_monthly_btn"),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        shortText = sessionModel.tr("paywall_cta_short"),
+                        baseFontSize = 16.sp
                     )
                 }
             }
@@ -355,12 +360,14 @@ fun PaywallScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .heightIn(min = 46.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Text(
+                IrisAdaptiveButtonLabel(
                     text = sessionModel.tr("paywall_restore_btn"),
-                    fontSize = 14.sp,
+                    shortText = sessionModel.tr("paywall_restore_short"),
+                    baseFontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }

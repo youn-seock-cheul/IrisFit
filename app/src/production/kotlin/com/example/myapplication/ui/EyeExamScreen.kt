@@ -124,7 +124,6 @@ fun EyeExamScreen(
     ) { padding ->
         IrisAdaptiveScrollContainer(
             modifier = Modifier.padding(padding),
-            maxContentWidth = 720.dp,
             bottomExtraPadding = 24.dp
         ) { _ ->
             when (currentPhase) {
