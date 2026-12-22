@@ -16,7 +16,7 @@ IrisFit은 출시용 프로덕션 코드와 카메라/실험용 디버그 코드
 | **미컴파일 레거시** | `src/main/java/.../ui/*`, `src/main/java/.../MainActivity.kt` | `sourceSets.main`에서 명시적으로 제외된 과거 프로토타입 파일 |
 
 > [!WARNING]
-> 현행 코드에서 `src/production/.../EyeExamScreen.kt`가 Debug 전용 `CameraXLiveView`를 import하고 있으며 `src/main/AndroidManifest.xml`에 `CAMERA` 권한이 남아 있어 Release 빌드 경계가 위반된 상태입니다. (조치 예정 — [system_integrations_and_outing_restore_spec.md](docs/design/system_integrations_and_outing_restore_spec.md) 참조)
+> 현행 코드에서 `src/production/.../EyeExamScreen.kt`가 Debug 전용 `CameraXLiveView`를 import하고 있으며 `src/main/AndroidManifest.xml`에 `CAMERA` 권한이 남아 있어 Release 빌드 경계가 위반된 상태입니다. (조치 예정 — [08_widgets_and_system.md](docs/design/08_widgets_and_system.md) 참조)
 
 ---
 
@@ -58,7 +58,7 @@ flowchart LR
 
 ### 3.2 선택적 소셜 응원 파이프라인 (Firebase)
 * **구성**: Firebase Auth(익명 로그인) → Firestore (`users/{uid}`, `handles/{sha256}`, `user_devices/{uid}`, `cheer_messages/{id}`, `cheer_reactions/{id}`, `cheer_rate_limits/{uid}`) → Cloud Functions v2 (`functions/index.js`: `sendCheerPushNotification`, `sendCheerReactionNotification`) → FCM (`IrisFitFirebaseMessagingService`) + 로컬 알림(`irisfit_cheer_channel_v2`).
-* **감사 주의**: 현행 클라이언트 `FirebaseCheerRepository.kt`와 서버 `firestore.rules`/`functions/index.js` 간 6건의 계약 불일치가 존재하며, [send_cheer_bottom_sheet.md](docs/design/send_cheer_bottom_sheet.md)에 상세 정리되어 있습니다.
+* **감사 주의**: 현행 클라이언트 `FirebaseCheerRepository.kt`와 서버 `firestore.rules`/`functions/index.js` 간 6건의 계약 불일치가 존재하며, [04_cheer_tab.md](docs/design/04_cheer_tab.md)에 상세 정리되어 있습니다.
 
 ### 3.3 온디바이스 AI 파이프라인 (Gemini Nano)
 * `AiCoachBottomSheet` 입력 → 1차 `LumiActionRouter.parse()` (14종 로컬 액션 즉시 실행) → 2차 `GeminiNanoCoachManager.containsUrgentSymptom()` (6개 국어 의료 응급 증상 차단) → 3차 `ML Kit GenAI Prompt API` (Android AICore 온디바이스 추론) → 미지원/오류 시 6개 국어 로컬 규칙 폴백.
