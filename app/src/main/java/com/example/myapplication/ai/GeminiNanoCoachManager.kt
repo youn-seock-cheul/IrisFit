@@ -214,10 +214,10 @@ Strict rules:
 
                     Do not diagnose disease or give medical prescriptions.
                     $langRule
-                    Output ONLY 3 concise bullet points (each max 18 words, no greeting, no intro paragraph):
-                    • [Status] One-line summary of today's battery & strain level
-                    • [Action] One concrete eye-rest habit tip for right now
-                    • [Next] One short focus goal for tomorrow
+                    Output ONLY 3 concise plain-text lines (max 16 words per line, NO markdown '*', NO '-', NO '[Status]'/'[Action]'/'[Next]' tags, NO greeting):
+                    Line 1: Today's eye battery & fatigue level summary
+                    Line 2: One concrete eye-rest habit tip for right now
+                    Line 3: One short focus goal for tomorrow
                 """.trimIndent()
                 val response = activeModel.generateContent(prompt)
                 val text = response.candidates.firstOrNull()?.text?.trim()

@@ -348,8 +348,8 @@ fun RestHistoryCard(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "On-Device Gemini Nano · Local Privacy",
-                                    fontSize = 10.5.sp,
+                                    text = sessionModel.tr("report_privacy_badge"),
+                                    fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -409,7 +409,7 @@ fun RestHistoryCard(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(sessionModel.tr("home_eye_battery"), fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text(sessionModel.tr("report_battery_label"), fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 Text("${stats.eyeHealthScore.coerceAtLeast(0)}%", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                             }
                         }
@@ -437,7 +437,7 @@ fun RestHistoryCard(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                    Text("AI 요약 분석", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text(sessionModel.tr("report_ai_summary_title"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     if (isGeneratingReport) {
                         Box(
                             modifier = Modifier.fillMaxWidth().height(96.dp),
@@ -447,7 +447,12 @@ fun RestHistoryCard(
                         }
                     } else {
                         val bulletLines = fatigueReportText.lines()
-                            .map { it.trim().removePrefix("•").removePrefix("-").trim() }
+                            .map { line ->
+                                line.trim()
+                                    .replace(Regex("^[•*\\-\\d.)]+\\s*"), "")
+                                    .replace(Regex("^\\[(Status|Action|Next)]\\s*", RegexOption.IGNORE_CASE), "")
+                                    .trim()
+                            }
                             .filter { it.isNotBlank() }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             bulletLines.forEach { item ->
