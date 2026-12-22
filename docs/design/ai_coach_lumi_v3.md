@@ -1,99 +1,71 @@
-# [상세 설계서] AI 눈 코치 루미 채팅 & 음성 인터랙션 v3.0 (AI Coach Lumi & Voice v3)
+# [상세 설계서] AI 눈 코치 루미 채팅 · 음성(TTS/STT) · 액션 라우터 v3.0 (AI Coach Lumi v3)
 
 - **문서 ID**: `DES-AI-COACH-V3`
-- **관련 파일**: `AiCoachBottomSheet.kt`, `GeminiNanoCoachManager.kt`, `IrisVoiceManager.kt`, `ChatBubbleItem.kt`
-- **설계 모델**: **물음표 1-Tap 가이드 & 9대 기능 2단계 무중단 이동 & 6개 국어 STT/TTS 멀티 파이프라인**
-- **상태**: `[x]` 현행 스펙 반영, 정식 커스텀 벡터 드로어블 XML 전수 적용 및 실기기(Galaxy S24) 검증 완료
+- **관련 파일**: `AiCoachBottomSheet.kt` (1,154 lines), `ChatBubbleItem.kt`, `LumiAvatarCanvas.kt`, `LumiActionRouter.kt`, `GeminiNanoCoachManager.kt`, `IrisVoiceManager.kt`, `PolicyAndReportActions.kt` (`AiResponseReportDialog`)
+- **미사용(Dead Code) 파일**: `QuickPromptChips.kt` (0 callers), `main/java/.../ui/AiCoachChatDialog.kt` (미컴파일 레거시)
+- **상태**: `[~]` 프로덕션 6개 국어 대화·음성·액션 라우터 가동 중 (**하드웨어 미디어 볼륨 강제 덮어쓰기 버그, 브리핑 즉시 닫힘 버그, `[ACTION:GO_*]` 태그 스트립 순서 버그 확인**)
 
 ---
 
 ## 1. 개요 (Overview)
-AI 눈 코치 루미(Lumi) v3.0은 6개 국어(한국어, 영어, 스페인어, 프랑스어, 일본어, 중국어)에 대한 **STT 마이크 음성 입력 호환성**, **남성/여성 성우 피치 변환**, **상단 물음표(`?`) 가이드 버튼**, **9대 기능 3x3 컴팩트 그리드 및 2단계 무중단 이동 파이프라인**, 그리고 **채팅창 오픈 시 과거 이력 음성 재호출 방어막**을 제공하는 대화형 인공지능 안구 웰니스 코치 상세 설계서입니다.
+
+AI 눈 코치 루미(`AiCoachBottomSheet.kt`)는 `MainScreen`의 플로팅 반딧불이 독(`IrisBuddyFloatingView`) 또는 Pro 라운지 VIP 카드에서 호출되는 풀스크린 하단 모달 시트(`fillMaxHeight(0.90f)`, `maxWidth = 640.dp`, 드래그 핸들 `120.dp` 닫기 제스처)입니다. **14종 6개국어 결정론적 액션 라우터(`LumiActionRouter`)**, **온디바이스 Gemini Nano (`ML Kit GenAI Prompt API`) + 의료 응급 증상 가드레일**, **상단 `?` 9대 기능 3×3 2단계 이동 가이드**, **6개 국어 STT/TTS 파이프라인**을 통합합니다.
 
 ---
 
-## 2. 화면 구조 및 UI 컴포넌트 (Screen Layout & Interactive Components)
+## 2. 화면 설계 (`AiCoachBottomSheet.kt` + `ChatBubbleItem.kt` + `LumiAvatarCanvas.kt`)
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│ 😺  AI 눈 코치 루미 (AI Eye Coach Lumi)     ❓  🔊  ✕ │  <-- [개편] 물음표 가이드, Mute 스피커, 닫기
+│            ━━━ (38×4dp 수직 드래그 닫기 핸들)           │
+│ [LumiAvatarCanvas 48dp] AI 눈 코치 루미      ❓  🔊  ✕ │  <-- 물음표 가이드, TTS Mute, 닫기
 ├────────────────────────────────────────────────────────┤
-│ ┌────────────────────────────────────────────────────┐ │
-│ │ 😺 안녕하세요! 오늘 처음 인사드려요.                │ │  <-- [기능 1] 하루 첫 진입 브리핑
-│ │ 오늘의 눈 건강 실시간 브리핑이에요!                 │ │      (배터리, 사용시간, 휴식/훈련)
-│ │ 현재 눈 배터리는 100%, 화면 사용시간은 28분...     │ │
-│ └────────────────────────────────────────────────────┘ │
-│ ┌────────────────────────────────────────────────────┐ │
-│ │ 😺 IrisFit의 주요 눈 건강 기능 가이드예요!          │ │  <-- [기능 2] 상단 물음표[❓] 클릭 시
-│ │ 아래 원하시는 기능을 터치하시면 상세 안내를 받습니다: │ │      대화창 내 9대 기능 3x3 그리드 생성
-│ │  ┌──────────────────┬──────────────────┬──────────┐  │ │
-│ │  │ 30초 휴식        │ 눈 상태 브리핑    │ 원근 조절 │  │ │
-│ │  │ 시선 추적        │ 시력 검사         │ 외출 모드 │  │ │
-│ │  │ 글씨 크게        │ 프로필 색톤       │ 응원하기  │  │ │
-│ │  └──────────────────┴──────────────────┴──────────┘  │ │
-│ └────────────────────────────────────────────────────┘ │
-│ ┌────────────────────────────────────────────────────┐ │
-│ │ 😺 30초 눈 휴식 타이머예요!                          │ │  <-- [기능 3] 3x3 기능 선택 시
-│ │ 장시간 화면 응시로 지친 눈 근육을 쉬어줍니다.      │ │      설명 문구 + [30초 휴식 (이동하기)] 생성
-│ │  ┌──────────────────────────────────────────────┐  │ │
-│ │  │ 30초 휴식 (이동하기)                          │  │ │  <-- 클릭 시 소리/메시지 없이 무중단 이동!
-│ │  └──────────────────────────────────────────────┘  │ │
-│ └────────────────────────────────────────────────────┘ │
-│ ┌────────────────────────────────────────┬───────────┐ │
-│ │ 🎤  눈 건강에 대해 무엇이든 물어보세요...│   [ ➢ ]   │ │  <-- 하단 6개 국어 STT 음성 마이크
-│ └────────────────────────────────────────┴───────────┘ │
+│ [Gemini Nano 상태 배너: 활성 / 다운로드 가능[다운로드] / 로컬 폴백]
+├────────────────────────────────────────────────────────┤
+│  LazyColumn (key = it.id, 최대 40건, 보관기간 자동 만료) │
+│   ├─ [오늘 첫 진입 자동 브리핑] (배터리/사용시간/휴식/훈련)│
+│   ├─ [? 가이드 말풍선] ──▶ 9대 기능 3×3 컴팩트 그리드   │
+│   │    (ic_ms_* 정식 커스텀 벡터 드로어블 10종 적용)     │
+│   ├─ [1단계 기능 설명 말풍선] + [ %s (이동하기) ▶ ] 버튼 │
+│   └─ 사용자 말풍선(우) / 루미 말풍선(좌, ZodiacFaceAvatar)│
+├────────────────────────────────────────────────────────┤
+│ [LumiVoiceListeningBanner] (STT 중 4바 이퀄라이저+부분자막)│
+│  [ 🎤 50dp ]  [ 메시지 입력 (최대 600자) ]      [ ➢ ]   │
+│  비의료 안내 면책 문구                   [ ⚠️ 응답 신고 ]│  <-- AiResponseReportDialog
 └────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 3. 상세 비즈니스 로직 명세
+## 3. 데이터 설계 (Models, Action Router & Guardrails)
 
-### 3.1 상단 컨트롤 영역 & 하단 대화 공간 최대 확보
-1. **상단 헤더 물음표(`?`) 가이드 아이콘 (`Icons.AutoMirrored.Rounded.Help`)**:
-   - 하단의 거대한 버튼을 제거하여 대화 메시지 상자 공간을 세로 전체로 최대로 확보.
-   - 상단 헤더의 물음표 아이콘 클릭 시, 대화 메시지 상자 내부에 **9대 기능 3x3 컴팩트 그리드 카드**를 즉시 생성.
-2. **스피커 Mute/Unmute 1-Tap 토글 & 물리 볼륨 버튼 연동**:
-   - 복잡한 인앱 슬라이더 바를 삭제하고, 스마트폰의 물리 음량 버튼(Volume Up/Down)으로 직접 소리를 조절하도록 전면 개편.
-   - 상단 스피커 아이콘 터치 시 `ttsMuted` 상태가 즉시 토글되며, Mute 설정 시 `IrisVoiceManager.stop()`으로 재생 중이던 음성이 0.1초 만에 멈춤.
+### 3.1 `LumiActionRouter` 14종 6개국어 결정론적 액션 (`LumiActionRouter.kt`)
+사용자 입력은 Gemini Nano 호출 **이전**에 `LumiActionRouter.parse(text)`로 우선 매칭됩니다 (우선순위 1→13):
+1. `StartRest30s` | 2. `StartFocusShift(modeIndex)` | 3. `StartSmoothPursuit(modeIndex)` | 4. `OpenEyeClarityCheck` (`SmartDistanceEyeCheckDialog`) | 5. `ChangeFontScale(UP/DOWN/RESET)` | 6. `ChangeColorTone(AppColorTone)` | 7. `ChangeLanguage(langCode)` | 8. `ToggleOutingMode(enable)` | 9. `ChangeVoiceVolume(UP/DOWN/MUTE/UNMUTE)` | 10. `ChangeVoiceTone(calm)` (`"calm"` ↔ `"friendly"` 2종) | 11. `ShowLiveBriefing` | 12. `OpenCheerTab` | 13. `OpenQuickProfile` | 14. `OpenPaywall`.
 
-### 3.2 9대 기능 2단계 무중단 이동 파이프라인 (`executeDirectLaunch`)
-1. **1단계 (3x3 기능 버튼 터치 시)**:
-   - 유저가 3x3 그리드에서 9개 기능 중 하나를 누르면, 루미 코치가 해당 기능의 설명 메시지(`lumi_explain_*`)를 출력하고 다정하게 음성(TTS)으로 읽어줌.
-   - 메시지 바로 아래 **`[%s (이동하기)]`** 단일 바로가기 버튼 생성 (이모지 및 공용 아이콘 제거).
-2. **2단계 (`[%s (이동하기)]` 버튼 클릭 시)**:
-   - 추가 대화 메시지 0건! 추가 음성(소리) 0개!
-   - `executeDirectLaunch(action)`가 구동하여 루미 대화창이 깔끔하게 닫히고, 유저가 원하는 해당 기능 화면으로 **즉시 정숙하고 시원하게 무중단 이동**.
+### 3.2 `GeminiNanoCoachManager` 상태, 응급 가드레일 & 저장소
+* **모델 상태**: `UNKNOWN`, `AVAILABLE`, `DOWNLOADABLE`, `DOWNLOADING`, `UNAVAILABLE`, `ERROR`.
+* **의료 응급 증상 가드레일 (`containsUrgentSymptom`)**: LLM 호출 및 로컬 폴백 **이전**에 6개 국어 응급 키워드(갑작스런 시력 저하, 심한 안통, 외상, 화학물질 노출, 섬광/커튼/복시 등) 감지 시 즉시 `[ACTION:SURPRISED]` 안과/응급실 내원 권고 반환.
+* **시스템 프롬프트**: `PreferencesManager.customGeminiSystemPrompt`가 비어있지 않으면 관리자 커스텀 지침 사용, 아니면 `DEFAULT_SYSTEM_PROMPT` 사용.
+* **대화 영속화**: `eye_exercise_prefs` / `chat_history` (JSON 배열, 최근 40건 유지, `chat_retention_days` 기준 만료 자동 파기, `0`=영구).
+* **응답 신고 (`PolicyAndReportActions.kt` — `AiResponseReportDialog`)**: 4가지 사유(`inaccurate`, `medical`, `inappropriate`, `other`), 숨기기 또는 `mailto:support@irisfit.app` 리포트 이메일 발송.
 
-### 3.3 대화 상자 내부 10종 커스텀 벡터 드로어블 XML 리소스 적용
-- 메시지 풍선 내 9개 기능 버튼 및 `[이동하기]` 실행 버튼에는 공용 아이콘 및 이모지 대신 프로젝트 정식 커스텀 벡터 드로어블 XML 리소스(`ic_ms_...`)를 1:1 적용:
-  - **30초 휴식**: `ic_ms_self_improvement`
-  - **눈 상태 브리핑**: `ic_ms_description`
-  - **원근 조절**: `ic_ms_center_focus_strong`
-  - **시선 추적**: `ic_ms_all_inclusive`
-  - **시력 검사**: `ic_ms_visibility`
-  - **외출 모드**: `ic_ms_smartphone`
-  - **글씨 크게**: `ic_ms_settings`
-  - **프로필 색톤**: `ic_ms_light_mode`
-  - **응원 하기**: `ic_ms_star`
-  - **이동하기 실행 버튼**: `ic_ms_arrow_forward`
+### 3.3 `LumiAvatarCanvas` 상태 (`LumiAvatarCanvas.kt`)
+* 10종 상태: `SLEEPING`, `GRUMPY`, `HAPPY_POP`, `SPARKLE`, `GHOST`, `DRAGGING`, `SURPRISED`, `CHEER`, `ANALYZE`, `PEEK`.
+* 활성 3D 캐릭터(`selected_profile_zodiac_id` 0..12) 얼굴 크롭 + 호흡/흔들림 애니메이션 + 스마트 안경 오버레이(`isWearingGlasses && state != SLEEPING`).
 
-### 3.4 6개 국어 STT/TTS 멀티 파이프라인 & 오프닝 정숙 모드
-1. **오프닝 과거 대화 이력 음성 재호출 방어막**:
-   - 대화창이 오픈될 때 저장된 과거 대화 내역(`savedMessages`)이 로딩되더라도, 마지막 메시지 ID를 `lastSpokenMessageId`로 미리 저장하여 **과거 메시지가 음성으로 재출력되는 현상을 100% 방어**.
-2. **6개 국어 STT 2차 시스템 인텐트 폴백 (`launchSystemVoiceFallback`)**:
-   - 오프라인 언어팩 미설치 기기에서도 마이크 클릭 시 `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` 시스템 음성 입력 다이얼로그가 자동 팝업되어 6개 국어 음성 입력 100% 지원.
-3. **남성 성우 딥 톤 피치 변환 (`0.80f`) & 다국어 TTS 스위칭**:
-   - 남성 1 및 남성 2 톤 선택 시 `0.80f` 딥 톤 피치 변환 알고리즘 적용 및 언어 스위칭 시 `Locale.CHINA`, `Locale.JAPAN`, `Locale.US` 등 전 세계 안드로이드 표준 로케일 순차 적용.
+### 3.4 `IrisVoiceManager` TTS/STT 정책 (`IrisVoiceManager.kt`)
+* **매너 모드 정책**: `RINGER_MODE_SILENT` / `RINGER_MODE_VIBRATE` 시 자동 무음 (`forcePlay = true` 제외).
+* **6개 국어 STT 2차 폴백**: 인라인 `SpeechRecognizer` 실패/오류 시 시스템 `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` 다이얼로그로 자동 폴백 (`ko-KR`, `en-US`, `ja-JP`, `es-ES`, `zh-CN`, `fr-FR`).
+* **성우 피치/속도**: 남성 차분(`0.78f / 0.92f`), 남성 친근(`0.82f / 0.98f`), 여성 차분(`0.96f / 0.94f`), 여성 친근(`1.06f / 1.02f`) + Stevens 멱법칙 음량 곡선(`volume^0.38`).
 
 ---
 
-## 4. 실기기 검증 이력 (Live Device Verification)
+## 4. 현행 코드 감사 및 결함/개선 과제 (Code Audit Findings)
 
-- **디바이스**: Samsung Galaxy S24 (`SM-S916N`) / Android 15
-- **앱 패키지**: `com.irisfit.app`
-- **검증 완료 항목**:
-  - [x] 상단 헤더 물음표(`?`) 가이드 버튼 클릭 시 대화창 내 9대 기능 3x3 그리드 생성 검증 완료.
-  - [x] 9대 기능 1단계 설명 메시지 표출 후 `[이동하기]` 2단계 클릭 시 소리/메시지 없이 무중단 즉시 이동 검증 완료.
-  - [x] 대화 상자 내부 10종 커스텀 벡터 드로어블 XML 리소스(`ic_ms_...`) 100% 적용 검증 완료.
-  - [x] 대화창 오픈 시 과거 이력 메시지 음성 재출력 방어 및 Mute 시 즉시 정지 동작 검증 완료.
+| 심각도 | 위치 | 내용 |
+| :---: | :--- | :--- |
+| **HIGH** | `IrisVoiceManager.kt:416-423` | `speak()` 호출마다 `audioManager.setStreamVolume(STREAM_MUSIC, ...)`으로 기기의 실제 미디어 볼륨을 `lumiTtsVolume`(기본 85%)으로 **강제 덮어쓰기**함! 사용자의 물리 볼륨 설정을 무시하고 큰 소리가 나는 치명적 UX 결함. |
+| **HIGH** | `AiCoachBottomSheet.kt:417-432` | `executeDirectLaunch(LumiAction.ShowLiveBriefing)`가 `closeSheet()`(대화창 닫기 + `onDispose` TTS 즉시 중단)를 호출한 **뒤에** `appendCoachReply()`를 실행하여, `[눈 상태 브리핑 (이동하기)]` 클릭 시 브리핑이 보이지도 들리지도 않고 시트만 닫혀버림. |
+| **MEDIUM** | `AiCoachBottomSheet.kt` → `ChatBubbleItem.kt` | `AiCoachBottomSheet`가 `[ACTION:...]` 태그를 먼저 제거(`parseActionTag`)한 문자열을 `ChatBubbleItem`에 전달하므로, LLM 응답 속 `[ACTION:GO_*]` 태그를 파싱하는 `parseTargetAction()`이 동작하지 않음. 또한 대화 저장 시 `targetAction`이 직렬화되지 않아 재오픈 시 `[이동하기]` 버튼이 소실됨. |
+| **LOW** | `AiCoachBottomSheet.kt:135, 692-705` / `ChatBubbleItem.kt` / `QuickPromptChips.kt` | v2 시절 제거된 `showVolumeBar`, `quickActions` 변수 및 4개 미사용 콜백, `QuickPromptChips.kt` 데드 파일 잔존. |

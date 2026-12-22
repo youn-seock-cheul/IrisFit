@@ -1,89 +1,63 @@
 # [상세 설계서] 관리자 모드 컨트롤 타워 v2.0 (Admin Control Tower v2)
 
 - **문서 ID**: `DES-ADMIN-CONTROL-TOWER-02`
-- **관련 파일**: `AdminControlTowerDialog.kt`, `AdminDebugPanel.kt`, `AdminManager.kt`, `GlobalCheerManager.kt`
-- **설계 목적**: 관리자 화면 내 중복 버튼 및 중복 스위처 완전 통합, 임시 응원 주입 테스트 기능 명세, Gemini Nano AI 페르소나 기본 지침 사전 표출 및 실시간 수정, 대화 보관기간 설정 모던 다크 UI 구축
-- **상태**: `[x]` 현행 스펙 반영, 중복 요소 제거 및 통합 완료, 백엔드 연동 및 실기기(Galaxy S24) 구동 검증 완료
+- **관련 파일**: `AdminControlTowerDialog.kt`, `AdminDebugPanel.kt`, `AdminManager.kt`, `SettingsTab.kt` (`BuildConfig.DEBUG` 5탭 진입)
+- **통합 대체된 구 문서**: `admin_mode_reset.md`, `ai_coach_lumi_and_admin_v2.md`
+- **상태**: `[~]` 3카세트 UI 및 디버그 가드 구현 완료 (**`AdminDebugPanel`의 D-day 및 동반자 수 슬라이더가 미연결 No-op인 버그 확인**)
 
 ---
 
 ## 1. 개요 (Overview)
-관리자 모드 컨트롤 타워(Admin Control Tower v2)는 개발자 및 QA 팀이 앱의 핵심 기능(QA 멤버십, 센서 시뮬레이션, 응원 쿨타임/일일제한 리셋, 가상 임시 응원 주입, Gemini Nano AI 페르소나 프롬프트, 대화 보관기간)을 단 하나의 세련된 팝업 다이얼로그에서 제어할 수 있도록 통합한 관리자 전용 제어 센터입니다.
+
+개발자 및 QA 팀이 **디버그 빌드(`BuildConfig.DEBUG == true`)** 환경에서 배터리 위험 시뮬레이션, 응원 쿨타임/일일제한/큐 리셋, 가상 응원 주입, Gemini Nano AI 시스템 프롬프트 커스터마이징, 대화 보관기간 설정, 멤버십 티어 전환을 단일 모달에서 제어하는 관리자 전용 컨트롤 타워입니다.
 
 ---
 
-## 2. 화면 구조 및 중복 제거 내역 (Consolidated Screen Layout)
+## 2. 화면 설계 (`AdminPasswordDialog` & `AdminControlTowerDialog`)
 
-### 2.1 중복 요소 정리 내역 (De-duplication Refactoring)
-1. **수신 눈송이 큐 초기화 버튼 중복 제거**:
-   - 기존 `AdminControlTowerDialog.kt`와 `AdminDebugPanel.kt`에 각각 중복 표출되던 `[수신 눈송이 큐 초기화]` 버튼을 하나로 통합하여 다이얼로그 내 첫 번째 카세트 하단에 **단 1회만 배치**했습니다.
-2. **Pro 승격/해제 버튼 중복 제거**:
-   - 상단의 단발성 `[이 기기 Pro 승격 / Free 전환]` 버튼을 삭제하고, 하단의 **`AdminDebugPanel` (무료 / Pro Trial / 유료 Pro 스위처)**로 멤버십 통합 제어를 단일화했습니다.
+### 2.1 진입 및 인증 (`SettingsTab.kt` → `AdminPasswordDialog`)
+* **진입 조건**: `BuildConfig.DEBUG == true`일 때만 설정 탭 하단 앱 버전 행 5회 연속 탭 시 오픈 (Release 빌드에서는 `onClick = null`).
+* **인증 UI**: 암호 입력창 + 디버그 전용 자동입력 버튼(`"QA 테스트 암호 자동 입력 (IrisFit@2026!)"`) + 잠금 시 1초 실시간 카운트다운.
 
+### 2.2 3카세트 컨트롤 타워 (`AdminControlTowerDialog.kt`, max `500×640dp`)
 ```
 ┌────────────────────────────────────────────────────────┐
 │ 🛡️  IrisFit 관리자 컨트롤 타워 (Admin v2)              │
 ├────────────────────────────────────────────────────────┤
-│ ┌────────────────────────────────────────────────────┐ │  <-- [카세트 1] 센서, 쿨타임, 큐 리셋 & 가상 수신
-│ │ 🔋  배터리 15% 위험 상태 강제 적용/원복            │ │
-│ │ ⏱️   응원 10초 쿨타임 즉시 리셋                       │ │
-│ │ 🔄  일일 응원 보내기/답장 횟수 초기화              │ │
-│ │ 🗑️   수신 눈송이 큐 초기화 (대기 중: 0개)            │ │
-│ │ 🧪  임시 응원 수신 테스트 허용                     │ │
-│ │     [ 📥 가상 임시 응원 1건 즉시 수신하기 ]         │ │
-│ └────────────────────────────────────────────────────┘ │
-│ ┌────────────────────────────────────────────────────┐ │  <-- [카세트 2] AI 프롬프트 & 보관기간
-│ │ 🤖  Gemini Nano AI 페르소나 지침 설정               │ │
-│ │  ┌──────────────────────────────────────────────┐  │ │
-│ │  │ You are Lumi, the on-device eye-rest...   │  │ │  <-- 기존 기본 지침 사전 로드/표출
-│ │  └──────────────────────────────────────────────┘  │ │
-│ │   [ 기본값 복원 ]             [ 지침 저장 ]        │ │
-│ │                                                    │ │
-│ │ 💬  루미 대화내용 보관기간 설정                     │ │
-│ │   [ 3일 ]  [ 7일★ ]  [ 14일 ]  [ 30일 ]  [ 영구 ]   │ │
-│ └────────────────────────────────────────────────────┘ │
-│ ┌────────────────────────────────────────────────────┐ │  <-- [카세트 3] 멤버십 티어 통합 스위처
-│ │ ⭐️  관리자 QA 멤버십 스위처 (AdminDebugPanel)        │ │      (Pro 상단 중복 버튼 통합 제거완료)
-│ │  ○ 옵션 1: 무료 버전 (Free)                        │ │
-│ │  ○ 옵션 2: 90일 체험 (Pro Trial + D-day 슬라이더)   │ │
-│ │  ○ 옵션 3: 유료 Pro (Host / Member + 동반자 슬라이더) │ │
-│ └────────────────────────────────────────────────────┘ │
+│ [카세트 1] 센서 · 쿨타임 · 큐 · 가상 응원 테스트        │
+│  ├─ 배터리 15% 위험 강제 적용 / 원복 (forceDangerBattery)│
+│  ├─ 응원 10초 쿨타임 즉시 리셋 (resetCheerCooldown)      │
+│  ├─ 일일 응원 보내기/답장 초기화 (resetDailyCheerLimit)  │
+│  ├─ 수신 눈송이 큐 초기화 (확인 Dialog, 대기 N건 표시)   │
+│  └─ 임시 응원 수신 테스트 스위치 → [가상 응원 1건 주입]  │
+├────────────────────────────────────────────────────────┤
+│ [카세트 2] Gemini Nano 프롬프트 & 대화 보관기간          │
+│  ├─ Multi-line OutlinedTextField (기본 지침 사전 로드)  │
+│  │   [ 기본값 복원 ]                    [ 지침 저장 ]    │
+│  └─ 보관기간 FilterChip: [3일][7일][14일][30일][영구(0)]│
+├────────────────────────────────────────────────────────┤
+│ [카세트 3] QA 멤버십 티어 스위처 (AdminDebugPanel)       │
+│  ├─ ○ 무료 버전 (Free)                                  │
+│  ├─ ○ 90일 체험 (Pro Trial) + D-day 슬라이더 (⚠️ No-op)  │
+│  └─ ○ 유료 Pro (Host/Member) + 동반자 슬라이더 (⚠️ No-op)│
 └────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 3. 상세 비즈니스 로직 및 기능 명세
+## 3. 데이터 및 보안 설계 (`AdminManager.kt`)
 
-### 3.1 센서 & 응원 제한 제어 카세트
-- **배터리 15% 위험 강제 적용 (`forceDangerBattery`)**: 휘발성으로 배터리 15% 위험 알림 및 센서 수치 시뮬레이션.
-- **응원 10초 쿨타임 즉시 리셋 (`resetCheerCooldown`)**: 10초 쿨다운 타이머를 즉시 0초로 초기화.
-- **일일 응원 보내기/답장 횟수 초기화 (`resetDailyCheerLimit`)**: 오늘 보낸 횟수, 성장 카운트, 답장 카운트를 0개로 원자적 리셋.
-- **수신 눈송이 큐 초기화 (`clearPendingQueueAndInbox`)**: 대기 중인 수신 큐 및 중복 처리 이력을 단 1회의 확인 다이얼로그를 거쳐 초기화.
-- **임시 응원 수신 테스트 허용 (`isMockCheerAllowed`) & 가상 임시 응원 주입 (`injectMockReceivedCheer`)**:
-  - 스위치를 켜면 테스트용 가상 응원 수신 버튼이 활성화됨.
-  - 클릭 시 `GlobalCheerManager.injectMockReceivedCheer()`가 작동하여, 네트워크 없이도 가상의 테스트 응원 메시지 1건을 수신함으로 즉시 유입시켜 UI 및 수신함 테스트를 보장함.
-
-### 3.2 Gemini Nano AI 프롬프트 사전 표출 & 대화 보관기간 카세트
-- **기존 기본 AI 페르소나 지침 (Default System Prompt)**:
-  ```
-  You are Lumi, the on-device eye-rest wellness companion inside IrisFit.
-  Strict rules:
-  - Never diagnose disease, prescribe medication, or claim medical treatment.
-  - Keep responses concise (2-3 sentences), warm, and actionable.
-  - Start your answer with one action tag: [ACTION:HAPPY_POP], [ACTION:CHEER], [ACTION:SPARKLE], or [ACTION:ANALYZE_GLASSES].
-  ```
-- **지침 실시간 저장 및 복원**:
-  - 텍스트 입력창에 기존 기본 지침이 미리 채워져 노출되며, 자유롭게 수정한 후 `[지침 저장]` 클릭 시 `PreferencesManager.customGeminiSystemPrompt`에 저장되어 백엔드 AI 응답에 실시간 적용됨.
-  - `[기본값 복원]` 버튼 클릭 시 사전 정의된 기본 지침으로 원복.
-- **대화 보관기간 칩 (`chatRetentionDays`)**: `3일 / 7일 / 14일 / 30일 / 영구` 칩 선택 ➔ 만료된 채팅 메시지 자동 파기.
-
-### 3.3 단일화된 멤버십 스위처 (`AdminDebugPanel`)
-- `Free`, `Pro Trial (1~90일 D-day 조절)`, `Pro Host / Member (동반자 1~3명 조절)` 상태를 1-Tap으로 무제한 자유 전환.
+* **암호 검증**: `BuildConfig.DEBUG`가 `false`이면 무조건 `(false, "")` 반환. 입력값 트림 후 `SHA-256` 해시를 `DEBUG_QA_PASSWORD_SHA256`과 비교.
+* **잠금 정책**: 연속 5회 실패 시 10분(`LOCKOUT_DURATION_MS = 600_000L`) 메모리 락아웃 (프로세스 재시작 시 초기화).
+* **휘발성 QA 상태**: `isSessionAuthenticated`, `forcedBatteryLevel: Int?` (`15` 또는 `null`), `isMockCheerAllowed: Boolean`.
+* **영속 저장소**: `eye_exercise_prefs` / `custom_gemini_system_prompt`, `chat_retention_days` (기본 `7`).
 
 ---
 
-## 4. 데이터 및 인프라 연동
+## 4. 현행 코드 감사 및 결함/개선 과제
 
-*   **관련 클래스**: `AdminControlTowerDialog.kt`, `AdminDebugPanel.kt`, `AdminManager.kt`, `GlobalCheerManager.kt`, `GeminiNanoCoachManager.kt`
-*   **보안 제약사항**: `BuildConfig.DEBUG` 조건 검사를 거치므로 릴리스(Release) 빌드에서는 관리자 코드가 컴파일 오프 처리되어 일반 유저의 오남용을 완벽 차단합니다.
+| 심각도 | 위치 | 내용 |
+| :---: | :--- | :--- |
+| **MEDIUM** | `AdminDebugPanel.kt` | (1) `trialDaysSlider` (`1..90`)와 `companionCountSlider` (`0..3`)가 로컬 Compose `remember` 상태만 변경하고 **`entitlementManager`를 전혀 호출하지 않는 No-op 버그** 존재. (2) 상태 변경 시 `setDebugAdminOverride(true)`를 호출하지 않아 Play Billing 동기화 시 덮어쓰여질 수 있음. |
+| **LOW** | `AdminManager.kt` | `toggleProStatus(entitlementManager)` 메서드는 호출부 0건의 데드 코드. |
+| **LOW** | `AdminControlTowerDialog.kt` | 내부 디버그 전용 UI이나 대부분 한국어로 하드코딩되어 있음. |
