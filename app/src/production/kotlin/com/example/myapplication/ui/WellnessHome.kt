@@ -177,9 +177,11 @@ fun EyePedometerCard(
                             modifier = Modifier.size(56.dp)
                         )
                     }
+                    var showBatteryInfoDialog by remember { mutableStateOf(false) }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.clickable { showBatteryInfoDialog = true }
                     ) {
                         Text(
                             text = sessionModel.tr("battery_card_name"),
@@ -189,9 +191,21 @@ fun EyePedometerCard(
                         )
                         Icon(
                             painter = painterResource(id = R.drawable.ic_ms_info),
-                            contentDescription = null,
+                            contentDescription = sessionModel.tr("battery_info_title"),
                             tint = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
                             modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    if (showBatteryInfoDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showBatteryInfoDialog = false },
+                            title = { Text(sessionModel.tr("battery_info_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                            text = { Text(sessionModel.tr("battery_info_body"), fontSize = 13.sp, lineHeight = 19.sp) },
+                            confirmButton = {
+                                TextButton(onClick = { showBatteryInfoDialog = false }) {
+                                    Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
+                                }
+                            }
                         )
                     }
                 }
@@ -483,20 +497,18 @@ fun EyePedometerCard(
                     }
 
                     // Combined Single Line formatted Sleep Record & Step Count Record
-                    val singleLineHealthSummary = remember(healthSummaries) {
-                        if (healthSummaries.isEmpty()) {
-                            "수면 기록 없음 (잔류 100%)  ·  오늘 0걸음 (+0%)"
-                        } else if (healthSummaries.size == 1) {
-                            "${healthSummaries[0]}  ·  오늘 0걸음 (+0%)"
-                        } else {
-                            healthSummaries.joinToString("  ·  ")
+                    val singleLineHealthSummary = remember(healthSummaries, sessionModel.currentLang) {
+                        when {
+                            healthSummaries.isEmpty() -> sessionModel.tr("health_empty_summary")
+                            healthSummaries.size == 1 -> sessionModel.tr("health_sleep_only_fmt").format(healthSummaries[0])
+                            else -> healthSummaries.joinToString("  ·  ")
                         }
                     }
                     Text(
                         text = singleLineHealthSummary,
                         fontSize = 11.5.sp,
                         color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -572,7 +584,7 @@ fun EyePedometerCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(painter = painterResource(id = R.drawable.ic_ms_share), contentDescription = null, tint = statusColor, modifier = Modifier.size(15.dp))
-                        Text("나의 눈 건강 배터리 공유하기", fontSize = 13.sp, color = statusColor, fontWeight = FontWeight.SemiBold)
+                        Text(sessionModel.tr("sns_share"), fontSize = 13.sp, color = statusColor, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

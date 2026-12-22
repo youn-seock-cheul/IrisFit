@@ -302,7 +302,7 @@ fun RestHistoryCard(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "24H REPORT",
+                            text = sessionModel.tr("report_badge_24h"),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -339,10 +339,9 @@ fun RestHistoryCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val reportId = remember { "#IRIS-${System.currentTimeMillis() % 100000}" }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "REPORT $reportId",
+                                    text = "${sessionModel.tr("report_badge_24h")} · $todayDate",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.primary
@@ -357,7 +356,7 @@ fun RestHistoryCard(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("24시간 생체 시력 컨디션 분포", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(sessionModel.tr("report_distribution_title"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -382,11 +381,7 @@ fun RestHistoryCard(
                             }
                         }
                         val formatHm: (Int) -> String = { mins ->
-                            when {
-                                mins >= 60 && mins % 60 == 0 -> "${mins / 60}h"
-                                mins >= 60 -> "${mins / 60}h ${mins % 60}m"
-                                else -> "${mins}m"
-                            }
+                            sessionModel.tr("duration_hours_minutes").format(mins / 60, mins % 60)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -497,25 +492,32 @@ fun RestHistoryCard(
                         onClick = {
                             val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
                                 data = Uri.parse("mailto:")
-                                putExtra(Intent.EXTRA_SUBJECT, "[IrisFit] 24시간 AI 눈 피로 심층 분석 리포트")
+                                putExtra(Intent.EXTRA_SUBJECT, sessionModel.tr("report_email_subject"))
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "=== IrisFit Clinical Vision Wellness Report ===\n\n${fatigueReportText}\n\n[Biometric Summary]\n- Optimal: ${optimalMins / 60}h\n- Caution: ${cautionMins / 60}h\n- Warning: ${warningMins / 60}h\n- Danger: ${dangerMins / 60}h\n- Eye Battery Score: ${stats.eyeHealthScore}%\n\nGenerated securely via On-Device Gemini Nano."
+                                    sessionModel.tr("report_email_body_fmt").format(
+                                        fatigueReportText,
+                                        optimalStr,
+                                        cautionStr,
+                                        warningStr,
+                                        dangerStr,
+                                        stats.eyeHealthScore.coerceAtLeast(0)
+                                    )
                                 )
                             }
                             try {
                                 context.startActivity(emailIntent)
                             } catch (_: Exception) {
-                                Toast.makeText(context, "이메일 앱을 실행할 수 없습니다.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, sessionModel.tr("report_email_no_app"), Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Icon(imageVector = Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        IrisAdaptiveButtonLabel(text = "심층 리포트 이메일로 전송")
+                        IrisAdaptiveButtonLabel(text = sessionModel.tr("report_send_email_btn"))
                     }
 
                     TextButton(

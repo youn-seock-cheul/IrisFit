@@ -12,7 +12,9 @@ import androidx.compose.ui.geometry.Offset
 import com.example.myapplication.session.MarkerPath
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -153,7 +155,7 @@ fun GuidedSessionCard(model: GuidedSessionViewModel) {
                                 strokeCap = StrokeCap.Round
                             )
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${state.remainingSeconds}s", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(model.tr("seconds_short_fmt").format(state.remainingSeconds), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Text(model.tr("session_resting"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -179,14 +181,19 @@ fun GuidedSessionCard(model: GuidedSessionViewModel) {
                         }
                         Button(
                             onClick = model::end,
-                            modifier = Modifier.weight(1f).height(44.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.error
                             )
                         ) {
-                            Text(model.tr("session_stop"), fontWeight = FontWeight.SemiBold)
+                            IrisAdaptiveButtonLabel(
+                                text = model.tr("session_stop"),
+                                baseFontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
