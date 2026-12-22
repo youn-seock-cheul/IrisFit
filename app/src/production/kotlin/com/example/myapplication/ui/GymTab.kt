@@ -161,7 +161,7 @@ fun GymAndExamTab(
                 }
             }
             Text(
-                text = "💡 현재 눈 피로도와 시간대를 실시간 분석하여, 지금 가장 필요한 1탭 맞춤 훈련을 즉시 실행해 드립니다.",
+                text = sessionModel.tr("gym_situation_hint"),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -172,11 +172,11 @@ fun GymAndExamTab(
         IrisCard {
             IrisCardHeader(
                 icon = R.drawable.ic_ms_ophthalmology,
-                title = "눈동자 자가 점검",
+                title = sessionModel.tr("gym_exam_card_title"),
                 subtitle = sessionModel.tr("gym_exam_meta")
             )
 
-            IrisBodyText("4대 정밀 안과 자가 검진(시력, 난시, 중심시야, 대비 감도)을 통해 현재 시각 컨디션을 객관적으로 점검합니다.")
+            IrisBodyText(sessionModel.tr("gym_exam_card_desc"))
 
             checkHistory.firstOrNull()?.let { latest ->
                 Surface(
@@ -205,22 +205,15 @@ fun GymAndExamTab(
                 }
             }
 
-            Button(
-                onClick = onNavigateToExam,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(painter = painterResource(id = R.drawable.ic_ms_check_circle), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "눈동자 자가 점검 시작하기",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp
-                )
-            }
+            IrisPrimaryButton(
+                text = sessionModel.tr("gym_start_exam_btn"),
+                shortText = sessionModel.tr("gym_start_exam_btn_short"),
+                icon = R.drawable.ic_ms_check_circle,
+                onClick = onNavigateToExam
+            )
         }
 
-        // 3. Focus Training Card (Centered button content, bullet points removed)
+        // 3. Focus Training Card
         val focusCard: @Composable () -> Unit = {
             IrisCard {
                 IrisCardHeader(
@@ -229,32 +222,18 @@ fun GymAndExamTab(
                     subtitle = sessionModel.tr("gym_focus_meta")
                 )
 
-                IrisBodyText("가까운 곳과 먼 곳을 교대로 응시하며 초점 조절 근육(모체근)의 긴장을 부드럽게 이완하고 장시간 화면 응시 피로를 즉시 해소합니다.")
+                IrisBodyText(sessionModel.tr("gym_focus_card_desc"))
 
-                Button(
-                    onClick = { onNavigateToGym(-1) },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "원근 조절 훈련 시작",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-                }
+                IrisPrimaryButton(
+                    text = sessionModel.tr("gym_start_focus_btn"),
+                    shortText = sessionModel.tr("gym_start_focus_btn_short"),
+                    icon = R.drawable.ic_ms_play_arrow,
+                    onClick = { onNavigateToGym(-1) }
+                )
             }
         }
 
-        // 4. Pursuit Training Card (Centered button content, bullet points removed)
+        // 4. Pursuit Training Card
         val pursuitCard: @Composable () -> Unit = {
             IrisCard {
                 IrisCardHeader(
@@ -263,28 +242,14 @@ fun GymAndExamTab(
                     subtitle = sessionModel.tr("gym_pursuit_meta")
                 )
 
-                IrisBodyText("움직이는 표적을 눈동자로 부드럽게 따라가며 외안근 긴장을 풀고 안구 유연성을 높여 안구건조 및 시야 좁아짐을 예방합니다.")
+                IrisBodyText(sessionModel.tr("gym_pursuit_card_desc"))
 
-                Button(
-                    onClick = { onNavigateToPursuitMode(-1) },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "시선 추적 훈련 시작",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-                }
+                IrisPrimaryButton(
+                    text = sessionModel.tr("gym_start_pursuit_btn"),
+                    shortText = sessionModel.tr("gym_start_pursuit_btn_short"),
+                    icon = R.drawable.ic_ms_play_arrow,
+                    onClick = { onNavigateToPursuitMode(-1) }
+                )
             }
         }
 

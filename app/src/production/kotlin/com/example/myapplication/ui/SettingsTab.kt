@@ -140,8 +140,7 @@ fun SettingsTab(
     }
 
     IrisAdaptiveScrollContainer(
-        modifier = modifier,
-        maxContentWidth = 680.dp
+        modifier = modifier
     ) { _ ->
         IrisScreenHeader(sessionModel.tr("settings_header"))
 
@@ -475,16 +474,24 @@ fun SettingsTab(
             icon = { Icon(painterResource(R.drawable.ic_ms_privacy_tip), contentDescription = null) },
             title = { Text(sessionModel.tr("privacy_policy_title")) },
             text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                val privacyScrollState = rememberScrollState()
+                IrisScrollMoreBox(
+                    scrollState = privacyScrollState,
+                    fadeColor = MaterialTheme.colorScheme.surface,
+                    bottomPadding = 4.dp,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)
                 ) {
-                    Text(sessionModel.tr("privacy_usage"), fontSize = 12.sp)
-                    Text(sessionModel.tr("health_connect_disclosure_body"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_sensor"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_storage"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_ai"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_contact"), fontSize = 12.sp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(privacyScrollState),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(sessionModel.tr("privacy_usage"), fontSize = 12.sp)
+                        Text(sessionModel.tr("health_connect_disclosure_body"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_sensor"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_storage"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_ai"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_contact"), fontSize = 12.sp)
+                    }
                 }
             },
             confirmButton = {

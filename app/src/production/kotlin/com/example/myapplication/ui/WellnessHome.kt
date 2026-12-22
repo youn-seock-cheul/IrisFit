@@ -83,8 +83,6 @@ import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.GuidedSessionViewModel
 import java.time.LocalDate
 
-private val TileLabelAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
-
 @Composable
 fun EyePedometerCard(
     sessionModel: GuidedSessionViewModel,
@@ -317,15 +315,12 @@ fun EyePedometerCard(
                             Icon(painter = painterResource(id = R.drawable.ic_ms_self_improvement), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
                             Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(
-                            sessionModel.tr("rest_completed"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                        IrisAdaptiveButtonLabel(
+                            text = sessionModel.tr("home_rest_tile"),
+                            shortText = sessionModel.tr("home_rest_tile_short"),
+                            baseFontSize = 13.5.sp,
                             color = if (isDark) Color.White else statusColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            autoSize = TileLabelAutoSize
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -347,15 +342,12 @@ fun EyePedometerCard(
                             Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
                             Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(
-                            sessionModel.tr("home_card_focus"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                        IrisAdaptiveButtonLabel(
+                            text = sessionModel.tr("home_card_focus"),
+                            shortText = sessionModel.tr("home_card_focus_short"),
+                            baseFontSize = 13.5.sp,
                             color = if (isDark) Color.White else statusColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            autoSize = TileLabelAutoSize
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -377,15 +369,12 @@ fun EyePedometerCard(
                             Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
                             Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(
-                            sessionModel.tr("home_card_pursuit"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                        IrisAdaptiveButtonLabel(
+                            text = sessionModel.tr("home_card_pursuit"),
+                            shortText = sessionModel.tr("home_card_pursuit_short"),
+                            baseFontSize = 13.5.sp,
                             color = if (isDark) Color.White else statusColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            autoSize = TileLabelAutoSize
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

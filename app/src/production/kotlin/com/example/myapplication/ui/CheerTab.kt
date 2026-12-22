@@ -376,15 +376,15 @@ fun CheerTab(
                                     ) {
                                         Button(
                                             onClick = onOpenPaywall,
-                                            modifier = Modifier.weight(1f).height(40.dp),
-                                            shape = RoundedCornerShape(10.dp)
+                                            modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                                         ) {
-                                            Text(
-                                                sessionModel.tr("cheer_upgrade_keep_btn"),
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                            IrisAdaptiveButtonLabel(
+                                                text = sessionModel.tr("cheer_upgrade_keep_btn"),
+                                                shortText = sessionModel.tr("cheer_upgrade_keep_short"),
+                                                baseFontSize = 12.5.sp,
+                                                modifier = Modifier.fillMaxWidth()
                                             )
                                         }
                                         OutlinedButton(
@@ -393,14 +393,16 @@ fun CheerTab(
                                                 GlobalCheerManager.resetCurrentSnowmanCycle(context)
                                                 Toast.makeText(context, sessionModel.tr("cheer_free_reset_toast"), Toast.LENGTH_SHORT).show()
                                             },
-                                            modifier = Modifier.weight(1f).height(40.dp),
-                                            shape = RoundedCornerShape(10.dp)
+                                            modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                                         ) {
-                                            Text(
-                                                sessionModel.tr("cheer_free_reset_btn"),
-                                                fontSize = 11.5.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                            IrisAdaptiveButtonLabel(
+                                                text = sessionModel.tr("cheer_free_reset_btn"),
+                                                shortText = sessionModel.tr("cheer_free_reset_short"),
+                                                baseFontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.fillMaxWidth()
                                             )
                                         }
                                     }
@@ -417,8 +419,8 @@ fun CheerTab(
                 ) {
                     Button(
                         onClick = { showSendSheet = true },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(
@@ -426,24 +428,23 @@ fun CheerTab(
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (cooldownSec > 0) {
-                                sessionModel.tr("cheer_cooldown_fmt").format(cooldownSec)
-                            } else {
-                                sessionModel.tr("cheer_send_btn_short")
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            softWrap = false
+                        Spacer(modifier = Modifier.width(5.dp))
+                        val sendFull = if (cooldownSec > 0) {
+                            sessionModel.tr("cheer_cooldown_fmt").format(cooldownSec)
+                        } else {
+                            sessionModel.tr("cheer_send_btn_short")
+                        }
+                        IrisAdaptiveButtonLabel(
+                            text = sendFull,
+                            baseFontSize = 13.sp,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
 
                     OutlinedButton(
                         onClick = { showInboxSheet = true },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(
@@ -451,13 +452,12 @@ fun CheerTab(
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
+                        Spacer(modifier = Modifier.width(5.dp))
+                        IrisAdaptiveButtonLabel(
                             text = sessionModel.tr("cheer_inbox_btn_fmt").format(receivedList.size),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            softWrap = false
+                            shortText = sessionModel.tr("cheer_inbox_btn_short_fmt").format(receivedList.size),
+                            baseFontSize = 13.sp,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 }
@@ -720,14 +720,20 @@ fun CheerTab(
                 selectedTarget.equals(remoteVerifiedTarget, ignoreCase = true))
 
         ModalBottomSheet(onDismissRequest = { showSendSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            val sendScrollState = rememberScrollState()
+            IrisScrollMoreBox(
+                scrollState = sendScrollState,
+                fadeColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                bottomPadding = 8.dp
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 28.dp)
+                        .verticalScroll(sendScrollState),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 Text(
                     text = sessionModel.tr("cheer_card3_title"),
                     fontSize = 17.sp,
@@ -990,8 +996,13 @@ fun CheerTab(
                 ) {
                     Icon(imageVector = Icons.Rounded.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(sessionModel.tr("cheer_send_other_phone_btn"), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                    IrisAdaptiveButtonLabel(
+                        text = sessionModel.tr("cheer_send_other_phone_btn"),
+                        baseFontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
+            }
             }
         }
     }
@@ -999,14 +1010,20 @@ fun CheerTab(
     // 3. Received Cheer Inbox ModalBottomSheet
     if (showInboxSheet) {
         ModalBottomSheet(onDismissRequest = { showInboxSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            val inboxScrollState = rememberScrollState()
+            IrisScrollMoreBox(
+                scrollState = inboxScrollState,
+                fadeColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                bottomPadding = 8.dp
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 28.dp)
+                        .verticalScroll(inboxScrollState),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 Text(
                     text = sessionModel.tr("cheer_inbox_title"),
                     fontSize = 17.sp,
@@ -1105,6 +1122,7 @@ fun CheerTab(
                     }
                 }
             }
+            }
         }
     }
 
@@ -1125,13 +1143,19 @@ fun CheerTab(
                 }
             },
             text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                val galleryScrollState = rememberScrollState()
+                IrisScrollMoreBox(
+                    scrollState = galleryScrollState,
+                    fadeColor = MaterialTheme.colorScheme.surface,
+                    bottomPadding = 4.dp,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(galleryScrollState),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     if (!isProUnlocked) {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
@@ -1249,6 +1273,7 @@ fun CheerTab(
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                         )
                     }
+                }
                 }
             },
             confirmButton = {

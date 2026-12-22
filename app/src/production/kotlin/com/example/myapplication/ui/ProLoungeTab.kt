@@ -111,14 +111,15 @@ fun ProSubscriptionTab(
 
                 Button(
                     onClick = onOpenPaywall,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        text = "정식 멤버십 구독",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp,
+                    IrisAdaptiveButtonLabel(
+                        text = sessionModel.tr("pro_subscribe_btn"),
+                        shortText = sessionModel.tr("pro_subscribe_btn_short"),
+                        baseFontSize = 13.5.sp,
                         color = Color(0xFF0F172A)
                     )
                 }
@@ -212,20 +213,34 @@ fun ProSubscriptionTab(
                             onClick = {
                                 showOutingPreviewDialog = true
                             },
-                            modifier = Modifier.weight(1f).height(46.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                         ) {
-                            Text(sessionModel.tr("pro_vip_btn_outing"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            IrisAdaptiveButtonLabel(
+                                text = sessionModel.tr("pro_vip_btn_outing"),
+                                shortText = sessionModel.tr("pro_vip_btn_outing_short"),
+                                baseFontSize = 13.sp,
+                                color = Color.White,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         Button(
                             onClick = onOpenAiCoach,
-                            modifier = Modifier.weight(1f).height(46.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA))
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                         ) {
-                            Text(sessionModel.tr("pro_vip_btn_chat"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            IrisAdaptiveButtonLabel(
+                                text = sessionModel.tr("pro_vip_btn_chat"),
+                                shortText = sessionModel.tr("pro_vip_btn_chat_short"),
+                                baseFontSize = 13.sp,
+                                color = Color.White,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }

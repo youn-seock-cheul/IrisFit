@@ -150,102 +150,120 @@ fun WellnessHomeTab(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 tonalElevation = 8.dp
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                val fatigueScrollState = rememberScrollState()
+                IrisScrollMoreBox(
+                    scrollState = fatigueScrollState,
+                    fadeColor = MaterialTheme.colorScheme.surfaceVariant,
+                    bottomPadding = 6.dp
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(Color(0xFFFF5252).copy(alpha = 0.2f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_ms_lightbulb),
-                                contentDescription = null,
-                                tint = Color(0xFFFF5252),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = sessionModel.tr("fatigue_popup_title"),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = sessionModel.tr("fatigue_popup_sub"),
-                                fontSize = 11.sp,
-                                color = Color(0xFFFF5252),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = sessionModel.tr("fatigue_popup_body"),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 18.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(fatigueScrollState)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Button(
-                            onClick = {
-                                showFatigueStartupDialog = false
-                                sessionModel.prepare()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_timer), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("home_rest_tile"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(Color(0xFFFF5252).copy(alpha = 0.2f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_ms_lightbulb),
+                                    contentDescription = null,
+                                    tint = Color(0xFFFF5252),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = sessionModel.tr("fatigue_popup_title"),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = sessionModel.tr("fatigue_popup_sub"),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFFF5252),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
 
-                        OutlinedButton(
-                            onClick = {
-                                showFatigueStartupDialog = false
-                                onNavigateToGym(0)
-                            },
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(12.dp)
+                        Text(
+                            text = sessionModel.tr("fatigue_popup_body"),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 18.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("fatigue_btn_gym"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            IrisPrimaryButton(
+                                text = sessionModel.tr("home_rest_tile"),
+                                shortText = sessionModel.tr("home_rest_tile_short"),
+                                icon = R.drawable.ic_ms_timer,
+                                onClick = {
+                                    showFatigueStartupDialog = false
+                                    sessionModel.prepare()
+                                }
+                            )
+
+                            OutlinedButton(
+                                onClick = {
+                                    showFatigueStartupDialog = false
+                                    onNavigateToGym(0)
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                IrisAdaptiveButtonLabel(
+                                    text = sessionModel.tr("fatigue_btn_gym"),
+                                    shortText = sessionModel.tr("gym_start_focus_btn_short"),
+                                    baseFontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    showFatigueStartupDialog = false
+                                    onNavigateToPursuit()
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                IrisAdaptiveButtonLabel(
+                                    text = sessionModel.tr("fatigue_btn_pursuit"),
+                                    shortText = sessionModel.tr("gym_start_pursuit_btn_short"),
+                                    baseFontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
 
-                        OutlinedButton(
-                            onClick = {
-                                showFatigueStartupDialog = false
-                                onNavigateToPursuit()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(12.dp)
+                        TextButton(
+                            onClick = { showFatigueStartupDialog = false },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("fatigue_btn_pursuit"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            Text(sessionModel.tr("btn_cancel"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }
-
-                    TextButton(
-                        onClick = { showFatigueStartupDialog = false },
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    ) {
-                        Text(sessionModel.tr("btn_cancel"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

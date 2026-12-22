@@ -260,15 +260,15 @@ fun RestHistoryCard(
                         onOpenPaywall()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(imageVector = Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                IrisAdaptiveButtonLabel(
                     text = sessionModel.tr("pro_generate_ai_report_btn"),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp
+                    baseFontSize = 13.5.sp
                 )
             }
         }
@@ -300,13 +300,19 @@ fun RestHistoryCard(
                 }
             },
             text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 480.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                val reportScrollState = rememberScrollState()
+                IrisScrollMoreBox(
+                    scrollState = reportScrollState,
+                    fadeColor = MaterialTheme.colorScheme.surface,
+                    bottomPadding = 4.dp,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(reportScrollState),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         shape = RoundedCornerShape(12.dp),
@@ -417,6 +423,7 @@ fun RestHistoryCard(
                             )
                         }
                     }
+                    }
                 }
             },
             confirmButton = {
@@ -440,12 +447,13 @@ fun RestHistoryCard(
                                 Toast.makeText(context, "이메일 앱을 실행할 수 없습니다.", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Icon(imageVector = Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("✉️ 심층 리포트 이메일로 전송 (Email)", fontWeight = FontWeight.Bold)
+                        IrisAdaptiveButtonLabel(text = "✉️ 심층 리포트 이메일로 전송 (Email)")
                     }
 
                     TextButton(
