@@ -104,7 +104,7 @@ fun ProSubscriptionTab(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
@@ -116,6 +116,8 @@ fun ProSubscriptionTab(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE2E8F0),
+                            softWrap = false,
+                            maxLines = 1,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -123,7 +125,9 @@ fun ProSubscriptionTab(
                         text = titleText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color.White,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
@@ -284,7 +288,7 @@ fun ProSubscriptionTab(
                 icon = R.drawable.ic_ms_workspace_premium,
                 title = sessionModel.tr("gallery_title"),
                 subtitle = sessionModel.tr("gallery_subtitle"),
-                badge = "${snowmanCollection.size}/12 수집"
+                badge = if (isUnlocked) sessionModel.tr("pro_gallery_count_fmt").format(snowmanCollection.size) else "PRO"
             )
             IrisBodyText(sessionModel.tr("gallery_instruction"))
 
@@ -348,12 +352,32 @@ fun ProSubscriptionTab(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
-                            Text(
-                                text = if (isCollected) "★ Star Level ${collectedItem.starLevel}" else "🔒 Locked",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isCollected) Color(0xFFFFC107) else MaterialTheme.colorScheme.outline
-                            )
+                            if (isCollected) {
+                                Text(
+                                    text = sessionModel.tr("pro_star_level_fmt").format(collectedItem.starLevel),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFFC107)
+                                )
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = sessionModel.tr("pro_locked_label"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                            }
                         }
 
                         // Interactive 3D Canvas Showcase
@@ -386,9 +410,10 @@ fun ProSubscriptionTab(
                         ) {
                             Text(
                                 text = if (isCollected) {
-                                    sessionModel.tr(collectedItem.themeTitleKey).ifBlank { "루미 프랜즈 조디악 #%02d".format(normalizedId) }
+                                    sessionModel.tr(collectedItem.themeTitleKey)
+                                        .ifBlank { sessionModel.tr("pro_friend_collected_title_fmt").format(normalizedId) }
                                 } else {
-                                    "루미 프랜즈 #%02d (미수집)".format(normalizedId)
+                                    sessionModel.tr("pro_friend_locked_title_fmt").format(normalizedId)
                                 },
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
@@ -398,9 +423,9 @@ fun ProSubscriptionTab(
                             )
                             Text(
                                 text = if (isCollected) {
-                                    "수집 완료: ${collectedItem.completedAtStr}"
+                                    sessionModel.tr("pro_friend_collected_date_fmt").format(collectedItem.completedAtStr)
                                 } else {
-                                    "눈 휴식 및 훈련을 완료하면 해제됩니다"
+                                    sessionModel.tr("pro_friend_unlock_hint")
                                 },
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -463,7 +488,7 @@ fun ProSubscriptionTab(
                 icon = R.drawable.ic_ms_workspace_premium,
                 title = sessionModel.tr("sanctuary_card_title"),
                 subtitle = sessionModel.tr("sanctuary_icons_sub"),
-                badge = if (!isUnlocked) "PRO" else "$totalRecordsCount",
+                badge = if (!isUnlocked) "PRO" else sessionModel.tr("pro_sanctuary_count_fmt").format(totalRecordsCount),
                 badgeIcon = if (!isUnlocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_check_circle
             )
 
@@ -606,7 +631,7 @@ fun ProSubscriptionTab(
         AlertDialog(
             onDismissRequest = { showOutingPreviewDialog = false },
             title = {
-                Text(sessionModel.tr("pro_vip_btn_outing") + " 시작", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(sessionModel.tr("pro_outing_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
             text = {
                 Column(
@@ -615,7 +640,7 @@ fun ProSubscriptionTab(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "유튜브 시청이나 웹서핑 중에도 화면 귀퉁이에 귀여운 눈먼지 루미가 떠다니며 20초 휴식을 제안합니다!",
+                        text = sessionModel.tr("pro_outing_dialog_body"),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -625,7 +650,7 @@ fun ProSubscriptionTab(
                     InAppDustOrbPreview()
 
                     Text(
-                        text = "아래 버튼을 눌러 시스템 오버레이 모드를 활성화하세요.",
+                        text = sessionModel.tr("pro_outing_dialog_perm_note"),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
@@ -643,16 +668,16 @@ fun ProSubscriptionTab(
                             showOutingPreviewDialog = false
                             if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
                                 com.example.myapplication.service.IrisBuddyOverlayService.start(context)
-                                Toast.makeText(context, "🛸 루미 눈먼지 외출 모드가 실행되었습니다!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, sessionModel.tr("pro_outing_started_toast"), Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "다른 앱 위에 그리기 권한이 필요합니다.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, sessionModel.tr("pro_outing_perm_needed_toast"), Toast.LENGTH_LONG).show()
                                 com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("오버레이 서비스 시작하기", fontWeight = FontWeight.Bold)
+                        Text(sessionModel.tr("pro_outing_start_btn"), fontWeight = FontWeight.Bold)
                     }
 
                     TextButton(

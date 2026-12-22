@@ -60,6 +60,84 @@ fun PaywallScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            val isAlreadyPaid = subscriptionState.planType == PlanType.FAMILY_HOST ||
+                subscriptionState.planType == PlanType.FAMILY_MEMBER
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
+                shadowElevation = 6.dp
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 520.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isAlreadyPaid) {
+                            Button(
+                                onClick = {
+                                    if (!BillingManager.openPlaySubscriptionManagement(context)) {
+                                        Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Star, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                IrisAdaptiveButtonLabel(
+                                    text = sessionModel.tr("billing_manage_sub_btn"),
+                                    shortText = sessionModel.tr("billing_manage_sub_short"),
+                                    baseFontSize = 15.5.sp
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    val sku = if (selectedPlanIsAnnual) {
+                                        BillingManager.PRODUCT_ID_PRO_YEARLY
+                                    } else {
+                                        BillingManager.PRODUCT_ID_PRO_MONTHLY
+                                    }
+                                    onSubscribeClicked(sku)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Star, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                IrisAdaptiveButtonLabel(
+                                    text = if (selectedPlanIsAnnual) sessionModel.tr("paywall_cta_btn") else sessionModel.tr("paywall_cta_monthly_btn"),
+                                    shortText = sessionModel.tr("paywall_cta_short"),
+                                    baseFontSize = 15.5.sp
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = sessionModel.tr("paywall_reassurance"),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
+                }
+            }
         }
     ) { paddingValues ->
         val paywallScrollState = rememberScrollState()
@@ -209,7 +287,7 @@ fun PaywallScreen(
                     Text(
                         text = annualDynamicPrice?.let { "$it / ${sessionModel.tr("paywall_period_year")}" }
                             ?: sessionModel.tr("paywall_annual_price"),
-                        fontSize = if (annualDynamicPrice != null) 22.sp else 14.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -230,7 +308,7 @@ fun PaywallScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Monthly Pass
+            // Monthly Pass (unified vertical structure matching Annual card)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,34 +319,33 @@ fun PaywallScreen(
                 border = if (!selectedPlanIsAnnual) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
                             text = sessionModel.tr("paywall_monthly_title"),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            fontSize = 16.sp
                         )
-                        Text(
-                            text = monthlyDynamicPrice?.let { "$it / ${sessionModel.tr("paywall_period_month")}" }
-                                ?: sessionModel.tr("paywall_monthly_price"),
-                            fontSize = if (monthlyDynamicPrice != null) 18.sp else 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = sessionModel.tr("paywall_monthly_sub"),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        RadioButton(
+                            selected = !selectedPlanIsAnnual,
+                            onClick = { selectedPlanIsAnnual = false }
                         )
                     }
-                    RadioButton(
-                        selected = !selectedPlanIsAnnual,
-                        onClick = { selectedPlanIsAnnual = false }
+                    Text(
+                        text = monthlyDynamicPrice?.let { "$it / ${sessionModel.tr("paywall_period_month")}" }
+                            ?: sessionModel.tr("paywall_monthly_price"),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = sessionModel.tr("paywall_monthly_sub"),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -285,68 +362,6 @@ fun PaywallScreen(
                     textAlign = TextAlign.Center
                 )
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            val isAlreadyPaid = subscriptionState.planType == PlanType.FAMILY_HOST
-
-            // 4. CTA BUTTON & DISCLOSURE NOTE
-            if (isAlreadyPaid) {
-                Button(
-                    onClick = {
-                        if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                            Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Icon(Icons.Default.Star, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    IrisAdaptiveButtonLabel(
-                        text = sessionModel.tr("billing_manage_sub_btn"),
-                        shortText = sessionModel.tr("billing_manage_sub_short"),
-                        baseFontSize = 15.5.sp
-                    )
-                }
-            } else {
-                Button(
-                    onClick = {
-                        val sku = if (selectedPlanIsAnnual) {
-                            BillingManager.PRODUCT_ID_PRO_YEARLY
-                        } else {
-                            BillingManager.PRODUCT_ID_PRO_MONTHLY
-                        }
-                        onSubscribeClicked(sku)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Icon(Icons.Default.Star, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    IrisAdaptiveButtonLabel(
-                        text = if (selectedPlanIsAnnual) sessionModel.tr("paywall_cta_btn") else sessionModel.tr("paywall_cta_monthly_btn"),
-                        shortText = sessionModel.tr("paywall_cta_short"),
-                        baseFontSize = 16.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = sessionModel.tr("paywall_reassurance"),
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
