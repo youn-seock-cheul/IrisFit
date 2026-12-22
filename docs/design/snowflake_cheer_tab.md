@@ -1,83 +1,88 @@
-# [상세 설계서] 눈송이 응원 탭 메인 & 게이미피케이션 (Snowflake Cheer Tab)
+# [상세 설계서] 눈송이 응원 탭 메인 & 3D 눈사람 게이미피케이션 (Snowflake Cheer Tab)
 
 - **문서 ID**: `DES-TAB-CHEER-01`
-- **관련 파일**: `CheerTab.kt`, `GlobalCheerManager.kt`, `FirebaseCheerRepository.kt`, `SnowmanGalleryManager.kt`, `GoogleAuthManager.kt`
-- **상태**: `[x]` 현행 스펙 반영, 중복 상단 프로필 카드 삭제, 3D 도감 와이드 배너 탑재 및 실기기(Galaxy S24) 검증 완료
+- **관련 파일**: `CheerTab.kt`, `Snowman3DInteractiveCanvas.kt`, `SnowmanGalleryManager.kt`, `SnowmanSoundManager.kt`, `GlobalCheerManager.kt`, `FirebaseCheerRepository.kt`
+- **연계 팝업/시트 설계서**: [profile_settings_dialog.md](profile_settings_dialog.md) (`IrisQuickProfileDialog`), [send_cheer_bottom_sheet.md](send_cheer_bottom_sheet.md) (응원 보내기/수신함 바텀시트)
+- **미사용(Dead Code) 참조 파일**: `CheerTab.kt:469-653` (구 인라인 프로필 다이얼로그), `GoogleAuthManager.kt` (도달 불가!), `SnowmanBuilderCanvas.kt`, `ShortsRemixShareManager.kt`
+- **상태**: `[~]` 프로덕션 UI 및 3D 게이미피케이션 구현 완료 (Firestore 보안 규칙 불일치, 7일 동결 그리드 카운터 불일치, `GoogleAuthManager` 미연결 결함 식별됨)
 
 ---
 
 ## 1. 개요 (Overview)
-눈송이 응원 탭은 눈 건강 휴식 습관 형성을 독려하는 게이미피케이션(3D 눈사람 블라인드 박스 성장)과, 크로스폰(Cross-Phone) 응원 주고받기, 그리고 Google 소셜 계정 기반의 프로필 소유권 관리가 결합된 핵심 소셜 휴식 릴레이 화면입니다.
+
+눈송이 응원 탭(`CheerTab.kt`, Tab index `2`)은 사용자가 매일 눈 휴식 습관을 실천하고 친구와 따뜻한 응원을 주고받으며 **12종 조디악 3D 눈사람 블라인드 박스(Stage 0~5)**를 성장·수집·업그레이드(★1~★3)하는 소셜 게이미피케이션 화면입니다.
 
 ---
 
-## 2. 화면 상세 구조 (Screen Layout & UI Components)
+## 2. 화면 설계 (Screen, Cards & Dialogs)
 
+### 2.1 메인 탭 구조 (`CheerTab.kt`)
 ```
 ┌────────────────────────────────────────────────────────┐
-│  눈 건강 응원 릴레이                                     │
-│  3D 눈사람을 키우고 따뜻한 눈 휴식 응원을 나눠요            │
+│  눈 건강 응원 릴레이             [아바타 ──▶ QuickProfile]│  <-- IrisScreenHeader
 ├────────────────────────────────────────────────────────┤
-│ 🧊 루미 프렌즈 3D 도감                      2 / 12 해금│  <-- [개편] 와이드 3D 도감 진열장 배너
+│ [1] 상단 3D 도감 배너 (Surface onClick ──▶ 진열장 팝업)  │
+│     🧊 루미 프렌즈 3D 도감                 N / 12 해금  │
 ├────────────────────────────────────────────────────────┤
-│  미스터리 루미 프렌즈 블라인드 박스          Stage 1 / 5  │
-│                                                        │
-│             [ 🧊 3D 눈사람 Canvas ]                    │  <-- 360도 회전 / 인터랙티브 3D 눈사람
-│             (Zzz... 루미 꿀잠 중...)                   │
-│                                                        │
-│  오늘 성장 0/2 · 보내기 0/1 · 답장 0/1      5단계: 휴식 필요│
-│                                                        │
-│  ┌───────────────────────┐  ┌───────────────────────┐  │
-│  │ ➢ 응원 보내기         │  │ ✉️ 받은 응원 (0)      │  │  <-- 하단 릴레이 액션 버튼
-│  └───────────────────────┘  └───────────────────────┘  │
+│ [2] 3D 눈사람 블라인드 박스 쇼케이스 (IrisCard)          │
+│     ├─ 헤더: 미스터리 타이틀(Stage<5) / 캐릭터명 + Stage X/5│
+│     ├─ Snowman3DInteractiveCanvas (204dp / 232dp)      │  <-- 360° 관성 회전 + 탭 젤리 바운스
+│     ├─ 5단계 세그먼트 프로그레스 바                      │
+│     ├─ 일일 성장 리듬 필: 오늘 성장 X/2 · 보내기 · 답장  │
+│     │   + 우측 습관 배지 (오늘 눈 휴식 완료 / 필요)      │
+│     ├─ [Stage 5 조건부 패널]                            │
+│     │   ├─ 습관 미완료: [눈 휴식 시작하기] ──▶ Home 탭  │
+│     │   ├─ 습관 완료 + Pro: [블라인드 박스 개봉]        │
+│     │   └─ 습관 완료 + Free: [업그레이드 보관] / [초기화]│
+│     └─ 하단 액션 버튼 2종                               │
+│         [ ➢ 응원 보내기 / 쿨타임 ]  [ ✉️ 받은 응원 (N) ] │
 └────────────────────────────────────────────────────────┘
 ```
 
----
-
-## 3. 주요 구성 요소 및 기능 명세
-
-### 3.1 상단 와이드 3D 도감 배너 (Wide 3D Lumi Friends Gallery Banner)
-1. **프로필 카드 삭제 및 공통 팝업 통합**:
-   - 상단 오른쪽에 노출되는 공통 **'내 프로필 & 화면 설정' (`IrisQuickProfileDialog`)** 팝업에서 사용자가 언제든지 프로필 닉네임을 변경할 수 있게 됨에 따라, 눈송이 응원 탭 내부의 중복 프로필 카드를 깔끔하게 삭제했습니다.
-2. **와이드 3D 수집 카운터 배너 (`onClick` ➔ 갤러리 팝업)**:
-   - 전체 12종 중 현재 해금한 3D 캐릭터 수(`unlockedZodiacCount / 12 해금`) 표시.
-   - 클릭 시 3x4 Collector's Shelf 진열장 팝업 오픈.
-
-### 3.2 미스터리 루미 프렌즈 블라인드 박스 (3D 눈사람 게이미피케이션)
-1. **3D Interactive Canvas (`Snowman3DInteractiveCanvas`)**:
-   - 손가락 터치 드래그로 상하좌우 360도 자유 회전 및 두 번 탭 시 정면 복귀.
-   - 성장 단계(Stage 0~5)에 따라 눈사람의 크기와 액세서리가 동적으로 변화.
-2. **성장 진척도 (Daily Growth Progress)**:
-   - 눈 휴식 습관 완성, 응원 보내기, 응원 답장하기를 통해 하루 최대 성장 카운트 달성.
-   - 5단계 달성 시 미스터리 블라인드 박스 해금 가능.
-
-### 3.3 응원 전달 및 수신함 릴레이 (Relay Actions)
-1. **`[➢ 응원 보내기]` 버튼 (서버 전송 & 소셜 공유 듀얼 모드)**:
-   - **서버 직접 전송**: Firestore `cheer_messages` 컬렉션을 통해 검증된 친구 프로필로 직접 전달.
-   - **크로스폰 딥링크 공유**: 카카오톡/문자 메시지 시스템 공유(`Intent.ACTION_SEND`)를 통한 `irisfit://cheer?from=...` 딥링크 발송.
-2. **`[✉️ 받은 응원]` 버튼 (인박스 바텀시트)**:
-   - 도착한 응원 메시지 목록 조회 및 읽음 확인.
-   - 상대방에게 **[❤️ 감사 답장 (+1)]** 발송 시 상단 배너 알림 수신 및 눈사람 성장 보상 지급.
+### 2.2 내부 호스팅 팝업 / 바텀시트 목록 (`CheerTab.kt`)
+| 컴포넌트 | 위치 | 도달 여부 | 설명 |
+| :--- | :--- | :---: | :--- |
+| **Send Cheer ModalBottomSheet** | `CheerTab.kt:656-983` | **활성** | 닉네임 검색 검증, 4종 라디오 프리셋, 서버 전송 / 딥링크 공유 ([상세 설계](send_cheer_bottom_sheet.md)) |
+| **Received Cheer Inbox Sheet** | `CheerTab.kt:986-1114` | **활성** | 최대 2슬롯 수신함, `[감사 답장 (+1)]`, 답장 링크 공유 ([상세 설계](send_cheer_bottom_sheet.md)) |
+| **12종 3D 도감 진열장 Dialog** | `CheerTab.kt:1117-1255` | **활성** | 3×4 그리드 (`No.01`~`No.12`, 각 `76.dp`), 미해금 시 실루엣, 비Pro 시 7일 동결/업그레이드 배너 |
+| **360° 3D 정밀 감상 Inspector** | `CheerTab.kt:1258-1330` | **활성** | 개봉 직후 또는 도감 수집 아이템 탭 시 오픈 (`248.dp` 360° 회전, `No.XX · ★N · 완료일 · 함께한 친구 3명`) |
+| **구 인라인 프로필 편집 Dialog** | `CheerTab.kt:469-653` | **DEAD** | `showProfileDialog`가 `false` 고정. `GoogleAuthManager` 연동과 실시간 서버 🟢/🟠/🔴 도트가 이 데드 블록 안에만 존재! |
 
 ---
 
-## 4. 데이터 및 백엔드 연동 설계
+## 3. 데이터 설계 (Data Models, 3D Assets & Persistence)
 
-1. **Local-First & Firestore 동기화 파이프라인 (`GlobalCheerManager`)**:
-   - 프로필 수정 및 응원 수신 상태를 로컬 저장소(`PreferencesManager`)에 우선 반영 후, Firestore 백엔드와 비동기 동기화.
-2. **실시간 서버 상태 감지 (`checkConnectionStatus`)**:
-   - 팝업 및 화면 진입 시 실시간 PING 검사를 통해 🟢/🟠/🔴 인디케이터 표출.
-3. **Google Credential Manager 연동 (`GoogleAuthManager`)**:
-   - Google 계정 연동 시 익명 계정 데이터를 손실 없이 구글 소셜 계정으로 연결(`linkWithCredential`)하여 소유권 보호.
+### 3.1 3D 캐릭터 카탈로그 (`SnowmanZodiacCatalog`, `Snowman3DInteractiveCanvas.kt`)
+* `themeId = 0`: `lumi_origin_00` (No.00 오리지널 루미 — 프로필 전용 기본 캐릭터)
+* `themeId = 1..12`: `snowman_zodiac_01..12` (12지신 조디악 아트토이: 쥐, 소, 호랑이, 토끼, 용, 뱀, 말, 양, 원숭이, 병아리, 강아지, 돼지)
+* **3D 물리/렌더링**:
+  - 수평 360° Yaw 드래그 (`VelocityTracker` + `exponentialDecay` 턴테이블 관성), 수직 Pitch `-42°..+42°`.
+  - 탭 시 젤리 Squash & Stretch + 파티클 버스트 + `SnowmanSoundManager.playStageTouchSound()` (44.1kHz PCM 합성: 0단계 눈 밟는 소리, 1~2 마림바, 3 실로폰 코드, 4 크리스탈, 5 오르골 아르페지오; `RINGER_MODE_NORMAL` 준수).
+  - 더블 탭 시 정면 리셋. 후면(`|wrappedYaw| > 90°`) 회전 시 `ZodiacCollectorBackMedallion` (`IRISFIT`, 번호, 스타 레벨) 표출.
+
+### 3.2 블라인드 박스 성장 및 7일 동결 유예 정책 (`SnowmanGalleryManager.kt`)
+* **성장 규칙**:
+  - 스테이지: `Stage 0 → 5` (일자를 넘겨도 영속 유지).
+  - 일일 성장 상한: **최대 +2/일** (응원 보내기/링크 공유 `+1` + 감사 답장/딥링크 수신 `+1` → 1사이클 최소 3일).
+  - **개봉 관문**: `snowmanStage >= 5 && hasCompletedEyeHabitToday` (`sessionModel.records` 당일 1건 이상).
+* **추첨 및 업그레이드 규칙**:
+  - `getOrRollPendingThemeId()`: 미수집 조디악(1~12) 중 중복 없이 무작위 추첨 → 12종 모두 수집 시 `starLevel < 3` 항목 중 무작위 추첨하여 스타 레벨 업그레이드 (`MAX_STAR_LEVEL = 3`).
+* **Pro 만료 7일 동결 유예 (`enforceProCollectionPolicy`)**:
+  - `billingSyncSettled == true` 이후 비Pro 상태 진입 시 `snowman_pro_frozen_since_ms` 기록 → 7일(`GRACE_FREEZE_DAYS = 7`) 경과 시 영구 보관 컬렉션 초기화.
+
+### 3.3 SharedPreferences 저장소 키
+| 파일명 | 주요 키 |
+| :--- | :--- |
+| `iris_global_cheer_prefs` | `snowman_persistent_stage` (`0..5`), `daily_send_growth_count` (`0..1`), `daily_reply_growth_count` (`0..1`), `cheer_sent_count_today`, `cheer_received_count_today`, `last_sent_timestamp`, `last_cheer_date`, `cheer_receiving_enabled`, `cheer_inbox_json` (최대 2), `cheer_pending_queue_json` (최대 10, TTL 7일), `cheer_recent_friends_json` (최대 10), `cheer_sent_today_json`, `cheer_dynamic_users_json` (최대 40), `user_nickname`, `user_tag_code` |
+| `iris_snowman_gallery_prefs` | `snowman_collection_json` (파싱 오류 시 `_raw_corrupted` 백업), `snowman_cycle_count`, `snowman_pending_blindbox_theme_id`, `snowman_pro_frozen_since_ms` |
 
 ---
 
-## 5. 실기기 검증 이력 (Live Device Verification)
+## 4. 현행 코드 감사 및 결함/개선 과제 (Code Audit Findings)
 
-- **디바이스**: Samsung Galaxy S24 (`SM-S916N`) / Android 15
-- **앱 패키지**: `com.irisfit.app`
-- **검증 완료 항목**:
-  - [x] 상단 중복 프로필 카드 삭제 및 와이드 3D 도감 배너 적용 검증 완료.
-  - [x] `[✉️ 받은 응원 (0)]` 버튼 글자 잘림 완벽 해결 검증 완료.
-  - [x] 3D 눈사람 회전 Canvas 렌더링 및 릴레이 액션 버튼 정상 동작 확인.
+| 심각도 | 위치 | 내용 |
+| :---: | :--- | :--- |
+| **HIGH** | `CheerTab.kt:469-653` & `GoogleAuthManager.kt` | 구 프로필 다이얼로그(`showProfileDialog`)가 `false` 고정 데드 코드가 되면서, **Google 계정 연동(`GoogleAuthManager`)과 서버 연결 상태 인디케이터(🟢/🟠/🔴)**에 사용자가 접근할 경로가 완전히 사라짐. `IrisQuickProfileDialog`로 이관하거나 정리 필요. |
+| **MEDIUM** | `CheerTab.kt` 상단 배너 vs 3×4 도감 그리드 | Pro 만료 7일 동결 유예(`!isProUnlocked && isCollectionFrozen`) 중 상단 카운터는 `unlockedZodiacMap.size`를 표시하나, 도감 그리드는 `if (isProUnlocked)`만 체크해 모든 항목이 잠금 실루엣으로 표시되는 UI 불일치 발생. |
+| **MEDIUM** | `CheerTab.kt` `LaunchedEffect(Unit)` → `GlobalCheerManager.init()` | 탭 전환으로 `CheerTab`에 재진입할 때마다 `GlobalCheerManager.init(context)`와 `FirebaseCheerRepository.initialize(context)`가 반복 호출되어 프로필 등록/FCM 토큰 조회가 중복 실행됨. |
+| **LOW** | `SnowmanBuilderCanvas.kt`, `ShortsRemixShareManager.kt` | 0개 호출부의 데드 코드. |

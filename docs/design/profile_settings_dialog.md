@@ -1,63 +1,76 @@
-# [상세 설계서] 내 프로필 이름 설정 팝업 (Profile Settings Dialog)
+# [상세 설계서] 내 프로필 & 화면 설정 공통 팝업 (Quick Profile & Display Settings Dialog)
 
 - **문서 ID**: `DES-POPUP-PROFILE-01`
-- **관련 파일**: `IrisQuickProfileDialog.kt`, `CheerTab.kt`, `FirebaseCheerRepository.kt`, `GlobalCheerManager.kt`, `GoogleAuthManager.kt`
-- **앱 패키지명**: `com.irisfit.app` (IrisFit 브랜드 전용 패키지)
-- **설계 모델**: **Option 2 (Display Name Model - 동명이인 허용 & 앱 어디서나 1-Tap 닉네임 수정 UX)**
-- **상태**: `[x]` 상단 '내 프로필 & 화면 설정' 팝업 내부 닉네임 즉시 변경 통합, 레거시 #태그 완전 삭제, 실기기(Galaxy S24) 검증 100% 완료
+- **관련 파일**: `IrisQuickProfileDialog.kt` (`IrisQuickProfileDialog`, `IrisProfileAvatarButton`, `ZodiacFaceAvatar`), `ProfileAvatarManager.kt`, `AppFontScale.kt`, `PreferencesManager.kt`, `GlobalCheerManager.kt`, `FirebaseCheerRepository.kt`
+- **진입점**: `MainScreen.kt` `LocalQuickProfileLauncher` (모든 5개 탭 우상단 `IrisProfileAvatarButton` 및 `AiCoachBottomSheet` 경유)
+- **상태**: `[~]` 프로덕션 5섹션 UI 동작 중 (닉네임 저장소 이중화 누락 버그 및 `firestore.rules` `#tagCode` 충돌 확인됨)
 
 ---
 
 ## 1. 개요 (Overview)
-사용자가 앱 상단 우측의 루미 아바타 아이콘을 눌러 언제 어디서나 열 수 있는 **'내 프로필 & 화면 설정' (`IrisQuickProfileDialog`)** 팝업에서, 표시용 닉네임을 복잡한 `#태그` 없이 바로 수정 및 저장하고, Firestore 서버와 실시간 동기화하여 앱 전체에 즉시 반영하는 화면 공통 프로필 설정 UI 컴포넌트입니다.
+
+앱 어디서나 우상단 프로필 아바타 버튼(`IrisProfileAvatarButton`, `40.dp` 원형 + 우하단 `16.dp` `Tune` 배지)을 눌러 호출하는 전역 퀵 설정 팝업입니다. **인라인 닉네임 수정**, **루미 & 12종 조디악 프로필 얼굴 선택**, **1-Tap 글씨 크기 변경**, **6종 화면 컬러톤 변경**, **안드로이드 알림 채널 사운드 설정 이동** 5개 섹션을 단일 스크롤 다이얼로그(`0.92f` 폭, `max 460.dp`)에 제공합니다.
 
 ---
 
-## 2. 화면 상세 구조 및 주요 기능 (Screen Layout & UI Components)
+## 2. 화면 설계 (5-Section Dialog Layout)
 
 ```
 ┌────────────────────────────────────────┐
-│ [루미 얼굴]  내 프로필 & 화면 설정         │  <-- 상단 헤더
-│              한글  [ 🖊️ 이름 변경 ]     │  <-- 순수 닉네임 (※ #태그 완전 삭제) 및 [이름 변경] 버튼
-│              No.00 오리지널 루미       │
+│ [ZodiacFaceAvatar 52dp] 내 프로필 & 화면 설정 [✕]│  <-- Section 1: 헤더 & 순수 닉네임
+│   한글  [ 🖊️ 이름 변경 ]                 │      (레거시 #태그 비노출)
+│   No.00 오리지널 루미                   │
 ├────────────────────────────────────────┤
-│ ┌────────────────────────────────────┐ │  <-- [🖊️ 이름 변경] 클릭 시 펼쳐지는 인라인 편집기
-│ │ ┌───────────────────────┬────────┐ │ │
-│ │ │ 변경할 프로필 이름 입력│ [ 저장 ]│ │ │
-│ │ └───────────────────────┴────────┘ │ │
+│ ┌────────────────────────────────────┐ │  <-- [이름 변경] 탭 시 펼침 (최대 16자)
+│ │ [ 닉네임 입력창 ]   [저장] [취소]  │ │
 │ └────────────────────────────────────┘ │
-│                                        │
-│  루미 프렌즈 프로필 얼굴               │  <-- 12종 3D 루미 아바타얼굴 선택
-│  글씨 크기 (보통 / 크게 / 아주크게)    │  <-- 1-Tap 글꼴 크기 변경
-│  화면 컬러톤 (화이트 / 초록 / 블루...) │  <-- 개인 맞춤 컬러 스와치
-│                                        │
-│ ┌────────────────────────────────────┐ │  <-- [신규] 휴대폰 시스템 알림음 설정
-│ │ 🔔 휴대폰 시스템 알림음 설정      ❯ │ │      (스마트폰 기본 알림음 설정 화면 오픈)
-│ └────────────────────────────────────┘ │
+├────────────────────────────────────────┤
+│ [2] 루미 프렌즈 프로필 얼굴    N / 12  │  <-- unlockedFriendsCount / 12 (No.00 제외)
+│  ┌──────────────────────────────────┐  │
+│  │ No.00 오리지널 3D 루미 (항상 해금)│  │  <-- 풀폭 스타터 카드
+│  └──────────────────────────────────┘  │
+│  [01 쥐] [02 소] [03 호랑이] [04 🔒]   │  <-- 4×3 조디악 페이스 그리드
+│  [05 🔒] ...                [12 🔒]   │      (Starter-3: 01~03 첫날부터 무료 해금!)
+│  [ ❄️ 응원 탭에서 3D 프렌즈 모으기 → ] │  <-- 12종 미만 시 노출 (Tab 2 이동)
+├────────────────────────────────────────┤
+│ [3] 글씨 크기 (1-Tap)                  │  <-- AppFontScaleManager
+│  [ 보통 100% ] [ 크게 115% ] [ 아주크게 130% ]
+├────────────────────────────────────────┤
+│ [4] 화면 컬러톤 (2열 6종 스와치)        │  <-- AppColorTone (0 무료 / 1~5 Pro 잠금)
+│  [화이트] [그린🔒] [블루🔒] ...         │
+├────────────────────────────────────────┤
+│ [5] 🔔 휴대폰 시스템 알림음 설정     ❯ │  <-- ACTION_CHANNEL_NOTIFICATION_SETTINGS
 └────────────────────────────────────────┘
 ```
 
 ---
 
-## 3. 핵심 변경 사항 및 개선점 (Key Improvements)
+## 3. 데이터 설계 (Data Models & Unlock Rules)
 
-1. **레거시 `#태그` 완전 삭제 (Display Name Model)**:
-   - 이전 코드에 존재하던 `#9854` 같은 4자리 숫자 태그 표시를 완전히 제거하고, 순수 닉네임(**`한글`**, **`zelda`**)만 나타나도록 깔끔하게 정돈했습니다.
-
-2. **화면 어디서나 1-Tap 닉네임 즉시 변경 (Quick Inline Name Editor)**:
-   - 어느 탭에서든 앱 상단 오른쪽 루미 아이콘을 눌러 **'내 프로필 & 화면 설정'** 팝업을 열면, 닉네임 옆의 **`[🖊️ 이름 변경]`** 버튼을 통해 프로필 이름을 즉시 수정 및 저장할 수 있습니다.
-   - 저장 클릭 시 `PreferencesManager`, `GlobalCheerManager` 메모리 및 Firestore 백엔드 `handles`/`users` 컬렉션에 동시에 전파 및 저장됩니다.
-
-3. **눈송이 응원 탭 상단 중복 프로필 카드 삭제 (`CheerTab.kt`)**:
-   - 상단 공통 팝업에서 프로필 수정이 가능해짐에 따라, 기존 눈송이 응원 탭 상단의 중복 프로필 카드(`[내 프로필 | 한글 🖊️]`)를 삭제하고 `[3D 루미 프렌즈 도감]` 배너를 와이드 센터피스로 배치했습니다.
-
-4. **`[🔔 휴대폰 시스템 알림음 설정]` 바로가기 버튼 추가**:
-   - 팝업 하단에 **`[🔔 휴대폰 시스템 알림음 설정]`** 카드를 신설하여, 스마트폰의 안드로이드 시스템 알림음 선택 화면으로 즉시 이동할 수 있습니다.
+| 항목 | 저장소 / 클래스 | 세부 규칙 |
+| :--- | :--- | :--- |
+| **프로필 아바타 해금** | `ProfileAvatarManager.kt` (`eye_exercise_prefs` / `selected_profile_zodiac_id`) | `STARTER_UNLOCKED_IDS = setOf(0, 1, 2, 3)` — **No.00 오리지널 루미 + 스타터 3종(01 쥐, 02 소, 03 호랑이)은 설치 첫날부터 무료 해금**. `No.04~12`는 `SnowmanGalleryManager.collectionList` 수집 시 해금. |
+| **아바타 얼굴 크롭** | `ZodiacFaceAvatar` | `scaleX/Y = 1.48f`, `BiasAlignment(0f, -0.58f)`, 잠금 시 `alpha = 0.32f`. |
+| **글꼴 배율** | `AppFontScaleManager` (`eye_exercise_prefs` / `app_font_scale_step`) | `NORMAL(1.00f)`, `LARGE(1.15f)`, `EXTRA_LARGE(1.30f)` → `MainActivity` `LocalDensity` 즉시 반영. |
+| **화면 컬러톤** | `ColorTonePreferences` (`appearance_v1.txt`) | `AppColorTone.entries` 6종 (`WHITE` 무료, 나머지 5종 `entitlementManager.isColorToneUnlocked(index)` 검증 → 잠금 시 페이월 이동). |
+| **알림음 채널 이동** | `Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS` | 대상 채널 ID: `"irisfit_cheer_channel_v2"` (미지원 시 `ACTION_APP_NOTIFICATION_SETTINGS` 폴백). |
 
 ---
 
-## 4. 데이터 및 인프라 연동
+## 4. 기능 설계: 닉네임 변경 플로우 (`IrisQuickProfileDialog.kt:339-350`)
 
-*   **Firestore 컬렉션**: `users/{uid}`, `handles/{handleKey}`
-*   **로컬 저장소**: `PreferencesManager.userNickname`, `GlobalCheerManager.myNicknameState`
-*   **시스템 설정 연동**: `Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS`
+1. 사용자가 `[이름 변경]` 클릭 → `OutlinedTextField` (최대 16자) 표시.
+2. `[저장]` 클릭 시 실행 순서:
+   - `PreferencesManager.userNickname = clean` (`eye_exercise_prefs` 저장)
+   - `GlobalCheerManager.setMyNicknameInMemory(clean)` (메모리 상태 갱신)
+   - `FirebaseCheerRepository.registerProfileForUid(uid, clean, "")` (Firestore `users/{uid}` 및 `handles/{sha256(clean.lowercase())}` 기록 시도)
+
+---
+
+## 5. 현행 코드 감사 및 결함/개선 과제 (Code Audit Findings)
+
+| 심각도 | 위치 | 내용 |
+| :---: | :--- | :--- |
+| **CRITICAL** | `FirebaseCheerRepository.kt:135-190` vs `firestore.rules:41-43` | `IrisQuickProfileDialog`가 `tagCode = ""`로 순수 닉네임을 저장하나, `firestore.rules`의 `validUser()`는 `tagCode.matches('^[0-9]{4}$')` 및 `handle == nickname + '#' + tagCode`를 강제하므로 **운영 보안 규칙에서 100% `PERMISSION_DENIED` 실패**함. 또한 `handles/{sha256(nickname)}`은 전역 유일키이므로 문서가 표방하는 "동명이인 허용"과 구조적으로 충돌하며, 타인의 핸들 덮어쓰기/충돌 검사도 누락됨. |
+| **HIGH** | `IrisQuickProfileDialog.kt:339-350` | `eye_exercise_prefs`에만 `user_nickname`을 저장하고 `iris_global_cheer_prefs`에는 기록하지 않음! 프로세스 재시작 시 `GlobalCheerManager.init()`가 `iris_global_cheer_prefs`에서 구/빈 닉네임을 읽어오는 불일치 버그 발생. |
+| **MEDIUM** | `CheerTab.kt:591` (`GoogleAuthManager`) | Google 계정 연동(`linkWithCredential`) 기능이 구 인라인 다이얼로그(Dead Code)에만 남아 있어 `IrisQuickProfileDialog`에서는 Google 계정 백업/연동을 수행할 수 없음. |
