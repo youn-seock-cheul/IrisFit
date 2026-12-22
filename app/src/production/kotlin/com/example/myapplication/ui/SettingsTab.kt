@@ -138,6 +138,7 @@ fun SettingsTab(
     val hasUsageAccess = remember(sessionModel.screenTimeResult) {
         ScreenTimeManager.hasUsageStatsPermission(context)
     }
+    var showUsageDisclosureDialog by remember { mutableStateOf(false) }
 
     IrisAdaptiveScrollContainer(
         modifier = modifier
@@ -179,7 +180,13 @@ fun SettingsTab(
                 icon = R.drawable.ic_ms_visibility,
                 title = sessionModel.tr("usage_access_settings_row_title"),
                 subtitle = sessionModel.tr(if (hasUsageAccess) "usage_access_status_granted" else "usage_access_status_needed"),
-                onClick = { ScreenTimeManager.openUsageStatsSettings(context) },
+                onClick = {
+                    if (hasUsageAccess) {
+                        ScreenTimeManager.openUsageStatsSettings(context)
+                    } else {
+                        showUsageDisclosureDialog = true
+                    }
+                },
                 trailing = { IrisChevron() }
             )
             IrisRowDivider()
@@ -423,6 +430,17 @@ fun SettingsTab(
                 TextButton(onClick = { showLanguageDialog = false }) {
                     Text(sessionModel.tr("btn_close"))
                 }
+            }
+        )
+    }
+
+    if (showUsageDisclosureDialog) {
+        UsageAccessDisclosureDialog(
+            sessionModel = sessionModel,
+            onDismiss = { showUsageDisclosureDialog = false },
+            onOpenSettings = {
+                showUsageDisclosureDialog = false
+                ScreenTimeManager.openUsageStatsSettings(context)
             }
         )
     }

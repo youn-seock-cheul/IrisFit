@@ -352,17 +352,8 @@ fun IrisQuickProfileDialog(
                                     val clean = nameInput.trim()
                                     if (clean.isNotBlank()) {
                                         isSavingName = true
-                                        prefs.userNickname = clean
-                                        GlobalCheerManager.setMyNicknameInMemory(clean)
-                                        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
                                         val toastMsg = sessionModel.tr("profile_saved_toast_fmt").format(clean)
-                                        if (uid.isNotBlank()) {
-                                            FirebaseCheerRepository.registerProfileForUid(uid, clean, "") { _, _ ->
-                                                isSavingName = false
-                                                isEditingName = false
-                                                Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
-                                            }
-                                        } else {
+                                        GlobalCheerManager.updateMyProfile(context, clean, prefs.userTagCode) { _, _ ->
                                             isSavingName = false
                                             isEditingName = false
                                             Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()

@@ -435,8 +435,12 @@ fun EyePedometerCard(
                         ) {
                             Surface(
                                 modifier = Modifier.clickable {
-                                    sessionModel.refreshBattery(refreshHealthData = true)
-                                    Toast.makeText(context, sessionModel.tr("health_sync_refreshed"), Toast.LENGTH_SHORT).show()
+                                    if (!sessionModel.healthConnectEnabled) {
+                                        showHealthDisclosureDialog = true
+                                    } else {
+                                        sessionModel.refreshBattery(refreshHealthData = true)
+                                        Toast.makeText(context, sessionModel.tr("health_sync_refreshed"), Toast.LENGTH_SHORT).show()
+                                    }
                                 },
                                 color = if (isDark) Color(0xFF2A3646) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                                 shape = RoundedCornerShape(8.dp)
