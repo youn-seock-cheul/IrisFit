@@ -12,10 +12,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,20 +27,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -158,120 +161,134 @@ fun EyeExamScreen(
 private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
     var isFaceDetected by rememberSaveable { mutableStateOf(false) }
     var realCameraDistanceCm by rememberSaveable { mutableIntStateOf(0) }
+    var showGuideDialog by rememberSaveable { mutableStateOf(false) }
     val isDistanceOptimal = isFaceDetected && realCameraDistanceCm in 35..45
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        IrisInfoBanner(
-            icon = R.drawable.ic_ms_info,
-            title = tr("exam_intro_banner_title"),
-            text = tr("exam_intro_banner_text")
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Compact header with optional (?) tooltip dialog instead of verbose wall of text
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("exam_sensor_title"),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = tr("exam_sensor_sub"),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+            }
+            IconButton(onClick = { showGuideDialog = true }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = tr("exam_intro_banner_title"),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
 
-        // Smart Camera Distance Calibration Card (Debug: CameraX + MLKit, Release: 40cm arm-length guide)
-        IrisCard {
-            IrisCardHeader(R.drawable.ic_ms_visibility, tr("exam_sensor_title"))
-            IrisBodyText(tr("exam_sensor_sub"))
-
-            if (isLiveCameraDistanceSupported) {
-                Surface(
-                    color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
+        if (isLiveCameraDistanceSupported) {
+            Surface(
+                color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.5.dp, if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                2.dp,
+                                if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(14.dp)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(240.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(
-                                    2.dp,
-                                    if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error,
-                                    RoundedCornerShape(14.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SmartCameraDistancePreview(
-                                permissionBtnLabel = tr("exam_camera_permission_btn"),
-                                onFaceDistance = { detected, distanceCm ->
-                                    isFaceDetected = detected
-                                    realCameraDistanceCm = distanceCm
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        SmartCameraDistancePreview(
+                            permissionBtnLabel = tr("exam_camera_permission_btn"),
+                            onFaceDistance = { detected, distanceCm ->
+                                isFaceDetected = detected
+                                realCameraDistanceCm = distanceCm
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
 
-                            // AR Face Mask Overlay
-                            if (isFaceDetected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(130.dp)
-                                        .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                                        .border(2.5.dp, Color(0xFF00E676), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.lumi_origin_00),
-                                        contentDescription = "AR Profile Character Mask",
-                                        modifier = Modifier
-                                            .size(110.dp)
-                                            .clip(CircleShape),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isFaceDetected) tr("exam_face_detected_fmt").format(realCameraDistanceCm) else tr("exam_face_not_detected"),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error
-                            )
-
-                            Surface(
-                                color = if (isDistanceOptimal) Color(0xFF00E676).copy(alpha = 0.2f) else MaterialTheme.colorScheme.errorContainer,
-                                shape = RoundedCornerShape(6.dp)
+                        if (isFaceDetected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(120.dp)
+                                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                                    .border(2.5.dp, Color(0xFF00E676), CircleShape),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = when {
-                                        !isFaceDetected -> tr("exam_status_not_detected")
-                                        realCameraDistanceCm < 35 -> tr("exam_status_too_close_fmt").format(realCameraDistanceCm)
-                                        realCameraDistanceCm > 45 -> tr("exam_status_too_far_fmt").format(realCameraDistanceCm)
-                                        else -> tr("exam_status_optimal")
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    textAlign = TextAlign.Center
+                                Image(
+                                    painter = painterResource(id = R.drawable.lumi_origin_00),
+                                    contentDescription = "AR Profile Character Mask",
+                                    modifier = Modifier
+                                        .size(102.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
                                 )
                             }
                         }
                     }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isFaceDetected) tr("exam_face_detected_fmt").format(realCameraDistanceCm) else tr("exam_face_not_detected"),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Surface(
+                            color = if (isDistanceOptimal) Color(0xFF00E676).copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    !isFaceDetected -> tr("exam_status_not_detected")
+                                    realCameraDistanceCm < 35 -> tr("exam_status_too_close_fmt").format(realCameraDistanceCm)
+                                    realCameraDistanceCm > 45 -> tr("exam_status_too_far_fmt").format(realCameraDistanceCm)
+                                    else -> tr("exam_status_optimal")
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
             }
+        } else {
+            IrisInfoBanner(
+                icon = R.drawable.ic_ms_visibility,
+                title = "40cm 기준 거리 안내",
+                text = "스마트폰과 눈 사이를 약 40cm(팔을 가볍게 뻗은 거리)로 유지한 뒤 바로 시작해 주세요."
+            )
         }
 
-        IrisCard {
-            IrisCardHeader(R.drawable.ic_ms_analytics, tr("exam_suite_title"))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("exam_suite_1"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("exam_suite_2"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("exam_suite_3"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("exam_suite_4"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
+        // Start button placed immediately under calibration for zero-scroll quick start
         IrisPrimaryButton(
             text = if (!isLiveCameraDistanceSupported || isDistanceOptimal) {
                 tr("exam_start_active")
@@ -282,6 +299,68 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
             enabled = true,
             onClick = onStart
         )
+    }
+
+    if (showGuideDialog) {
+        AlertDialog(
+            onDismissRequest = { showGuideDialog = false },
+            title = { Text(tr("exam_intro_banner_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IrisBodyText(tr("exam_intro_banner_text"))
+                    Text(tr("exam_suite_title"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(tr("exam_suite_1"), fontSize = 12.sp)
+                    Text(tr("exam_suite_2"), fontSize = 12.sp)
+                    Text(tr("exam_suite_3"), fontSize = 12.sp)
+                    Text(tr("exam_suite_4"), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGuideDialog = false }) {
+                    Text(tr("btn_close"), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun IrisSelectableChoiceCard(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = text,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 
@@ -301,16 +380,37 @@ private fun VisionAssessmentFlow(
     var centralVision by rememberSaveable { mutableStateOf(tr("exam_no_distortion")) }
     var contrast by rememberSaveable { mutableStateOf(tr("exam_contrast_good")) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val titles = listOf("01. Acuity", "02. Astigmatism", "03. Clinical Grid", "04. Contrast")
-            titles.forEachIndexed { idx, title ->
-                FilterChip(
-                    selected = assessmentIndex == idx,
-                    onClick = { onAssessmentSelected(idx) },
-                    label = { Text(title, fontSize = 11.sp) }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Sequential 4-step progress header (prevents skipping stages)
+        val stepLabels = listOf(
+            "1/4 · 시력 선명도",
+            "2/4 · 난시 균형",
+            "3/4 · 중심 시야 격자",
+            "4/4 · 저대비 시인성"
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stepLabels.getOrElse(assessmentIndex) { stepLabels[0] },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "${assessmentIndex + 1} / 4",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            LinearProgressIndicator(
+                progress = { (assessmentIndex + 1) / 4f },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+            )
         }
 
         when (assessmentIndex) {
@@ -406,8 +506,37 @@ private fun VisualAcuity3DAssessmentScreen(tr: (String) -> String, onNext: (Stri
     }
 
     IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "01. Visual Acuity — ${rightStr}/${leftStr} (${if (eyeStep == 0) rightStr else leftStr})")
-        IrisBodyText(tr("acuity_prompt"))
+        IrisCardHeader(R.drawable.ic_ms_visibility, "01. 시력 선명도 (${if (eyeStep == 0) rightStr else leftStr})")
+
+        // Clear eye-covering instruction banner
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Visibility,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (eyeStep == 0) {
+                        "왼쪽 눈을 손으로 가리고 오른쪽 눈으로만 뚫린 방향을 선택하세요."
+                    } else {
+                        "이제 오른쪽 눈을 손으로 가리고 왼쪽 눈으로만 뚫린 방향을 선택하세요."
+                    },
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -430,7 +559,11 @@ private fun VisualAcuity3DAssessmentScreen(tr: (String) -> String, onNext: (Stri
             }
         }
 
-        Text(tr("acuity_step_fmt").format(level + 1), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Text(
+            text = "${tr("acuity_step_fmt").format(level + 1)} · ${trial + 1}/3",
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp
+        )
 
         Column(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -476,58 +609,47 @@ private fun Astigmatism3DAssessmentScreen(tr: (String) -> String, onNext: (Strin
     val defaultChoice = tr("astig_choice_1")
     if (response.isEmpty()) response = defaultChoice
 
-    val infiniteTransition = rememberInfiniteTransition(label = "astig3d")
-    val rotationAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(20000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
-
     IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "02. Dynamic Astigmatism")
+        IrisCardHeader(R.drawable.ic_ms_visibility, "02. 난시 방사선 균형 점검")
         IrisBodyText(tr("astig_prompt"))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
+                .height(220.dp)
                 .background(Color.White, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(Modifier.size(170.dp)) {
+            Canvas(Modifier.size(185.dp)) {
                 val center = Offset(size.width / 2, size.height / 2)
-                repeat(16) { index ->
-                    val angle = Math.toRadians(index * 22.5 + rotationAngle)
+                repeat(12) { index ->
+                    val angle = Math.toRadians(index * 15.0)
+                    val dx = (size.width * 0.44f * cos(angle)).toFloat()
+                    val dy = (size.height * 0.44f * sin(angle)).toFloat()
                     drawLine(
                         color = Color.Black,
-                        start = center,
-                        end = Offset(
-                            center.x + (size.width * 0.45f * cos(angle)).toFloat(),
-                            center.y + (size.height * 0.45f * sin(angle)).toFloat()
-                        ),
-                        strokeWidth = if (index % 4 == 0) 3.5f else 1.5f
+                        start = Offset(center.x - dx, center.y - dy),
+                        end = Offset(center.x + dx, center.y + dy),
+                        strokeWidth = if (index % 3 == 0) 3.2f else 1.8f
                     )
                 }
-                drawCircle(Color.Black, radius = 7f, center = center)
+                drawCircle(Color.White, radius = 14f, center = center)
+                drawCircle(Color.Black, radius = 4.5f, center = center)
             }
         }
 
-        listOf(
-            tr("astig_choice_1"),
-            tr("astig_choice_2"),
-            tr("astig_choice_3")
-        ).forEach { choice ->
-            OutlinedButton(
-                onClick = { response = choice },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                tr("astig_choice_1"),
+                tr("astig_choice_2"),
+                tr("astig_choice_3")
+            ).forEach { choice ->
+                IrisSelectableChoiceCard(
+                    text = choice,
+                    selected = response == choice,
+                    onClick = { response = choice }
                 )
-            ) { Text(choice, fontSize = 12.sp) }
+            }
         }
         IrisPrimaryButton(text = tr("next_exam"), icon = R.drawable.ic_ms_arrow_forward, onClick = { onNext(response) })
     }
@@ -539,124 +661,46 @@ private fun CentralVisionClinicalGridCubeAssessmentScreen(tr: (String) -> String
     val defaultGridChoice = tr("grid_choice_1")
     if (response.isEmpty()) response = defaultGridChoice
 
-    val infiniteTransition = rememberInfiniteTransition(label = "gridcubeclinical")
-    val rotX by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(54000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotX"
-    )
-    val rotY by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(72000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotY"
-    )
-
     IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "03. Clinical Grid Cube")
+        IrisCardHeader(R.drawable.ic_ms_visibility, "03. 중심 시야 암슬러 격자 점검")
         IrisBodyText(tr("grid_prompt"))
 
+        // Authentic static 10x10 Amsler Grid with central fixation point
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                .height(240.dp)
                 .background(Color.White, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(Modifier.size(240.dp)) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val scale = 210f
-
-                val radX = Math.toRadians(rotX.toDouble())
-                val radY = Math.toRadians(rotY.toDouble())
-                val cosX = cos(radX).toFloat()
-                val sinX = sin(radX).toFloat()
-                val cosY = cos(radY).toFloat()
-                val sinY = sin(radY).toFloat()
-
-                fun project(x: Float, y: Float, z: Float): Offset {
-                    val x1 = x * cosY + z * sinY
-                    val z1 = -x * sinY + z * cosY
-                    val y1 = y
-                    val y2 = y1 * cosX - z1 * sinX
-                    val z2 = y1 * sinX + z1 * cosX
-                    val x2 = x1
-                    val distance = 3.8f
-                    val fov = scale * 2.2f
-                    val factor = fov / (distance + z2)
-                    return Offset(cx + x2 * factor, cy + y2 * factor)
+            Canvas(Modifier.size(210.dp)) {
+                val cells = 10
+                val step = size.width / cells
+                for (i in 0..cells) {
+                    val pos = i * step
+                    val stroke = if (i == 0 || i == cells) 3f else 1.4f
+                    drawLine(Color.Black, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = stroke)
+                    drawLine(Color.Black, Offset(0f, pos), Offset(size.width, pos), strokeWidth = stroke)
                 }
-
-                val divisions = 5
-                val step = 2f / divisions
-                val gridLines = mutableListOf<Pair<Offset, Offset>>()
-
-                // Z faces (Front z=1, Back z=-1)
-                for (zVal in listOf(-1f, 1f)) {
-                    for (i in 0..divisions) {
-                        val t = -1f + i * step
-                        gridLines.add(Pair(project(-1f, t, zVal), project(1f, t, zVal)))
-                        gridLines.add(Pair(project(t, -1f, zVal), project(t, 1f, zVal)))
-                    }
-                }
-                // X faces (Left x=-1, Right x=1)
-                for (xVal in listOf(-1f, 1f)) {
-                    for (i in 0..divisions) {
-                        val t = -1f + i * step
-                        gridLines.add(Pair(project(xVal, -1f, t), project(xVal, 1f, t)))
-                        gridLines.add(Pair(project(xVal, t, -1f), project(xVal, t, 1f)))
-                    }
-                }
-                // Y faces (Top y=-1, Bottom y=1)
-                for (yVal in listOf(-1f, 1f)) {
-                    for (i in 0..divisions) {
-                        val t = -1f + i * step
-                        gridLines.add(Pair(project(-1f, yVal, t), project(1f, yVal, t)))
-                        gridLines.add(Pair(project(t, yVal, -1f), project(t, yVal, 1f)))
-                    }
-                }
-
-                gridLines.forEach { (start, end) ->
-                    drawLine(
-                        color = Color.Black.copy(alpha = 0.85f),
-                        start = start,
-                        end = end,
-                        strokeWidth = 1.8f
-                    )
-                }
-
-                // Central fixation point (Ruby red dot)
-                drawCircle(Color(0xFFDC3545), radius = 7f, center = Offset(cx, cy))
-                drawCircle(Color.White, radius = 2.5f, center = Offset(cx, cy))
+                val center = Offset(size.width / 2f, size.height / 2f)
+                drawCircle(Color(0xFFDC3545), radius = 7.5f, center = center)
+                drawCircle(Color.White, radius = 2.5f, center = center)
             }
         }
 
-        listOf(
-            tr("grid_choice_1"),
-            tr("grid_choice_2"),
-            tr("grid_choice_3")
-        ).forEach { choice ->
-            OutlinedButton(
-                onClick = { response = choice },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                tr("grid_choice_1"),
+                tr("grid_choice_2"),
+                tr("grid_choice_3")
+            ).forEach { choice ->
+                IrisSelectableChoiceCard(
+                    text = choice,
+                    selected = response == choice,
+                    onClick = { response = choice }
                 )
-            ) { Text(choice, fontSize = 12.sp) }
+            }
         }
-        IrisInfoBanner(
-            icon = R.drawable.ic_ms_lightbulb,
-            title = tr("safety_notice"),
-            text = tr("grid_safety_text")
-        )
         IrisPrimaryButton(text = tr("next_exam"), icon = R.drawable.ic_ms_arrow_forward, onClick = { onNext(response) })
     }
 }
@@ -668,31 +712,59 @@ private fun Contrast3DAssessmentScreen(tr: (String) -> String, onNext: (String) 
     if (response.isEmpty()) response = defaultContrast
 
     IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "04. Clinical Contrast Sensitivity")
+        IrisCardHeader(R.drawable.ic_ms_visibility, "04. 다단계 저대비 시인성 점검")
         IrisBodyText(tr("contrast_prompt"))
 
-        Box(
+        // Multi-level contrast ladder (100% -> 45% -> 18% -> 6%)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(170.dp)
-                .background(Color.White, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
+                .background(Color.White, RoundedCornerShape(16.dp))
+                .padding(vertical = 14.dp, horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("E S D N", color = Color.Black.copy(alpha = 0.35f), fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            listOf(
+                "100%" to ("H  K  N  O" to 0.92f),
+                "45%" to ("R  S  Z  V" to 0.45f),
+                "18%" to ("C  D  H  N" to 0.18f),
+                "6%" to ("E  S  D  N" to 0.08f)
+            ).forEach { (pct, rowSpec) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = pct,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF64748B)
+                    )
+                    Text(
+                        text = rowSpec.first,
+                        color = Color.Black.copy(alpha = rowSpec.second),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 4.sp
+                    )
+                    Spacer(modifier = Modifier.width(28.dp))
+                }
+            }
         }
 
-        listOf(
-            tr("contrast_choice_1"),
-            tr("contrast_choice_2"),
-            tr("contrast_choice_3")
-        ).forEach { choice ->
-            OutlinedButton(
-                onClick = { response = choice },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                tr("contrast_choice_1"),
+                tr("contrast_choice_2"),
+                tr("contrast_choice_3")
+            ).forEach { choice ->
+                IrisSelectableChoiceCard(
+                    text = choice,
+                    selected = response == choice,
+                    onClick = { response = choice }
                 )
-            ) { Text(choice, fontSize = 12.sp) }
+            }
         }
         IrisPrimaryButton(text = tr("report_btn"), icon = R.drawable.ic_ms_analytics, onClick = { onNext(response) })
     }
@@ -714,17 +786,62 @@ private fun VisionReportScreen(
     val normalStr = tr("normal")
     val goodStr = tr("good")
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val hasAstigFlag = astigmatismResult != null && astigmatismResult != tr("astig_choice_1") && astigmatismResult != tr("exam_no_astigmatism")
+    val hasGridFlag = centralVisionResult != null && centralVisionResult != tr("grid_choice_1") && centralVisionResult != tr("exam_no_distortion")
+    val hasContrastFlag = contrastResult != null && contrastResult != tr("contrast_choice_1") && contrastResult != tr("exam_contrast_good")
+    val needsAttention = hasAstigFlag || hasGridFlag || hasContrastFlag
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Overall Self-Check Interpretation Header
+        Surface(
+            color = if (needsAttention) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f) else Color(0xFF10B981).copy(alpha = 0.14f),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, if (needsAttention) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else Color(0xFF10B981).copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (needsAttention) "자가 점검 결과: 주의 항목이 감지되었습니다" else "자가 점검 결과: 전반적으로 양호합니다",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (needsAttention) MaterialTheme.colorScheme.error else Color(0xFF059669)
+                )
+                Text(
+                    text = if (needsAttention) {
+                        "선명도나 격자 왜곡·대비 저하가 느껴진다면 화면 휴식 후 변화가 지속될 경우 안과 전문의 상담을 권장합니다."
+                    } else {
+                        "40cm 기준 근거리 선명도, 난시 균형, 중심 시야 격자, 저대비 시인성 모두 특이 소견 없이 안정적입니다."
+                    },
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         IrisCard {
             IrisCardHeader(R.drawable.ic_ms_analytics, tr("report_title"))
-            IrisBodyText(tr("report_sub"))
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Text(tr("report_acuity_right").format(rightAcuity ?: unmeasuredStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_acuity_left").format(leftAcuity ?: unmeasuredStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_astigmatism").format(astigmatismResult ?: unmeasuredStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_central_vision").format(centralVisionResult ?: normalStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_contrast").format(contrastResult ?: goodStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                ReportInterpretationItem(
+                    label = "01. 근거리 선명도 (양안)",
+                    value = "${rightAcuity ?: unmeasuredStr} · ${leftAcuity ?: unmeasuredStr}",
+                    interpretation = "란돌트 C 6단계 측정 결과로, 양안 선명도 균형을 확인했습니다."
+                )
+                ReportInterpretationItem(
+                    label = "02. 난시 방사선 균형",
+                    value = astigmatismResult ?: unmeasuredStr,
+                    interpretation = if (hasAstigFlag) "일부 방향의 선이 흐리거나 굵어 보일 수 있어 피로 누적 여부를 점검하세요." else "모든 방향의 선 굵기가 균일하게 인지됩니다."
+                )
+                ReportInterpretationItem(
+                    label = "03. 중심 시야 암슬러 격자",
+                    value = centralVisionResult ?: normalStr,
+                    interpretation = if (hasGridFlag) "격자 선이 휘어 보이거나 끊겨 보인 항목이 선택되었습니다. 지속 시 안과 진료를 권장합니다." else "중심 시야 내 격자 왜곡이나 결손이 감지되지 않았습니다."
+                )
+                ReportInterpretationItem(
+                    label = "04. 저대비 야간 시인성",
+                    value = contrastResult ?: goodStr,
+                    interpretation = if (hasContrastFlag) "어두운 배경에서의 문자 구분력이 낮아져 화면 밝기 조절과 휴식이 도움됩니다." else "낮은 명암 대비에서도 글자 윤곽이 선명하게 구분됩니다."
+                )
             }
         }
 
@@ -744,5 +861,30 @@ private fun VisionReportScreen(
         }
 
         IrisTonalButton(tr("restart_exam"), R.drawable.ic_ms_replay, onClick = onRestart)
+    }
+}
+
+@Composable
+private fun ReportInterpretationItem(
+    label: String,
+    value: String,
+    interpretation: String
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(interpretation, fontSize = 11.5.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
