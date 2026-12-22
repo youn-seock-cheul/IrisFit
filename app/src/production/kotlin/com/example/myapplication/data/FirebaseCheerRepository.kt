@@ -141,12 +141,13 @@ object FirebaseCheerRepository {
         onResult: (Boolean, String?) -> Unit
     ) {
         val cleanNickname = nickname.trim().take(16)
-        if (cleanNickname.isBlank()) {
+        val cleanTag = tagCode.filter { it.isDigit() }.take(4)
+        if (cleanNickname.isBlank() || cleanTag.length != 4) {
             onResult(false, "invalid_profile")
             return
         }
 
-        val handle = cleanNickname
+        val handle = "$cleanNickname#$cleanTag"
         val normalizedHandle = normalizeHandle(handle)
         val key = handleKey(normalizedHandle)
         val userRef = db.collection(USERS).document(uid)
@@ -179,7 +180,7 @@ object FirebaseCheerRepository {
                 mapOf(
                     "uid" to uid,
                     "nickname" to cleanNickname,
-                    "tagCode" to "",
+                    "tagCode" to cleanTag,
                     "handle" to handle,
                     "handleKey" to key,
                     "normalizedHandle" to normalizedHandle,
@@ -204,7 +205,7 @@ object FirebaseCheerRepository {
                     .set(
                         mapOf(
                             "uid" to uid,
-                            "installationId" to installationId.take(128),
+                            "installationId" to installationId.take(512),
                             "updatedAt" to FieldValue.serverTimestamp()
                         ),
                         SetOptions.merge()
@@ -294,13 +295,14 @@ object FirebaseCheerRepository {
                 if (completed.get()) return@ensureAuthenticated
 
                 val preferences = runCatching { PreferencesManager(appContext) }.getOrNull()
-                val nickname = preferences?.userNickname.orEmpty()
-                if (nickname.isBlank()) {
+                val nickname = preferences?.userNickname.orEmpty().trim().take(16)
+                val tagCode = preferences?.userTagCode.orEmpty().filter { it.isDigit() }.take(4)
+                if (nickname.isBlank() || tagCode.length != 4) {
                     finish(CheerDeliveryResult(false, false, "failed", "profile_missing"))
                     return@ensureAuthenticated
                 }
 
-                registerProfileForUid(uid, nickname, "") { profileSaved, profileError ->
+                registerProfileForUid(uid, nickname, tagCode) { profileSaved, profileError ->
                     if (completed.get()) return@registerProfileForUid
                     if (!profileSaved) {
                         finish(CheerDeliveryResult(false, false, "failed", profileError ?: "profile_error"))
@@ -318,7 +320,7 @@ object FirebaseCheerRepository {
                             return@resolveRecipientForUid
                         }
 
-                        val canonicalSenderHandle = nickname
+                        val canonicalSenderHandle = "$nickname#$tagCode"
                         val messageRef = db.collection(CHEER_MESSAGES).document()
                         val payload = mapOf(
                             "senderUid" to uid,
@@ -327,7 +329,7 @@ object FirebaseCheerRepository {
                             "recipientHandle" to recipient.handle,
                             "recipientHandleKey" to recipient.handleKey,
                             "message" to cleanMessage,
-                            "status" to "sent",
+                            "status" to "pending",
                             "recipientAcknowledged" to false,
                             "createdAt" to FieldValue.serverTimestamp()
                         )
@@ -336,7 +338,20 @@ object FirebaseCheerRepository {
                             .addOnSuccessListener {
                                 stored.set(true)
                                 Log.i(TAG, "Cheer message stored in Firestore: ${messageRef.id}")
-                                finish(CheerDeliveryResult(stored = true, delivered = true, status = "sent"))
+                                listener = messageRef.addSnapshotListener { snap, _ ->
+                                    if (snap == null || !snap.exists()) return@addSnapshotListener
+                                    when (snap.getString("status")) {
+                                        "sent" -> finish(CheerDeliveryResult(stored = true, delivered = true, status = "sent"))
+                                        "failed" -> finish(
+                                            CheerDeliveryResult(
+                                                stored = true,
+                                                delivered = false,
+                                                status = "failed",
+                                                failureCode = snap.getString("deliveryError") ?: "delivery_failed"
+                                            )
+                                        )
+                                    }
+                                }
                             }
                             .addOnFailureListener { error ->
                                 Log.w(TAG, "Cheer write failed", error)
@@ -361,18 +376,24 @@ object FirebaseCheerRepository {
         messageId: String,
         onResult: (Boolean, String?) -> Unit
     ) {
-        val preferences = runCatching { PreferencesManager(context.applicationContext) }.getOrNull()
-        val myNick = preferences?.userNickname.orEmpty().ifBlank { "IrisUser" }
-
         ensureAuthenticated(
             onSuccess = { uid ->
                 val messageRef = db.collection(CHEER_MESSAGES).document(messageId)
-                val reactionRef = db.collection(CHEER_REACTIONS).document()
+                val reactionRef = db.collection(CHEER_REACTIONS).document(messageId)
                 db.runTransaction { transaction: com.google.firebase.firestore.Transaction ->
                     val cheerSnapshot = transaction.get(messageRef)
                     if (!cheerSnapshot.exists() || cheerSnapshot.getString("recipientUid") != uid) {
                         throw InvalidCheerRecipientException()
                     }
+
+                    // Acknowledge in-place per firestore.rules (cheer_messages delete is forbidden)
+                    transaction.update(
+                        messageRef,
+                        mapOf(
+                            "recipientAcknowledged" to true,
+                            "acknowledgedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
 
                     val senderUid = cheerSnapshot.getString("senderUid").orEmpty()
                     if (senderUid.isNotBlank()) {
@@ -381,16 +402,13 @@ object FirebaseCheerRepository {
                             mapOf(
                                 "messageId" to messageId,
                                 "fromUid" to uid,
-                                "fromHandle" to myNick,
                                 "toUid" to senderUid,
                                 "reactionCode" to "thanks",
+                                "status" to "pending",
                                 "createdAt" to FieldValue.serverTimestamp()
                             )
                         )
                     }
-
-                    // Delete the acknowledged message document from cheer_messages so it is completely removed from DB!
-                    transaction.delete(messageRef)
                     true
                 }.addOnSuccessListener {
                     onResult(true, null)
@@ -411,20 +429,7 @@ object FirebaseCheerRepository {
     fun deleteCheerMessage(context: Context, rawMessageId: String) {
         val cleanId = rawMessageId.removePrefix("firestore_")
         if (cleanId.isBlank()) return
-        ensureAuthenticated(
-            onSuccess = {
-                db.collection(CHEER_MESSAGES).document(cleanId).delete()
-                    .addOnSuccessListener {
-                        Log.i(TAG, "Cheer message $cleanId successfully deleted from Firestore.")
-                    }
-                    .addOnFailureListener { error ->
-                        Log.w(TAG, "Failed to delete cheer message $cleanId", error)
-                    }
-            },
-            onFailure = { error ->
-                Log.w(TAG, "Auth failed while deleting cheer message $cleanId", error)
-            }
-        )
+        expireQueuedCheer(context, cleanId, "overflow")
     }
 
     /** Marks only an expired queued remote cheer as seen; active inbox slots remain untouched. */
@@ -512,15 +517,19 @@ object FirebaseCheerRepository {
                     if (reactionListenerUid == uid && reactionListener != null) return@synchronized
                     reactionListener?.remove()
                     reactionListenerUid = uid
+                    val seenPrefs = appContext.getSharedPreferences("iris_cheer_reactions_seen", Context.MODE_PRIVATE)
                     reactionListener = db.collection(CHEER_REACTIONS)
                         .whereEqualTo("toUid", uid)
                         .addSnapshotListener { snapshot, error ->
                             if (error != null || snapshot == null) return@addSnapshotListener
                             for (doc in snapshot.documents) {
+                                val docId = doc.id
+                                if (seenPrefs.getBoolean(docId, false)) continue
+                                seenPrefs.edit().putBoolean(docId, true).apply()
+
                                 val fromHandle = doc.getString("fromHandle")?.ifBlank { null }
                                     ?: doc.getString("senderHandle")?.ifBlank { null }
-                                    ?: "친구"
-                                val docId = doc.id
+                                    ?: "IrisUser"
 
                                 GlobalCheerManager.init(appContext)
                                 val replyText = doc.getString("message")?.ifBlank { null }
@@ -531,9 +540,6 @@ object FirebaseCheerRepository {
                                     countryFlag = "",
                                     messageText = "\"$replyText\""
                                 )
-
-                                // Delete processed reaction so it is shown only as a top banner notification once and never in inbox
-                                db.collection(CHEER_REACTIONS).document(docId).delete()
                             }
                         }
                 }

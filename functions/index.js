@@ -186,7 +186,7 @@ exports.sendCheerPushNotification = onDocumentCreated(
 
             try {
                 const responseId = await getMessaging().send({
-                    fid: claim.installationId,
+                    token: claim.installationId,
                     notification: {
                         title: "IrisFit",
                         body: claim.current.message
@@ -311,7 +311,7 @@ exports.sendCheerReactionNotification = onDocumentCreated(
 
             try {
                 const responseId = await getMessaging().send({
-                    fid: claim.installationId,
+                    token: claim.installationId,
                     notification: {
                         title: "IrisFit",
                         body: `${claim.senderHandle} sent you a thank-you.`

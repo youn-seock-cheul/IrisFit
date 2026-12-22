@@ -179,7 +179,7 @@ service cloud.firestore {
         request.resource.data.uid == uid &&
         request.resource.data.installationId is string &&
         request.resource.data.installationId.size() > 0 &&
-        request.resource.data.installationId.size() <= 128 &&
+        request.resource.data.installationId.size() <= 512 &&
         request.resource.data.updatedAt == request.time;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
