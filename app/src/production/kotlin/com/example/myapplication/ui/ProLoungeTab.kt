@@ -237,7 +237,7 @@ fun ProSubscriptionTab(
                     ) {
                         Button(
                             onClick = {
-                                showOutingPreviewDialog = true
+                                if (isUnlocked) showOutingPreviewDialog = true else onOpenPaywall()
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                             shape = RoundedCornerShape(12.dp),
@@ -254,7 +254,9 @@ fun ProSubscriptionTab(
                         }
 
                         Button(
-                            onClick = onOpenAiCoach,
+                            onClick = {
+                                if (isUnlocked) onOpenAiCoach() else onOpenPaywall()
+                            },
                             modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA)),
@@ -355,21 +357,25 @@ fun ProSubscriptionTab(
                         }
 
                         // Interactive 3D Canvas Showcase
+                        val canInteract3D = isUnlocked && isCollected
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(220.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(MaterialTheme.colorScheme.background.copy(alpha = if (isCollected) 0.6f else 0.25f)),
+                                .background(MaterialTheme.colorScheme.background.copy(alpha = if (canInteract3D) 0.6f else 0.25f))
+                                .let { mod ->
+                                    if (!isUnlocked) mod.clickable { onOpenPaywall() } else mod
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Snowman3DInteractiveCanvas(
                                 progressStage = 5,
                                 themeId = normalizedId,
                                 size = 190.dp,
-                                interactive = isCollected,
-                                show3DBadge = isCollected,
-                                lockedSilhouette = !isCollected,
+                                interactive = canInteract3D,
+                                show3DBadge = canInteract3D,
+                                lockedSilhouette = !isCollected || !isUnlocked,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

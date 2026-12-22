@@ -124,10 +124,9 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
-        val clearMsgId = intent.getStringExtra("clear_message_id")
-        if (!clearMsgId.isNullOrBlank()) {
+        // Consume clear_message_id without pre-acknowledging so the user can read and send a thanks reaction in Cheer Inbox.
+        if (intent.hasExtra("clear_message_id")) {
             intent.removeExtra("clear_message_id")
-            com.example.myapplication.data.FirebaseCheerRepository.deleteCheerMessage(this, clearMsgId)
         }
 
         val targetScreen = intent.getStringExtra("target_screen")
