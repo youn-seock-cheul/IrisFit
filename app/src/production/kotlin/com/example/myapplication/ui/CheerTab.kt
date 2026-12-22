@@ -103,11 +103,8 @@ fun CheerTab(
     val unlockedZodiacCount = if (isProUnlocked || isCollectionFrozen) unlockedZodiacMap.size else 0
 
     val liveNick by GlobalCheerManager.myNicknameState.collectAsState()
-    val liveTag by GlobalCheerManager.myTagCodeState.collectAsState()
-    val myNick = liveNick.ifBlank { prefs.userNickname.ifBlank { "IrisUser" } }
-    val myTag = liveTag.ifBlank { prefs.userTagCode.ifBlank { "4821" } }
+    val myNick = liveNick.ifBlank { prefs.userNickname.ifBlank { sessionModel.tr("cheer_default_user") } }
 
-    var showProfileDialog by remember { mutableStateOf(false) }
     var showSendSheet by remember { mutableStateOf(false) }
     var showInboxSheet by remember { mutableStateOf(false) }
     var showGalleryDialog by remember { mutableStateOf(false) }
@@ -267,7 +264,7 @@ fun CheerTab(
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -278,7 +275,8 @@ fun CheerTab(
                             ),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
                             text = if (hasCompletedEyeHabitToday) {
@@ -299,7 +297,7 @@ fun CheerTab(
                         color = when {
                             !hasCompletedEyeHabitToday -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
                             isProUnlocked -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                            else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                            else -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
                         },
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(
@@ -307,7 +305,7 @@ fun CheerTab(
                             when {
                                 !hasCompletedEyeHabitToday -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
                                 isProUnlocked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                                else -> MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+                                else -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
                             }
                         ),
                         modifier = Modifier.fillMaxWidth()
@@ -465,194 +463,7 @@ fun CheerTab(
         }
     }
 
-    // 1. Profile Name Editor Dialog (Option 2: Display Name Model)
-    if (showProfileDialog) {
-        val defaultTag = remember {
-            if (myTag.isBlank() || myTag == "4821") {
-                (1000..9999).random().toString()
-            } else {
-                myTag
-            }
-        }
-        var nickInput by remember { mutableStateOf(myNick) }
-        var isSavingProfile by remember { mutableStateOf(false) }
-        var syncStatusState by remember { mutableIntStateOf(0) } // 0: checking, 1: ok, 2: error
-
-        LaunchedEffect(Unit) {
-            syncStatusState = 0
-            com.example.myapplication.data.FirebaseCheerRepository.checkConnectionStatus { success, _ ->
-                syncStatusState = if (success) 1 else 2
-            }
-        }
-
-        val saveProfile: (Boolean) -> Unit = { shareAfterSave ->
-            val cleanN = nickInput.trim()
-            val cleanT = defaultTag
-            if (cleanN.isBlank()) {
-                Toast.makeText(context, sessionModel.tr("cheer_profile_nick_empty"), Toast.LENGTH_SHORT).show()
-            } else if (!isSavingProfile) {
-                isSavingProfile = true
-                GlobalCheerManager.updateMyProfile(context, cleanN, cleanT) { _, _ ->
-                    isSavingProfile = false
-                    showProfileDialog = false
-                    if (shareAfterSave) {
-                        shareCrossPhoneCheer(
-                            message = GlobalCheerManager.getFixedSendMessages(sessionModel.currentLang).first()
-                        )
-                    } else {
-                        Toast.makeText(
-                            context,
-                            sessionModel.tr("cheer_profile_saved_fmt").format(cleanN),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-            }
-        }
-
-        AlertDialog(
-            onDismissRequest = { showProfileDialog = false },
-            icon = { Icon(imageVector = Icons.Rounded.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            title = { Text(sessionModel.tr("cheer_profile_dialog_title"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Dynamic Firestore sync status indicator
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.padding(bottom = 2.dp)
-                    ) {
-                        val (dotColor, statusText) = when (syncStatusState) {
-                            1 -> androidx.compose.ui.graphics.Color(0xFF4CAF50) to "Firestore 서버 동기화 정상"
-                            2 -> androidx.compose.ui.graphics.Color(0xFFF44336) to "Firestore 서버 연결 오류 (인증/네트워크 확인 필요)"
-                            else -> androidx.compose.ui.graphics.Color(0xFFFF9800) to "Firestore 서버 연결 상태 확인 중…"
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .background(dotColor, CircleShape)
-                        )
-                        Text(
-                            text = statusText,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                        )
-                    }
-
-                    Text(
-                        text = "친구들이 나를 알아볼 수 있도록 표시용 닉네임을 지정해 주세요.",
-                        fontSize = 12.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    // Option A: Google Account Ownership Card / Button at the top
-                    val firebaseUser = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }
-                    var isGoogleLinked by remember {
-                        mutableStateOf(firebaseUser?.providerData?.any { it.providerId == "google.com" } == true)
-                    }
-                    var googleEmail by remember {
-                        mutableStateOf(firebaseUser?.providerData?.firstOrNull { it.providerId == "google.com" }?.email.orEmpty())
-                    }
-                    var isGoogleConnecting by remember { mutableStateOf(false) }
-
-                    if (isGoogleLinked) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("🔵", fontSize = 14.sp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Google 소셜 계정 연동됨", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                    Text(googleEmail.ifBlank { "프로필 안전 보관 중" }, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                TextButton(
-                                    onClick = {
-                                        com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
-                                        isGoogleLinked = false
-                                        googleEmail = ""
-                                        Toast.makeText(context, "Google 계정 연동이 해제되었습니다.", Toast.LENGTH_SHORT).show()
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text("연동 해제", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = {
-                                isGoogleConnecting = true
-                                com.example.myapplication.data.GoogleAuthManager.signInWithGoogle(context) { success, user, errorMsg ->
-                                    isGoogleConnecting = false
-                                    if (success && user != null) {
-                                        isGoogleLinked = true
-                                        googleEmail = user.email.orEmpty()
-                                        val gName = user.displayName.orEmpty()
-                                        if (gName.isNotBlank()) {
-                                            nickInput = gName.take(16)
-                                        }
-                                        syncStatusState = 1
-                                        Toast.makeText(context, "Google 계정과 연동되었습니다! (구글 이름으로 자동 입력됨)", Toast.LENGTH_SHORT).show()
-                                    } else if (errorMsg != null) {
-                                        Toast.makeText(context, "Google 연동 안내: $errorMsg", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
-                            enabled = !isGoogleConnecting,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            if (isGoogleConnecting) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(6.dp))
-                            } else {
-                                Text("G ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text("Google 계정 연결하기", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = nickInput,
-                        onValueChange = { if (it.length <= 16) nickInput = it },
-                        label = { Text(sessionModel.tr("cheer_profile_nick_label")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedButton(
-                        onClick = { saveProfile(true) },
-                        enabled = !isSavingProfile && nickInput.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(imageVector = Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(sessionModel.tr("cheer_share_my_profile_btn"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { saveProfile(false) },
-                    enabled = !isSavingProfile && nickInput.isNotBlank()
-                ) {
-                    Text(sessionModel.tr("btn_save"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showProfileDialog = false }) {
-                    Text(sessionModel.tr("btn_close"))
-                }
-            }
-        )
-    }
+    // Profile editing is handled globally by IrisQuickProfileDialog.
 
     // 2. Send Cheer ModalBottomSheet (Strict Verified Friend Lookup + Cross-Phone Link)
     if (showSendSheet) {
@@ -971,7 +782,7 @@ fun CheerTab(
                     Text(
                         text = when {
                             cooldownSec > 0 -> sessionModel.tr("cheer_cooldown_fmt").format(cooldownSec)
-                            isSending -> sessionModel.tr("cheer_checking_handle")
+                            isSending -> sessionModel.tr("cheer_sending")
                             else -> sessionModel.tr("cheer_send_btn")
                         },
                         fontWeight = FontWeight.Bold
@@ -1196,10 +1007,9 @@ fun CheerTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowSpecs.forEach { spec ->
-                                val collectedItem = if (isProUnlocked) unlockedZodiacMap[spec.themeId] else null
+                                val collectedItem = if (isProUnlocked || isCollectionFrozen) unlockedZodiacMap[spec.themeId] else null
                                 val isCollected = collectedItem != null
                                 val displayName = sessionModel.tr(spec.titleKey)
-                                    .substringAfter(" ")
                                     .ifBlank { "No.${spec.themeId}" }
 
                                 Surface(

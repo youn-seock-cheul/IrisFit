@@ -220,7 +220,7 @@ fun IrisQuickProfileDialog(
     val systemDark = isSystemInDarkTheme()
 
     val liveNick by GlobalCheerManager.myNicknameState.collectAsState()
-    val currentNickname = liveNick.ifBlank { prefs.userNickname.trim().ifBlank { "IrisUser" } }
+    val currentNickname = liveNick.ifBlank { prefs.userNickname.trim().ifBlank { sessionModel.tr("cheer_default_user") } }
     var isEditingName by remember { mutableStateOf(false) }
     var nameInput by remember(currentNickname) { mutableStateOf(currentNickname) }
     var isSavingName by remember { mutableStateOf(false) }
@@ -675,6 +675,11 @@ fun IrisQuickProfileDialog(
                                         if (isUnlocked) {
                                             sessionModel.selectColorTone(tone)
                                         } else {
+                                            Toast.makeText(
+                                                context,
+                                                sessionModel.tr("quick_profile_color_locked_toast"),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                             onDismiss()
                                             onOpenPaywall()
                                         }
