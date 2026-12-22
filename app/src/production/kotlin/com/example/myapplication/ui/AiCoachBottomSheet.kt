@@ -413,24 +413,18 @@ fun AiCoachBottomSheet(
     fun executeDirectLaunch(action: LumiAction) {
         stopInlineSpeech()
         IrisVoiceManager.stop()
+        if (action == LumiAction.ShowLiveBriefing) {
+            // Keep sheet open so user can read the generated live briefing inside chat
+            executeAction(LumiAction.ShowLiveBriefing)
+            return
+        }
         closeSheet()
         when (action) {
             LumiAction.StartRest30s -> onStartRest()
             is LumiAction.StartFocusShift -> onNavigateToGym(action.modeIndex)
             is LumiAction.StartSmoothPursuit -> onNavigateToPursuit()
             LumiAction.OpenEyeClarityCheck -> onOpenEyeClarityCheck()
-            LumiAction.ShowLiveBriefing -> {
-                appendCoachReply(
-                    tr("lumi_reply_briefing_fmt").format(
-                        sessionModel.currentBatteryPercent,
-                        sessionModel.currentScreenTimeText,
-                        sessionModel.todayRestCount,
-                        sessionModel.todayWorkoutCount,
-                        tr("lumi_reply_briefing_good")
-                    ),
-                    LumiState.CHEER
-                )
-            }
+            LumiAction.ShowLiveBriefing -> Unit
             is LumiAction.ToggleOutingMode -> {
                 if (action.enable) {
                     if (IrisBuddyOverlayService.canDrawOverlays(context)) {

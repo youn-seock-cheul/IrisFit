@@ -8,7 +8,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.util.Log
 import java.util.Locale
-import kotlin.math.roundToInt
 
 enum class TtsState {
     NOT_INITIALIZED, INITIALIZING, READY, FAILED
@@ -406,16 +405,7 @@ object IrisVoiceManager {
                 }
             }
 
-            // Hardware Stream Volume adjustment for 100% audible volume differentiation on physical phones
-            if (audioManager != null) {
-                val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                if (maxVol > 0) {
-                    val targetVol = (maxVol * volCoerced).roundToInt().coerceIn(1, maxVol)
-                    runCatching {
-                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
-                    }
-                }
-            }
+            // Respect user's hardware STREAM_MUSIC volume; apply relative TTS utterance gain via KEY_PARAM_VOLUME.
 
             val attributes = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)

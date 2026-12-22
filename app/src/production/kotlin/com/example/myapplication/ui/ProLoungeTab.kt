@@ -68,6 +68,30 @@ fun ProSubscriptionTab(
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
     val membershipBanner: @Composable () -> Unit = {
+        val badgeText = when (subscriptionState.planType) {
+            PlanType.FREE_TRIAL -> sessionModel.tr("pro_trial_badge")
+            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> "PRO"
+            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_free_badge")
+        }
+        val titleText = when (subscriptionState.planType) {
+            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title")
+                .format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
+            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
+            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
+        }
+        val subText = when (subscriptionState.planType) {
+            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_sub")
+            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_sub")
+            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
+        }
+        val showSubscribeCta = subscriptionState.planType != PlanType.FAMILY_HOST &&
+            subscriptionState.planType != PlanType.FAMILY_MEMBER
+        val ctaLabel = if (subscriptionState.planType == PlanType.FREE_TRIAL) {
+            sessionModel.tr("pro_subscribe_btn")
+        } else {
+            sessionModel.tr("pro_pass_upgrade_btn")
+        }
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
@@ -88,7 +112,7 @@ fun ProSubscriptionTab(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "웰컴 체험 중",
+                            text = badgeText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE2E8F0),
@@ -96,7 +120,7 @@ fun ProSubscriptionTab(
                         )
                     }
                     Text(
-                        text = "WELCOME PRO · D-${subscriptionState.trialDaysRemaining.coerceAtLeast(1)} 남음",
+                        text = titleText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -104,24 +128,26 @@ fun ProSubscriptionTab(
                 }
 
                 Text(
-                    text = "90일 무료 체험 기간 중입니다.",
+                    text = subText,
                     fontSize = 12.5.sp,
                     color = Color(0xFF94A3B8)
                 )
 
-                Button(
-                    onClick = onOpenPaywall,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    IrisAdaptiveButtonLabel(
-                        text = sessionModel.tr("pro_subscribe_btn"),
-                        shortText = sessionModel.tr("pro_subscribe_btn_short"),
-                        baseFontSize = 13.5.sp,
-                        color = Color(0xFF0F172A)
-                    )
+                if (showSubscribeCta) {
+                    Button(
+                        onClick = onOpenPaywall,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        IrisAdaptiveButtonLabel(
+                            text = ctaLabel,
+                            shortText = sessionModel.tr("pro_subscribe_btn_short"),
+                            baseFontSize = 13.5.sp,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
                 }
             }
         }
