@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
  * Per DES-UI-ADAPTIVE-01:
  * - Unfolded devices keep a single-column layout centered at 520.dp to preserve
  *   consistent phone-like proportions with generous side margins.
- * - NavigationRail remains active on the left for widthDp >= 600.dp.
+ * - Bottom NavigationBar is used consistently across all form factors (including >= 600.dp).
  */
 enum class IrisScreenSizeClass {
     NARROW,       // < 360dp (e.g., Galaxy Z Fold cover display, compact phones)
@@ -95,8 +95,9 @@ data class IrisAdaptiveMetrics(
             IrisScreenSizeClass.EXPANDED -> 18.dp
         }
 
+    /** Bottom NavigationBar is enforced across all form factors for consistent tab placement. */
     val useNavigationRail: Boolean
-        get() = widthDp >= 600.dp
+        get() = false
 
     /** Single-column layout is enforced across all form factors for uniform look & feel. */
     val isTwoPane: Boolean

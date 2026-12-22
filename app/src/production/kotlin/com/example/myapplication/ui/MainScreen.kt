@@ -3,7 +3,6 @@ package com.example.myapplication.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,8 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,7 +94,6 @@ fun MainScreen(
     CompositionLocalProvider(LocalQuickProfileLauncher provides { showQuickProfile = true }) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val metrics = computeAdaptiveMetrics(maxWidth)
-        val useRail = metrics.useNavigationRail
         val isNarrow = metrics.sizeClass == IrisScreenSizeClass.NARROW
 
         val tabContent: @Composable (Modifier) -> Unit = { contentMod ->
@@ -181,70 +177,27 @@ fun MainScreen(
             }
         }
 
-        if (useRail) {
-            // Galaxy Z Fold Unfolded / Tablet adaptive NavigationRail layout
-            Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
-                Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxHeight()
-                    ) {
-                        Spacer(modifier = Modifier.weight(0.5f))
-                        destinations.forEach { dest ->
-                            val label = sessionModel.tr(dest.labelKey)
-                            NavigationRailItem(
-                                selected = activeTab == dest.index,
-                                onClick = { updateTab(dest.index) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(id = if (activeTab == dest.index) dest.selectedIcon else dest.icon),
-                                        contentDescription = label,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            )
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                    androidx.compose.material3.VerticalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    )
-                    tabContent(Modifier.weight(1f).fillMaxHeight())
-                }
-            }
-        } else {
-            // S26 / S26+ / Ultra / Z Fold Cover adaptive Bottom NavigationBar
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                bottomBar = {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp
-                    ) {
-                        destinations.forEach { dest ->
-                            IrisNavItem(
-                                selected = activeTab == dest.index,
-                                icon = dest.icon,
-                                selectedIcon = dest.selectedIcon,
-                                label = sessionModel.tr(dest.labelKey),
-                                compact = isNarrow
-                            ) { updateTab(dest.index) }
-                        }
+        // Consistent bottom NavigationBar across all form factors (Cover, S-Series, Fold Unfolded, Tablet)
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    destinations.forEach { dest ->
+                        IrisNavItem(
+                            selected = activeTab == dest.index,
+                            icon = dest.icon,
+                            selectedIcon = dest.selectedIcon,
+                            label = sessionModel.tr(dest.labelKey),
+                            compact = isNarrow
+                        ) { updateTab(dest.index) }
                     }
                 }
-            ) { innerPadding ->
-                tabContent(Modifier.fillMaxSize().padding(innerPadding))
             }
+        ) { innerPadding ->
+            tabContent(Modifier.fillMaxSize().padding(innerPadding))
         }
     }
     }

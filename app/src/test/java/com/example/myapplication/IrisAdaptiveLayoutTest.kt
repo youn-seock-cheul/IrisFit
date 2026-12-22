@@ -6,7 +6,6 @@ import com.example.myapplication.ui.IrisScreenSizeClass
 import com.example.myapplication.ui.computeAdaptiveMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IrisAdaptiveLayoutTest {
@@ -33,23 +32,24 @@ class IrisAdaptiveLayoutTest {
     }
 
     @Test
-    fun foldUnfoldedPortrait_keepsLeftRailAndCentered520dpSingleColumn() {
+    fun foldUnfoldedPortrait_keepsBottomBarAndCentered520dpSingleColumn() {
         val windowMetrics = computeAdaptiveMetrics(673.dp)
         assertEquals(IrisScreenSizeClass.EXPANDED, windowMetrics.sizeClass)
-        assertTrue(windowMetrics.useNavigationRail)
+        assertFalse(windowMetrics.useNavigationRail)
         assertFalse(windowMetrics.isTwoPane)
         assertEquals(520.dp, windowMetrics.contentMaxWidth)
         assertEquals(480.dp, windowMetrics.maxButtonWidth)
 
         val contentMetrics = computeAdaptiveMetrics(593.dp)
+        assertFalse(contentMetrics.useNavigationRail)
         assertFalse(contentMetrics.isTwoPane)
         assertEquals(520.dp, contentMetrics.contentMaxWidth)
     }
 
     @Test
-    fun foldLandscapeOrTablet_keepsSingleColumn520dpForConsistentLookAndFeel() {
+    fun foldLandscapeOrTablet_keepsBottomBarAndSingleColumn520dpForConsistentLookAndFeel() {
         val contentMetrics = computeAdaptiveMetrics(841.dp)
-        assertTrue(contentMetrics.useNavigationRail)
+        assertFalse(contentMetrics.useNavigationRail)
         assertFalse(contentMetrics.isTwoPane)
         assertEquals(520.dp, contentMetrics.contentMaxWidth)
         assertEquals(480.dp, contentMetrics.maxButtonWidth)
