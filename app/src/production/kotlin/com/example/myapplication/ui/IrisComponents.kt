@@ -6,45 +6,256 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
+import com.example.myapplication.data.AppFontScaleManager
+import com.example.myapplication.data.AppFontScaleStep
 
 private val CardShape = RoundedCornerShape(20.dp)
 private val IconBoxShape = RoundedCornerShape(12.dp)
 private val ButtonShape = RoundedCornerShape(14.dp)
+
+data class IrisButtonTextResolution(
+    val displayText: String,
+    val fontSizeSp: Float,
+    val maxLines: Int,
+    val usedShortText: Boolean,
+    val wrappedTwoLines: Boolean
+)
+
+/**
+ * Pure 3-tier adaptive button text resolver:
+ * 1) Prefer full [text] on 1 line at [baseFontSizeSp].
+ * 2) If it overflows measured width and [shortText] is supplied, swap to [shortText] on 1 line.
+ * 3) If still overflowing:
+ *    - When [allowFontShrink] is false (user enlarged font scale for accessibility), do NOT shrink
+ *      font size; wrap to 2 lines at [baseFontSizeSp].
+ *    - When [allowFontShrink] is true, step down by 0.5sp down to [minFontSizeSp] (12.sp) for a
+ *      1-line fit; if still overflowing at [minFontSizeSp], wrap to 2 lines as safety net.
+ */
+fun resolveAdaptiveButtonText(
+    text: String,
+    shortText: String?,
+    baseFontSizeSp: Float,
+    minFontSizeSp: Float = 12f,
+    allowFontShrink: Boolean,
+    preferredMaxLines: Int = 1,
+    fitsInSingleLine: (candidate: String, fontSizeSp: Float) -> Boolean
+): IrisButtonTextResolution {
+    val safeBase = baseFontSizeSp.coerceAtLeast(1f)
+    val safeMin = minFontSizeSp.coerceAtMost(safeBase)
+    val safetyLines = preferredMaxLines.coerceAtLeast(2)
+
+    if (fitsInSingleLine(text, safeBase)) {
+        return IrisButtonTextResolution(
+            displayText = text,
+            fontSizeSp = safeBase,
+            maxLines = preferredMaxLines,
+            usedShortText = false,
+            wrappedTwoLines = false
+        )
+    }
+
+    val candidate = shortText?.takeIf { it.isNotBlank() && it != text }
+    if (candidate != null && fitsInSingleLine(candidate, safeBase)) {
+        return IrisButtonTextResolution(
+            displayText = candidate,
+            fontSizeSp = safeBase,
+            maxLines = preferredMaxLines,
+            usedShortText = true,
+            wrappedTwoLines = false
+        )
+    }
+
+    val resolvedText = candidate ?: text
+    val usedShort = candidate != null
+    if (!allowFontShrink) {
+        return IrisButtonTextResolution(
+            displayText = resolvedText,
+            fontSizeSp = safeBase,
+            maxLines = safetyLines,
+            usedShortText = usedShort,
+            wrappedTwoLines = true
+        )
+    }
+
+    var currentSp = safeBase - 0.5f
+    while (currentSp > safeMin + 0.01f) {
+        if (fitsInSingleLine(resolvedText, currentSp)) {
+            return IrisButtonTextResolution(
+                displayText = resolvedText,
+                fontSizeSp = currentSp,
+                maxLines = preferredMaxLines,
+                usedShortText = usedShort,
+                wrappedTwoLines = false
+            )
+        }
+        currentSp -= 0.5f
+    }
+
+    if (fitsInSingleLine(resolvedText, safeMin)) {
+        return IrisButtonTextResolution(
+            displayText = resolvedText,
+            fontSizeSp = safeMin,
+            maxLines = preferredMaxLines,
+            usedShortText = usedShort,
+            wrappedTwoLines = false
+        )
+    }
+
+    return IrisButtonTextResolution(
+        displayText = resolvedText,
+        fontSizeSp = safeMin,
+        maxLines = safetyLines,
+        usedShortText = usedShort,
+        wrappedTwoLines = true
+    )
+}
+
+@Composable
+fun rememberAdaptiveButtonTextResolution(
+    text: String,
+    shortText: String?,
+    availableWidthPx: Int,
+    baseFontSize: TextUnit,
+    textStyle: TextStyle,
+    minFontSizeSp: Float = 12f,
+    preferredMaxLines: Int = 1
+): IrisButtonTextResolution {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fontStep by AppFontScaleManager.currentStep.collectAsState()
+    val allowFontShrink = fontStep == AppFontScaleStep.NORMAL && density.fontScale <= 1.05f
+    val baseSp = if (baseFontSize.isSpecified) baseFontSize.value else 14f
+
+    return remember(
+        text,
+        shortText,
+        availableWidthPx,
+        baseSp,
+        textStyle,
+        allowFontShrink,
+        preferredMaxLines,
+        density.density,
+        density.fontScale
+    ) {
+        if (availableWidthPx <= 0) {
+            IrisButtonTextResolution(
+                displayText = text,
+                fontSizeSp = baseSp,
+                maxLines = preferredMaxLines,
+                usedShortText = false,
+                wrappedTwoLines = false
+            )
+        } else {
+            val safeConstraints = Constraints(maxWidth = availableWidthPx.coerceAtLeast(1))
+            resolveAdaptiveButtonText(
+                text = text,
+                shortText = shortText,
+                baseFontSizeSp = baseSp,
+                minFontSizeSp = minFontSizeSp,
+                allowFontShrink = allowFontShrink,
+                preferredMaxLines = preferredMaxLines
+            ) { candidate, sp ->
+                !textMeasurer.measure(
+                    text = candidate,
+                    style = textStyle.copy(fontSize = sp.sp),
+                    maxLines = 1,
+                    softWrap = true,
+                    constraints = safeConstraints
+                ).hasVisualOverflow
+            }
+        }
+    }
+}
+
+/**
+ * Reusable adaptive text label for any Material [Button], [OutlinedButton], or clickable tile.
+ * Measures actual available width inside the button and executes the 3-tier resolution pipeline.
+ */
+@Composable
+fun IrisAdaptiveButtonLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    shortText: String? = null,
+    baseFontSize: TextUnit = 14.sp,
+    minFontSizeSp: Float = 12f,
+    fontWeight: FontWeight = FontWeight.Bold,
+    color: Color = Color.Unspecified,
+    textAlign: TextAlign = TextAlign.Center,
+    preferredMaxLines: Int = 1
+) {
+    val baseStyle = LocalTextStyle.current.copy(fontWeight = fontWeight)
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val resolution = rememberAdaptiveButtonTextResolution(
+            text = text,
+            shortText = shortText,
+            availableWidthPx = constraints.maxWidth,
+            baseFontSize = baseFontSize,
+            textStyle = baseStyle,
+            minFontSizeSp = minFontSizeSp,
+            preferredMaxLines = preferredMaxLines
+        )
+        Text(
+            text = resolution.displayText,
+            fontWeight = fontWeight,
+            color = color,
+            fontSize = resolution.fontSizeSp.sp,
+            lineHeight = (resolution.fontSizeSp + 2.5f).sp,
+            maxLines = resolution.maxLines,
+            softWrap = true,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = textAlign
+        )
+    }
+}
 
 @Composable
 fun IrisScreenHeader(
@@ -194,21 +405,74 @@ fun IrisPrimaryButton(
     @DrawableRes icon: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    shortText: String? = null,
+    maxLines: Int = 1,
+    fontSize: TextUnit = TextUnit.Unspecified
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.fillMaxWidth().height(48.dp),
-        shape = ButtonShape,
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp)
-    ) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val widthDp = maxWidth
+        val isNarrow = widthDp < 340.dp
+        val isExpanded = widthDp >= 600.dp
+
+        val horizontalPad = if (isNarrow) 10.dp else 16.dp
+        val effectivePadding = PaddingValues(horizontal = horizontalPad, vertical = 8.dp)
+        val iconSize = if (isNarrow) 16.dp else 18.dp
+        val iconSpacer = if (isNarrow) 4.dp else 8.dp
+        val baseFont = if (fontSize.isSpecified) fontSize else 14.5.sp
+        val buttonMinHeight = if (isNarrow) 44.dp else 48.dp
+
+        val maxButtonPx = with(density) {
+            val capped = if (isExpanded) minOf(widthDp, 480.dp) else widthDp
+            val reserved = (horizontalPad * 2) + if (icon != null) (iconSize + iconSpacer) else 0.dp
+            (capped - reserved).coerceAtLeast(40.dp).roundToPx()
         }
-        Text(text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val resolution = rememberAdaptiveButtonTextResolution(
+            text = text,
+            shortText = shortText,
+            availableWidthPx = maxButtonPx,
+            baseFontSize = baseFont,
+            textStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold),
+            minFontSizeSp = 12f,
+            preferredMaxLines = maxLines
+        )
+
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier
+                .widthIn(max = if (isExpanded) 480.dp else Dp.Unspecified)
+                .fillMaxWidth()
+                .heightIn(min = buttonMinHeight),
+            shape = ButtonShape,
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp),
+            contentPadding = effectivePadding
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (icon != null) {
+                    Icon(
+                        painterResource(icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(iconSize)
+                    )
+                    Spacer(Modifier.width(iconSpacer))
+                }
+                Text(
+                    text = resolution.displayText,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = resolution.fontSizeSp.sp,
+                    lineHeight = (resolution.fontSizeSp + 2.5f).sp,
+                    maxLines = resolution.maxLines,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
     }
 }
 
@@ -217,25 +481,80 @@ fun IrisTonalButton(
     text: String,
     @DrawableRes icon: Int?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shortText: String? = null,
+    maxLines: Int = 1,
+    fontSize: TextUnit = TextUnit.Unspecified
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Button(
-        onClick = onClick,
-        modifier = modifier.height(44.dp),
-        shape = ButtonShape,
-        border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.40f)),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.9f else 0.75f),
-            contentColor = MaterialTheme.colorScheme.primary
-        ),
-        contentPadding = PaddingValues(horizontal = 14.dp)
-    ) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val widthDp = maxWidth
+        val isNarrow = widthDp < 340.dp
+        val isExpanded = widthDp >= 600.dp
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+        val horizontalPad = if (isNarrow) 10.dp else 14.dp
+        val effectivePadding = PaddingValues(horizontal = horizontalPad, vertical = 8.dp)
+        val iconSize = if (isNarrow) 16.dp else 18.dp
+        val iconSpacer = if (isNarrow) 4.dp else 6.dp
+        val baseFont = if (fontSize.isSpecified) fontSize else 14.sp
+        val buttonMinHeight = if (isNarrow) 42.dp else 44.dp
+
+        val maxButtonPx = with(density) {
+            val capped = if (isExpanded) minOf(widthDp, 480.dp) else widthDp
+            val reserved = (horizontalPad * 2) + if (icon != null) (iconSize + iconSpacer) else 0.dp
+            (capped - reserved).coerceAtLeast(40.dp).roundToPx()
         }
-        Text(text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val resolution = rememberAdaptiveButtonTextResolution(
+            text = text,
+            shortText = shortText,
+            availableWidthPx = maxButtonPx,
+            baseFontSize = baseFont,
+            textStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold),
+            minFontSizeSp = 12f,
+            preferredMaxLines = maxLines
+        )
+
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier
+                .widthIn(max = if (isExpanded) 480.dp else Dp.Unspecified)
+                .fillMaxWidth()
+                .heightIn(min = buttonMinHeight),
+            shape = ButtonShape,
+            border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.55f else 0.40f)),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.9f else 0.75f),
+                contentColor = MaterialTheme.colorScheme.primary
+            ),
+            contentPadding = effectivePadding
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (icon != null) {
+                    Icon(
+                        painterResource(icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(iconSize)
+                    )
+                    Spacer(Modifier.width(iconSpacer))
+                }
+                Text(
+                    text = resolution.displayText,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = resolution.fontSizeSp.sp,
+                    lineHeight = (resolution.fontSizeSp + 2.5f).sp,
+                    maxLines = resolution.maxLines,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
     }
 }
 

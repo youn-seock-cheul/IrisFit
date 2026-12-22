@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.IrisScreenSizeClass
 import com.example.myapplication.ui.computeAdaptiveMetrics
@@ -11,11 +12,13 @@ import org.junit.Test
 class IrisAdaptiveLayoutTest {
 
     @Test
-    fun foldCoverScreen_usesBottomBarAndSingleColumn() {
+    fun foldCoverScreen_usesBottomBarAndSingleColumn520Max() {
         val m = computeAdaptiveMetrics(344.dp)
         assertEquals(IrisScreenSizeClass.NARROW, m.sizeClass)
         assertFalse(m.useNavigationRail)
         assertFalse(m.isTwoPane)
+        assertEquals(520.dp, m.contentMaxWidth)
+        assertEquals(Dp.Unspecified, m.maxButtonWidth)
         assertEquals(1, m.rxGridColumns)
     }
 
@@ -25,30 +28,31 @@ class IrisAdaptiveLayoutTest {
         assertEquals(IrisScreenSizeClass.STANDARD, m.sizeClass)
         assertFalse(m.useNavigationRail)
         assertFalse(m.isTwoPane)
+        assertEquals(520.dp, m.contentMaxWidth)
         assertEquals(2, m.iconGridColumns)
     }
 
     @Test
-    fun foldUnfoldedPortrait_keepsLeftRailAndSpaciousSingleColumn() {
-        // Full window ~673dp enables NavigationRail
+    fun foldUnfoldedPortrait_keepsLeftRailAndCentered520dpSingleColumn() {
         val windowMetrics = computeAdaptiveMetrics(673.dp)
         assertEquals(IrisScreenSizeClass.EXPANDED, windowMetrics.sizeClass)
         assertTrue(windowMetrics.useNavigationRail)
+        assertFalse(windowMetrics.isTwoPane)
+        assertEquals(520.dp, windowMetrics.contentMaxWidth)
+        assertEquals(480.dp, windowMetrics.maxButtonWidth)
 
-        // Post-rail content area (~593dp) stays single-column (max 640dp) so cards never squish
         val contentMetrics = computeAdaptiveMetrics(593.dp)
         assertFalse(contentMetrics.isTwoPane)
-        assertEquals(640.dp, contentMetrics.contentMaxWidth)
-        assertEquals(2, contentMetrics.rxGridColumns)
+        assertEquals(520.dp, contentMetrics.contentMaxWidth)
     }
 
     @Test
-    fun foldLandscapeOrTablet_enablesTwoPaneDashboard() {
-        // Post-rail content >= 760dp (window >= 840dp) cleanly opens 2-pane layout
-        val contentMetrics = computeAdaptiveMetrics(800.dp)
+    fun foldLandscapeOrTablet_keepsSingleColumn520dpForConsistentLookAndFeel() {
+        val contentMetrics = computeAdaptiveMetrics(841.dp)
         assertTrue(contentMetrics.useNavigationRail)
-        assertTrue(contentMetrics.isTwoPane)
-        assertEquals(1040.dp, contentMetrics.contentMaxWidth)
+        assertFalse(contentMetrics.isTwoPane)
+        assertEquals(520.dp, contentMetrics.contentMaxWidth)
+        assertEquals(480.dp, contentMetrics.maxButtonWidth)
         assertEquals(3, contentMetrics.iconGridColumns)
     }
 }
