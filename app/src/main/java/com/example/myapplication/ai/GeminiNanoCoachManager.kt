@@ -204,20 +204,20 @@ Strict rules:
             try {
                 val langRule = languageInstructionFor(lang, tone)
                 val prompt = """
-                    You are IrisFit Pro's on-device AI (Gemini Nano) 24-hour eye habit report coach.
-                    Today's reference distribution:
-                    - Danger (0-44%): ${dangerMinutes / 60}h ${dangerMinutes % 60}m
-                    - Warning (45-64%): ${warningMinutes / 60}h ${warningMinutes % 60}m
-                    - Caution (65-84%): ${cautionMinutes / 60}h ${cautionMinutes % 60}m
-                    - Optimal (85-100%): ${optimalMinutes / 60}h ${optimalMinutes % 60}m
+                    You are IrisFit's on-device AI (Gemini Nano) 24-hour eye habit analyst.
+                    Today's distribution:
+                    - Heavy Strain (0-44%): ${dangerMinutes / 60}h ${dangerMinutes % 60}m
+                    - Eye Fatigue (45-64%): ${warningMinutes / 60}h ${warningMinutes % 60}m
+                    - Mild Strain (65-84%): ${cautionMinutes / 60}h ${cautionMinutes % 60}m
+                    - Fresh (85-100%): ${optimalMinutes / 60}h ${optimalMinutes % 60}m
                     - Current Eye Battery: $currentBattery%
 
                     Do not diagnose disease or give medical prescriptions.
                     $langRule
-                    Write a concise 4-sentence habit report with:
-                    1) Summary of today's fatigue distribution
-                    2) 2 practical eye-rest lifestyle tips
-                    3) Encouraging closing message for tomorrow
+                    Output ONLY 3 concise bullet points (each max 18 words, no greeting, no intro paragraph):
+                    • [Status] One-line summary of today's battery & strain level
+                    • [Action] One concrete eye-rest habit tip for right now
+                    • [Next] One short focus goal for tomorrow
                 """.trimIndent()
                 val response = activeModel.generateContent(prompt)
                 val text = response.candidates.firstOrNull()?.text?.trim()
@@ -226,12 +226,11 @@ Strict rules:
         }
 
         val suffix = if (tone.contains("calm")) "_calm" else "_friendly"
-        val intro = AppLocalization.get(lang, "local_ai_report_intro$suffix")
         val summary = AppLocalization.get(lang, "local_ai_report_summary$suffix").format(dangerMinutes / 60, dangerMinutes % 60, currentBattery)
         val tips = AppLocalization.get(lang, "local_ai_report_tips$suffix")
         val cheer = AppLocalization.get(lang, "local_ai_report_cheer$suffix")
 
-        return "$intro\n\n1) $summary\n\n2) $tips\n\n3) $cheer"
+        return "• $summary\n• $tips\n• $cheer"
     }
 
     fun currentState(): ModelState = state
