@@ -45,11 +45,23 @@ fun GoalAchievementCard(
     val batteryScore = if (isMeasured) stats.eyeHealthScore else -1
     val todayCounts = RestHistory.counts(sessionModel.records, today, today)
     val streakDays = RestHistory.currentRestStreak(sessionModel.records, today)
+    val exerciseStreakDays = remember(sessionModel.records, today) {
+        var streak = 0
+        var d = today
+        if (RestHistory.counts(sessionModel.records, d, d).exercises == 0) {
+            d = d.minusDays(1)
+        }
+        while (streak < 60 && RestHistory.counts(sessionModel.records, d, d).exercises > 0) {
+            streak++
+            d = d.minusDays(1)
+        }
+        streak
+    }
 
     var showAllGoalsDialog by remember { mutableStateOf(false) }
 
     val currentLang = sessionModel.currentLang
-    val allGoals = remember(currentLang) {
+    val allGoals = remember(currentLang, exerciseStreakDays) {
         listOf(
             EyeGoalItem(1, sessionModel.tr("goal_lvl_1_title"), sessionModel.tr("goal_lvl_1_desc"), R.drawable.ic_ms_battery_saver) { b, _, _, _ -> b >= 50 },
             EyeGoalItem(2, sessionModel.tr("goal_lvl_2_title"), sessionModel.tr("goal_lvl_2_desc"), R.drawable.ic_ms_timer) { _, r, _, _ -> r >= 1 },
@@ -58,7 +70,7 @@ fun GoalAchievementCard(
             EyeGoalItem(5, sessionModel.tr("goal_lvl_5_title"), sessionModel.tr("goal_lvl_5_desc"), R.drawable.ic_ms_battery_saver) { b, _, _, _ -> b >= 70 },
             EyeGoalItem(6, sessionModel.tr("goal_lvl_6_title"), sessionModel.tr("goal_lvl_6_desc"), R.drawable.ic_ms_timer) { _, r, _, _ -> r >= 3 },
             EyeGoalItem(7, sessionModel.tr("goal_lvl_7_title"), sessionModel.tr("goal_lvl_7_desc"), R.drawable.ic_ms_local_fire_department) { _, _, _, s -> s >= 7 },
-            EyeGoalItem(8, sessionModel.tr("goal_lvl_8_title"), sessionModel.tr("goal_lvl_8_desc"), R.drawable.ic_ms_visibility) { _, _, e, _ -> e >= 2 },
+            EyeGoalItem(8, sessionModel.tr("goal_lvl_8_title"), sessionModel.tr("goal_lvl_8_desc"), R.drawable.ic_ms_visibility) { _, _, _, _ -> exerciseStreakDays >= 3 },
             EyeGoalItem(9, sessionModel.tr("goal_lvl_9_title"), sessionModel.tr("goal_lvl_9_desc"), R.drawable.ic_ms_battery_saver) { b, _, _, _ -> b >= 85 },
             EyeGoalItem(10, sessionModel.tr("goal_lvl_10_title"), sessionModel.tr("goal_lvl_10_desc"), R.drawable.ic_ms_emoji_events) { _, _, _, s -> s >= 30 }
         )
@@ -188,7 +200,7 @@ fun GoalAchievementCard(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 ) {
                                     Icon(
                                         painter = painterResource(id = goal.iconRes),

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -94,77 +95,93 @@ fun GymAndExamTab(
     IrisAdaptiveScrollContainer(modifier = modifier) { metrics ->
         IrisScreenHeader(sessionModel.tr("gym_header"), sessionModel.tr("gym_sub"))
 
-        // 1. Sleek 1-Line Smart Prescription Strip with clear explanation
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Surface(
+        // 1. Sleek 1-Line Smart Prescription Strip with Progressive Disclosure (?) Tooltip
+        var showRxInfoDialog by remember { mutableStateOf(false) }
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    if (isRecLocked) {
+                        onOpenPaywall()
+                    } else if (recommendation.isPursuit) {
+                        onNavigateToPursuitMode(recommendation.modeIndex)
+                    } else {
+                        onNavigateToGym(recommendation.modeIndex)
+                    }
+                },
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        if (isRecLocked) {
-                            onOpenPaywall()
-                        } else if (recommendation.isPursuit) {
-                            onNavigateToPursuitMode(recommendation.modeIndex)
-                        } else {
-                            onNavigateToGym(recommendation.modeIndex)
-                        }
-                    },
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = CircleShape,
+                    modifier = Modifier.size(38.dp)
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = recommendation.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = sessionModel.tr("gym_situation_title"),
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = sessionModel.tr(recommendation.titleKey),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = recommendation.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    Icon(
-                        painter = painterResource(id = if (isRecLocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_play_arrow),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = sessionModel.tr("gym_situation_title"),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = sessionModel.tr(recommendation.titleKey),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                IconButton(
+                    onClick = { showRxInfoDialog = true },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                        contentDescription = sessionModel.tr("gym_situation_title"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Icon(
+                    painter = painterResource(id = if (isRecLocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_play_arrow),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
             }
-            Text(
-                text = sessionModel.tr("gym_situation_hint"),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
+        }
+        if (showRxInfoDialog) {
+            AlertDialog(
+                onDismissRequest = { showRxInfoDialog = false },
+                title = { Text(sessionModel.tr("gym_situation_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                text = { Text(sessionModel.tr("gym_situation_hint"), fontSize = 13.sp, lineHeight = 19.sp) },
+                confirmButton = {
+                    TextButton(onClick = { showRxInfoDialog = false }) {
+                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
+                    }
+                }
             )
         }
 
