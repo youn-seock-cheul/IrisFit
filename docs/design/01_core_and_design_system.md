@@ -108,7 +108,14 @@ flowchart TD
 ### 4.4 액티비티 생명주기 & 딥링크 라우팅 (`MainActivity.kt`)
 * **`attachBaseContext`**: `LanguageManager.wrapContext(newBase)`.
 * **`onResume`/`onPause`/`onStop`**: `EndSignalPlayer` 바인딩, 센서 등록/해제, `billingManager.queryPurchases()`, 구성 변경(폴드 접기/펴기·회전) 시 세션 유지.
-* **딥링크/알림**: `irisfit://cheer` / `https://irisfit.app/cheer*` / `https://irisfit-c05e5.web.app/cheer*` (`from` ≤32자, `msg` ≤120자) → Tab 2 이동; `fatigue_action`(`rest`/`gym`/`pursuit`); `clear_message_id` → `deleteCheerMessage()`; `target_screen` 라우팅.
+* **딥링크/알림**: `irisfit://cheer` / `https://irisfit.app/cheer*` / `https://irisfit-c05e5.web.app/cheer*` (`from` ≤32자, `msg` ≤120자) → Tab 2 이동; `fatigue_action`(`rest`/`gym`/`pursuit`); `target_screen` 라우팅 (`clear_message_id` 선삭제 제거).
+
+### 4.5 전 화면 표준 UX 패턴 (IrisFit Standard UX Rules)
+1. **Zero-Scroll 즉시 실행 (Time-to-First-Action ≤ 3탭·10초)**: 핵심 선택지와 시작(`CTA`) 버튼이 첫 화면에 스크롤 없이 바로 노출되며 `"▼ 더 보기"`에 가려지지 않음.
+2. **점진적 정보 공개 (`(?)` 툴팁)**: 장황한 원리/의학 설명은 본문에서 제거하고 **`(?)` 아이콘 툴팁 다이얼로그**로 분리.
+3. **2×2 4분면 비주얼 선택 카드 (`IrisQuadrantGrid`)**: 4종 모드 선택 시 작은 상단 칩 대신 아이콘·제목·핵심 효과·추천/잠금 배지가 포함된 2×2 4분면 카드 사용.
+4. **3계층 리포트 & 기술용어/한영 혼재 금지**: 요약 리포트는 `한 줄 결론 + 3종 KPI 지표 + 3줄 실행 불릿`으로 구성하며 내부 기술명(`Gemini Nano` 등)·프롬프트 태그(`[Status]` 등)·영문 혼재 금지.
+5. **무장식 훈련 캔버스 & 3종 퀵 스위처 (`IrisTrainingModeSwitcher`)**: 훈련 중(`PLAYING`)에는 상단 스위처/크롬을 숨기고, 준비/완료(`READY`/`FINISHED`) 상태에서는 `자가점검 ↔ 원근조절 ↔ 시선추적` 간 1탭 이동 제공.
 
 ---
 
