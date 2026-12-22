@@ -44,7 +44,7 @@
 | 심각도 | 위치 | 내용 |
 | :---: | :--- | :--- |
 | **RESOLVED** | `AppLocalization{Ja,Es,Zh,Fr}.kt` | ~~`Ko`/`En` 대비 71개 키 누락~~ → `feature/adaptive-foldable-ux`에서 6개 언어 100% 키 동기화 및 `AppLocalizationTest` 검증 완료. |
-| **MEDIUM** | `CareReminderScheduler.kt` | `context.getString(R.string.care_*)` 사용으로 앱 내 언어 설정과 무관하게 OS 로케일로 알림 표시. |
-| **MEDIUM** | `SettingsTab.kt:183` | `UsageAccessDisclosureDialog` 사전 고지 없이 OS Usage Access 설정으로 직행. |
-| **MEDIUM** | `AdminDebugPanel.kt` | D-day / 동반자 수 슬라이더가 `EntitlementManager`에 연결되지 않은 No-op; `setDebugAdminOverride(true)` 미호출. |
+| **RESOLVED** | `CareReminderScheduler.kt` | ~~OS 로케일로 알림 표시~~ → `LanguageManager.effectiveLanguage` + 6개 언어 `AppLocalization` 연동 완료. |
+| **RESOLVED** | `SettingsTab.kt` | ~~`UsageAccessDisclosureDialog` 미호출~~ → 권한 미허용 시 사전 고지 다이얼로그 연결 완료. |
+| **RESOLVED** | `AdminDebugPanel.kt` | ~~D-day / 동반자 수 슬라이더 No-op~~ → `EntitlementManager` 디버그 오버라이드 연동 완료. |
 | **LOW** | `BreakReminderScheduler`, `EyeComfortSettingsTab`, `PrivacyPolicyDialog`, `AdminManager.toggleProStatus` | 데드/반-데드 코드 정리 대상. |

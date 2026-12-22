@@ -64,13 +64,13 @@
 10. ~~**비즈니스 모델 문서 단일화**~~ *(해결 완료 — `90일 무료 웰컴 체험 + Google Play 정기구독` 기준으로 `.ai-roles/role-aso.md`, `role-policy.md`, `Walkthrough.md` 통일)*
 11. ~~**`IrisQuickProfileDialog.kt` 닉네임 저장소 동기화**~~ *(해결 완료 — `GlobalCheerManager.updateMyProfile`로 `iris_global_cheer_prefs` 및 `#tagCode` 동시 동기화)* · *(잔여: `GoogleAuthManager` 연결 결정)*
 12. ~~**`WellnessHome.kt` Health Connect 권한 런처 연결 & `UsageAccessDisclosureDialog` 사전 고지 복원**~~ *(해결 완료)*
-13. **`MainActivity.kt:127-131` 응원 알림 탭 시 `clear_message_id` 선삭제 수정** (수신함 감사 답장 보호).
-14. **`ProLoungeTab.kt` 2단 VIP 버튼 & 3단 3D 갤러리 `isUnlocked` Pro 게이트 일치화**.
+13. ~~**`MainActivity.kt` 응원 알림 탭 시 `clear_message_id` 선삭제 수정**~~ *(해결 완료 — 수신함 확인 및 감사 답장 보호)*
+14. ~~**`ProLoungeTab.kt` 2단 VIP 버튼 & 3단 3D 갤러리 `isUnlocked` Pro 게이트 일치화**~~ *(해결 완료)*
 
-### 🟡 P2 — 정밀도 · 유지보수 · QA 편의 개선 (Medium / Low)
-15. `GuidedSessionViewModel.kt:429` 48슬롯 타임라인 자세 시간 비례 스케일링 & `PoseMinutes.handheld` 기록 여부 정리.
-16. `HomeTab.kt:116` `todayDate` `remember(sessionModel.today)` 자정 갱신 수정; `RestHistoryCard.kt:319` Report ID `remember` 고정 및 분 단위 포맷 수정.
-17. `ChatBubbleItem.kt` `[ACTION:GO_*]` 태그 스트립 순서 수정 및 `targetAction` 히스토리 직렬화.
-18. `CareReminderScheduler.kt` 알림 문구 `AppLocalization` 연동 (앱 내 선택 언어 일치).
-19. `AdminDebugPanel.kt` D-day / 동반자 수 슬라이더 `EntitlementManager` 실제 연동 + `setDebugAdminOverride(true)`.
-20. `LumiOutingTileService.kt` 비동기 상태 반영 개선, `EyeGymGameScreen` Mode 0 주기 동기화, `SmoothPursuitGameScreen` PAUSED 취소 동작 통일, 데드 코드 및 위젯 2~6 잔존 XML 16개 정리.
+### 🟡 P2 — 정밀도 · 유지보수 · QA 편의 개선 (Medium / Low — 해결 완료)
+15. ~~**`GuidedSessionViewModel.kt` 48슬롯 타임라인 자세 시간 비례 스케일링**~~ *(해결 완료 — `PoseMinutes` 4필드 비율 스케일링)*
+16. ~~**`HomeTab.kt` `todayDate` 자정 갱신 & `RestHistoryCard.kt` Report ID/분 단위 포맷 수정**~~ *(해결 완료)*
+17. ~~**`ChatBubbleItem.kt` `[ACTION:*]` 태그 스트립 & `GeminiNanoCoachManager.kt` `targetAction` 히스토리 직렬화**~~ *(해결 완료)*
+18. ~~**`CareReminderScheduler.kt` 알림 문구 6개 국어 `AppLocalization` 연동**~~ *(해결 완료)*
+19. ~~**`AdminDebugPanel.kt` D-day / 동반자 수 슬라이더 `EntitlementManager` 연동 + `setDebugAdminOverride(true)`**~~ *(해결 완료)*
+20. ~~**`LumiOutingTileService.kt` 즉시 상태 반영, `EyeGymGameScreen` Mode 0 5초/5초 주기 동기화, `SmoothPursuitGameScreen` PAUSED 취소 통일, 미사용 위젯 2~6 XML 10개 정리**~~ *(해결 완료)*
