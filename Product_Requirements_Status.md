@@ -10,7 +10,7 @@
 
 | 탭 / 영역 | 화면 / 카드 / 팝업 / 서비스명 | 주요 기능 명세 | 구현 상태 | 핵심 구현 클래스 | 감사 특이사항 및 제약 | 상세 설계 문서 |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
-| **코어 쉘** | **루트 액티비티 & 5탭 적응형 쉘** | 5탭 `NavigationBar`/`NavigationRail`, 딥링크, 폰트 스케일, 테마 | `[~]` | `MainActivity.kt`, `MainScreen.kt`, `IrisAdaptiveLayout.kt`, `AppFontScale.kt` | 알림 탭 시 `clear_message_id` 선삭제 충돌 잔존 (`IrisComponents.kt` 빌드 오류 해결 완료) | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
+| **코어 쉘** | **루트 액티비티 & 5탭 적응형 쉘** | 전 폼팩터 하단 5탭 `NavigationBar`, 딥링크, 폰트 스케일, 테마 | `[~]` | `MainActivity.kt`, `MainScreen.kt`, `IrisAdaptiveLayout.kt`, `AppFontScale.kt` | 알림 탭 시 `clear_message_id` 선삭제 충돌 잔존 (`IrisComponents.kt` 빌드 오류 해결 완료) | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
 | | **폴더블·S시리즈 일관 Look & Feel UX** | 1열 `520.dp` 가운데 정렬, 실측 3단계 버튼(단축→12sp→2줄), 하단 흐림+`더 보기` (12개 화면) | `[x]` | `IrisAdaptiveLayout.kt`, `IrisComponents.kt`, `DesignSystemPreview.kt`, 12개 대상 UI | 단위 테스트 140/140 + 5종 폼팩터 프리뷰(344/411/674/841dp/130%) 검증 + S24(`SM_S942N`) 디버그 설치·실행 완료 | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
 | | 온보딩 화면 (`OnboardingScreen`) | 최초 실행 닉네임 등록 온보딩 | `[ ]` | `OnboardingScreen.kt` | **데드 코드** (`MainScreen`이 `isOnboardingCompleted=true` 강제 설정으로 바이패스) | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
 | **홈 탭** | **눈 건강 배터리 대시보드 카드** | 수평 게이지(`85/65/45`), 4축 자세 배지, 3액션 타일, 인라인 Health Connect, 공유 | `[~]` | `WellnessHome.kt`, `EyeBatteryEngine.kt`, `ScreenTimeManager.kt`, `SmartDevicePoseDetector.kt`, `HealthConnectManager.kt` | 홈 Health Connect 권한 런처 데드 코드; Usage Access 미허용 CTA 없음; 공유/폴백 한국어 하드코딩; `handheld` 자세 미기록 | [02_home_tab.md](docs/design/02_home_tab.md) |
