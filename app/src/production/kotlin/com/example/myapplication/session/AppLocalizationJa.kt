@@ -1156,5 +1156,10 @@ internal val stringsJa: Map<String, String> = mapOf(
     "pro_subscribe_btn" to "Pro メンバーシップ登録",
     "pro_subscribe_btn_short" to "登録する",
     "paywall_cta_short" to "Pro開始",
-    "paywall_restore_short" to "購入復元"
+    "paywall_restore_short" to "購入復元",
+    "care_notification_title" to "少し画面から目を離しましょう",
+    "care_notification_body" to "休憩や目のトレーニングをしてみませんか？",
+    "care_open_focus" to "遠近フォーカス",
+    "care_later" to "後で",
+    "care_stop" to "お知らせをオフ"
 )

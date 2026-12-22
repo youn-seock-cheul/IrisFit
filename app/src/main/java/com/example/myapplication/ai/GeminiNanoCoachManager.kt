@@ -284,10 +284,48 @@ Strict rules:
                 put("sender", msg.sender)
                 put("message", msg.message)
                 put("timestampMs", msg.timestampMs)
+                serializeTargetAction(msg.targetAction)?.let { put("targetAction", it) }
             }
             array.put(obj)
         }
         prefs.savedChatHistory = array.toString()
+    }
+
+    private fun serializeTargetAction(action: LumiAction?): String? = when (action) {
+        LumiAction.StartRest30s -> "REST"
+        LumiAction.ShowLiveBriefing -> "BRIEFING"
+        is LumiAction.StartFocusShift -> "FOCUS:${action.modeIndex}"
+        is LumiAction.StartSmoothPursuit -> "PURSUIT:${action.modeIndex}"
+        LumiAction.OpenEyeClarityCheck -> "CLARITY"
+        is LumiAction.ToggleOutingMode -> "OUTING:${action.enable}"
+        is LumiAction.ChangeFontScale -> "FONT:${action.direction.name}"
+        LumiAction.OpenQuickProfile -> "PROFILE"
+        LumiAction.OpenCheerTab -> "CHEER"
+        LumiAction.OpenPaywall -> "PAYWALL"
+        else -> null
+    }
+
+    private fun deserializeTargetAction(raw: String): LumiAction? {
+        if (raw.isBlank()) return null
+        val parts = raw.split(":")
+        return when (parts[0]) {
+            "REST" -> LumiAction.StartRest30s
+            "BRIEFING" -> LumiAction.ShowLiveBriefing
+            "FOCUS" -> LumiAction.StartFocusShift(parts.getOrNull(1)?.toIntOrNull() ?: -1)
+            "PURSUIT" -> LumiAction.StartSmoothPursuit(parts.getOrNull(1)?.toIntOrNull() ?: -1)
+            "CLARITY" -> LumiAction.OpenEyeClarityCheck
+            "OUTING" -> LumiAction.ToggleOutingMode(parts.getOrNull(1)?.toBooleanStrictOrNull() ?: true)
+            "FONT" -> {
+                val dir = runCatching {
+                    LumiAction.FontDirection.valueOf(parts.getOrNull(1) ?: "UP")
+                }.getOrDefault(LumiAction.FontDirection.UP)
+                LumiAction.ChangeFontScale(dir)
+            }
+            "PROFILE" -> LumiAction.OpenQuickProfile
+            "CHEER" -> LumiAction.OpenCheerTab
+            "PAYWALL" -> LumiAction.OpenPaywall
+            else -> null
+        }
     }
 
     fun loadChatHistory(context: Context): List<ChatMessage> {
@@ -311,7 +349,8 @@ Strict rules:
                                 sender = obj.getString("sender"),
                                 message = obj.getString("message"),
                                 timestampMs = timestamp,
-                                id = storedId
+                                id = storedId,
+                                targetAction = deserializeTargetAction(obj.optString("targetAction"))
                             )
                         )
                     }

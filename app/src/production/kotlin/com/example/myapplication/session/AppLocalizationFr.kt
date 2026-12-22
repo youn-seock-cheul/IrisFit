@@ -1156,5 +1156,10 @@ internal val stringsFr: Map<String, String> = mapOf(
     "pro_subscribe_btn" to "S'abonner à Pro",
     "pro_subscribe_btn_short" to "S'abonner",
     "paywall_cta_short" to "Démarrer",
-    "paywall_restore_short" to "Restaurer"
+    "paywall_restore_short" to "Restaurer",
+    "care_notification_title" to "Accordez une courte pause à vos yeux",
+    "care_notification_body" to "Envie de faire une pause de 30s ou un court exercice visuel ?",
+    "care_open_focus" to "Mise au point",
+    "care_later" to "Plus tard",
+    "care_stop" to "Désactiver les rappels"
 )

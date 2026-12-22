@@ -1156,5 +1156,10 @@ internal val stringsZh: Map<String, String> = mapOf(
     "pro_subscribe_btn" to "订阅正式会员",
     "pro_subscribe_btn_short" to "订阅会员",
     "paywall_cta_short" to "开启 Pro",
-    "paywall_restore_short" to "恢复购买"
+    "paywall_restore_short" to "恢复购买",
+    "care_notification_title" to "暂时将视线移开屏幕吧",
+    "care_notification_body" to "要不要休息30秒或进行一次轻松的护眼训练？",
+    "care_open_focus" to "远近调焦",
+    "care_later" to "稍后",
+    "care_stop" to "关闭提醒"
 )

@@ -1156,5 +1156,10 @@ internal val stringsKo: Map<String, String> = mapOf(
     "pro_subscribe_btn" to "정식 멤버십 구독",
     "pro_subscribe_btn_short" to "멤버십 구독",
     "paywall_cta_short" to "Pro 시작",
-    "paywall_restore_short" to "구매 복원"
+    "paywall_restore_short" to "구매 복원",
+    "care_notification_title" to "잠시 화면에서 눈을 떼세요",
+    "care_notification_body" to "잠깐 쉬거나 눈동자 훈련을 해볼까요?",
+    "care_open_focus" to "원근 조절",
+    "care_later" to "나중에",
+    "care_stop" to "안내 끄기"
 )

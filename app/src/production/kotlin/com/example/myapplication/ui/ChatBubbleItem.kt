@@ -84,8 +84,9 @@ fun ChatBubbleItem(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val displayText = message.message.replace(Regex("\\[ACTION:[A-Z_]+]"), "").trim()
                 Text(
-                    text = message.message,
+                    text = displayText,
                     fontSize = 14.sp,
                     color = contentColor,
                     lineHeight = 20.sp
