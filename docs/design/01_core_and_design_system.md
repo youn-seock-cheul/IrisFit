@@ -3,7 +3,7 @@
 - **문서 ID**: `SPEC-01-CORE`
 - **관련 파일**: `MainActivity.kt`, `MainScreen.kt`, `IrisAdaptiveLayout.kt`, `IrisComponents.kt`, `AppFontScale.kt`, `LanguageManager.kt`, `OnboardingScreen.kt` (Dead), `BetaNoticeDialog` (Dead)
 - **빌드 사양**: `applicationId = "com.irisfit.app"`, `namespace = "com.example.myapplication"`, `minSdk = 33`, `targetSdk = 36`, `compileSdk = 36`, `versionName = "1.0.0"`, `versionCode = 26112920`
-- **상태**: `[~]` 프로덕션 코어 동작 중 · **적응형 UX 개편(1열 `520.dp` + 3단계 버튼 + 스크롤 단서) 설계 확정 및 구현 대기**
+- **상태**: `[x]` **적응형 UX 개편(1열 `520.dp` + 3단계 버튼 + 스크롤 단서 + 6개 국어 누락 71키 복구 포함) 구현 및 단위 테스트(140/140)·5종 폼팩터 프리뷰 검증 완료** (`feature/adaptive-foldable-ux`)
 
 ---
 

@@ -10,8 +10,8 @@
 
 | 탭 / 영역 | 화면 / 카드 / 팝업 / 서비스명 | 주요 기능 명세 | 구현 상태 | 핵심 구현 클래스 | 감사 특이사항 및 제약 | 상세 설계 문서 |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- |
-| **코어 쉘** | **루트 액티비티 & 5탭 적응형 쉘** | 5탭 `NavigationBar`/`NavigationRail`, 딥링크, 폰트 스케일, 테마 | `[~]` | `MainActivity.kt`, `MainScreen.kt`, `IrisAdaptiveLayout.kt`, `AppFontScale.kt` | `IrisComponents.kt:191` 미커밋 `import` 컴파일 오류; 알림 탭 시 `clear_message_id` 선삭제 충돌 | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
-| | **폴더블·S시리즈 일관 Look & Feel UX** | 1열 `520.dp` 가운데 정렬, 실측 3단계 버튼(단축→12sp→2줄), 하단 흐림+`더 보기` (12개 화면) | `[ ]` | `IrisAdaptiveLayout.kt`, `IrisComponents.kt`, 12개 대상 UI | **요구사항 확정 & 상세 설계 완료** (구현 착수 예정) | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
+| **코어 쉘** | **루트 액티비티 & 5탭 적응형 쉘** | 5탭 `NavigationBar`/`NavigationRail`, 딥링크, 폰트 스케일, 테마 | `[~]` | `MainActivity.kt`, `MainScreen.kt`, `IrisAdaptiveLayout.kt`, `AppFontScale.kt` | 알림 탭 시 `clear_message_id` 선삭제 충돌 잔존 (`IrisComponents.kt` 빌드 오류 해결 완료) | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
+| | **폴더블·S시리즈 일관 Look & Feel UX** | 1열 `520.dp` 가운데 정렬, 실측 3단계 버튼(단축→12sp→2줄), 하단 흐림+`더 보기` (12개 화면) | `[x]` | `IrisAdaptiveLayout.kt`, `IrisComponents.kt`, `DesignSystemPreview.kt`, 12개 대상 UI | 단위 테스트 140/140 + 5종 폼팩터 프리뷰(344/411/674/841dp/130%) 검증 + S24(`SM_S942N`) 디버그 설치·실행 완료 | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
 | | 온보딩 화면 (`OnboardingScreen`) | 최초 실행 닉네임 등록 온보딩 | `[ ]` | `OnboardingScreen.kt` | **데드 코드** (`MainScreen`이 `isOnboardingCompleted=true` 강제 설정으로 바이패스) | [01_core_and_design_system.md](docs/design/01_core_and_design_system.md) |
 | **홈 탭** | **눈 건강 배터리 대시보드 카드** | 수평 게이지(`85/65/45`), 4축 자세 배지, 3액션 타일, 인라인 Health Connect, 공유 | `[~]` | `WellnessHome.kt`, `EyeBatteryEngine.kt`, `ScreenTimeManager.kt`, `SmartDevicePoseDetector.kt`, `HealthConnectManager.kt` | 홈 Health Connect 권한 런처 데드 코드; Usage Access 미허용 CTA 없음; 공유/폴백 한국어 하드코딩; `handheld` 자세 미기록 | [02_home_tab.md](docs/design/02_home_tab.md) |
 | | **24시간 타임라인 & AI 심층 리포트** | 48슬롯(30분) 상태 바, 3요약 필, Pro AI 24h 리포트 팝업 & 이메일 | `[~]` | `RestHistoryCard.kt`, `GeminiNanoCoachManager.kt` | AI 리포트 팝업 다수 한국어 하드코딩, Report ID 리컴포지션 변조, 48슬롯 자세 미스케일링 | [02_home_tab.md](docs/design/02_home_tab.md) |
@@ -31,7 +31,7 @@
 | | **3단 루미 프렌즈 3D 캐러셀** | 12종 Coverflow `HorizontalPager` + 360° 3D 회전 | `[~]` | `ProLoungeTab.kt` (`L233-372`), `Snowman3DInteractiveCanvas.kt` | 한국어 하드코딩 5건; Pro 만료 동결 게이트 미반영 | [05_pro_and_billing.md](docs/design/05_pro_and_billing.md) |
 | | **4단 IrisFit 앱 아이콘 모음** | 10종 동적 런처 아이콘 (`MainActivityDefault..Galaxy`) | `[x]` | `ProLoungeTab.kt` (`L396-590`), `DynamicIconManager.kt` | 1번 무료 / 2~10번 Pro + 누적 0~10회 조건; `sanctuary_card_title` 4개 언어 키 누락 | [05_pro_and_billing.md](docs/design/05_pro_and_billing.md) |
 | | **구독 페이월 & Play Billing 9.2.1** | 90일 체험 분리 고지, 월/연간 동적 가격, 구매/승인/복원 | `[~]` | `PaywallScreen.kt`, `BillingManager.kt`, `EntitlementManager.kt`, `PlanStatusBadge.kt` | 오프라인 클럭 가드 미연결; ASO/정책 문서(유료 앱 평생 소장)와 모델 불일치; 패밀리 공유 매니저는 데드/스텁 | [05_pro_and_billing.md](docs/design/05_pro_and_billing.md) |
-| **설정 탭** | **설정 4섹션 & 케어 알림 & 다국어** | 케어 알림(20/40/60m·3시간대), 6개국어, Usage/Health 권한, 외출 모드, 컬러톤, 데이터 파기 | `[~]` | `SettingsTab.kt`, `CareReminderSettings.kt`, `ColorToneDialog.kt`, `CareReminderScheduler.kt`, `AppLocalization.kt` | **4개 언어(`Ja/Es/Zh/Fr`) 71개 키 누락**; 케어 알림 OS 로케일 사용; Usage Access 사전 고지 미호출; 4종 페르소나/블루라이트 오버레이 UI 없음 | [06_settings_and_admin.md](docs/design/06_settings_and_admin.md) |
+| **설정 탭** | **설정 4섹션 & 케어 알림 & 다국어** | 케어 알림(20/40/60m·3시간대), 6개국어, Usage/Health 권한, 외출 모드, 컬러톤, 데이터 파기 | `[~]` | `SettingsTab.kt`, `CareReminderSettings.kt`, `ColorToneDialog.kt`, `CareReminderScheduler.kt`, `AppLocalization.kt` | **6개 국어 전체 키 정합성 100% 복구 완료**; 케어 알림 OS 로케일 사용; Usage Access 사전 고지 미호출 | [06_settings_and_admin.md](docs/design/06_settings_and_admin.md) |
 | | **관리자 모드 컨트롤 타워 v2** | Debug 전용 5탭 + SHA-256 인증, 배터리/응원/프롬프트/보관기간/멤버십 QA | `[~]` | `AdminControlTowerDialog.kt`, `AdminDebugPanel.kt`, `AdminManager.kt` | `AdminDebugPanel`의 D-day 및 동반자 수 슬라이더가 미연결 No-op | [06_settings_and_admin.md](docs/design/06_settings_and_admin.md) |
 | **AI 코치** | **AI 눈 코치 루미 (채팅·음성·라우터)** | `?` 9대 기능 3×3 2단계 이동, 14종 6개국어 액션 라우터, Gemini Nano + 응급 가드레일, STT/TTS, 응답 신고 | `[~]` | `AiCoachBottomSheet.kt`, `ChatBubbleItem.kt`, `LumiActionRouter.kt`, `GeminiNanoCoachManager.kt`, `IrisVoiceManager.kt`, `PolicyAndReportActions.kt` | **`IrisVoiceManager` 하드웨어 미디어 볼륨 85% 강제 덮어쓰기**; `ShowLiveBriefing` 닫힘 선행 버그; `[ACTION:GO_*]` 태그 조기 제거 | [07_ai_coach_lumi.md](docs/design/07_ai_coach_lumi.md) |
 | **시스템 & 위젯** | **홈 화면 4×2 캔버스 위젯** | `800×380` 다크 네이비 배터리+휴식/훈련 목표 달성률 위젯 | `[x]` | `IrisFitWidgetProviders.kt` (`IrisFitWidget1Provider`) | 유일 등록 위젯 (위젯 2~6 및 구 `IrisFitWidgetProvider`는 미등록 데드/잔존 XML 16개) | [08_widgets_and_system.md](docs/design/08_widgets_and_system.md) |
@@ -50,7 +50,7 @@
 ## 3. 전수 감사 결함 원장 (Prioritized Remediation Backlog)
 
 ### 🔴 P0 — 빌드 / 릴리스 / 백엔드 치명적 차단 결함 (Release Blockers)
-1. **`IrisComponents.kt:191` 미커밋 컴파일 오류**: 파일 중간에 삽입된 `import` 문 상단 이동 필요.
+1. ~~**`IrisComponents.kt:191` 미커밋 컴파일 오류**~~: *(해결 완료 — 상단 `import` 정리 및 적응형 버튼 재구축)*
 2. **Release 컴파일 차단 (`EyeExamScreen.kt:78, 259`)**: Debug 전용 `CameraXLiveView` 제거 → `SmartCameraDistanceProvider`로 통합.
 3. **`VerifyReleaseBoundary` 위반 (`main/AndroidManifest.xml:18`)**: `CAMERA` 권한을 `main`에서 제거 (`debug/AndroidManifest.xml`에만 유지).
 4. **Firestore / Cloud Functions 6대 계약 불일치 (`FirebaseCheerRepository.kt` vs `firestore.rules` & `functions/index.js`)**:

@@ -34,7 +34,7 @@
 
 * **케어 알림 (`CareReminderScheduler`)**: `SharedPreferences("care_reminder")` (`enabled`, `interval` ∈ `{20,40,60}`, `hours` ∈ `0..2`, `deadline`, `boot`). 비정확 알람 `setAndAllowWhileIdle`, 채널 `"care_reminders"` ID `2010`, 3액션(원근 열기 / 20분 뒤 / 끄기). `CareReminderReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) + `ProcessStartReminderRecovery` 복구.
 * **다국어 (`AppLocalization`)**: `iris_fit_language_pref` / `key_language` (`UserPreferencesRepository`). 폴백: 선택 언어 → `En` → `Ko` → 키.
-  - **현행 키 수**: `Ko`/`En` **1,132키** vs `Ja`/`Es`/`Zh`/`Fr` **1,061키** (**71개 키 누락** — Eye Exam 62키 + Pro VIP/Gallery/Sanctuary 9키).
+  - **현행 키 동기화**: `Ko`/`En`/`Ja`/`Es`/`Zh`/`Fr` **6개 언어 키 100% 일치** (기존 71개 누락 키 복구 + Adaptive UX 단축 라벨/스크롤 힌트/Gym 키 추가 반영, `AppLocalizationTest` 통과).
 * **전체 삭제 (`clearAll()`)**: `CompletionRepository`, `MarkerPreferences`, `ColorTonePreferences`(`WHITE`), `eye_battery_measurement_v1`, `eye_exercise_prefs`, `iris_voice_mappings`, `eye_battery_snapshot_v1`, `care_reminder`, `break_reminder`, `EyeCheckHistoryStore`, `SnowmanGalleryManager`, `GlobalCheerManager.clearAllLocalCheerData`, `CareReminderScheduler.disable`, `IrisBuddyOverlayService.stop`, `AppFontScaleManager.reset`, `snowman_overflow_log.json`.
 
 ---
@@ -43,7 +43,7 @@
 
 | 심각도 | 위치 | 내용 |
 | :---: | :--- | :--- |
-| **HIGH** | `AppLocalization{Ja,Es,Zh,Fr}.kt` | `Ko`/`En` 대비 **71개 키 누락** (일본어·스페인어·중국어·프랑스어에서 영어 혼재). |
+| **RESOLVED** | `AppLocalization{Ja,Es,Zh,Fr}.kt` | ~~`Ko`/`En` 대비 71개 키 누락~~ → `feature/adaptive-foldable-ux`에서 6개 언어 100% 키 동기화 및 `AppLocalizationTest` 검증 완료. |
 | **MEDIUM** | `CareReminderScheduler.kt` | `context.getString(R.string.care_*)` 사용으로 앱 내 언어 설정과 무관하게 OS 로케일로 알림 표시. |
 | **MEDIUM** | `SettingsTab.kt:183` | `UsageAccessDisclosureDialog` 사전 고지 없이 OS Usage Access 설정으로 직행. |
 | **MEDIUM** | `AdminDebugPanel.kt` | D-day / 동반자 수 슬라이더가 `EntitlementManager`에 연결되지 않은 No-op; `setDebugAdminOverride(true)` 미호출. |

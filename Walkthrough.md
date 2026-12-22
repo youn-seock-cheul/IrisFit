@@ -70,7 +70,7 @@
 ## 🚨 5. 전수 감사 핵심 발견 요약 (즉시 수정 권고 Top 10)
 
 전체 20건 결함 원장은 **[Product_Requirements_Status.md §3](Product_Requirements_Status.md)** 참조.
-1. **[BUILD BLOCKER]** `IrisComponents.kt:191` 미커밋 변경 중 파일 중간 `import` 삽입 컴파일 오류.
+1. ~~**[BUILD BLOCKER]** `IrisComponents.kt:191` 미커밋 변경 중 파일 중간 `import` 삽입 컴파일 오류.~~ *(해결 완료)*
 2. **[RELEASE BLOCKER]** `EyeExamScreen.kt`가 Debug 전용 `CameraXLiveView`를 직접 참조하여 Release 빌드 컴파일 실패.
 3. **[RELEASE BLOCKER]** `app/src/main/AndroidManifest.xml:18`에 `CAMERA` 권한 잔존 → `verifyReleaseBoundary` 무조건 실패.
 4. **[CRITICAL BACKEND]** `FirebaseCheerRepository.kt`와 `firestore.rules` / `functions/index.js` 간 6대 계약 불일치(`#tagCode`, `status="sent"` vs `"pending"`, `delete` 금지, `cheer_reactions` 문서 ID/필드, FCM 토큰 `take(128)` 절삭 vs FID).
@@ -78,5 +78,5 @@
 6. **[CRITICAL UI]** `ProLoungeTab.kt` 1단 멤버십 배너가 `planType`을 무시하고 유료/만료 사용자 모두에게 `"웰컴 체험 중"` 하드코딩 표출.
 7. **[HIGH UX]** `IrisVoiceManager.speak()`가 매 발화마다 기기 하드웨어 `STREAM_MUSIC` 볼륨을 85%로 강제 덮어쓰기.
 8. **[HIGH UX]** `AiCoachBottomSheet.executeDirectLaunch(ShowLiveBriefing)`가 브리핑 출력 전 시트를 닫아버려 브리핑 미노출.
-9. **[HIGH I18N]** `AppLocalization{Ja,Es,Zh,Fr}.kt` 71개 키 누락 + `GymTab`/`ProLoungeTab`/`RestHistoryCard`/`WellnessHome`/`EyeExamScreen` 다수 한국어 하드코딩.
+9. ~~**[HIGH I18N]** `AppLocalization{Ja,Es,Zh,Fr}.kt` 71개 키 누락~~ *(6개 국어 전체 키 정합성 복구 완료 — 단, `ProLoungeTab`/`RestHistoryCard`/`WellnessHome`/`EyeExamScreen` 일부 한국어/영문 하드코딩 잔존)*
 10. **[HIGH POLICY/DATA]** `UsageAccessDisclosureDialog` 미호출, `WellnessHome` Health Connect 권한 요청 데드 코드, `IrisQuickProfileDialog` 닉네임 `iris_global_cheer_prefs` 미저장, 비즈니스 모델(유료 앱 vs 정기구독) 문서 불일치.
