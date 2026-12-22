@@ -420,7 +420,10 @@ fun SmoothPursuitGameScreen(
                                     icon = R.drawable.ic_ms_play_arrow,
                                     onClick = { gameState = "PLAYING" }
                                 )
-                                TextButton(onClick = { leaveTraining(false) }) {
+                                TextButton(onClick = {
+                                    remainingSeconds = totalDurationSeconds
+                                    gameState = "READY"
+                                }) {
                                     Text(sessionModel.tr("workout_cancel"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }

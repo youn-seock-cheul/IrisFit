@@ -187,8 +187,9 @@ fun EyeGymGameScreen(
                     else -> {
                         scaleProgress.snapTo(0f)
                         while (gameState == "PLAYING") {
-                            scaleProgress.animateTo(1f, animationSpec = tween(2000))
-                            scaleProgress.animateTo(0f, animationSpec = tween(2000))
+                            val phaseMs = if (selectedMode == 0) 5000 else 2000
+                            scaleProgress.animateTo(1f, animationSpec = tween(phaseMs))
+                            scaleProgress.animateTo(0f, animationSpec = tween(phaseMs))
                         }
                     }
                 }

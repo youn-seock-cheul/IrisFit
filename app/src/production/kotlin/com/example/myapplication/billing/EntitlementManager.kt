@@ -126,6 +126,27 @@ class EntitlementManager(private val context: Context) {
         prefs.edit().putBoolean(KEY_DEBUG_ADMIN_OVERRIDE, enabled).apply()
     }
 
+    fun setDebugTrialDaysRemaining(daysRemaining: Int) {
+        if (!BuildConfig.DEBUG) return
+        val clamped = daysRemaining.coerceIn(0, TRIAL_DURATION_DAYS)
+        val elapsedDays = (TRIAL_DURATION_DAYS - clamped).toLong()
+        val fakeInstallTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(elapsedDays)
+        prefs.edit()
+            .putLong(KEY_FIRST_INSTALL_TIME, fakeInstallTime)
+            .putBoolean(KEY_IS_HOST, false)
+            .putBoolean(KEY_IS_MEMBER, false)
+            .putBoolean(KEY_IS_REVOKED, false)
+            .apply()
+        refreshState()
+    }
+
+    fun setDebugMemberCount(count: Int) {
+        if (!BuildConfig.DEBUG) return
+        val safeCount = count.coerceIn(0, 3)
+        val fakeEmails = (1..safeCount).map { "companion$it@irisfit.app" }
+        _subscriptionState.value = _subscriptionState.value.copy(memberEmails = fakeEmails)
+    }
+
     fun updateFamilySubscriptionStatus(
         isHost: Boolean = false,
         isMember: Boolean = false,

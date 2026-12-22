@@ -25,11 +25,15 @@ class LumiOutingTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val active = IrisBuddyOverlayService.isRunning.value
+        val nextActive: Boolean
         if (active) {
             IrisBuddyOverlayService.stop(this)
+            nextActive = false
         } else if (IrisBuddyOverlayService.canDrawOverlays(this)) {
             IrisBuddyOverlayService.start(this)
+            nextActive = true
         } else {
+            nextActive = false
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName")
@@ -46,13 +50,13 @@ class LumiOutingTileService : TileService() {
                 runCatching { startActivity(intent) }
             }
         }
-        refreshTileState()
+        refreshTileState(isOnOverride = nextActive)
     }
 
-    private fun refreshTileState() {
+    private fun refreshTileState(isOnOverride: Boolean? = null) {
         val tile = qsTile ?: return
         val lang = AppLocalization.resolveEffectiveLang(LanguageManager.effectiveLanguage(this))
-        val isOn = IrisBuddyOverlayService.isRunning.value || PreferencesManager(this).isLumiOutingEnabled
+        val isOn = isOnOverride ?: (IrisBuddyOverlayService.isRunning.value || PreferencesManager(this).isLumiOutingEnabled)
         tile.label = AppLocalization.get(lang, "lumi_outing_tile_label")
         tile.state = if (isOn && IrisBuddyOverlayService.canDrawOverlays(this)) {
             Tile.STATE_ACTIVE

@@ -69,6 +69,7 @@ fun AdminDebugPanel(
                     selected = selectedPlanOption == 0,
                     onClick = {
                         selectedPlanOption = 0
+                        entitlementManager.setDebugAdminOverride(true)
                         entitlementManager.updateFamilySubscriptionStatus(isRevoked = true)
                     }
                 )
@@ -84,7 +85,8 @@ fun AdminDebugPanel(
                     selected = selectedPlanOption == 1,
                     onClick = {
                         selectedPlanOption = 1
-                        entitlementManager.updateFamilySubscriptionStatus(isHost = false, isMember = false, isRevoked = false)
+                        entitlementManager.setDebugAdminOverride(true)
+                        entitlementManager.setDebugTrialDaysRemaining(trialDaysSlider.toInt())
                     }
                 )
                 Text("옵션 2: 90일 체험 (Pro Trial)", color = Color.White, fontSize = 14.sp)
@@ -95,7 +97,11 @@ fun AdminDebugPanel(
                     Text("잔여 체험일: ${trialDaysSlider.toInt()}일", color = Color(0xFF38BDF8), fontSize = 12.sp)
                     Slider(
                         value = trialDaysSlider,
-                        onValueChange = { trialDaysSlider = it },
+                        onValueChange = {
+                            trialDaysSlider = it
+                            entitlementManager.setDebugAdminOverride(true)
+                            entitlementManager.setDebugTrialDaysRemaining(it.toInt())
+                        },
                         valueRange = 1f..90f
                     )
                 }
@@ -110,6 +116,7 @@ fun AdminDebugPanel(
                     selected = selectedPlanOption == 2,
                     onClick = {
                         selectedPlanOption = 2
+                        entitlementManager.setDebugAdminOverride(true)
                         entitlementManager.updateFamilySubscriptionStatus(
                             isHost = isHostRole,
                             isMember = !isHostRole,
@@ -130,6 +137,7 @@ fun AdminDebugPanel(
                             checked = isHostRole,
                             onCheckedChange = {
                                 isHostRole = it
+                                entitlementManager.setDebugAdminOverride(true)
                                 entitlementManager.updateFamilySubscriptionStatus(
                                     isHost = isHostRole,
                                     isMember = !isHostRole,
@@ -143,7 +151,11 @@ fun AdminDebugPanel(
                         Text("동반자 수: ${companionCountSlider.toInt()}명 / 3명", color = Color.White, fontSize = 12.sp)
                         Slider(
                             value = companionCountSlider,
-                            onValueChange = { companionCountSlider = it },
+                            onValueChange = {
+                                companionCountSlider = it
+                                entitlementManager.setDebugAdminOverride(true)
+                                entitlementManager.setDebugMemberCount(it.toInt())
+                            },
                             valueRange = 0f..3f,
                             steps = 2
                         )
