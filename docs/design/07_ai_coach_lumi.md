@@ -3,7 +3,7 @@
 - **문서 ID**: `SPEC-07-AI`
 - **관련 파일**: `AiCoachBottomSheet.kt` (1,154 lines), `ChatBubbleItem.kt`, `LumiAvatarCanvas.kt`, `LumiActionRouter.kt`, `GeminiNanoCoachManager.kt`, `IrisVoiceManager.kt`, `PolicyAndReportActions.kt` (`AiResponseReportDialog`)
 - **데드 코드**: `QuickPromptChips.kt` (0 callers), `main/java/.../ui/AiCoachChatDialog.kt` (미컴파일 레거시)
-- **상태**: `[~]` 프로덕션 6개 국어 대화·음성·액션 라우터 가동 중 (**미디어 볼륨 강제 덮어쓰기 버그, 브리핑 선종료 버그, `[ACTION:GO_*]` 태그 스트립 순서 버그 확인**)
+- **상태**: `[x]` 프로덕션 6개 국어 대화·음성·액션 라우터 및 유료앱 UX(상태 배너 정리·생각 중 버블·`2열` 가이드 그리드·볼륨/브리핑 수정) 완료
 
 ---
 
@@ -17,10 +17,11 @@
 
 * **시트 컨테이너**: `Dialog(usePlatformDefaultWidth = false)` + `fillMaxHeight(0.90f)` + **`widthIn(max = 520.dp)`** + 상단 `38×4dp` 드래그 핸들(`120.dp` 닫기) + `imePadding()`.
 * **상단 헤더**: `LumiAvatarCanvas(48.dp, 10종 상태, 스마트 안경 오버레이)` + 제목 + 3버튼(`?` 9대 기능 가이드 / `🔊` TTS Mute / `✕` 닫기).
-* **상태 배너**: Gemini Nano 상태(`AVAILABLE` / `DOWNLOADABLE`[다운로드 버튼] / `DOWNLOADING` / 로컬 폴백).
-* **대화 스트림 (`LazyColumn`, `key = { it.id }`)**: `IrisScrollMoreOverlay(listState)` 스크롤 단서 적용.
+* **상태 배너**: 온디바이스 AI 모델 다운로드가 실제로 필요한 상태(`DOWNLOADABLE` / `DOWNLOADING`)일 때만 노출(사용자 친화 문구, `Gemini Nano` 기술 용어 비노출).
+* **대화 스트림 (`LazyColumn`, `key = { it.id }`)**: `IrisScrollMoreOverlay(listState)` 스크롤 단서 적용 + 응답 생성 중 루미 아바타 + `coach_thinking_label` 생각 중 버블 표출.
   - **하루 첫 진입 브리핑**: `lastDailyLumiBriefingDate != todayStr` 시 배터리/사용시간/휴식/훈련 자동 브리핑 + `lastSpokenMessageId` 중복 스피치 방어.
-  - **`?` 9대 기능 3×3 그리드 (`ChatBubbleItem`)**: `ic_ms_*` 정식 벡터 아이콘 10종, 1단계 설명 출력 + 2단계 `[%s (이동하기)]` 무중단 이동(`executeDirectLaunch`). *(좁은 폭에서도 글자가 뭉개지지 않도록 최소 높이 `34.dp` + `12.sp`/2줄 안전망 적용 대상)*
+  - **`?` 9대 기능 `2열(chunked(2))` 가이드 그리드 (`ChatBubbleItem`)**: `HelpOutline` 큐 + 가독성 확보(`minFontSizeSp = 10f`), 1단계 설명 출력 + 2단계 `[%s (이동하기)]` 무중단 이동(`executeDirectLaunch`). 팬텀 하단 여백 및 미사용 콜백 제거.
+* **1-Tap 퀵 액션 리본 (`LazyRow`)**: 입력 바 상단에서 `QuickActionChipSpec` 기반 즉시 실행(외출 모드 칩에 구분된 `PictureInPictureAlt` 아이콘 적용).
 * **하단 음성-우선 입력 바**: `LumiVoiceListeningBanner`(4바 이퀄라이저+부분 자막) + `50.dp` 마이크(`RECORD_AUDIO` → 인라인 `SpeechRecognizer` → 실패 시 시스템 `RecognizerIntent` 6개 국어 폴백) + `OutlinedTextField`(600자) + 전송 + 비의료 면책 & `[응답 신고]`(`AiResponseReportDialog` → 숨기기/이메일).
 
 ---
@@ -40,7 +41,7 @@
 
 | 심각도 | 위치 | 내용 |
 | :---: | :--- | :--- |
-| **HIGH** | `IrisVoiceManager.kt:416-423` | `speak()`마다 `audioManager.setStreamVolume(STREAM_MUSIC, ...)`으로 기기 물리 볼륨을 85%로 강제 덮어쓰는 버그. |
-| **HIGH** | `AiCoachBottomSheet.kt:417-432` | `executeDirectLaunch(ShowLiveBriefing)`가 `closeSheet()`를 먼저 호출해 브리핑 응답 출력과 음성이 즉시 중단됨. |
-| **MEDIUM** | `AiCoachBottomSheet` → `ChatBubbleItem` | `[ACTION:...]` 태그가 먼저 제거된 뒤 `parseTargetAction()`이 호출되어 LLM 응답 내 이동 태그가 무력화됨; 저장 시 `targetAction` 미직렬화. |
-| **LOW** | `AiCoachBottomSheet.kt:135, 692`, `QuickPromptChips.kt` | v2 잔여 미사용 변수/콜백 및 데드 파일 정리 필요. |
+| **RESOLVED** | `IrisVoiceManager.kt` | 매 발화 시 기기 하드웨어 `STREAM_MUSIC` 볼륨 강제 덮어쓰기 제거(`KEY_PARAM_VOLUME` 적용). |
+| **RESOLVED** | `AiCoachBottomSheet.kt` | `ShowLiveBriefing` 선종료 버그 수정, 다운로드 필요 시에만 상태 배너 노출, 외출 칩 `PictureInPictureAlt`, `coach_thinking_label` 버블, `LazyRow` 퀵액션 적용. |
+| **RESOLVED** | `ChatBubbleItem.kt` / `GeminiNanoCoachManager.kt` | `[ACTION:...]` 태그 파싱/히스토리 직렬화 복구, 팬텀 하단 여백/미사용 파라미터 제거, `?` 9대 기능 `2열(chunked(2))` 그리드 가독성 개선. |
+| **LOW** | `QuickPromptChips.kt` | 미사용 데드 파일 정리 대상. |

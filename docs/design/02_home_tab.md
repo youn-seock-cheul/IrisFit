@@ -3,13 +3,13 @@
 - **문서 ID**: `SPEC-02-HOME`
 - **관련 파일**: `HomeTab.kt`, `WellnessHome.kt`, `RestHistoryCard.kt`, `GuidedSessionCard.kt`, `EyeBatteryEngine.kt`, `EyeBatteryCalculator.kt`, `EyeBatterySnapshotStore.kt`, `EyeBatteryRepository.kt`, `EyePedometerCalculator.kt`, `HealthBatterySummaryFormatter.kt`, `ScreenTimeManager.kt`, `ScreenUseWeighting.kt`, `SmartDevicePoseDetector.kt`, `PoseClassifier.kt`, `HealthConnectManager.kt`, `HealthConnectRationaleActivity.kt`, `GuidedSessionViewModel.kt`
 - **미사용(Dead Code) 참조 파일**: `BatteryTrendCard.kt` (인라인 `rhythmCard`로 대체), `UsageAccessDisclosureDialog.kt` (미호출)
-- **상태**: `[~]` 프로덕션 핵심 기능 구현 완료 (Health Connect 홈 팝업 미연결, 한국어 하드코딩, 자정/48슬롯 결함 식별)
+- **상태**: `[~]` 프로덕션 핵심 기능 & 유료앱 표준 UX 다국어 정화 완료 (`handheld` 자세 분 단위 미기록만 잔존)
 
 ---
 
 ## 1. 개요 (Overview)
 
-홈 탭(`WellnessHomeTab`)은 화면 사용량(`UsageStatsManager`), 앱 카테고리/야간 배율, 4축 기기 자세 센서(`SmartDevicePoseDetector`), 선택형 Health Connect 수면·걸음 데이터를 종합하여 **실시간 눈 건강 배터리(0~100%)**를 계산하고, **24시간 48슬롯 타임라인**, **Gemini Nano 24시간 AI 심층 리포트 팝업**, **최근 7일 회복 리듬**, **피로 경고 시작 팝업 / 30초 가이드 휴식 모달**을 제공하는 메인 대시보드입니다.
+홈 탭(`WellnessHomeTab`)은 화면 사용량(`UsageStatsManager`), 앱 카테고리/야간 배율, 4축 기기 자세 센서(`SmartDevicePoseDetector`), 선택형 Health Connect 수면·걸음 데이터를 종합하여 **실시간 눈 건강 배터리(0~100%)**를 계산하고, **24시간 48슬롯 타임라인**, **24시간 AI 심층 리포트 팝업**, **최근 7일 회복 리듬**, **피로 경고 시작 팝업(스티키 CTA 푸터) / 30초 가이드 휴식 모달**을 제공하는 메인 대시보드입니다.
 
 ---
 
@@ -23,27 +23,27 @@
 │  오늘 화면 사용: 2시간 15분                             │  <-- ScreenTimeManager.formatScreenTime()
 ├────────────────────────────────────────────────────────┤
 │ [1] EyePedometerCard (WellnessHome.kt)                 │
-│  ├─ 맥동 로고 + 제목 + ⓘ(비클릭) + 실시간 자세 배지      │
+│  ├─ 맥동 로고 + 제목 + ⓘ(클릭형 툴팁) + 실시간 자세 배지 │
 │  ├─ 대형 점수("--%" / "84%") + 상태 도트 + 14dp 수평 바 │  <-- LinearProgressIndicator (원형 아님)
 │  ├─ 상태별 설명 콜아웃 (fatigueStatus.descKey)          │
 │  ├─ 3액션 타일: [30초 휴식] [원근 조절] [시선 추적]      │  <-- min 12sp, 확대 글꼴 비축소, shortText
-│  ├─ 인라인 Health Connect 섹션: [새로고침] [관리] + 요약│
-│  └─ [ 나의 눈 건강 배터리 공유하기 ] TextButton         │
+│  ├─ 인라인 Health Connect 섹션: [새로고침] [관리] + 요약│  <-- 다국어 폴백 (health_empty_summary / health_sleep_only_fmt)
+│  └─ [ sns_share ] TextButton                           │
 ├────────────────────────────────────────────────────────┤
 │ [2] RestHistoryCard (RestHistoryCard.kt)               │
 │  ├─ 48슬롯(30분 단위) 수평 세그먼트 바 + 4색 범례       │
 │  ├─ 인사이트 콜아웃 + 3요약 필(오늘 휴식/월 활동일/훈련)│
-│  └─ [ ✨ AI 24시간 심층 리포트 보기 ] (Pro 게이트)     │  ──▶ 인라인 AlertDialog + 이메일 전송
+│  └─ [ AI 24시간 심층 리포트 보기 ] (Pro 게이트)         │  ──▶ 인라인 AlertDialog + 이메일 전송
 ├────────────────────────────────────────────────────────┤
 │ [3] 최근 7일 회복 리듬 카드 (HomeTab.kt 인라인)         │
-│  └─ 일별 (휴식+훈련) 막대 차트 + 연속 스트릭 필 (🔥 Nd) │
+│  └─ 일별 (휴식+훈련) 막대 차트 + 연속 스트릭 필 (🔥 N일) │  <-- streak_days_short_fmt
 └────────────────────────────────────────────────────────┘
 ```
 
 * **호스팅 팝업 3종**:
-  1. **AI 24시간 심층 리포트 팝업 (`RestHistoryCard.kt:275-471`)**: Pro 해금 시 오픈. Report ID, 4색 컨디션 분포 바, 2종 KPI, Gemini Nano 응답 영역, `[이메일로 전송]`(`mailto:`).
-  2. **피로 경고 시작 팝업 (`HomeTab.kt:130-254`)**: 세션당 1회 `WARNING`/`DANGER` 시 자동 노출. 3버튼(`[30초 휴식]`, `[원근 조절]`, `[시선 추적]`) + `[취소]`.
-  3. **30초 가이드 휴식 모달 (`HomeTab.kt:424-438` → `GuidedSessionCard.kt`)**: `phase != HOME` 시 닫기 불가 `Dialog` (`160.dp` 원형 타이머 → 완료 저장 확인).
+  1. **AI 24시간 심층 리포트 팝업 (`RestHistoryCard.kt`)**: Pro 해금 시 오픈. `report_badge_24h`, 고정 Report ID, `report_distribution_title`, 4색 분포(`duration_hours_minutes`), 2종 KPI(`coerceAtLeast(0)`), AI 요약 영역, `[report_send_email_btn]`(`mailto:`, `report_email_*` 6개국어).
+  2. **피로 경고 시작 팝업 (`HomeTab.kt`)**: 세션당 1회 `WARNING`/`DANGER` 시 자동 노출. 스크롤 본문과 분리된 **스티키 CTA 푸터** 3버튼(`[home_rest_tile]`, `[fatigue_btn_gym]`, `[fatigue_btn_pursuit]`, `RoundedCornerShape(14.dp)`) + `[btn_cancel]`.
+  3. **30초 가이드 휴식 모달 (`HomeTab.kt` → `GuidedSessionCard.kt`)**: `phase != HOME` 시 닫기 불가 `Dialog` (`160.dp` 원형 타이머 `seconds_short_fmt` · `heightIn(min=46.dp)` 중단 버튼 → 완료 저장 확인).
 
 ---
 
@@ -77,10 +77,7 @@
 
 | 심각도 | 위치 | 내용 |
 | :---: | :--- | :--- |
-| **HIGH** | `WellnessHome.kt:395, 512-550` | `showHealthDisclosureDialog`가 `true`로 설정되는 곳이 없어 홈 Health Connect 권한 런처/거부 팝업이 Dead Code. |
-| **HIGH** | `UsageAccessDisclosureDialog.kt` / `WellnessHome.kt` | Usage Access 미허용 시 홈에 안내 CTA가 없고 사전 고지 다이얼로그가 미호출됨. |
-| **HIGH** | `RestHistoryCard.kt` & `WellnessHome.kt` | AI 리포트 팝업(`CLINICAL GRADE`, `이메일 전송` 등)과 공유/폴백 문구가 한국어 하드코딩. |
-| **MEDIUM** | `GuidedSessionViewModel.kt:429` | `computeTodaySlotBreakdown()`이 당일 누적 `currentPoseMinutes`를 비례 스케일링 없이 모든 과거 30분 슬롯에 대입. |
-| **MEDIUM** | `HomeTab.kt:116` | `remember { LocalDate.parse(sessionModel.today) }`에 키가 없어 자정 경과 시 7일 차트/스트릭 고착. |
-| **MEDIUM** | `RestHistoryCard.kt:319, 367` | Report ID 리컴포지션마다 변경; `mins / 60` 정수 절삭으로 30분이 `0h` 표시. |
-| **LOW** | `WellnessHome.kt:190, 329` | `ic_ms_info` 비클릭; 휴식 타일 키 오용(`rest_completed` → `home_rest_tile`). `handheld` 자세 미기록; `BatteryTrendCard.kt` 데드 코드. |
+| **RESOLVED** | `WellnessHome.kt` | `(i)` 클릭형 `battery_info` 툴팁 다이얼로그, `health_empty_summary`/`health_sleep_only_fmt`/`sns_share` 다국어, Health Connect 권한 런처·`UsageAccessDisclosureDialog` 복구 완료. |
+| **RESOLVED** | `RestHistoryCard.kt` & `HomeTab.kt` | 24h 리포트 `report_*` 6개국어 정화, Report ID 고정, `todayDate` 자정 갱신, 피로 팝업 스티키 푸터 분리 완료. |
+| **RESOLVED** | `GuidedSessionViewModel.kt` | 48슬롯 타임라인 자세 시간 비율 스케일링(`PoseMinutes`) 적용 완료. |
+| **LOW** | `WellnessHome.kt` / `BatteryTrendCard.kt` | `handheld` 자세 분 단위 미기록 잔존; `BatteryTrendCard.kt` 데드 코드 정리 대상. |

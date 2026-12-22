@@ -2,8 +2,8 @@
 
 - **문서 ID**: `SPEC-04-CHEER`
 - **관련 파일**: `CheerTab.kt`, `IrisQuickProfileDialog.kt` (`IrisProfileAvatarButton`, `ZodiacFaceAvatar`), `Snowman3DInteractiveCanvas.kt`, `SnowmanGalleryManager.kt`, `ProfileAvatarManager.kt`, `SnowmanSoundManager.kt`, `GlobalCheerManager.kt`, `FirebaseCheerRepository.kt`, `IrisFitFirebaseMessagingService.kt`, `CheerNotificationDeleteReceiver.kt`, `firestore.rules`, `functions/index.js`
-- **데드 코드**: `CheerTab.kt:469-653` (구 인라인 프로필 다이얼로그), `GoogleAuthManager.kt` (도달 불가!), `SnowmanBuilderCanvas.kt`, `ShortsRemixShareManager.kt`
-- **상태**: `[!]` **Firebase 운영 규칙/Functions와 클라이언트 간 6대 계약 불일치 존재**
+- **데드 코드**: `GoogleAuthManager.kt`, `SnowmanBuilderCanvas.kt`, `ShortsRemixShareManager.kt` (`CheerTab` 구 인라인 프로필 다이얼로그 블록 정리 완료)
+- **상태**: `[~]` Firebase 백엔드 6대 계약 정렬 및 유료앱 UX/다국어 정화 완료 (딥링크 `irisfit://` 유지)
 
 ---
 
@@ -49,16 +49,11 @@
 
 ---
 
-## 4. 현행 코드 감사 결함 (`FirebaseCheerRepository` vs `firestore.rules`/`functions`)
+## 4. 현행 코드 감사 결함
 
-| # | 심각도 | 작업 / 위치 | 실제 불일치 및 결함 내용 |
-| :-: | :---: | :--- | :--- |
-| **1** | **CRITICAL** | 프로필 등록 (`L135-190`) | 클라는 `tagCode=""` 저장 ↔ `firestore.rules`는 `^[0-9]{4}$` & `nickname#1234` 필수 → **100% `PERMISSION_DENIED`**. 또한 `handles/{sha256(nick)}` 전역 유일키는 "동명이인 허용"과 충돌. |
-| **2** | **CRITICAL** | 응원 전송 (`L260-355`) | 클라는 `status="sent"` 작성 ↔ Rules & Functions는 **`status="pending"`** 필수 → **규칙 차단 + FCM 미발송**. |
-| **3** | **CRITICAL** | 감사 답장 (`L362-411`) | 클라는 랜덤 ID + `fromHandle` + `status` 누락 + `cheer_messages.delete()` ↔ Rules & Functions는 문서 ID=`messageId`, `status="pending"`, `recipientAcknowledged=true` 업데이트 필수(`delete` 금지) → **3중 `PERMISSION_DENIED`**. |
-| **4** | **CRITICAL** | 알림 스와이프/탭 삭제 | `CheerNotificationDeleteReceiver` & `MainActivity:130`이 `.delete()` 호출 ↔ Rules `allow delete: if false`. |
-| **5** | **CRITICAL** | 리액션 리스너 (`L505-545`) | 수신 후 `cheer_reactions.delete()` 호출 ↔ Rules `allow delete: if false` → **재실행마다 감사 알림 무한 반복**. |
-| **6** | **CRITICAL** | 토큰/FID (`L75, L195`) | FCM 토큰을 `take(128)` 절삭 저장 ↔ `functions/index.js`는 `fid` 기대 → **손상 및 발송 실패**. |
-| **7** | **HIGH** | `IrisQuickProfileDialog:339` | 닉네임을 `eye_exercise_prefs`에만 쓰고 `iris_global_cheer_prefs`에 미저장(재시작 시 유실). |
-| **8** | **HIGH** | `CheerTab.kt:469-653` | 구 프로필 다이얼로그가 Dead Code가 되어 `GoogleAuthManager` 연동 및 서버 연결 도트(🟢/🟠/🔴) 접근 경로 상실. |
-| **9** | **MEDIUM** | `CheerTab.kt` 다수 | 7일 동결 시 카운터(`N/12`) vs 그리드(전부 잠금) 불일치; 탭 재진입마다 `GlobalCheerManager.init()` 중복 호출; `isSelfHandle()` 동명이인 차단; 공유 링크 `irisfit://` 커스텀 스킴 사용. |
+| 심각도 | 위치 | 내용 |
+| :---: | :--- | :--- |
+| **RESOLVED** | `FirebaseCheerRepository.kt` / `MainActivity.kt` | Firebase/Cloud Functions 6대 계약(`#tagCode`, `status="pending"`, `recipientAcknowledged`, `cheer_reactions`, `fid` 토큰, `clear_message_id` 선삭제) 정렬 완료. |
+| **RESOLVED** | `CheerTab.kt` | 구 `showProfileDialog` 데드 코드(기술 용어 포함) 제거, `cheer_default_user`/`cheer_sending`, 일일 성장 `weight(1f)`, Stage 5 따뜻한 `tertiaryContainer` 강조, 동결 유예(`isProUnlocked \|\| isCollectionFrozen`) 일치화, 조디악 타이틀 파싱 정리 완료. |
+| **RESOLVED** | `IrisQuickProfileDialog.kt` | 닉네임 `iris_global_cheer_prefs` 동기화 및 잠긴 컬러톤 클릭 시 `quick_profile_color_locked_toast` 안내 후 Paywall 이동 적용. |
+| **LOW** | `GlobalCheerManager.kt` / `GoogleAuthManager.kt` | 공유 링크 `irisfit://` 커스텀 스킴 유지; 미사용 `GoogleAuthManager.kt` 정리 대상. |

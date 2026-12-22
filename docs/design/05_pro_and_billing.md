@@ -3,7 +3,7 @@
 - **문서 ID**: `SPEC-05-PRO`
 - **관련 파일**: `ProLoungeTab.kt`, `PaywallScreen.kt`, `PlanStatusBadge.kt`, `BillingManager.kt`, `EntitlementManager.kt`, `SubscriptionState.kt`, `DynamicIconManager.kt`, `Snowman3DInteractiveCanvas.kt`
 - **데드 코드 / 스텁**: `MembershipStatusBadge.kt`, `FamilySubscriptionManager.kt` (`data.model.PlanType` 중복 enum), `CompanionGroupManager.kt` (No-op 스텁), `AppIntegrityManager.kt` (Fail-Open 데드 코드)
-- **상태**: `[!]` **1단 멤버십 배너 상태 무시 하드코딩 버그 + 비즈니스 모델(유료 앱 vs 정기구독) 문서 불일치**
+- **상태**: `[x]` 1~4단 Pro 라운지 `PlanType` 분기·Pro 게이트·6개국어 정화 및 페이월 하단 고정 CTA(`bottomBar`) 반영 완료 (`EntitlementManager` 오프라인 클럭 가드·패밀리 스텁은 후속 대상)
 
 ---
 
@@ -17,14 +17,14 @@
 ## 2. 화면 설계: Pro 라운지 4단 & 페이월
 
 ### 2.1 Pro 라운지 탭 (`ProLoungeTab.kt` — `520.dp` 1열 + 스크롤 단서)
-1. **[1단] 멤버십 상태 배너 (`L67-118`)**: 현재 `planType`과 무관하게 `"웰컴 체험 중 · WELCOME PRO · D-1 남음"` 하드코딩 + `[정식 멤버십 구독]` 버튼(`onOpenPaywall`). *(수정 필수)*
-2. **[2단] AI 코치 '루미' PRO VIP 카드 (`L120-231`)**: 딥 나이트 그라데이션(`#0F172A → #1E1B4B → #311042`) + 골드/스카이/퍼플 테두리 + `[EXCLUSIVE]` 배지 + 혜택 불릿 + `[눈먼지 외출 모드]`(인앱 반딧불이 프리뷰 다이얼로그 `showOutingPreviewDialog` → `IrisBuddyOverlayService.start`) | `[루미 1:1 챗팅]`(`onOpenAiCoach`).
-3. **[3단] 루미 프렌즈 갤러리 3D 캐러셀 (`L233-372`)**: `HorizontalPager(12)` Coverflow + `190.dp` `Snowman3DInteractiveCanvas` 360° 회전 + 12도트 인디케이터.
-4. **[4단] IrisFit 앱 아이콘 모음 (`Sanctuary Icons`, `L396-590`)**: 적응형 그리드 10종 동적 아이콘 선택 카드.
+1. **[1단] 멤버십 상태 배너**: `PlanType`별 분기 및 헤더 `weight(1f)` + `TextAlign.End` 정렬, 6개국어 `AppLocalization` 적용 (`onOpenPaywall`).
+2. **[2단] AI 코치 '루미' PRO VIP 카드**: 딥 나이트 그라데이션 + `[PRO VIP]` 배지 + 정제된 혜택 불릿(`서버 비용 0원` 제거) + `isUnlocked` Pro 게이트 + `[눈먼지 외출 모드]`(`outing_dialog_*` 6개국어 프리뷰 다이얼로그 → `IrisBuddyOverlayService.start`) | `[AI 코치 1:1 대화]`(`onOpenAiCoach`).
+3. **[3단] 루미 프렌즈 갤러리 3D 캐러셀**: `HorizontalPager(12)` Coverflow + `190.dp` `Snowman3DInteractiveCanvas` + `pro_gallery_count_fmt`/`pro_star_level_fmt`/Material `Lock` 아이콘/Pro 동결 게이트.
+4. **[4단] IrisFit 앱 아이콘 모음 (`Sanctuary Icons`)**: 적응형 그리드 10종 동적 아이콘 + `pro_sanctuary_count_fmt` 카운터 배지.
 
-### 2.2 구독 페이월 (`PaywallScreen.kt` — `520.dp` 중앙 정렬 + 스크롤 단서)
+### 2.2 구독 페이월 (`PaywallScreen.kt` — `520.dp` 중앙 정렬 + `Scaffold(bottomBar)`)
 * `MainScreen`에서 `Dialog(usePlatformDefaultWidth = false)`로 전체화면 호스팅.
-* 구성: TopAppBar 닫기 → 헤드라인 → **90일 웰컴 체험과 Play 정기구독 분리 고지 배너** → 3대 가치(`paywall_effect_1..3`) → 연간(`irisfit_pro_yearly`, 기본 선택) / 월간(`irisfit_pro_monthly`) 동적 가격 카드(미로드 시 재시도) → CTA(`FAMILY_HOST`는 Play 구독 관리) → `[구매 복원]` → 관리/개인정보처리방침 링크.
+* 구성: TopAppBar 닫기 → 헤드라인 → 90일 웰컴 체험 분리 고지 배너 → 3대 가치 → 통일된 세로 레이아웃의 연간(`irisfit_pro_yearly`, `18.sp`) / 월간(`irisfit_pro_monthly`, `18.sp`) 카드 → **`Scaffold(bottomBar)` 고정 구독/관리 CTA(`FAMILY_MEMBER` 포함)** & `paywall_reassurance` → `[구매 복원]` → 관리/개인정보처리방침 링크.
 
 ---
 
@@ -59,7 +59,7 @@
 
 | 심각도 | 위치 | 내용 |
 | :---: | :--- | :--- |
-| **CRITICAL** | `ProLoungeTab.kt:67-118` | 1단 멤버십 배너가 `planType`을 무시하고 유료/만료자 모두에게 `"웰컴 체험 중 · D-1"` 한국어 하드코딩 노출. |
-| **HIGH** | `ProLoungeTab.kt:205-372, 593-654` | 2단 VIP 버튼 & 3단 3D 갤러리 `isUnlocked` Pro 게이트 누락; 프리뷰 팝업 및 갤러리 문구 한국어 하드코딩; 4개 언어 키 9종 누락. |
-| **MEDIUM** | `EntitlementManager.kt` | `KEY_LAST_ONLINE_TIME`이 어디서도 기록되지 않아 72시간 오프라인/시간 역행 방어가 사실상 비활성. |
+| **RESOLVED** | `ProLoungeTab.kt` | 1단 멤버십 배너 `PlanType` 분기 & 헤더 정렬, 2단 VIP `"챗팅"`/`"서버 비용 0원"` 제거·`isUnlocked` 게이트, 3/4단 `pro_*`/`outing_dialog_*` 6개국어 및 Material `Lock` 아이콘 적용 완료. |
+| **RESOLVED** | `PaywallScreen.kt` | `Scaffold(bottomBar)` 고정 CTA, `FAMILY_MEMBER` 포함 `isAlreadyPaid`, 연간/월간 카드 레이아웃·폰트 크기(`18.sp`) 통일 완료. |
+| **MEDIUM** | `EntitlementManager.kt` | `KEY_LAST_ONLINE_TIME`이 어디서도 기록되지 않아 72시간 오프라인/시간 역행 방어 후속 보강 필요. |
 | **LOW** | `FamilySubscriptionManager`, `CompanionGroupManager`, `AppIntegrityManager`, `MembershipStatusBadge` | 데드/스텁 코드 (특히 `AppIntegrityManager`는 Fail-Open); `PaywallScreen.onOpenCompanionGroupClicked` 미사용. |
