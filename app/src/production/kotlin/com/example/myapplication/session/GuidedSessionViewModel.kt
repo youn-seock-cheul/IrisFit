@@ -421,6 +421,12 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                         }
                     } else null
                 }
+                val scaledPose = currentPoseMinutes.copy(
+                    faceDown = (currentPoseMinutes.faceDown * ratio).toInt(),
+                    flatOnDesk = (currentPoseMinutes.flatOnDesk * ratio).toInt(),
+                    handheld = (currentPoseMinutes.handheld * ratio).toInt(),
+                    lyingDown = (currentPoseMinutes.lyingDown * ratio).toInt()
+                )
                 EyeBatteryEngine.calculateBattery(
                     screenTimeMinutes = cumulativeScreen,
                     weightedScreenTimeMinutes = cumulativeWeighted,
@@ -428,7 +434,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                     miniGameCount = recordsToday.count { it.routineId != "screen_rest" },
                     healthSignals = health,
                     recoveryEvents = events,
-                    poseMinutes = currentPoseMinutes,
+                    poseMinutes = scaledPose,
                     currentTotalMinutes = slotEndMins
                 ).fatigueStatus
             }

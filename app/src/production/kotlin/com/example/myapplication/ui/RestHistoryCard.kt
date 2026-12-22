@@ -322,8 +322,9 @@ fun RestHistoryCard(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            val reportId = remember { "#IRIS-REP-${System.currentTimeMillis() % 100000}" }
                             Text(
-                                text = "Report ID: #IRIS-REP-${System.currentTimeMillis() % 100000}",
+                                text = "Report ID: $reportId",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -361,14 +362,21 @@ fun RestHistoryCard(
                                 }
                             }
                         }
+                        val formatHm: (Int) -> String = { mins ->
+                            when {
+                                mins >= 60 && mins % 60 == 0 -> "${mins / 60}h"
+                                mins >= 60 -> "${mins / 60}h ${mins % 60}m"
+                                else -> "${mins}m"
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("최적 ${optimalMins / 60}h", fontSize = 10.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
-                            Text("주의 ${cautionMins / 60}h", fontSize = 10.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Bold)
-                            Text("경고 ${warningMins / 60}h", fontSize = 10.sp, color = Color(0xFFEA580C), fontWeight = FontWeight.Bold)
-                            Text("위험 ${dangerMins / 60}h", fontSize = 10.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                            Text("최적 ${formatHm(optimalMins)}", fontSize = 10.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                            Text("주의 ${formatHm(cautionMins)}", fontSize = 10.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Bold)
+                            Text("경고 ${formatHm(warningMins)}", fontSize = 10.sp, color = Color(0xFFEA580C), fontWeight = FontWeight.Bold)
+                            Text("위험 ${formatHm(dangerMins)}", fontSize = 10.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
                         }
                     }
 

@@ -112,7 +112,7 @@ fun WellnessHomeTab(
     var showFatigueStartupDialog by remember { mutableStateOf(false) }
     var hasShownStartupPopup by rememberSaveable { mutableStateOf(false) }
 
-    val todayDate = remember { LocalDate.parse(sessionModel.today) }
+    val todayDate = remember(sessionModel.today) { LocalDate.parse(sessionModel.today) }
     val sevenDayPoints = remember(sessionModel.records, todayDate, sessionModel.currentLang) {
         val locale = Locale.forLanguageTag(sessionModel.currentLang)
         (6 downTo 0).map { offset ->
