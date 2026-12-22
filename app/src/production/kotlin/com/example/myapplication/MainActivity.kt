@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         ProcessStartReminderRecovery.observe(this)
         AppFontScaleManager.init(this)
         com.example.myapplication.data.FirebaseCheerRepository.initialize(this)

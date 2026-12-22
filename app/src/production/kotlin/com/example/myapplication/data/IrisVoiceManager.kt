@@ -408,7 +408,7 @@ object IrisVoiceManager {
             // Respect user's hardware STREAM_MUSIC volume; apply relative TTS utterance gain via KEY_PARAM_VOLUME.
 
             val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
             engine.setAudioAttributes(attributes)
