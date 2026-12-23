@@ -91,6 +91,7 @@ fun PaywallScreen(
     onOpenCompanionGroupClicked: () -> Unit = {},
     onClose: () -> Unit,
     isHardGate: Boolean = false,
+    initialPageOverride: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -103,7 +104,7 @@ fun PaywallScreen(
         subscriptionState.status == SubscriptionStatus.NONE &&
         !subscriptionState.hasAccountMismatch
     val pagerState = rememberPagerState(
-        initialPage = if (showOnboardingIntro) 0 else 3,
+        initialPage = initialPageOverride ?: if (showOnboardingIntro) 0 else 3,
         pageCount = { 4 }
     )
 

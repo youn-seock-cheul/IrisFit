@@ -112,6 +112,7 @@ fun SettingsTab(
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showAdminPasswordDialog by remember { mutableStateOf(false) }
     var showAdminControlTowerDialog by remember { mutableStateOf(false) }
+    var showOnboardingSwipePreview by remember { mutableStateOf(false) }
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         HealthConnectManager.permissionRequestContract()
     ) { granted ->
@@ -663,7 +664,39 @@ fun SettingsTab(
     if (showAdminControlTowerDialog) {
         AdminControlTowerDialog(
             sessionModel = sessionModel,
+            onOpenOnboardingSwipe = {
+                showAdminControlTowerDialog = false
+                showOnboardingSwipePreview = true
+            },
             onDismissRequest = { showAdminControlTowerDialog = false }
         )
+    }
+
+    if (showOnboardingSwipePreview) {
+        val state by sessionModel.entitlementManager.subscriptionState.collectAsState()
+        val hostActivity = context as? android.app.Activity
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showOnboardingSwipePreview = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            PaywallScreen(
+                sessionModel = sessionModel,
+                subscriptionState = state,
+                onSubscribeClicked = { planKey ->
+                    hostActivity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, planKey) }
+                },
+                onSwitchToAnnualClicked = {
+                    hostActivity?.let {
+                        sessionModel.billingManager.launchPlanChangeFlow(
+                            it,
+                            com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                        )
+                    }
+                },
+                onClose = { showOnboardingSwipePreview = false },
+                isHardGate = false,
+                initialPageOverride = 0
+            )
+        }
     }
 }
