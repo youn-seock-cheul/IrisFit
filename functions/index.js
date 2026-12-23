@@ -617,3 +617,121 @@ exports.handlePlayRtdn = onMessagePublished(RTDN_TOPIC, async (event) => {
         });
     }
 });
+
+// ---------------------------------------------------------------------------
+// Server-Side 6하 원칙 (5W1H) Admin Error Alert Email (Non-Personal SMTP Server)
+// ---------------------------------------------------------------------------
+const ADMIN_ERROR_EMAILS = [
+    "scyoun0101@gmail.com",
+    "odrimijin07@gmail.com",
+    "sizeryoun@gmail.com"
+];
+
+/**
+ * Triggered whenever the Android app writes a structured 5W1H error document to
+ * `error_reports/{reportId}`. Sends a formatted alert email via server SMTP
+ * (configured via Firebase Functions environment/secrets: SMTP_HOST, SMTP_PORT,
+ * SMTP_USER, SMTP_PASS, SMTP_FROM — never personal Gmail credentials in source).
+ */
+exports.sendAdminErrorReportEmail = onDocumentCreated(
+    "error_reports/{reportId}",
+    async (event) => {
+        const snapshot = event.data;
+        if (!snapshot) return;
+
+        const data = snapshot.data() || {};
+        const reportId = event.params.reportId;
+        const smtpHost = process.env.SMTP_HOST || "";
+        const smtpPort = Number(process.env.SMTP_PORT || 587);
+        const smtpUser = process.env.SMTP_USER || "";
+        const smtpPass = process.env.SMTP_PASS || "";
+        const smtpFrom = process.env.SMTP_FROM || "IrisFit Alert Server <noreply@irisfit.app>";
+
+        if (!smtpHost || !smtpUser || !smtpPass) {
+            console.warn("SMTP server env vars not configured; skipping email delivery", { reportId });
+            await snapshot.ref.set({
+                emailStatus: "smtp_not_configured",
+                processedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+            return;
+        }
+
+        const who = String(data.who || "알 수 없음");
+        const whenKst = String(data.whenKst || data.whenIso || new Date().toISOString());
+        const where = String(data.where || "알 수 없음");
+        const what = String(data.what || "앱 오류 발생");
+        const how = String(data.how || "경로 정보 없음");
+        const why = String(data.why || "원인 정보 없음");
+
+        const subject = `[IrisFit 오류 알림] ${what} (${where})`;
+        const textBody = [
+            "=== IrisFit 앱 오류 리포트 (6하 원칙) ===",
+            `리포트 ID: ${reportId}`,
+            "",
+            `1. 누가 (Who): ${who}`,
+            `2. 언제 (When): ${whenKst}`,
+            `3. 어디서 (Where): ${where}`,
+            `4. 무엇을 (What): ${what}`,
+            `5. 어떻게 (How): ${how}`,
+            `6. 왜 (Why):\n${why}`,
+            "",
+            "— IrisFit Server Alert System (자동 발송)"
+        ].join("\n");
+
+        const escapeHtml = (s) => s
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/\n/g, "<br/>");
+
+        const htmlBody = `
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 640px; padding: 20px; background: #0B1715; color: #F3FAF7; border-radius: 12px;">
+              <h2 style="color: #83ECCB; margin-top: 0;">IrisFit 앱 오류 리포트 (6하 원칙)</h2>
+              <p style="color: #9EB3AC; font-size: 12px;">Report ID: ${escapeHtml(reportId)}</p>
+              <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                <tr><td style="padding: 8px; color: #83ECCB; width: 110px; vertical-align: top;"><b>1. 누가 (Who)</b></td><td style="padding: 8px;">${escapeHtml(who)}</td></tr>
+                <tr><td style="padding: 8px; color: #83ECCB; vertical-align: top;"><b>2. 언제 (When)</b></td><td style="padding: 8px;">${escapeHtml(whenKst)}</td></tr>
+                <tr><td style="padding: 8px; color: #83ECCB; vertical-align: top;"><b>3. 어디서 (Where)</b></td><td style="padding: 8px;">${escapeHtml(where)}</td></tr>
+                <tr><td style="padding: 8px; color: #83ECCB; vertical-align: top;"><b>4. 무엇을 (What)</b></td><td style="padding: 8px;">${escapeHtml(what)}</td></tr>
+                <tr><td style="padding: 8px; color: #83ECCB; vertical-align: top;"><b>5. 어떻게 (How)</b></td><td style="padding: 8px;">${escapeHtml(how)}</td></tr>
+                <tr><td style="padding: 8px; color: #83ECCB; vertical-align: top;"><b>6. 왜 (Why)</b></td><td style="padding: 8px; font-family: monospace; font-size: 12px;">${escapeHtml(why)}</td></tr>
+              </table>
+              <p style="color: #6B8079; font-size: 11px; margin-top: 18px;">IrisFit Server Alert System (자동 발송 메일)</p>
+            </div>
+        `;
+
+        try {
+            const nodemailer = require("nodemailer");
+            const transporter = nodemailer.createTransport({
+                host: smtpHost,
+                port: smtpPort,
+                secure: smtpPort === 465,
+                auth: { user: smtpUser, pass: smtpPass }
+            });
+
+            await transporter.sendMail({
+                from: smtpFrom,
+                to: ADMIN_ERROR_EMAILS.join(", "),
+                subject,
+                text: textBody,
+                html: htmlBody
+            });
+
+            await snapshot.ref.set({
+                emailStatus: "sent",
+                recipients: ADMIN_ERROR_EMAILS,
+                sentAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+        } catch (error) {
+            console.error("Failed to send admin error report email", {
+                reportId,
+                errorCode: safeErrorCode(error)
+            });
+            await snapshot.ref.set({
+                emailStatus: "failed",
+                errorCode: safeErrorCode(error),
+                processedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+        }
+    }
+);

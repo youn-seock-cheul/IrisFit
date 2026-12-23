@@ -32,7 +32,6 @@ service cloud.firestore {
         data.keys().hasAll([
           'uid',
           'nickname',
-          'tagCode',
           'handle',
           'handleKey',
           'normalizedHandle',
@@ -43,9 +42,8 @@ service cloud.firestore {
         data.nickname is string &&
         data.nickname.size() > 0 &&
         data.nickname.size() <= 16 &&
-        data.tagCode is string &&
-        data.tagCode.matches('^[0-9]{4}$') &&
-        data.handle == data.nickname + '#' + data.tagCode &&
+        (data.handle == data.nickname ||
+          (('tagCode' in data) && data.tagCode is string && data.tagCode.matches('^[0-9]{4}$') && data.handle == data.nickname + '#' + data.tagCode)) &&
         data.handleKey is string &&
         data.handleKey.matches('^[0-9a-f]{64}$') &&
         data.normalizedHandle is string &&
@@ -186,6 +184,16 @@ service cloud.firestore {
 
     match /subscription_tokens/{tokenHash} {
       allow read, write: if false;
+    }
+
+    // Write-only client error reports -> triggers server SMTP admin alert email
+    match /error_reports/{reportId} {
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasAll(['who', 'whenKst', 'where', 'what', 'how', 'why', 'createdAt']) &&
+        request.resource.data.where is string &&
+        request.resource.data.what is string &&
+        request.resource.data.why is string;
+      allow read, update, delete: if false;
     }
 
     match /handles/{key} {

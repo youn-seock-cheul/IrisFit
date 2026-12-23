@@ -127,9 +127,29 @@ object FirebaseCheerRepository {
     ) {
         ensureAuthenticated(
             onSuccess = { uid ->
-                registerProfileForUid(uid, nickname, tagCode, onResult)
+                registerProfileForUid(uid, nickname, tagCode) { success, err ->
+                    if (!success && !err.isNullOrBlank()) {
+                        ErrorReportManager.reportError(
+                            context = context,
+                            where = "FirebaseCheerRepository / registerProfile",
+                            what = "Firestore 프로필 저장 실패 ($err)",
+                            how = "프로필 이름('$nickname') 저장 및 동기화 실행",
+                            why = err
+                        )
+                    }
+                    onResult(success, err)
+                }
             },
-            onFailure = { onResult(false, "authentication_failed") }
+            onFailure = {
+                ErrorReportManager.reportError(
+                    context = context,
+                    where = "FirebaseCheerRepository / registerProfile",
+                    what = "Firebase 인증 실패 (authentication_failed)",
+                    how = "프로필 이름('$nickname') 저장 전 인증 확인",
+                    why = "FirebaseAuth ensureAuthenticated returned failure"
+                )
+                onResult(false, "authentication_failed")
+            }
         )
     }
 
