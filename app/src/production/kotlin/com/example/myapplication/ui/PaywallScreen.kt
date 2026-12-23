@@ -240,14 +240,6 @@ fun PaywallScreen(
                         }
                     },
                     onSwitchToAnnualClicked = onSwitchToAnnualClicked,
-                    onResetToStep1Debug = {
-                        sessionModel.entitlementManager.setDebugSubscriptionStatus(
-                            SubscriptionStatus.NONE,
-                            daysRemaining = 0,
-                            isAutoRenewing = false
-                        )
-                        scope.launch { pagerState.animateScrollToPage(0) }
-                    },
                     onClose = onClose
                 )
                 else -> OnboardingStep5ProfileSetup(
@@ -1063,7 +1055,6 @@ private fun OnboardingStep4Paywall(
     isConnectingGoogle: Boolean,
     onConnectGoogle: () -> Unit,
     onSwitchToAnnualClicked: () -> Unit,
-    onResetToStep1Debug: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1229,44 +1220,6 @@ private fun OnboardingStep4Paywall(
                                 openPrivacyPolicyUrl(context, sessionModel.tr("privacy_open_web_failed"))
                             }
                         )
-                    }
-
-                    // Debug-only QA Mock bar (strictly excluded from Release builds)
-                    if (BuildConfig.DEBUG) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    sessionModel.entitlementManager.setDebugSubscriptionStatus(
-                                        SubscriptionStatus.TRIAL,
-                                        basePlanId = BillingManager.BASE_PLAN_MONTHLY,
-                                        daysRemaining = 60
-                                    )
-                                },
-                                modifier = Modifier.weight(1f).height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("QA:60d", fontSize = 10.5.sp, color = AuroraMint) }
-                            OutlinedButton(
-                                onClick = {
-                                    sessionModel.entitlementManager.setDebugSubscriptionStatus(
-                                        SubscriptionStatus.ACTIVE,
-                                        basePlanId = BillingManager.BASE_PLAN_MONTHLY,
-                                        daysRemaining = 30
-                                    )
-                                },
-                                modifier = Modifier.weight(1f).height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("QA:$2", fontSize = 10.5.sp, color = AuroraMint) }
-                            OutlinedButton(
-                                onClick = onResetToStep1Debug,
-                                modifier = Modifier.weight(1f).height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("QA:New", fontSize = 10.5.sp, color = AuroraTextSecondary) }
-                        }
                     }
                 }
             }
