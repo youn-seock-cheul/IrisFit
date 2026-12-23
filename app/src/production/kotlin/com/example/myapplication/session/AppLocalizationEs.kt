@@ -1309,5 +1309,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "onb_s5_name_required_toast" to "Ingresa un nombre de perfil.",
     "onb_s4_cta_go_profile" to "Ir a configurar mi perfil",
     "onb_s5_google_connect_cta" to "Conectar cuenta de Google",
-    "onb_s5_cta_start_trial_0" to "Empieza 60 días gratis por $0"
+    "onb_s5_cta_start_trial_0" to "Empieza 60 días gratis por $0",
+    "settings_replay_guide_title" to "Ver guía de inicio de nuevo",
+    "settings_replay_guide_sub" to "Repasa la introducción y funciones clave"
 )

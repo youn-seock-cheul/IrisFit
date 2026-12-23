@@ -1309,5 +1309,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "onb_s5_name_required_toast" to "Veuillez saisir un nom de profil.",
     "onb_s4_cta_go_profile" to "Configurer mon profil",
     "onb_s5_google_connect_cta" to "Connecter un compte Google",
-    "onb_s5_cta_start_trial_0" to "Démarrez 60 jours gratuits à 0 $"
+    "onb_s5_cta_start_trial_0" to "Démarrez 60 jours gratuits à 0 $",
+    "settings_replay_guide_title" to "Revoir le guide de démarrage",
+    "settings_replay_guide_sub" to "Redécouvrez la présentation et les fonctions clés"
 )

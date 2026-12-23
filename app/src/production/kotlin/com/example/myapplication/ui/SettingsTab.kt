@@ -401,6 +401,14 @@ fun SettingsTab(
         IrisSectionLabel(sessionModel.tr("settings_section_support"))
         IrisSettingsGroup {
             IrisSettingsRow(
+                icon = R.drawable.ic_ms_star,
+                title = sessionModel.tr("settings_replay_guide_title"),
+                subtitle = sessionModel.tr("settings_replay_guide_sub"),
+                onClick = { showOnboardingSwipePreview = true },
+                trailing = { IrisChevron() }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
                 icon = R.drawable.ic_ms_mail,
                 title = sessionModel.tr("settings_feedback_title"),
                 subtitle = sessionModel.tr("settings_feedback_sub"),
@@ -665,10 +673,6 @@ fun SettingsTab(
     if (showAdminControlTowerDialog) {
         AdminControlTowerDialog(
             sessionModel = sessionModel,
-            onOpenOnboardingSwipe = {
-                showAdminControlTowerDialog = false
-                showOnboardingSwipePreview = true
-            },
             onDismissRequest = { showAdminControlTowerDialog = false }
         )
     }

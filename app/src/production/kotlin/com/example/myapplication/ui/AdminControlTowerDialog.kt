@@ -153,7 +153,6 @@ fun AdminPasswordDialog(
 @Composable
 fun AdminControlTowerDialog(
     sessionModel: GuidedSessionViewModel,
-    onOpenOnboardingSwipe: () -> Unit = {},
     onDismissRequest: () -> Unit
 ) {
     val context = LocalContext.current
@@ -207,20 +206,6 @@ fun AdminControlTowerDialog(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // 0. 온보딩 1~4단계 스와이프 화면 바로 이동
-                        Button(
-                            onClick = {
-                                onDismissRequest()
-                                onOpenOnboardingSwipe()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(42.dp),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("온보딩 1~5단계 스와이프 화면 열기", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                        }
-
                         // 1. 배터리 15% 위험 상태 강제 시뮬레이션
                         OutlinedButton(
                             onClick = {
