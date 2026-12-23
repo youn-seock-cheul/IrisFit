@@ -1120,40 +1120,6 @@ private fun OnboardingStep4Paywall(
                         }
                     }
 
-                    // Existing active/trial subscriber optional annual upgrade CTA (Settings/Pro Lounge only)
-                    if (!isHardGate && isActiveOrTrial) {
-                        val upgradeLabel = if (isAlreadyYearly) {
-                            sessionModel.tr("billing_manage_sub_btn")
-                        } else {
-                            sessionModel.tr("paywall_cta_switch_annual")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                if (isAlreadyYearly) {
-                                    if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                                        Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                                    }
-                                } else {
-                                    onSwitchToAnnualClicked()
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp),
-                            shape = RoundedCornerShape(23.dp),
-                            border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.55f))
-                        ) {
-                            Text(
-                                text = upgradeLabel,
-                                color = AuroraMintBright,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
                     if (isExpiredOrRefunded) {
                         // 60-day trial expired/consumed: require real Google Play paid subscription ($2/mo or $12/yr)
                         Box(

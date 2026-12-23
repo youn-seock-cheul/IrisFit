@@ -269,23 +269,40 @@ fun MainScreen(
             onDismissRequest = { showPaywall = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            PaywallScreen(
-                sessionModel = sessionModel,
-                subscriptionState = state,
-                onSubscribeClicked = { planKey ->
-                    activity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, planKey) }
-                },
-                onSwitchToAnnualClicked = {
-                    activity?.let {
-                        sessionModel.billingManager.launchPlanChangeFlow(
-                            it,
-                            com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
-                        )
-                    }
-                },
-                onClose = { showPaywall = false },
-                isHardGate = false
-            )
+            if (state.isUnlocked) {
+                // Dedicated Annual Plan Upgrade & Subscription Management screen (separate from Onboarding Step 4)
+                AnnualPlanManageScreen(
+                    sessionModel = sessionModel,
+                    subscriptionState = state,
+                    onSwitchToAnnualClicked = {
+                        activity?.let {
+                            sessionModel.billingManager.launchPlanChangeFlow(
+                                it,
+                                com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                            )
+                        }
+                    },
+                    onClose = { showPaywall = false }
+                )
+            } else {
+                PaywallScreen(
+                    sessionModel = sessionModel,
+                    subscriptionState = state,
+                    onSubscribeClicked = { planKey ->
+                        activity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, planKey) }
+                    },
+                    onSwitchToAnnualClicked = {
+                        activity?.let {
+                            sessionModel.billingManager.launchPlanChangeFlow(
+                                it,
+                                com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                            )
+                        }
+                    },
+                    onClose = { showPaywall = false },
+                    isHardGate = false
+                )
+            }
         }
     }
 }
