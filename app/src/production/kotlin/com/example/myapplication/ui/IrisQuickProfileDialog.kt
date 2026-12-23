@@ -124,16 +124,18 @@ fun ZodiacFaceAvatar(
             .border(borderWidth, borderColor, CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        val isOriginLumi = themeId == ProfileAvatarManager.ORIGIN_LUMI_ID
         Image(
             painter = painterResource(id = spec.drawableRes),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            alignment = BiasAlignment(0f, -0.58f),
+            alignment = if (isOriginLumi) BiasAlignment(0f, -0.06f) else BiasAlignment(0f, -0.58f),
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = 1.48f
-                    scaleY = 1.48f
+                    val zoom = if (isOriginLumi) 1.24f else 1.48f
+                    scaleX = zoom
+                    scaleY = zoom
                 }
                 .alpha(if (locked) 0.32f else 1f)
         )
