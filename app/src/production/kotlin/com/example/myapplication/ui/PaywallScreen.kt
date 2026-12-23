@@ -1554,12 +1554,10 @@ private fun OnboardingStep5ProfileSetup(
                                     ).show()
                                     return@clickable
                                 }
-                                isSaving = true
+                                // Save locally immediately and sync Firestore asynchronously so transition never hangs
                                 prefs.userNickname = clean
-                                GlobalCheerManager.updateMyProfile(context, clean, prefs.userTagCode) { _, _ ->
-                                    isSaving = false
-                                    onCompleteAndStart()
-                                }
+                                GlobalCheerManager.updateMyProfile(context, clean, prefs.userTagCode)
+                                onCompleteAndStart()
                             },
                         contentAlignment = Alignment.Center
                     ) {
