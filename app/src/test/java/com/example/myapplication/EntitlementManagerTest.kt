@@ -151,7 +151,8 @@ class EntitlementManagerTest {
     fun entitlementManager_whitelistsExactThreeAdminEmailsCaseInsensitively() {
         assertTrue(com.example.myapplication.billing.EntitlementManager.isAdminEmail("scyoun0101@gmail.com"))
         assertTrue(com.example.myapplication.billing.EntitlementManager.isAdminEmail("  ODRIMIJIN07@GMAIL.COM "))
-        assertTrue(com.example.myapplication.billing.EntitlementManager.isAdminEmail("garam.youn1@gmail.com"))
+        assertTrue(com.example.myapplication.billing.EntitlementManager.isAdminEmail("sizeryoun@gmail.com"))
+        assertFalse(com.example.myapplication.billing.EntitlementManager.isAdminEmail("garam.youn1@gmail.com"))
         assertFalse(com.example.myapplication.billing.EntitlementManager.isAdminEmail("other@gmail.com"))
         assertFalse(com.example.myapplication.billing.EntitlementManager.isAdminEmail(null))
     }

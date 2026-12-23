@@ -153,6 +153,13 @@ fun PaywallScreen(
                 sessionModel.billingManager.queryPurchases()
                 afterSuccess(resolvedEmail)
             } else if (!err.isNullOrBlank()) {
+                com.example.myapplication.data.ErrorReportManager.reportError(
+                    context = context,
+                    where = "PaywallScreen / Step 5 Profile Setup",
+                    what = "Google 계정 연결 실패",
+                    how = "온보딩 5단계에서 Google 계정 연결 버튼 클릭",
+                    why = err
+                )
                 Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
             }
         }
@@ -160,31 +167,20 @@ fun PaywallScreen(
 
     fun handleCompleteProfileAndEnter() {
         val currentEmail = googleEmail ?: GoogleAuthManager.currentGoogleEmail()
-        if (EntitlementManager.isAdminEmail(currentEmail)) {
-            sessionModel.entitlementManager.grantAdminTrialAccess(currentEmail)
+        try {
+            // Allow all users (both regular & admin) to start 60-day free trial immediately without Play Billing popup
+            sessionModel.entitlementManager.startFreeTrialRegistration(currentEmail)
             onClose()
-            return
-        }
-        if (isActiveOrTrial) {
-            onClose()
-            return
-        }
-        if (!isGoogleLinked) {
-            Toast.makeText(
-                context,
-                sessionModel.tr("paywall_google_required_toast"),
-                Toast.LENGTH_SHORT
-            ).show()
-            connectGoogleAccount { signedInEmail ->
-                if (EntitlementManager.isAdminEmail(signedInEmail)) {
-                    sessionModel.entitlementManager.grantAdminTrialAccess(signedInEmail)
-                    onClose()
-                } else {
-                    onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
-                }
-            }
-        } else {
-            onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
+        } catch (t: Throwable) {
+            com.example.myapplication.data.ErrorReportManager.reportError(
+                context = context,
+                where = "PaywallScreen / Step 5 Profile Setup",
+                what = "60일 무료체험 시작 및 홈 전환 실패",
+                how = "온보딩 5단계에서 '0원으로 60일 무료체험 시작하세요' 버튼 클릭",
+                why = t.message ?: t.javaClass.simpleName,
+                throwable = t
+            )
+            Toast.makeText(context, t.message ?: "Error", Toast.LENGTH_SHORT).show()
         }
     }
 
