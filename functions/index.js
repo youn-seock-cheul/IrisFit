@@ -1,8 +1,12 @@
 const { createHash } = require("node:crypto");
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onRequest } = require("firebase-functions/v2/https");
+const { onMessagePublished } = require("firebase-functions/v2/pubsub");
 const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { FieldValue, Timestamp, getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { GoogleAuth } = require("google-auth-library");
 
 initializeApp();
 
@@ -359,3 +363,257 @@ exports.sendCheerReactionNotification = onDocumentCreated(
         }
     }
 );
+
+// ============================================================================
+// Google Play Billing Subscription Verification & RTDN (billing.md §4 & §7)
+// ============================================================================
+
+const PLAY_PACKAGE_NAME = "com.irisfit.app";
+const SUBSCRIPTION_TOKENS = "subscription_tokens";
+const RTDN_TOPIC = "play-billing-rtdn";
+const RTDN_SUBSCRIPTION_REVOKED = 12;
+
+const playAuth = new GoogleAuth({
+    scopes: ["https://www.googleapis.com/auth/androidpublisher"]
+});
+
+function sha256Hex(value) {
+    return createHash("sha256").update(String(value || ""), "utf8").digest("hex");
+}
+
+/**
+ * Fetches authoritative subscription state from Google Play Developer API
+ * `purchases.subscriptionsv2.get` and maps it to IrisFit's canonical 7 states.
+ */
+async function queryPlaySubscriptionV2(purchaseToken, notificationType = 0) {
+    const client = await playAuth.getClient();
+    const tokenRes = await client.getAccessToken();
+    const accessToken = typeof tokenRes === "string" ? tokenRes : tokenRes?.token;
+    if (!accessToken) {
+        throw new Error("play_oauth_token_unavailable");
+    }
+
+    const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(PLAY_PACKAGE_NAME)}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`;
+    const response = await fetch(url, {
+        method: "GET",
+        headers: {
+            Authorization: `Bearer ${accessToken}`,
+            Accept: "application/json"
+        }
+    });
+
+    if (!response.ok) {
+        const errBody = await response.text().catch(() => "");
+        throw new Error(`play_api_http_${response.status}:${errBody.slice(0, 160)}`);
+    }
+
+    const data = await response.json();
+    const lineItem = Array.isArray(data.lineItems) && data.lineItems.length > 0 ? data.lineItems[0] : {};
+    const expiryTimeMillis = lineItem.expiryTime ? Date.parse(lineItem.expiryTime) || 0 : 0;
+    const basePlanId = lineItem.offerDetails?.basePlanId ||
+        (lineItem.productId === "irisfit_pro_yearly" ? "yearly" : "monthly");
+    const offerId = lineItem.offerDetails?.offerId || "";
+    const offerTags = Array.isArray(lineItem.offerDetails?.offerTags) ? lineItem.offerDetails.offerTags : [];
+    const autoRenewEnabled = Boolean(lineItem.autoRenewingPlan?.autoRenewEnabled);
+    const playState = data.subscriptionState || "SUBSCRIPTION_STATE_UNSPECIFIED";
+    const now = Date.now();
+
+    let status = "EXPIRED";
+    let isInGracePeriod = false;
+
+    if (notificationType === RTDN_SUBSCRIPTION_REVOKED) {
+        status = "REFUNDED";
+    } else if (playState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD") {
+        status = "BILLING_RETRY";
+        isInGracePeriod = true;
+    } else if (playState === "SUBSCRIPTION_STATE_ON_HOLD") {
+        status = "BILLING_RETRY";
+        isInGracePeriod = false;
+    } else if (playState === "SUBSCRIPTION_STATE_CANCELED") {
+        status = expiryTimeMillis > now ? "CANCELED" : "EXPIRED";
+    } else if (playState === "SUBSCRIPTION_STATE_ACTIVE") {
+        const isTrialOffer = Boolean(offerId) ||
+            offerTags.some((tag) => /trial|60d|free/i.test(String(tag)));
+        status = isTrialOffer ? "TRIAL" : "ACTIVE";
+    } else if (playState === "SUBSCRIPTION_STATE_EXPIRED") {
+        const hasRevocationContext = Boolean(data.canceledStateContext?.developerInitiatedCancellation);
+        status = hasRevocationContext ? "REFUNDED" : "EXPIRED";
+    }
+
+    return {
+        status,
+        basePlanId,
+        expiryTimeMillis,
+        isAutoRenewing: autoRenewEnabled && (status === "TRIAL" || status === "ACTIVE" || status === "BILLING_RETRY"),
+        isInGracePeriod,
+        playSubscriptionState: playState,
+        obfuscatedExternalAccountId: data.externalAccountIdentifiers?.obfuscatedExternalAccountId || ""
+    };
+}
+
+/**
+ * HTTPS endpoint invoked by the Android client immediately after purchase / restore.
+ * Verifies Firebase ID token, enforces 1:1 `purchaseToken` <-> `uid` ownership, queries
+ * Google Play `purchases.subscriptionsv2.get`, and writes `users/{uid}/subscription/current`.
+ */
+exports.verifyPlaySubscription = onRequest(async (req, res) => {
+    if (req.method !== "POST") {
+        res.status(405).json({ error: "method_not_allowed" });
+        return;
+    }
+
+    const authHeader = req.get("Authorization") || "";
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!match) {
+        res.status(401).json({ error: "missing_auth_token" });
+        return;
+    }
+
+    let uid;
+    try {
+        const decoded = await getAuth().verifyIdToken(match[1]);
+        uid = decoded.uid;
+    } catch (error) {
+        res.status(401).json({ error: "invalid_auth_token" });
+        return;
+    }
+
+    const purchaseToken = typeof req.body?.purchaseToken === "string" ? req.body.purchaseToken.trim() : "";
+    if (!purchaseToken || purchaseToken.length > 512) {
+        res.status(400).json({ error: "invalid_purchase_token" });
+        return;
+    }
+
+    try {
+        const verified = await queryPlaySubscriptionV2(purchaseToken);
+        const tokenHash = sha256Hex(purchaseToken);
+        const uidHash = sha256Hex(uid);
+        const tokenRef = db.collection(SUBSCRIPTION_TOKENS).doc(tokenHash);
+        const subRef = db.collection("users").doc(uid).collection("subscription").doc("current");
+
+        // Enforce 1:1 token ownership & obfuscatedExternalAccountId match (billing.md §5)
+        const binding = await db.runTransaction(async (tx) => {
+            const existing = await tx.get(tokenRef);
+            if (existing.exists && existing.get("ownerUid") && existing.get("ownerUid") !== uid) {
+                return { mismatch: true };
+            }
+            if (verified.obfuscatedExternalAccountId && verified.obfuscatedExternalAccountId !== uidHash) {
+                return { mismatch: true };
+            }
+
+            tx.set(tokenRef, {
+                ownerUid: uid,
+                obfuscatedAccountId: uidHash,
+                basePlanId: verified.basePlanId,
+                status: verified.status,
+                updatedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            tx.set(subRef, {
+                status: verified.status,
+                basePlanId: verified.basePlanId,
+                expiryTimeMillis: verified.expiryTimeMillis,
+                isAutoRenewing: verified.isAutoRenewing,
+                isInGracePeriod: verified.isInGracePeriod,
+                purchaseToken,
+                accountMismatch: false,
+                playSubscriptionState: verified.playSubscriptionState,
+                updatedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            return { mismatch: false };
+        });
+
+        if (binding.mismatch) {
+            await subRef.set({
+                status: "NONE",
+                accountMismatch: true,
+                isAutoRenewing: false,
+                isInGracePeriod: false,
+                updatedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+            res.status(200).json({
+                status: "NONE",
+                basePlanId: verified.basePlanId,
+                expiryTimeMillis: 0,
+                isAutoRenewing: false,
+                isInGracePeriod: false,
+                accountMismatch: true
+            });
+            return;
+        }
+
+        res.status(200).json({
+            status: verified.status,
+            basePlanId: verified.basePlanId,
+            expiryTimeMillis: verified.expiryTimeMillis,
+            isAutoRenewing: verified.isAutoRenewing,
+            isInGracePeriod: verified.isInGracePeriod,
+            accountMismatch: false
+        });
+    } catch (error) {
+        const errorCode = safeErrorCode(error);
+        console.error("verifyPlaySubscription failed", { uid, errorCode });
+        res.status(502).json({ error: errorCode });
+    }
+});
+
+/**
+ * Pub/Sub listener for Google Play Real-Time Developer Notifications (RTDN).
+ * Updates `users/{ownerUid}/subscription/current` whenever Play notifies renewals,
+ * cancellations, billing retries/grace periods, revocations, or expirations.
+ */
+exports.handlePlayRtdn = onMessagePublished(RTDN_TOPIC, async (event) => {
+    const rawData = event.data?.message?.data;
+    if (!rawData) return;
+
+    let payload;
+    try {
+        payload = JSON.parse(Buffer.from(rawData, "base64").toString("utf8"));
+    } catch (error) {
+        console.error("Invalid RTDN payload encoding");
+        return;
+    }
+
+    const subNotif = payload.subscriptionNotification;
+    if (!subNotif || typeof subNotif.purchaseToken !== "string") return;
+
+    const purchaseToken = subNotif.purchaseToken.trim();
+    const notificationType = Number(subNotif.notificationType || 0);
+    const tokenHash = sha256Hex(purchaseToken);
+
+    try {
+        const tokenSnap = await db.collection(SUBSCRIPTION_TOKENS).doc(tokenHash).get();
+        if (!tokenSnap.exists || !tokenSnap.get("ownerUid")) {
+            console.warn("RTDN received for unbound purchaseToken", { tokenHash, notificationType });
+            return;
+        }
+        const ownerUid = tokenSnap.get("ownerUid");
+        const verified = await queryPlaySubscriptionV2(purchaseToken, notificationType);
+
+        await db.collection("users").doc(ownerUid).collection("subscription").doc("current").set({
+            status: verified.status,
+            basePlanId: verified.basePlanId,
+            expiryTimeMillis: verified.expiryTimeMillis,
+            isAutoRenewing: verified.isAutoRenewing,
+            isInGracePeriod: verified.isInGracePeriod,
+            purchaseToken,
+            accountMismatch: false,
+            playSubscriptionState: verified.playSubscriptionState,
+            lastRtdnType: notificationType,
+            updatedAt: FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        await db.collection(SUBSCRIPTION_TOKENS).doc(tokenHash).set({
+            status: verified.status,
+            basePlanId: verified.basePlanId,
+            updatedAt: FieldValue.serverTimestamp()
+        }, { merge: true });
+    } catch (error) {
+        console.error("handlePlayRtdn processing failed", {
+            tokenHash,
+            notificationType,
+            errorCode: safeErrorCode(error)
+        });
+    }
+});

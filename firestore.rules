@@ -154,6 +154,38 @@ service cloud.firestore {
         request.resource.data.updatedAt == request.time &&
         validUserHandleAfter(uid, request.resource.data.handleKey);
       allow delete: if false;
+
+      // Authoritative Play subscription state: server-written only (Admin SDK), owner read-only
+      match /subscription/{docId} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow list, write: if false;
+      }
+
+      // Lumi Friends backup vault (preserves collection across reinstalls/device changes)
+      match /vault/{docId} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() &&
+          request.auth.uid == uid &&
+          docId == 'lumi_friends' &&
+          request.resource.data.keys().hasOnly(['collectionJson', 'updatedAt']) &&
+          request.resource.data.collectionJson is string &&
+          request.resource.data.collectionJson.size() <= 65536;
+        allow list, delete: if false;
+      }
+
+      // Anonymized device AI compatibility metrics (billing.md §7)
+      match /meta/{docId} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() &&
+          request.auth.uid == uid &&
+          docId == 'device_compat' &&
+          request.resource.data.keys().hasOnly(['manufacturer', 'model', 'sdkInt', 'geminiNanoState', 'updatedAt']);
+        allow list, delete: if false;
+      }
+    }
+
+    match /subscription_tokens/{tokenHash} {
+      allow read, write: if false;
     }
 
     match /handles/{key} {
