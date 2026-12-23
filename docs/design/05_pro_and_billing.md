@@ -21,17 +21,19 @@
 
 ## 2. 화면 설계: 전면 구독 게이트, 페이월 & Pro 라운지 4단
 
-### 2.1 전면 구독 게이트 & 페이월 (`PaywallScreen.kt` — `520.dp` 중앙 정렬 + `Scaffold(bottomBar)`)
+### 2.1 4단계 오로라 온보딩 & 전면 구독 게이트 (`PaywallScreen.kt` — `HorizontalPager(4)` + Obsidian-Emerald Aurora)
 * **호스팅**:
-  - 미구독/만료 시 `MainActivity.kt` 루트에서 `PaywallScreen(isHardGate = true)` 직접 렌더링(닫기 버튼 미노출).
-  - 유효 구독 중 설정/Pro 라운지에서 오픈 시 `isHardGate = false`(닫기 가능, 연간 `DEFERRED` 전환 / Play 관리 화면).
-* **구성**:
-  1. **1단계 Google 계정 연결 카드**: `GoogleAuthManager.signInWithGoogle()` 연결/전환, 연결 성공 시 `FirebaseSubscriptionRepository.startObservingForCurrentUser()` + `billingManager.queryPurchases()` 자동 실행.
-  2. **계정 불일치 경고 배너**: `hasAccountMismatch == true` 시 타 계정 구매 안내 및 계정 전환 유도.
-  3. **신규/만료 플랜 카드**: `monthly` 기본 강조(Play가 60일 체험 Offer를 반환한 신규 계정에게만 `60일 무료 체험` 배지 및 자동 갱신 고지 표출; 재가입자는 월간 정기요금 고지; 만료자에게는 데이터 영구 보존 배너 표출).
-  4. **기존 회원 연간 변경 카드**: `isActiveOrTrial && !isAlreadyYearly` 시 `yearly`($12/년) 카드 + `ReplacementMode.DEFERRED` 안내 + 스티키 하단 `[연간 플랜으로 변경 ($12/년)]` 버튼.
-  5. **Gemini Nano 기기 호환성 사전 고지 카드**: `GeminiNanoCoachManager.checkAvailability()` 실측 결과를 페이월에서 사전 고지(지원 기기 vs 미지원 기기 스마트 로컬 코치 대체) + 익명 호환성 통계(`users/{uid}/meta/device_compat`) 기록.
-  6. **Play 정책 필수 푸터**: `[기존 구독 복원]`, `[구독 관리]`, `[개인정보처리방침]`, `[계정 및 데이터 삭제]` 확인 다이얼로그. (Debug 빌드 한정 QA 7상태 시뮬레이터 숏컷 포함, Release 완전 제외)
+  - 신규 미구독자(`isHardGate && status == NONE && !hasAccountMismatch`): 4단계 스와이프 온보딩(`HorizontalPager`) 1단계부터 시작, 우측 상단 `[건너뛰기]`로 4단계(결제/체험) 즉시 이동 가능.
+  - 기존 만료/환불/계정 불일치 또는 설정·Pro 라운지 진입(`isHardGate = false`): 4단계 페이월/구독 관리 화면으로 즉시 진입(유효 구독자는 닫기 가능 및 연간 `DEFERRED` 전환).
+* **4단계 구성 (`res/drawable-nodpi/onboarding_*.jpg` + 6개국어 `onb_*` 키)**:
+  1. **1단계 문제 공감 (Hook)**: 상단 `IrisBrandEyeMark + IrisFit` & `[건너뛰기]`, 클로즈업 눈 히어로 아트워크(`onboarding_hero_eye.jpg`) + 페이드 마스크, 감성 타이틀 + `[다음 →]` 민트 필 CTA.
+  2. **2단계 실시간 눈 배터리 (Solution 1)**: 오로라 실크 웨이브 배경, 애니메이션 원형 `82%` 게이지 + 브랜드 눈 마크 + 오버랩 상태 필 + 2행 프로스트 글래스 요약 카드 + `[다음 →]` CTA.
+  3. **3단계 하루 3분 안구 훈련 & Lumi AI 코치 (Solution 2)**: 3D Lumi 마스코트(`onboarding_lumi_3d.jpg`) + 좌우 4종 기울어진 글래스 훈련 배지(원근 조절/시선 추적/부드러운 추적/집중 훈련) + 파스텔 민트 말풍선 필 + `[혜택 확인하기 →]` CTA.
+  4. **4단계 무료 체험 & 구독 게이트 (Paywall)**:
+     - 상단 `신규 회원 전용 특별 혜택` 필 배지, 3종 핵심 혜택 체크리스트, 3D 민트 선물 상자(`onboarding_gift_3d.jpg`)가 결합된 가격 카드(`60일 무료 체험 후 월 $2.00` · `연간 구독 시 $12.00` · D-30/15/7/1 사전 알림 고지).
+     - **듀얼 필 CTA**: 상단 민트 메인 버튼(`[0원으로 60일 무료 체험 시작하기]` / 기존 회원 시 `[연간 플랜으로 변경 ($12/년)]`), 하단 4색 Google `G` 로고 버튼(`[Google 계정으로 시작]` 또는 연동 이메일 표시).
+     - **계정 불일치 / 만료 데이터 영구 보존 배너**: 해당 상태에서만 간결하게 표시.
+     - **Play 정책 필수 푸터**: `기존 구독 복원 | 구독 관리 | 개인정보처리방침` (계정 삭제는 설정 화면에서 제공; Debug 빌드 한정 `QA:60d / QA:$2 / QA:Lock` 컴팩트 바 포함, Release 완전 제외).
 
 ### 2.2 Pro 라운지 탭 (`ProLoungeTab.kt` — `520.dp` 1열 + 스크롤 단서)
 1. **[1단] 7상태 멤버십 배너**: `SubscriptionStatus`별 정확한 타이틀/설명 + 월간·체험 중 `[연간 플랜으로 변경 ($12/년)]` 1-Tap 진입.

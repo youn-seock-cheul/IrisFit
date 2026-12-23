@@ -22,10 +22,12 @@
 │  눈 건강 홈   [Health Connect 연동됨]  [배지] [아바타]   │  <-- PlanStatusBadge + IrisProfileAvatarButton
 │  오늘 화면 사용: 2시간 15분                             │  <-- ScreenTimeManager.formatScreenTime()
 ├────────────────────────────────────────────────────────┤
-│ [1] EyePedometerCard (WellnessHome.kt)                 │
-│  ├─ 맥동 로고 + 제목 + ⓘ(클릭형 툴팁) + 실시간 자세 배지 │
-│  ├─ 대형 점수("--%" / "84%") + 상태 도트 + 14dp 수평 바 │  <-- LinearProgressIndicator (원형 아님)
-│  ├─ 상태별 설명 콜아웃 (fatigueStatus.descKey)          │
+│ [1] EyePedometerCard (WellnessHome.kt — Aurora Dark/Light) │
+│  ├─ 실크 오로라 웨이브 배경 (Dark `#0A1413` / Light `#F3FBF7`) │
+│  ├─ 헤더: 맥동 로고 + 제목 + ⓘ(클릭형 툴팁) + 실시간 자세 배지 │
+│  ├─ 중앙 원형 오로라 링 게이지(`196.dp`) + 브랜드 눈 심볼 + 대형 점수("--%" / "82%") │
+│  ├─ 링 하단 오버랩 상태 필 (`쾌적`/`초기 피로`/`피로 누적`/`휴식 시급`/`미측정`) │
+│  ├─ 2행 프로스트 글래스 요약 카드: [오늘의 사용 시간] + [권장 휴식 상태 & descKey] │
 │  ├─ 3액션 타일: [30초 휴식] [원근 조절] [시선 추적]      │  <-- min 12sp, 확대 글꼴 비축소, shortText
 │  ├─ 인라인 Health Connect 섹션: [새로고침] [관리] + 요약│  <-- 다국어 폴백 (health_empty_summary / health_sleep_only_fmt)
 │  └─ [ sns_share ] TextButton                           │
