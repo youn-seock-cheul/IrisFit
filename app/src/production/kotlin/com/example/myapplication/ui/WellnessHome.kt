@@ -185,27 +185,59 @@ fun EyePedometerCard(
         elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 3.dp else 2.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle silk aurora background waves (adaptive for Dark & Light)
+            // Rich silk aurora background waves (luminous in both Dark & Light modes)
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
+
+                // Base vertical aurora wash (adds lush mint depth in Light mode)
+                if (!isDark) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                statusColor.copy(alpha = 0.14f),
+                                Color(0xFFF3FBF7),
+                                statusGlowEnd.copy(alpha = 0.12f)
+                            )
+                        )
+                    )
+                }
+
+                // Primary aurora halo bloom behind the circular battery ring
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            statusColor.copy(alpha = if (isDark) 0.14f else 0.10f),
+                            statusColor.copy(alpha = if (isDark) 0.16f else 0.24f),
+                            statusGlowEnd.copy(alpha = if (isDark) 0.05f else 0.10f),
                             Color.Transparent
                         ),
-                        center = Offset(w * 0.50f, h * 0.28f),
-                        radius = w * 0.72f
+                        center = Offset(w * 0.50f, h * 0.27f),
+                        radius = w * 0.78f
                     ),
-                    center = Offset(w * 0.50f, h * 0.28f),
-                    radius = w * 0.72f
+                    center = Offset(w * 0.50f, h * 0.27f),
+                    radius = w * 0.78f
                 )
+
+                // Secondary soft aqua-mint bloom at lower-right for depth
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF38BDF8).copy(alpha = if (isDark) 0.08f else 0.14f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.88f, h * 0.76f),
+                        radius = w * 0.62f
+                    ),
+                    center = Offset(w * 0.88f, h * 0.76f),
+                    radius = w * 0.62f
+                )
+
+                // Flowing silk ribbon 1
                 val silk1 = Path().apply {
-                    moveTo(-w * 0.1f, h * 0.34f)
-                    cubicTo(w * 0.28f, h * 0.18f, w * 0.68f, h * 0.42f, w * 1.1f, h * 0.24f)
-                    lineTo(w * 1.1f, h * 0.38f)
-                    cubicTo(w * 0.68f, h * 0.54f, w * 0.28f, h * 0.30f, -w * 0.1f, h * 0.46f)
+                    moveTo(-w * 0.1f, h * 0.32f)
+                    cubicTo(w * 0.26f, h * 0.16f, w * 0.68f, h * 0.42f, w * 1.12f, h * 0.22f)
+                    lineTo(w * 1.12f, h * 0.36f)
+                    cubicTo(w * 0.68f, h * 0.55f, w * 0.26f, h * 0.29f, -w * 0.1f, h * 0.45f)
                     close()
                 }
                 drawPath(
@@ -213,7 +245,28 @@ fun EyePedometerCard(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            statusColor.copy(alpha = if (isDark) 0.08f else 0.06f),
+                            statusColor.copy(alpha = if (isDark) 0.10f else 0.20f),
+                            statusGlowEnd.copy(alpha = if (isDark) 0.07f else 0.15f),
+                            Color.Transparent
+                        )
+                    )
+                )
+
+                // Flowing silk ribbon 2 (counter-wave)
+                val silk2 = Path().apply {
+                    moveTo(-w * 0.12f, h * 0.44f)
+                    cubicTo(w * 0.32f, h * 0.56f, w * 0.70f, h * 0.24f, w * 1.12f, h * 0.38f)
+                    lineTo(w * 1.12f, h * 0.48f)
+                    cubicTo(w * 0.70f, h * 0.35f, w * 0.32f, h * 0.66f, -w * 0.12f, h * 0.54f)
+                    close()
+                }
+                drawPath(
+                    path = silk2,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0xFF38BDF8).copy(alpha = if (isDark) 0.06f else 0.12f),
+                            statusColor.copy(alpha = if (isDark) 0.08f else 0.16f),
                             Color.Transparent
                         )
                     )
