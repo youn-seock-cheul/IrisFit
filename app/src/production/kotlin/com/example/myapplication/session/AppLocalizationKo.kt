@@ -1306,5 +1306,8 @@ internal val stringsKo: Map<String, String> = mapOf(
     "onb_s5_name_placeholder" to "예: 루미, 민수, Iris",
     "onb_s5_name_hint" to "언제든 프로필 아이콘에서 변경할 수 있어요.",
     "onb_s5_cta_complete" to "프로필 저장하고 60일 무료 체험 시작",
-    "onb_s5_name_required_toast" to "프로필 이름을 입력해 주세요."
+    "onb_s5_name_required_toast" to "프로필 이름을 입력해 주세요.",
+    "onb_s4_cta_go_profile" to "프로필 설정하러 가기",
+    "onb_s5_google_connect_cta" to "Google 계정 연결하기",
+    "onb_s5_cta_start_trial_0" to "0원으로 60일 무료체험 시작하세요"
 )

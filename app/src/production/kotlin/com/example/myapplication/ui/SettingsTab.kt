@@ -99,7 +99,8 @@ import java.time.LocalDate
 fun SettingsTab(
     sessionModel: GuidedSessionViewModel,
     modifier: Modifier,
-    onOpenPaywall: () -> Unit = {}
+    onOpenPaywall: () -> Unit = {},
+    onNavigateToHome: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -693,7 +694,10 @@ fun SettingsTab(
                         )
                     }
                 },
-                onClose = { showOnboardingSwipePreview = false },
+                onClose = {
+                    showOnboardingSwipePreview = false
+                    onNavigateToHome()
+                },
                 isHardGate = false,
                 initialPageOverride = 0
             )

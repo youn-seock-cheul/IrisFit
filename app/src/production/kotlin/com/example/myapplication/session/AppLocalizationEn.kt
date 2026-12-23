@@ -1306,5 +1306,8 @@ internal val stringsEn: Map<String, String> = mapOf(
     "onb_s5_name_placeholder" to "e.g., Lumi, Alex, Iris",
     "onb_s5_name_hint" to "You can change this anytime from your profile.",
     "onb_s5_cta_complete" to "Save Profile & Start 60-Day Free Trial",
-    "onb_s5_name_required_toast" to "Please enter a profile name."
+    "onb_s5_name_required_toast" to "Please enter a profile name.",
+    "onb_s4_cta_go_profile" to "Set Up My Profile",
+    "onb_s5_google_connect_cta" to "Connect Google Account",
+    "onb_s5_cta_start_trial_0" to "Start 60-Day Free Trial for $0"
 )

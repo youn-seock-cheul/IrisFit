@@ -165,7 +165,8 @@ fun MainScreen(
                     4 -> SettingsTab(
                         sessionModel = sessionModel,
                         modifier = tabModifier,
-                        onOpenPaywall = { showPaywall = true }
+                        onOpenPaywall = { showPaywall = true },
+                        onNavigateToHome = { updateTab(0) }
                     )
                 }
 

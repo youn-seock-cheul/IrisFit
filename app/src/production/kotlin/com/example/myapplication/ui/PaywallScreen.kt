@@ -231,13 +231,8 @@ fun PaywallScreen(
                     monthlyDynamicPrice = monthlyDynamicPrice,
                     annualDynamicPrice = annualDynamicPrice,
                     billingError = billingError,
-                    isGoogleLinked = isGoogleLinked,
-                    googleEmail = googleEmail,
-                    isConnectingGoogle = isConnectingGoogle,
-                    onConnectGoogle = {
-                        connectGoogleAccount {
-                            scope.launch { pagerState.animateScrollToPage(4) }
-                        }
+                    onGoToProfileStep = {
+                        scope.launch { pagerState.animateScrollToPage(4) }
                     },
                     onSwitchToAnnualClicked = onSwitchToAnnualClicked,
                     onClose = onClose
@@ -245,7 +240,10 @@ fun PaywallScreen(
                 else -> OnboardingStep5ProfileSetup(
                     sessionModel = sessionModel,
                     isHardGate = isHardGate,
+                    isGoogleLinked = isGoogleLinked,
                     googleEmail = googleEmail,
+                    isConnectingGoogle = isConnectingGoogle,
+                    onConnectGoogle = { connectGoogleAccount() },
                     onBackToStep4 = { scope.launch { pagerState.animateScrollToPage(3) } },
                     onCompleteAndStart = { handleCompleteProfileAndEnter() },
                     onClose = onClose
@@ -1050,10 +1048,7 @@ private fun OnboardingStep4Paywall(
     monthlyDynamicPrice: String?,
     annualDynamicPrice: String?,
     billingError: String?,
-    isGoogleLinked: Boolean,
-    googleEmail: String?,
-    isConnectingGoogle: Boolean,
-    onConnectGoogle: () -> Unit,
+    onGoToProfileStep: () -> Unit,
     onSwitchToAnnualClicked: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -1140,45 +1135,38 @@ private fun OnboardingStep4Paywall(
                         }
                     }
 
-                    // Primary Google Account Start Pill (selecting account immediately advances to Step 5 Profile Name Setup)
-                    Surface(
+                    // Primary CTA: Go to Step 5 Profile Setup
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
-                            .clickable(enabled = !isConnectingGoogle, onClick = onConnectGoogle),
-                        shape = RoundedCornerShape(27.dp),
-                        color = Color(0xFFF4FBF8),
-                        border = BorderStroke(1.2.dp, AuroraMint),
-                        shadowElevation = 6.dp
+                            .clip(RoundedCornerShape(27.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                                )
+                            )
+                            .clickable(onClick = onGoToProfileStep),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 18.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp)
                         ) {
-                            if (isConnectingGoogle) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.2.dp,
-                                    color = AuroraMintDeep
-                                )
-                            } else {
-                                FourColorGoogleLogo()
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
-                                    "${sessionModel.tr("onb_s4_google_start")} ($googleEmail)"
-                                } else {
-                                    sessionModel.tr("onb_s4_google_start")
-                                },
+                                text = sessionModel.tr("onb_s4_cta_go_profile"),
                                 color = AuroraMintOnBtn,
-                                fontSize = 15.sp,
+                                fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = AuroraMintOnBtn,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -1468,7 +1456,10 @@ private fun OnboardingStep4Paywall(
 private fun OnboardingStep5ProfileSetup(
     sessionModel: GuidedSessionViewModel,
     isHardGate: Boolean,
+    isGoogleLinked: Boolean,
     googleEmail: String?,
+    isConnectingGoogle: Boolean,
+    onConnectGoogle: () -> Unit,
     onBackToStep4: () -> Unit,
     onCompleteAndStart: () -> Unit,
     onClose: () -> Unit
@@ -1483,8 +1474,14 @@ private fun OnboardingStep5ProfileSetup(
             else -> ""
         }
     }
-    var nicknameInput by remember(suggestedName) { mutableStateOf(suggestedName) }
+    var nicknameInput by remember { mutableStateOf(suggestedName) }
+    LaunchedEffect(googleEmail) {
+        if (nicknameInput.isBlank() && !googleEmail.isNullOrBlank()) {
+            nicknameInput = googleEmail.substringBefore("@").take(12)
+        }
+    }
     var isSaving by remember { mutableStateOf(false) }
+    val isReadyToStart = isGoogleLinked && nicknameInput.trim().isNotBlank() && !isSaving
 
     Box(
         modifier = Modifier
@@ -1530,18 +1527,24 @@ private fun OnboardingStep5ProfileSetup(
                         }
                     }
 
-                    // Mint Primary CTA: Save Profile & Start 60-Day Free Trial (or Instant Admin Entry)
+                    // Primary CTA: Enabled ONLY once Google account is linked AND profile name is entered
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
                             .clip(RoundedCornerShape(27.dp))
                             .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
-                                )
+                                if (isReadyToStart) {
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF192824), Color(0xFF192824))
+                                    )
+                                }
                             )
-                            .clickable(enabled = !isSaving) {
+                            .clickable(enabled = isReadyToStart) {
                                 val clean = nicknameInput.trim()
                                 if (clean.isBlank()) {
                                     Toast.makeText(
@@ -1568,8 +1571,8 @@ private fun OnboardingStep5ProfileSetup(
                             )
                         } else {
                             Text(
-                                text = sessionModel.tr("onb_s5_cta_complete"),
-                                color = AuroraMintOnBtn,
+                                text = sessionModel.tr("onb_s5_cta_start_trial_0"),
+                                color = if (isReadyToStart) AuroraMintOnBtn else AuroraTextMuted,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
@@ -1669,26 +1672,51 @@ private fun OnboardingStep5ProfileSetup(
                     }
                 }
 
-                // Connected Google Email Pill (when available)
-                if (!googleEmail.isNullOrBlank()) {
-                    Surface(
-                        color = Color(0xFF12211E),
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, AuroraGlassBorder)
+                // Clickable Google Account Connection Pill directly below the 3D Lumi avatar
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(enabled = !isConnectingGoogle, onClick = onConnectGoogle),
+                    color = if (isGoogleLinked) Color(0xFF132922) else Color(0xFFF4FBF8),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(
+                        1.2.dp,
+                        if (isGoogleLinked) AuroraMint.copy(alpha = 0.55f) else AuroraMint
+                    ),
+                    shadowElevation = if (isGoogleLinked) 2.dp else 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FourColorGoogleLogo(modifier = Modifier.size(14.dp))
-                            Text(
-                                text = googleEmail,
-                                color = AuroraTextSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        if (isConnectingGoogle) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(15.dp),
+                                strokeWidth = 2.dp,
+                                color = if (isGoogleLinked) AuroraMint else AuroraMintDeep
+                            )
+                        } else {
+                            FourColorGoogleLogo(modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
+                                googleEmail
+                            } else {
+                                sessionModel.tr("onb_s5_google_connect_cta")
+                            },
+                            color = if (isGoogleLinked) Color(0xFFD5F9EC) else AuroraMintOnBtn,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isGoogleLinked) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = AuroraMint,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
