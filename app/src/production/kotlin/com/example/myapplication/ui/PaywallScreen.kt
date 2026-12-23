@@ -133,20 +133,47 @@ fun PaywallScreen(
     val isActiveOrTrial = subscriptionState.isUnlocked
     val isAlreadyYearly = isActiveOrTrial && subscriptionState.activeBasePlanId == BillingManager.BASE_PLAN_YEARLY
 
-    fun connectGoogleAccount(afterSuccess: () -> Unit = {}) {
+    fun connectGoogleAccount(afterSuccess: (String?) -> Unit = {}) {
         if (activity == null) return
         isConnectingGoogle = true
         GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
             isConnectingGoogle = false
             if (success && user != null) {
-                googleEmail = GoogleAuthManager.currentGoogleEmail() ?: user.email
+                val resolvedEmail = GoogleAuthManager.currentGoogleEmail() ?: user.email
+                googleEmail = resolvedEmail
                 isGoogleLinked = GoogleAuthManager.isGoogleSignedIn()
                 FirebaseSubscriptionRepository.startObservingForCurrentUser(context, sessionModel.entitlementManager)
                 sessionModel.billingManager.queryPurchases()
-                afterSuccess()
+                afterSuccess(resolvedEmail)
             } else if (!err.isNullOrBlank()) {
                 Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    fun handleStartTrialOrSubscribe() {
+        val currentEmail = googleEmail ?: GoogleAuthManager.currentGoogleEmail()
+        if (isGoogleLinked && com.example.myapplication.billing.EntitlementManager.isAdminEmail(currentEmail)) {
+            sessionModel.entitlementManager.grantAdminTrialAccess(currentEmail)
+            onClose()
+            return
+        }
+        if (!isGoogleLinked) {
+            Toast.makeText(
+                context,
+                sessionModel.tr("paywall_google_required_toast"),
+                Toast.LENGTH_SHORT
+            ).show()
+            connectGoogleAccount { signedInEmail ->
+                if (com.example.myapplication.billing.EntitlementManager.isAdminEmail(signedInEmail)) {
+                    sessionModel.entitlementManager.grantAdminTrialAccess(signedInEmail)
+                    onClose()
+                } else {
+                    onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
+                }
+            }
+        } else {
+            onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
         }
     }
 
@@ -156,70 +183,30 @@ fun PaywallScreen(
             .background(AuroraBg),
         contentAlignment = Alignment.TopCenter
     ) {
-        if (showOnboardingIntro) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxSize()
-            ) { page ->
-                when (page) {
-                    0 -> OnboardingStep1Hook(
-                        sessionModel = sessionModel,
-                        onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
-                        onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
-                    )
-                    1 -> OnboardingStep2Battery(
-                        sessionModel = sessionModel,
-                        onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
-                        onNext = { scope.launch { pagerState.animateScrollToPage(2) } }
-                    )
-                    2 -> OnboardingStep3Coach(
-                        sessionModel = sessionModel,
-                        onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
-                        onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
-                    )
-                    else -> OnboardingStep4Paywall(
-                        sessionModel = sessionModel,
-                        subscriptionState = subscriptionState,
-                        isHardGate = isHardGate,
-                        isActiveOrTrial = isActiveOrTrial,
-                        isAlreadyYearly = isAlreadyYearly,
-                        hasFreeTrialOffer = hasFreeTrialOffer,
-                        trialDays = trialDays,
-                        monthlyDynamicPrice = monthlyDynamicPrice,
-                        annualDynamicPrice = annualDynamicPrice,
-                        billingError = billingError,
-                        isGoogleLinked = isGoogleLinked,
-                        googleEmail = googleEmail,
-                        isConnectingGoogle = isConnectingGoogle,
-                        onConnectGoogle = { connectGoogleAccount() },
-                        onStartPrimaryCta = {
-                            if (!isGoogleLinked) {
-                                Toast.makeText(
-                                    context,
-                                    sessionModel.tr("paywall_google_required_toast"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                connectGoogleAccount {
-                                    onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
-                                }
-                            } else {
-                                onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
-                            }
-                        },
-                        onSwitchToAnnualClicked = onSwitchToAnnualClicked,
-                        onClose = onClose
-                    )
-                }
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxSize()
-            ) {
-                OnboardingStep4Paywall(
+        // Always host all 4 steps in HorizontalPager so users can swipe freely 1<->4
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxSize()
+        ) { page ->
+            when (page) {
+                0 -> OnboardingStep1Hook(
+                    sessionModel = sessionModel,
+                    onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
+                )
+                1 -> OnboardingStep2Battery(
+                    sessionModel = sessionModel,
+                    onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(2) } }
+                )
+                2 -> OnboardingStep3Coach(
+                    sessionModel = sessionModel,
+                    onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
+                )
+                else -> OnboardingStep4Paywall(
                     sessionModel = sessionModel,
                     subscriptionState = subscriptionState,
                     isHardGate = isHardGate,
@@ -234,21 +221,16 @@ fun PaywallScreen(
                     googleEmail = googleEmail,
                     isConnectingGoogle = isConnectingGoogle,
                     onConnectGoogle = { connectGoogleAccount() },
-                    onStartPrimaryCta = {
-                        if (!isGoogleLinked) {
-                            Toast.makeText(
-                                context,
-                                sessionModel.tr("paywall_google_required_toast"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            connectGoogleAccount {
-                                onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
-                            }
-                        } else {
-                            onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
-                        }
-                    },
+                    onStartPrimaryCta = { handleStartTrialOrSubscribe() },
                     onSwitchToAnnualClicked = onSwitchToAnnualClicked,
+                    onResetToStep1Debug = {
+                        sessionModel.entitlementManager.setDebugSubscriptionStatus(
+                            SubscriptionStatus.NONE,
+                            daysRemaining = 0,
+                            isAutoRenewing = false
+                        )
+                        scope.launch { pagerState.animateScrollToPage(0) }
+                    },
                     onClose = onClose
                 )
             }
@@ -982,6 +964,7 @@ private fun OnboardingStep4Paywall(
     onConnectGoogle: () -> Unit,
     onStartPrimaryCta: () -> Unit,
     onSwitchToAnnualClicked: () -> Unit,
+    onResetToStep1Debug: () -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1017,6 +1000,22 @@ private fun OnboardingStep4Paywall(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // 4-step page indicator matching Steps 1-3
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    ) {
+                        repeat(4) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .size(if (idx == 3) 8.dp else 6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (idx == 3) AuroraMint else Color.White.copy(alpha = 0.24f))
+                            )
+                        }
+                    }
+
                     // Primary Pill CTA
                     val primaryCtaLabel = when {
                         isAlreadyYearly -> sessionModel.tr("billing_manage_sub_btn")
@@ -1075,7 +1074,15 @@ private fun OnboardingStep4Paywall(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            FourColorGoogleLogo()
+                            if (isConnectingGoogle) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = AuroraMint
+                                )
+                            } else {
+                                FourColorGoogleLogo()
+                            }
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
@@ -1162,16 +1169,10 @@ private fun OnboardingStep4Paywall(
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) { Text("QA:$2", fontSize = 10.5.sp, color = AuroraMint) }
                             OutlinedButton(
-                                onClick = {
-                                    sessionModel.entitlementManager.setDebugSubscriptionStatus(
-                                        SubscriptionStatus.EXPIRED,
-                                        daysRemaining = 0,
-                                        isAutoRenewing = false
-                                    )
-                                },
+                                onClick = onResetToStep1Debug,
                                 modifier = Modifier.weight(1f).height(34.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text("QA:Lock", fontSize = 10.5.sp, color = AuroraTextSecondary) }
+                            ) { Text("QA:New", fontSize = 10.5.sp, color = AuroraTextSecondary) }
                         }
                     }
                 }
@@ -1181,7 +1182,6 @@ private fun OnboardingStep4Paywall(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .statusBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

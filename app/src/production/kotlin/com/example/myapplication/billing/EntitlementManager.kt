@@ -167,7 +167,7 @@ class EntitlementManager(private val context: Context) {
         isTransientError: Boolean = false
     ) {
         val debugOverride = BuildConfig.DEBUG && prefs.getBoolean(KEY_DEBUG_ADMIN_OVERRIDE, false)
-        if (debugOverride) {
+        if (debugOverride || isAdminWhitelistActive()) {
             _billingSyncSettled.value = true
             refreshState()
             return
@@ -258,7 +258,7 @@ class EntitlementManager(private val context: Context) {
         hasAccountMismatch: Boolean
     ) {
         val debugOverride = BuildConfig.DEBUG && prefs.getBoolean(KEY_DEBUG_ADMIN_OVERRIDE, false)
-        if (debugOverride) return
+        if (debugOverride || isAdminWhitelistActive()) return
 
         val now = System.currentTimeMillis()
         prefs.edit().apply {
@@ -307,6 +307,7 @@ class EntitlementManager(private val context: Context) {
         }
         prefs.edit()
             .putBoolean(KEY_DEBUG_ADMIN_OVERRIDE, true)
+            .putBoolean(KEY_ADMIN_WHITELIST_ACTIVE, false)
             .putString(KEY_SUB_STATUS, status.name)
             .putString(KEY_BASE_PLAN_ID, basePlanId)
             .putString(KEY_PURCHASE_TOKEN, if (status == SubscriptionStatus.NONE || status == SubscriptionStatus.EXPIRED || status == SubscriptionStatus.REFUNDED) null else "debug_token_mock")
@@ -395,6 +396,39 @@ class EntitlementManager(private val context: Context) {
 
     fun isColorToneUnlocked(toneIndex: Int): Boolean = _subscriptionState.value.isUnlocked
 
+    /**
+     * Grants immediate full-access trial entry for explicitly whitelisted admin accounts
+     * when they tap "Start 60-Day Free Trial" on the paywall.
+     */
+    fun grantAdminTrialAccess(email: String?): Boolean {
+        val normalized = email?.trim()?.lowercase(java.util.Locale.US) ?: return false
+        if (!isAdminEmail(normalized)) return false
+        val now = System.currentTimeMillis()
+        val expiryMs = now + TimeUnit.DAYS.toMillis(TRIAL_DURATION_DAYS.toLong())
+        prefs.edit()
+            .putBoolean(KEY_ADMIN_WHITELIST_ACTIVE, true)
+            .putString(KEY_SUB_STATUS, SubscriptionStatus.TRIAL.name)
+            .putString(KEY_BASE_PLAN_ID, "monthly")
+            .putString(KEY_HOST_EMAIL, normalized)
+            .putBoolean(KEY_IS_HOST, true)
+            .putBoolean(KEY_IS_REVOKED, false)
+            .putBoolean(KEY_IS_OFFLINE_LOCKED, false)
+            .putBoolean(KEY_IS_AUTO_RENEWING, false)
+            .putBoolean(KEY_IS_GRACE_PERIOD, false)
+            .putBoolean(KEY_ACCOUNT_MISMATCH, false)
+            .putLong(KEY_EXPIRES_AT_TIMESTAMP, expiryMs)
+            .putLong(KEY_LAST_ONLINE_TIME, now)
+            .apply()
+        _billingSyncSettled.value = true
+        refreshState()
+        return true
+    }
+
+    fun isAdminWhitelistActive(): Boolean {
+        if (!prefs.getBoolean(KEY_ADMIN_WHITELIST_ACTIVE, false)) return false
+        return isAdminEmail(prefs.getString(KEY_HOST_EMAIL, null))
+    }
+
     companion object {
         private const val PREFS_NAME = "irisfit_subscription_prefs"
         private const val KEY_FIRST_INSTALL_TIME = "first_install_time"
@@ -415,6 +449,18 @@ class EntitlementManager(private val context: Context) {
         private const val KEY_LAST_ONLINE_TIME = "last_online_time"
         private const val KEY_DEBUG_ADMIN_OVERRIDE = "debug_admin_override"
         private const val KEY_DEBUG_TRIAL_DAYS = "debug_trial_days"
+        private const val KEY_ADMIN_WHITELIST_ACTIVE = "admin_whitelist_active"
         const val TRIAL_DURATION_DAYS = 60
+
+        val ADMIN_WHITELIST_EMAILS: Set<String> = setOf(
+            "scyoun0101@gmail.com",
+            "odrimijin07@gmail.com",
+            "garam.youn1@gmail.com"
+        )
+
+        fun isAdminEmail(email: String?): Boolean {
+            val normalized = email?.trim()?.lowercase(java.util.Locale.US) ?: return false
+            return normalized in ADMIN_WHITELIST_EMAILS
+        }
     }
 }
