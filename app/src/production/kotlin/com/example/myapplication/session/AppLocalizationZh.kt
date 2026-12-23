@@ -1298,5 +1298,13 @@ internal val stringsZh: Map<String, String> = mapOf(
     "onb_s4_cta_free_trial" to "0 元开启 60 天免费试用",
     "onb_s4_google_start" to "使用 Google 账号继续",
     "home_battery_usage_row_label" to "今日看屏时长",
-    "home_battery_rest_row_label" to "建议休息状态"
+    "home_battery_rest_row_label" to "建议休息状态",
+    "onb_s5_badge" to "最后一步 · 个人资料",
+    "onb_s5_title" to "该如何称呼您？",
+    "onb_s5_sub" to "请输入您的昵称，AI 教练 Lumi 和应援互动\n都将使用此名称。",
+    "onb_s5_name_label" to "个人昵称",
+    "onb_s5_name_placeholder" to "例如：Lumi、小安、Iris",
+    "onb_s5_name_hint" to "您可以随时在个人头像设置中修改。",
+    "onb_s5_cta_complete" to "保存并开启 60 天免费试用",
+    "onb_s5_name_required_toast" to "请输入您的个人昵称。"
 )

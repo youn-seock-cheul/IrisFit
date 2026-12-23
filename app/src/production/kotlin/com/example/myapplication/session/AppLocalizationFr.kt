@@ -1298,5 +1298,13 @@ internal val stringsFr: Map<String, String> = mapOf(
     "onb_s4_cta_free_trial" to "Démarrer 60 jours gratuits à 0 $",
     "onb_s4_google_start" to "Continuer avec Google",
     "home_battery_usage_row_label" to "Temps d'écran",
-    "home_battery_rest_row_label" to "État de repos"
+    "home_battery_rest_row_label" to "État de repos",
+    "onb_s5_badge" to "Dernière étape · Profil",
+    "onb_s5_title" to "Comment devons-nous vous appeler ?",
+    "onb_s5_sub" to "Choisissez le nom de profil utilisé par\nLumi et vos encouragements.",
+    "onb_s5_name_label" to "Nom du profil",
+    "onb_s5_name_placeholder" to "Ex. : Lumi, Camille, Iris",
+    "onb_s5_name_hint" to "Modifiable à tout moment dans votre profil.",
+    "onb_s5_cta_complete" to "Enregistrer et démarrer 60 jours gratuits",
+    "onb_s5_name_required_toast" to "Veuillez saisir un nom de profil."
 )

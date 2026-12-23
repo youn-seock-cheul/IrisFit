@@ -1298,5 +1298,13 @@ internal val stringsEn: Map<String, String> = mapOf(
     "onb_s4_cta_free_trial" to "Start 60-Day Free Trial for $0",
     "onb_s4_google_start" to "Continue with Google",
     "home_battery_usage_row_label" to "Screen Time Today",
-    "home_battery_rest_row_label" to "Rest Status"
+    "home_battery_rest_row_label" to "Rest Status",
+    "onb_s5_badge" to "Final Step · Profile Setup",
+    "onb_s5_title" to "What should we call you?",
+    "onb_s5_sub" to "Set your profile name for AI Coach Lumi\nand Snowflake Cheers.",
+    "onb_s5_name_label" to "Profile Name",
+    "onb_s5_name_placeholder" to "e.g., Lumi, Alex, Iris",
+    "onb_s5_name_hint" to "You can change this anytime from your profile.",
+    "onb_s5_cta_complete" to "Save Profile & Start 60-Day Free Trial",
+    "onb_s5_name_required_toast" to "Please enter a profile name."
 )

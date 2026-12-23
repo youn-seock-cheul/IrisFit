@@ -1298,5 +1298,13 @@ internal val stringsKo: Map<String, String> = mapOf(
     "onb_s4_cta_free_trial" to "0원으로 60일 무료 체험 시작하기",
     "onb_s4_google_start" to "Google 계정으로 시작",
     "home_battery_usage_row_label" to "오늘의 사용 시간",
-    "home_battery_rest_row_label" to "권장 휴식 상태"
+    "home_battery_rest_row_label" to "권장 휴식 상태",
+    "onb_s5_badge" to "마지막 단계 · 프로필 설정",
+    "onb_s5_title" to "어떻게 불러드릴까요?",
+    "onb_s5_sub" to "AI 코치 루미와 눈송이 응원에서 사용할\n나만의 프로필 이름을 입력해 주세요.",
+    "onb_s5_name_label" to "프로필 이름",
+    "onb_s5_name_placeholder" to "예: 루미, 민수, Iris",
+    "onb_s5_name_hint" to "언제든 프로필 아이콘에서 변경할 수 있어요.",
+    "onb_s5_cta_complete" to "프로필 저장하고 60일 무료 체험 시작",
+    "onb_s5_name_required_toast" to "프로필 이름을 입력해 주세요."
 )

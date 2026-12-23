@@ -218,7 +218,7 @@ fun AdminControlTowerDialog(
                         ) {
                             Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("온보딩 1~4단계 스와이프 화면 열기", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("온보딩 1~5단계 스와이프 화면 열기", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         }
 
                         // 1. 배터리 15% 위험 상태 강제 시뮬레이션

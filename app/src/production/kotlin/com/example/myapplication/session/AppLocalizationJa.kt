@@ -1298,5 +1298,13 @@ internal val stringsJa: Map<String, String> = mapOf(
     "onb_s4_cta_free_trial" to "0円で60日間無料体験を始める",
     "onb_s4_google_start" to "Googleアカウントで開始",
     "home_battery_usage_row_label" to "今日の使用時間",
-    "home_battery_rest_row_label" to "休息ステータス"
+    "home_battery_rest_row_label" to "休息ステータス",
+    "onb_s5_badge" to "最終ステップ・プロフィール設定",
+    "onb_s5_title" to "お名前を教えてください",
+    "onb_s5_sub" to "AIコーチルミや応援メッセージで使う\nプロフィール名を入力してください。",
+    "onb_s5_name_label" to "プロフィール名",
+    "onb_s5_name_placeholder" to "例：ルミ、ハル、Iris",
+    "onb_s5_name_hint" to "プロフィール画面からいつでも変更できます。",
+    "onb_s5_cta_complete" to "保存して60日間無料体験を始める",
+    "onb_s5_name_required_toast" to "プロフィール名を入力してください。"
 )

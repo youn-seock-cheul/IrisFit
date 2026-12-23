@@ -1298,5 +1298,13 @@ internal val stringsEs: Map<String, String> = mapOf(
     "onb_s4_cta_free_trial" to "Empezar 60 días gratis por $0",
     "onb_s4_google_start" to "Continuar con Google",
     "home_battery_usage_row_label" to "Uso de pantalla hoy",
-    "home_battery_rest_row_label" to "Estado de descanso"
+    "home_battery_rest_row_label" to "Estado de descanso",
+    "onb_s5_badge" to "Último paso · Perfil",
+    "onb_s5_title" to "¿Cómo deberíamos llamarte?",
+    "onb_s5_sub" to "Elige tu nombre de perfil para el Coach Lumi\ny los mensajes de ánimo.",
+    "onb_s5_name_label" to "Nombre de perfil",
+    "onb_s5_name_placeholder" to "Ej.: Lumi, Sofía, Iris",
+    "onb_s5_name_hint" to "Puedes cambiarlo cuando quieras en tu perfil.",
+    "onb_s5_cta_complete" to "Guardar y empezar 60 días gratis",
+    "onb_s5_name_required_toast" to "Ingresa un nombre de perfil."
 )
