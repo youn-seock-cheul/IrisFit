@@ -220,11 +220,16 @@ fun IrisBuddyFloatingView(
         label = "lumi_eye_openness"
     )
 
-    // Only the EYES fade out in RESTING_ORB; the glowing dust orb itself stays always visible & tappable!
+    // Only the EYES fade completely out in RESTING_ORB; the glowing orb stays tappable with gentle translucency!
     val eyesAlpha by animateFloatAsState(
         targetValue = if (presencePhase == LumiPresencePhase.RESTING_ORB && !isBeingDragged) 0f else 1f,
         animationSpec = tween(durationMillis = if (presencePhase == LumiPresencePhase.RESTING_ORB) 700 else 280),
         label = "lumi_eyes_alpha"
+    )
+    val dockAlpha by animateFloatAsState(
+        targetValue = if (presencePhase == LumiPresencePhase.RESTING_ORB && !isBeingDragged) 0.52f else 1f,
+        animationSpec = tween(durationMillis = if (presencePhase == LumiPresencePhase.RESTING_ORB) 750 else 280),
+        label = "lumi_orb_rest_alpha"
     )
     val dockScale by animateFloatAsState(
         targetValue = if (presencePhase == LumiPresencePhase.SURPRISED) 1.18f else 1f,
@@ -365,6 +370,7 @@ fun IrisBuddyFloatingView(
                         )
                     }
                     .graphicsLayer {
+                        alpha = dockAlpha
                         scaleX = dockScale
                         scaleY = dockScale
                         rotationZ = if (presencePhase == LumiPresencePhase.SURPRISED) startledWiggle else 0f
