@@ -167,7 +167,7 @@ class EntitlementManager(private val context: Context) {
         isTransientError: Boolean = false
     ) {
         val debugOverride = BuildConfig.DEBUG && prefs.getBoolean(KEY_DEBUG_ADMIN_OVERRIDE, false)
-        if (debugOverride || isAdminWhitelistActive() || isRegisteredFreeTrialActive()) {
+        if (debugOverride || isRegisteredFreeTrialActive()) {
             _billingSyncSettled.value = true
             refreshState()
             return
@@ -258,7 +258,7 @@ class EntitlementManager(private val context: Context) {
         hasAccountMismatch: Boolean
     ) {
         val debugOverride = BuildConfig.DEBUG && prefs.getBoolean(KEY_DEBUG_ADMIN_OVERRIDE, false)
-        if (debugOverride || isAdminWhitelistActive() || isRegisteredFreeTrialActive()) return
+        if (debugOverride || isRegisteredFreeTrialActive()) return
 
         val now = System.currentTimeMillis()
         prefs.edit().apply {
@@ -307,8 +307,8 @@ class EntitlementManager(private val context: Context) {
         }
         prefs.edit()
             .putBoolean(KEY_DEBUG_ADMIN_OVERRIDE, true)
-            .putBoolean(KEY_ADMIN_WHITELIST_ACTIVE, false)
-            .putBoolean(KEY_FREE_TRIAL_REGISTERED, false)
+            .putBoolean(KEY_FREE_TRIAL_REGISTERED, status == SubscriptionStatus.TRIAL)
+            .putBoolean(KEY_FREE_TRIAL_USED, status == SubscriptionStatus.EXPIRED || status == SubscriptionStatus.REFUNDED)
             .putString(KEY_SUB_STATUS, status.name)
             .putString(KEY_BASE_PLAN_ID, basePlanId)
             .putString(KEY_PURCHASE_TOKEN, if (status == SubscriptionStatus.NONE || status == SubscriptionStatus.EXPIRED || status == SubscriptionStatus.REFUNDED) null else "debug_token_mock")
@@ -398,17 +398,24 @@ class EntitlementManager(private val context: Context) {
     fun isColorToneUnlocked(toneIndex: Int): Boolean = _subscriptionState.value.isUnlocked
 
     /**
-     * Registers any Google-authenticated user (regular or admin) directly into the 60-day free trial
-     * without launching Google Play Billing.
+     * One-time 60-day free trial registration for fresh users (NONE) without Play Billing popup.
+     * Strictly refuses to re-grant a free trial once expired/used (applies equally to all accounts,
+     * including admins — admins have no subscription bypass).
      */
     fun startFreeTrialRegistration(email: String?): Boolean {
+        val currentStatus = _subscriptionState.value.status
+        if (hasUsedFreeTrial() ||
+            currentStatus == SubscriptionStatus.EXPIRED ||
+            currentStatus == SubscriptionStatus.REFUNDED
+        ) {
+            return false
+        }
         val normalized = email?.trim()?.lowercase(java.util.Locale.US)?.takeIf { it.isNotBlank() }
         val now = System.currentTimeMillis()
         val expiryMs = now + TimeUnit.DAYS.toMillis(TRIAL_DURATION_DAYS.toLong())
-        val isAdmin = isAdminEmail(normalized)
         prefs.edit()
             .putBoolean(KEY_FREE_TRIAL_REGISTERED, true)
-            .putBoolean(KEY_ADMIN_WHITELIST_ACTIVE, isAdmin)
+            .putBoolean(KEY_FREE_TRIAL_USED, true)
             .putString(KEY_SUB_STATUS, SubscriptionStatus.TRIAL.name)
             .putString(KEY_BASE_PLAN_ID, "monthly")
             .apply {
@@ -428,19 +435,7 @@ class EntitlementManager(private val context: Context) {
         return true
     }
 
-    /**
-     * Grants immediate full-access trial entry for explicitly whitelisted admin accounts.
-     */
-    fun grantAdminTrialAccess(email: String?): Boolean {
-        val normalized = email?.trim()?.lowercase(java.util.Locale.US) ?: return false
-        if (!isAdminEmail(normalized)) return false
-        return startFreeTrialRegistration(normalized)
-    }
-
-    fun isAdminWhitelistActive(): Boolean {
-        if (!prefs.getBoolean(KEY_ADMIN_WHITELIST_ACTIVE, false)) return false
-        return isAdminEmail(prefs.getString(KEY_HOST_EMAIL, null))
-    }
+    fun hasUsedFreeTrial(): Boolean = prefs.getBoolean(KEY_FREE_TRIAL_USED, false)
 
     fun isRegisteredFreeTrialActive(): Boolean {
         if (!prefs.getBoolean(KEY_FREE_TRIAL_REGISTERED, false)) return false
@@ -468,10 +463,11 @@ class EntitlementManager(private val context: Context) {
         private const val KEY_LAST_ONLINE_TIME = "last_online_time"
         private const val KEY_DEBUG_ADMIN_OVERRIDE = "debug_admin_override"
         private const val KEY_DEBUG_TRIAL_DAYS = "debug_trial_days"
-        private const val KEY_ADMIN_WHITELIST_ACTIVE = "admin_whitelist_active"
         private const val KEY_FREE_TRIAL_REGISTERED = "free_trial_registered"
+        private const val KEY_FREE_TRIAL_USED = "free_trial_used"
         const val TRIAL_DURATION_DAYS = 60
 
+        /** Admin accounts used strictly for server error-alert emails & admin mode (no subscription bypass). */
         val ADMIN_WHITELIST_EMAILS: Set<String> = setOf(
             "scyoun0101@gmail.com",
             "odrimijin07@gmail.com",

@@ -165,12 +165,30 @@ fun PaywallScreen(
         }
     }
 
+    val isExpiredOrRefunded = subscriptionState.status == SubscriptionStatus.EXPIRED ||
+        subscriptionState.status == SubscriptionStatus.REFUNDED ||
+        (!isActiveOrTrial && sessionModel.entitlementManager.hasUsedFreeTrial())
+
     fun handleCompleteProfileAndEnter() {
         val currentEmail = googleEmail ?: GoogleAuthManager.currentGoogleEmail()
         try {
-            // Allow all users (both regular & admin) to start 60-day free trial immediately without Play Billing popup
-            sessionModel.entitlementManager.startFreeTrialRegistration(currentEmail)
-            onClose()
+            if (isActiveOrTrial) {
+                // Already unlocked (e.g., Settings -> Replay Start Guide): just save profile & return to Home
+                onClose()
+                return
+            }
+            if (isExpiredOrRefunded) {
+                // Trial already consumed/expired: require real Google Play paid subscription
+                onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
+                return
+            }
+            // Brand-new user (NONE): grant 1-time 60-day free trial immediately & go to Home
+            val granted = sessionModel.entitlementManager.startFreeTrialRegistration(currentEmail)
+            if (granted) {
+                onClose()
+            } else {
+                onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
+            }
         } catch (t: Throwable) {
             com.example.myapplication.data.ErrorReportManager.reportError(
                 context = context,
@@ -222,7 +240,8 @@ fun PaywallScreen(
                     isHardGate = isHardGate,
                     isActiveOrTrial = isActiveOrTrial,
                     isAlreadyYearly = isAlreadyYearly,
-                    hasFreeTrialOffer = hasFreeTrialOffer,
+                    isExpiredOrRefunded = isExpiredOrRefunded,
+                    hasFreeTrialOffer = hasFreeTrialOffer && !isExpiredOrRefunded,
                     trialDays = trialDays,
                     monthlyDynamicPrice = monthlyDynamicPrice,
                     annualDynamicPrice = annualDynamicPrice,
@@ -230,6 +249,7 @@ fun PaywallScreen(
                     onGoToProfileStep = {
                         scope.launch { pagerState.animateScrollToPage(4) }
                     },
+                    onSubscribeClicked = onSubscribeClicked,
                     onSwitchToAnnualClicked = onSwitchToAnnualClicked,
                     onClose = onClose
                 )
@@ -1040,12 +1060,14 @@ private fun OnboardingStep4Paywall(
     isHardGate: Boolean,
     isActiveOrTrial: Boolean,
     isAlreadyYearly: Boolean,
+    isExpiredOrRefunded: Boolean,
     hasFreeTrialOffer: Boolean,
     trialDays: Int,
     monthlyDynamicPrice: String?,
     annualDynamicPrice: String?,
     billingError: String?,
     onGoToProfileStep: () -> Unit,
+    onSubscribeClicked: (String) -> Unit,
     onSwitchToAnnualClicked: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -1132,39 +1154,83 @@ private fun OnboardingStep4Paywall(
                         }
                     }
 
-                    // Primary CTA: Go to Step 5 Profile Setup
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .clip(RoundedCornerShape(27.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                    if (isExpiredOrRefunded) {
+                        // 60-day trial expired/consumed: require real Google Play paid subscription ($2/mo or $12/yr)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(27.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                                    )
                                 )
-                            )
-                            .clickable(onClick = onGoToProfileStep),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 18.dp)
+                                .clickable { onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY) },
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = sessionModel.tr("onb_s4_cta_go_profile"),
+                                text = sessionModel.tr("paywall_cta_start_monthly"),
                                 color = AuroraMintOnBtn,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onSubscribeClicked(BillingManager.BASE_PLAN_YEARLY) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            shape = RoundedCornerShape(23.dp),
+                            border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = sessionModel.tr("paywall_cta_switch_annual"),
+                                color = AuroraMintBright,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = AuroraMintOnBtn,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        }
+                    } else {
+                        // Fresh user (or replay guide): Go to Step 5 Profile Setup
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(27.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                                    )
+                                )
+                                .clickable(onClick = onGoToProfileStep),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("onb_s4_cta_go_profile"),
+                                    color = AuroraMintOnBtn,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = AuroraMintOnBtn,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
