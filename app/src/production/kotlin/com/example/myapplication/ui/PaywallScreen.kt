@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -187,6 +188,9 @@ fun PaywallScreen(
         }
     }
 
+    val configuration = LocalConfiguration.current
+    val isCompactHeight = configuration.screenHeightDp < 540
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -197,7 +201,7 @@ fun PaywallScreen(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = if (isCompactHeight) 780.dp else 520.dp)
                 .fillMaxSize()
         ) { page ->
             when (page) {
@@ -327,13 +331,17 @@ private fun AuroraOnboardingBottomBar(
     ctaText: String,
     onNext: () -> Unit
 ) {
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 540
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(
+                horizontal = 24.dp,
+                vertical = if (isCompactHeight) 10.dp else 18.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 18.dp)
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -351,7 +359,7 @@ private fun AuroraOnboardingBottomBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(if (isCompactHeight) 46.dp else 54.dp)
                 .clip(RoundedCornerShape(15.dp))
                 .background(
                     Brush.horizontalGradient(
@@ -368,7 +376,7 @@ private fun AuroraOnboardingBottomBar(
                 Text(
                     text = ctaText,
                     color = AuroraMintOnBtn,
-                    fontSize = 16.sp,
+                    fontSize = if (isCompactHeight) 15.sp else 16.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Icon(
@@ -430,46 +438,49 @@ private fun OnboardingStep1Hook(
     onSkip: () -> Unit,
     onNext: () -> Unit
 ) {
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 540
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(AuroraBg)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.60f)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.onboarding_hero_eye),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            )
+        if (!isCompactHeight) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
-                    .background(
-                        Brush.verticalGradient(listOf(AuroraBg.copy(alpha = 0.74f), Color.Transparent))
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Transparent,
-                                0.46f to Color(0xFF071312).copy(alpha = 0.14f),
-                                0.76f to AuroraBg.copy(alpha = 0.84f),
-                                0.95f to AuroraBg,
-                                1.0f to AuroraBg
+                    .fillMaxHeight(0.60f)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.onboarding_hero_eye),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                        .background(
+                            Brush.verticalGradient(listOf(AuroraBg.copy(alpha = 0.74f), Color.Transparent))
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.46f to Color(0xFF071312).copy(alpha = 0.14f),
+                                    0.76f to AuroraBg.copy(alpha = 0.84f),
+                                    0.95f to AuroraBg,
+                                    1.0f to AuroraBg
+                                )
                             )
                         )
-                    )
-            )
+                )
+            }
         }
 
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -489,35 +500,101 @@ private fun OnboardingStep1Hook(
             topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), onSkip = onSkip) },
             bottomBar = { AuroraOnboardingBottomBar(activeIndex = 0, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
         ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 26.dp),
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = AuroraTextPrimary)) {
-                            append(sessionModel.tr("onb_s1_title_top"))
-                            append("\n")
-                        }
-                        withStyle(SpanStyle(color = AuroraMint)) {
-                            append(sessionModel.tr("onb_s1_title_accent"))
-                        }
-                    },
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 35.sp
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = sessionModel.tr("onb_s1_sub"),
-                    color = Color(0xFFB5C7C1),
-                    fontSize = 15.sp,
-                    lineHeight = 24.sp
-                )
-                Spacer(modifier = Modifier.height(20.dp))
+            if (isCompactHeight) {
+                // Landscape / compact height: crisp side-by-side layout with zero squishing
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(horizontal = 24.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(0.45f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(22.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.onboarding_hero_eye),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, AuroraBg.copy(alpha = 0.55f))
+                                    )
+                                )
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(0.55f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                    append(sessionModel.tr("onb_s1_title_top"))
+                                    append("\n")
+                                }
+                                withStyle(SpanStyle(color = AuroraMint)) {
+                                    append(sessionModel.tr("onb_s1_title_accent"))
+                                }
+                            },
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = 29.sp
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = sessionModel.tr("onb_s1_sub"),
+                            color = Color(0xFFB5C7C1),
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 26.dp),
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Spacer(modifier = Modifier.weight(1f, fill = true))
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                append(sessionModel.tr("onb_s1_title_top"))
+                                append("\n")
+                            }
+                            withStyle(SpanStyle(color = AuroraMint)) {
+                                append(sessionModel.tr("onb_s1_title_accent"))
+                            }
+                        },
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 35.sp
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = sessionModel.tr("onb_s1_sub"),
+                        color = Color(0xFFB5C7C1),
+                        fontSize = 15.sp,
+                        lineHeight = 24.sp
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
             }
         }
     }
@@ -561,9 +638,10 @@ private fun OnboardingStep2Battery(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 24.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceEvenly
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -816,9 +894,10 @@ private fun OnboardingStep3Coach(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 18.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceEvenly
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
