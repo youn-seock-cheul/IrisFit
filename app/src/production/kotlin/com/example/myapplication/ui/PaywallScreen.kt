@@ -243,6 +243,7 @@ fun PaywallScreen(
                     isGoogleLinked = isGoogleLinked,
                     googleEmail = googleEmail,
                     isConnectingGoogle = isConnectingGoogle,
+                    billingError = billingError,
                     onConnectGoogle = { connectGoogleAccount() },
                     onBackToStep4 = { scope.launch { pagerState.animateScrollToPage(3) } },
                     onCompleteAndStart = { handleCompleteProfileAndEnter() },
@@ -1170,45 +1171,6 @@ private fun OnboardingStep4Paywall(
                             )
                         }
                     }
-
-                    // Whisper Bottom Links (Restore | Manage | Privacy)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        Text(
-                            text = sessionModel.tr("paywall_restore_btn"),
-                            color = AuroraTextMuted,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.clickable {
-                                sessionModel.billingManager.restorePurchases { restored ->
-                                    val msgKey = if (restored) "paywall_restore_found" else "paywall_restore_empty"
-                                    Toast.makeText(context, sessionModel.tr(msgKey), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
-                        Text("|", color = AuroraGlassBorder, fontSize = 11.sp)
-                        Text(
-                            text = sessionModel.tr("billing_manage_sub_short"),
-                            color = AuroraTextMuted,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.clickable {
-                                if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                                    Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
-                        Text("|", color = AuroraGlassBorder, fontSize = 11.sp)
-                        Text(
-                            text = sessionModel.tr("privacy_open_web_btn"),
-                            color = AuroraTextMuted,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.clickable {
-                                openPrivacyPolicyUrl(context, sessionModel.tr("privacy_open_web_failed"))
-                            }
-                        )
-                    }
                 }
             }
         ) { padding ->
@@ -1459,6 +1421,7 @@ private fun OnboardingStep5ProfileSetup(
     isGoogleLinked: Boolean,
     googleEmail: String?,
     isConnectingGoogle: Boolean,
+    billingError: String?,
     onConnectGoogle: () -> Unit,
     onBackToStep4: () -> Unit,
     onCompleteAndStart: () -> Unit,
@@ -1525,6 +1488,21 @@ private fun OnboardingStep5ProfileSetup(
                                     .background(if (idx == 4) AuroraMint else Color.White.copy(alpha = 0.24f))
                             )
                         }
+                    }
+
+                    // Show billing error clearly if Play Store product is unavailable
+                    if (!billingError.isNullOrBlank()) {
+                        val resolvedError = if (billingError.startsWith("billing_err_")) {
+                            sessionModel.tr(billingError)
+                        } else {
+                            billingError
+                        }
+                        Text(
+                            text = resolvedError,
+                            color = Color(0xFFFB7185),
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Center
+                        )
                     }
 
                     // Primary CTA: Enabled ONLY once Google account is linked AND profile name is entered

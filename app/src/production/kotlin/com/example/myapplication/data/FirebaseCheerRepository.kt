@@ -85,10 +85,9 @@ object FirebaseCheerRepository {
                 }
 
                 val preferences = runCatching { PreferencesManager(appContext) }.getOrNull()
-                val nickname = preferences?.userNickname.orEmpty()
-                val tagCode = preferences?.userTagCode.orEmpty()
-                if (nickname.isNotBlank() && tagCode.isNotBlank()) {
-                    registerProfileForUid(uid, nickname, tagCode) { success, errorCode ->
+                val nickname = preferences?.userNickname.orEmpty().trim()
+                if (nickname.isNotBlank()) {
+                    registerProfileForUid(uid, nickname) { success, errorCode ->
                         if (!success) Log.w(TAG, "Profile sync failed: $errorCode")
                     }
                 }
@@ -141,13 +140,13 @@ object FirebaseCheerRepository {
         onResult: (Boolean, String?) -> Unit
     ) {
         val cleanNickname = nickname.trim().take(16)
-        val cleanTag = tagCode.filter { it.isDigit() }.take(4)
-        if (cleanNickname.isBlank() || cleanTag.length != 4) {
+        if (cleanNickname.isBlank()) {
             onResult(false, "invalid_profile")
             return
         }
 
-        val handle = "$cleanNickname#$cleanTag"
+        // Store clean profile name only (no #0000 tag suffix)
+        val handle = cleanNickname
         val normalizedHandle = normalizeHandle(handle)
         val key = handleKey(normalizedHandle)
         val userRef = db.collection(USERS).document(uid)
@@ -180,7 +179,6 @@ object FirebaseCheerRepository {
                 mapOf(
                     "uid" to uid,
                     "nickname" to cleanNickname,
-                    "tagCode" to cleanTag,
                     "handle" to handle,
                     "handleKey" to key,
                     "normalizedHandle" to normalizedHandle,
@@ -296,13 +294,12 @@ object FirebaseCheerRepository {
 
                 val preferences = runCatching { PreferencesManager(appContext) }.getOrNull()
                 val nickname = preferences?.userNickname.orEmpty().trim().take(16)
-                val tagCode = preferences?.userTagCode.orEmpty().filter { it.isDigit() }.take(4)
-                if (nickname.isBlank() || tagCode.length != 4) {
+                if (nickname.isBlank()) {
                     finish(CheerDeliveryResult(false, false, "failed", "profile_missing"))
                     return@ensureAuthenticated
                 }
 
-                registerProfileForUid(uid, nickname, tagCode) { profileSaved, profileError ->
+                registerProfileForUid(uid, nickname) { profileSaved, profileError ->
                     if (completed.get()) return@registerProfileForUid
                     if (!profileSaved) {
                         finish(CheerDeliveryResult(false, false, "failed", profileError ?: "profile_error"))
@@ -320,7 +317,7 @@ object FirebaseCheerRepository {
                             return@resolveRecipientForUid
                         }
 
-                        val canonicalSenderHandle = "$nickname#$tagCode"
+                        val canonicalSenderHandle = nickname
                         val messageRef = db.collection(CHEER_MESSAGES).document()
                         val payload = mapOf(
                             "senderUid" to uid,
