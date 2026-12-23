@@ -271,10 +271,19 @@ fun MainScreen(
             PaywallScreen(
                 sessionModel = sessionModel,
                 subscriptionState = state,
-                onSubscribeClicked = { productId ->
-                    activity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, productId) }
+                onSubscribeClicked = { planKey ->
+                    activity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, planKey) }
                 },
-                onClose = { showPaywall = false }
+                onSwitchToAnnualClicked = {
+                    activity?.let {
+                        sessionModel.billingManager.launchPlanChangeFlow(
+                            it,
+                            com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                        )
+                    }
+                },
+                onClose = { showPaywall = false },
+                isHardGate = false
             )
         }
     }

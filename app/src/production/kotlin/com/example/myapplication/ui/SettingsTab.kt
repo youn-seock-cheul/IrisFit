@@ -147,26 +147,73 @@ fun SettingsTab(
         IrisScreenHeader(sessionModel.tr("settings_header"))
 
         val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
+        var googleEmail by remember { mutableStateOf(com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail()) }
+        var isGoogleLinked by remember { mutableStateOf(com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()) }
 
-        // Top Membership Summary Card (Surfaced for immediate paid-value visibility)
+        // Top Membership, Google Account & Renewal Notice Card (billing.md §2 & §4)
         IrisSettingsGroup {
             IrisSettingsRow(
                 icon = R.drawable.ic_ms_workspace_premium,
                 title = sessionModel.tr("pro_status_header"),
-                subtitle = when (subscriptionState.planType) {
-                    com.example.myapplication.model.PlanType.FAMILY_HOST,
-                    com.example.myapplication.model.PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
-                    com.example.myapplication.model.PlanType.FREE_TRIAL -> sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining)
-                    com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
+                subtitle = when (subscriptionState.status) {
+                    com.example.myapplication.model.SubscriptionStatus.TRIAL ->
+                        sessionModel.tr("sub_status_trial_fmt").format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
+                    com.example.myapplication.model.SubscriptionStatus.ACTIVE ->
+                        if (subscriptionState.activeBasePlanId == com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY) {
+                            sessionModel.tr("sub_status_active_yearly")
+                        } else {
+                            sessionModel.tr("sub_status_active_monthly")
+                        }
+                    com.example.myapplication.model.SubscriptionStatus.CANCELED ->
+                        sessionModel.tr("sub_status_canceled_fmt").format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
+                    com.example.myapplication.model.SubscriptionStatus.BILLING_RETRY ->
+                        sessionModel.tr("sub_status_billing_retry")
+                    com.example.myapplication.model.SubscriptionStatus.REFUNDED ->
+                        sessionModel.tr("sub_status_refunded")
+                    com.example.myapplication.model.SubscriptionStatus.EXPIRED ->
+                        sessionModel.tr("sub_status_expired")
+                    com.example.myapplication.model.SubscriptionStatus.NONE ->
+                        sessionModel.tr("sub_status_none")
+                },
+                onClick = { onOpenPaywall() },
+                trailing = { PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall) }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_shield,
+                title = sessionModel.tr("settings_google_account_title"),
+                subtitle = if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
+                    sessionModel.tr("settings_google_connected_sub_fmt").format(googleEmail)
+                } else {
+                    sessionModel.tr("settings_google_disconnected_sub")
                 },
                 onClick = {
-                    if (subscriptionState.planType == com.example.myapplication.model.PlanType.FAMILY_HOST) {
-                        com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)
-                    } else {
-                        onOpenPaywall()
+                    val activity = context as? android.app.Activity ?: return@IrisSettingsRow
+                    com.example.myapplication.data.GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
+                        if (success && user != null) {
+                            googleEmail = com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail() ?: user.email
+                            isGoogleLinked = com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()
+                            com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
+                                context,
+                                sessionModel.entitlementManager
+                            )
+                            sessionModel.billingManager.queryPurchases()
+                        } else if (!err.isNullOrBlank()) {
+                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
-                trailing = { PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall) }
+                trailing = { IrisChevron() }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_notifications,
+                title = sessionModel.tr("settings_renewal_notice_title"),
+                subtitle = sessionModel.tr("settings_renewal_notice_sub"),
+                onClick = {
+                    com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)
+                },
+                trailing = { IrisChevron() }
             )
         }
 

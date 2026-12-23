@@ -1,26 +1,21 @@
 package com.example.myapplication.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.data.GlobalCheerManager
-import com.example.myapplication.model.PlanType
+import com.example.myapplication.billing.BillingManager
+import com.example.myapplication.model.SubscriptionStatus
 import com.example.myapplication.session.GuidedSessionViewModel
 
 /**
- * Admin Debug Panel for Real-Time Membership State Mocking & Pending Queue Reset (DES-SUB-POLICY-03)
- * Allows QA team to switch membership tiers and clear pending cheer queue data.
+ * Admin Debug Panel for Real-Time 7-State Subscription QA Mocking (billing.md §4-2 & §7).
  */
 @Composable
 fun AdminDebugPanel(
@@ -30,136 +25,84 @@ fun AdminDebugPanel(
     val entitlementManager = sessionModel.entitlementManager
     val state by entitlementManager.subscriptionState.collectAsState()
 
-    var selectedPlanOption by remember(state.planType) {
-        mutableStateOf(
-            when (state.planType) {
-                PlanType.FREE, PlanType.EXPIRED -> 0
-                PlanType.FREE_TRIAL -> 1
-                PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> 2
-            }
-        )
+    var trialDaysSlider by remember {
+        mutableStateOf(state.trialDaysRemaining.toFloat().coerceIn(1f, 60f))
     }
-
-    var trialDaysSlider by remember { mutableStateOf(state.trialDaysRemaining.toFloat().coerceIn(1f, 90f)) }
-    var isHostRole by remember(state.planType) { mutableStateOf(state.planType == PlanType.FAMILY_HOST) }
-    var companionCountSlider by remember { mutableStateOf(state.memberEmails.size.toFloat().coerceIn(0f, 3f)) }
 
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
-        modifier = modifier.fillMaxWidth().padding(12.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(12.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "관리자 QA 멤버십 & 큐 관리 스위처",
+                text = "QA 7상태 구독 시뮬레이터 (60일 체험 / $2 / $12)",
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold
             )
+            Text(
+                text = "현재 상태: ${state.status.name} · BasePlan=${state.activeBasePlanId ?: "-"} · D-${state.trialDaysRemaining}",
+                color = Color(0xFF94A3B8),
+                fontSize = 11.5.sp
+            )
 
-            // Option 1: Free
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                RadioButton(
-                    selected = selectedPlanOption == 0,
-                    onClick = {
-                        selectedPlanOption = 0
-                        entitlementManager.setDebugAdminOverride(true)
-                        entitlementManager.updateFamilySubscriptionStatus(isRevoked = true)
-                    }
-                )
-                Text("옵션 1: 무료 버전 (Free)", color = Color.White, fontSize = 14.sp)
+            val options = listOf(
+                Triple("NONE (미가입 게이트)", SubscriptionStatus.NONE, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("TRIAL (60일 무료 체험)", SubscriptionStatus.TRIAL, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("ACTIVE (월간 $2)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("ACTIVE (연간 $12)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_YEARLY),
+                Triple("CANCELED (만료일까지 이용)", SubscriptionStatus.CANCELED, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("BILLING_RETRY (결제 유예)", SubscriptionStatus.BILLING_RETRY, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("EXPIRED (만료 게이트)", SubscriptionStatus.EXPIRED, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("REFUNDED (환불 게이트)", SubscriptionStatus.REFUNDED, BillingManager.BASE_PLAN_MONTHLY)
+            )
+
+            options.forEach { (label, targetStatus, basePlan) ->
+                val isSelected = state.status == targetStatus &&
+                    (targetStatus != SubscriptionStatus.ACTIVE || state.activeBasePlanId == basePlan)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = {
+                            val days = when (targetStatus) {
+                                SubscriptionStatus.TRIAL -> trialDaysSlider.toInt()
+                                SubscriptionStatus.ACTIVE -> if (basePlan == BillingManager.BASE_PLAN_YEARLY) 365 else 30
+                                SubscriptionStatus.CANCELED -> 14
+                                SubscriptionStatus.BILLING_RETRY -> 3
+                                else -> 0
+                            }
+                            entitlementManager.setDebugSubscriptionStatus(
+                                status = targetStatus,
+                                basePlanId = basePlan,
+                                daysRemaining = days,
+                                isAutoRenewing = (targetStatus == SubscriptionStatus.TRIAL || targetStatus == SubscriptionStatus.ACTIVE)
+                            )
+                        }
+                    )
+                    Text(label, color = Color.White, fontSize = 13.sp)
+                }
             }
 
-            // Option 2: 90-Day Trial + D-day slider
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                RadioButton(
-                    selected = selectedPlanOption == 1,
-                    onClick = {
-                        selectedPlanOption = 1
-                        entitlementManager.setDebugAdminOverride(true)
-                        entitlementManager.setDebugTrialDaysRemaining(trialDaysSlider.toInt())
-                    }
-                )
-                Text("옵션 2: 90일 체험 (Pro Trial)", color = Color.White, fontSize = 14.sp)
-            }
-
-            if (selectedPlanOption == 1) {
+            if (state.status == SubscriptionStatus.TRIAL) {
                 Column(modifier = Modifier.padding(start = 32.dp, end = 8.dp)) {
-                    Text("잔여 체험일: ${trialDaysSlider.toInt()}일", color = Color(0xFF38BDF8), fontSize = 12.sp)
+                    Text("체험 잔여일: ${trialDaysSlider.toInt()}일 / 60일", color = Color(0xFF38BDF8), fontSize = 12.sp)
                     Slider(
                         value = trialDaysSlider,
                         onValueChange = {
                             trialDaysSlider = it
-                            entitlementManager.setDebugAdminOverride(true)
                             entitlementManager.setDebugTrialDaysRemaining(it.toInt())
                         },
-                        valueRange = 1f..90f
+                        valueRange = 1f..60f
                     )
-                }
-            }
-
-            // Option 3: Paid Pro (Host / Companion) + Count Slider
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                RadioButton(
-                    selected = selectedPlanOption == 2,
-                    onClick = {
-                        selectedPlanOption = 2
-                        entitlementManager.setDebugAdminOverride(true)
-                        entitlementManager.updateFamilySubscriptionStatus(
-                            isHost = isHostRole,
-                            isMember = !isHostRole,
-                            hostEmail = if (isHostRole) "host@irisfit.app" else "member@irisfit.app",
-                            isRevoked = false
-                        )
-                    }
-                )
-                Text("옵션 3: 유료 Pro (Host / Member)", color = Color.White, fontSize = 14.sp)
-            }
-
-            if (selectedPlanOption == 2) {
-                Column(modifier = Modifier.padding(start = 32.dp, end = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (isHostRole) "역할: 주 결제자 (Host)" else "역할: 동반자 (Companion)", color = Color(0xFFF59E0B), fontSize = 12.sp)
-                        Spacer(modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = isHostRole,
-                            onCheckedChange = {
-                                isHostRole = it
-                                entitlementManager.setDebugAdminOverride(true)
-                                entitlementManager.updateFamilySubscriptionStatus(
-                                    isHost = isHostRole,
-                                    isMember = !isHostRole,
-                                    hostEmail = if (isHostRole) "host@irisfit.app" else "member@irisfit.app"
-                                )
-                            }
-                        )
-                    }
-
-                    if (isHostRole) {
-                        Text("동반자 수: ${companionCountSlider.toInt()}명 / 3명", color = Color.White, fontSize = 12.sp)
-                        Slider(
-                            value = companionCountSlider,
-                            onValueChange = {
-                                companionCountSlider = it
-                                entitlementManager.setDebugAdminOverride(true)
-                                entitlementManager.setDebugMemberCount(it.toInt())
-                            },
-                            valueRange = 0f..3f,
-                            steps = 2
-                        )
-                    }
                 }
             }
         }

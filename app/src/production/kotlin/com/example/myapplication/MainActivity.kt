@@ -221,6 +221,26 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    if (!isProUnlocked) {
+                        // Full-Access Subscription Hard Gate (billing.md §2-3):
+                        // New installs start with 60-day Google Play Free Trial; expired/unsubscribed users
+                        // see the gate while preserving all existing data and Play-mandatory controls.
+                        PaywallScreen(
+                            sessionModel = sessionModel,
+                            subscriptionState = subscriptionState,
+                            onSubscribeClicked = { planKey ->
+                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, planKey)
+                            },
+                            onSwitchToAnnualClicked = {
+                                sessionModel.billingManager.launchPlanChangeFlow(
+                                    this@MainActivity,
+                                    com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                                )
+                            },
+                            onClose = {},
+                            isHardGate = true
+                        )
+                    } else {
                     when (currentScreen) {
                         "exam" -> EyeExamScreen(
                             sessionModel = sessionModel,
@@ -329,11 +349,19 @@ class MainActivity : ComponentActivity() {
                         PaywallScreen(
                             sessionModel = sessionModel,
                             subscriptionState = subscriptionState,
-                            onSubscribeClicked = { sku ->
-                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, sku)
+                            onSubscribeClicked = { planKey ->
+                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, planKey)
                             },
-                            onClose = { showRootPaywall = false }
+                            onSwitchToAnnualClicked = {
+                                sessionModel.billingManager.launchPlanChangeFlow(
+                                    this@MainActivity,
+                                    com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                                )
+                            },
+                            onClose = { showRootPaywall = false },
+                            isHardGate = false
                         )
+                    }
                     }
                 }
             }

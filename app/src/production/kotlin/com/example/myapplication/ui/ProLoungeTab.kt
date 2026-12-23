@@ -68,28 +68,45 @@ fun ProSubscriptionTab(
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
 
     val membershipBanner: @Composable () -> Unit = {
-        val badgeText = when (subscriptionState.planType) {
-            PlanType.FREE_TRIAL -> sessionModel.tr("pro_trial_badge")
-            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> "PRO"
-            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_free_badge")
+        val status = subscriptionState.status
+        val isYearly = subscriptionState.activeBasePlanId == com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+        val badgeText = when (status) {
+            com.example.myapplication.model.SubscriptionStatus.TRIAL -> sessionModel.tr("pro_trial_badge")
+            com.example.myapplication.model.SubscriptionStatus.ACTIVE -> if (isYearly) "PRO · 1Y" else "PRO · 1M"
+            com.example.myapplication.model.SubscriptionStatus.CANCELED -> sessionModel.tr("pro_trial_badge")
+            com.example.myapplication.model.SubscriptionStatus.BILLING_RETRY -> "RETRY"
+            else -> sessionModel.tr("pro_free_badge")
         }
-        val titleText = when (subscriptionState.planType) {
-            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_title")
-                .format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
-            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_title")
-            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_title")
+        val titleText = when (status) {
+            com.example.myapplication.model.SubscriptionStatus.TRIAL ->
+                sessionModel.tr("sub_status_trial_fmt").format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
+            com.example.myapplication.model.SubscriptionStatus.ACTIVE ->
+                if (isYearly) sessionModel.tr("sub_status_active_yearly") else sessionModel.tr("sub_status_active_monthly")
+            com.example.myapplication.model.SubscriptionStatus.CANCELED ->
+                sessionModel.tr("sub_status_canceled_fmt").format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
+            com.example.myapplication.model.SubscriptionStatus.BILLING_RETRY ->
+                sessionModel.tr("sub_status_billing_retry")
+            com.example.myapplication.model.SubscriptionStatus.REFUNDED ->
+                sessionModel.tr("sub_status_refunded")
+            com.example.myapplication.model.SubscriptionStatus.EXPIRED ->
+                sessionModel.tr("sub_status_expired")
+            com.example.myapplication.model.SubscriptionStatus.NONE ->
+                sessionModel.tr("sub_status_none")
         }
-        val subText = when (subscriptionState.planType) {
-            PlanType.FREE_TRIAL -> sessionModel.tr("pro_pass_welcome_sub")
-            PlanType.FAMILY_HOST, PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_pass_active_sub")
-            PlanType.EXPIRED, PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
+        val subText = when (status) {
+            com.example.myapplication.model.SubscriptionStatus.TRIAL -> sessionModel.tr("pro_pass_welcome_sub")
+            com.example.myapplication.model.SubscriptionStatus.ACTIVE ->
+                if (isYearly) sessionModel.tr("pro_pass_active_sub") else sessionModel.tr("paywall_deferred_note")
+            com.example.myapplication.model.SubscriptionStatus.CANCELED -> sessionModel.tr("paywall_data_preserved_note")
+            com.example.myapplication.model.SubscriptionStatus.BILLING_RETRY -> sessionModel.tr("billing_manage_sub_btn")
+            else -> sessionModel.tr("pro_pass_free_sub")
         }
-        val showSubscribeCta = subscriptionState.planType != PlanType.FAMILY_HOST &&
-            subscriptionState.planType != PlanType.FAMILY_MEMBER
-        val ctaLabel = if (subscriptionState.planType == PlanType.FREE_TRIAL) {
-            sessionModel.tr("pro_subscribe_btn")
-        } else {
-            sessionModel.tr("pro_pass_upgrade_btn")
+        val showSubscribeCta = !isYearly
+        val ctaLabel = when {
+            status == com.example.myapplication.model.SubscriptionStatus.TRIAL ||
+                status == com.example.myapplication.model.SubscriptionStatus.ACTIVE ->
+                sessionModel.tr("paywall_cta_switch_annual")
+            else -> sessionModel.tr("pro_pass_upgrade_btn")
         }
 
         Card(
