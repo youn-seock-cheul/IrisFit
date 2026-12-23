@@ -239,43 +239,35 @@ object SnowmanGalleryManager {
     }
 
     /**
-     * Pro-only permanent 3D collection policy with fair 7-day Freeze Grace Period:
-     * - Active Pro users immediately unfreeze and retain all collected Zodiacs permanently.
-     * - Expired/Free users with an existing collection enter a 7-day frozen grace vault
-     *   (avoiding abrupt data shock) and are cleared only after 7 full days without Pro.
+     * Permanent Lumi Friends collection preservation policy (billing.md §2-3 & §4):
+     * - Subscription cancellation or expiration NEVER deletes collected Lumi Friends.
+     * - Expired users keep all collected data intact in local storage (and cloud vault when signed in),
+     *   and regain immediate access upon resubscribing.
      */
     fun enforceProCollectionPolicy(context: Context, isPro: Boolean) {
         val prefs = getPrefs(context)
-        if (isPro) {
-            if (prefs.getLong(KEY_FROZEN_SINCE_MS, 0L) != 0L) {
-                prefs.edit().remove(KEY_FROZEN_SINCE_MS).apply()
+        if (prefs.getLong(KEY_FROZEN_SINCE_MS, 0L) != 0L) {
+            prefs.edit().remove(KEY_FROZEN_SINCE_MS).apply()
+        }
+        _isCollectionFrozen.value = !isPro && _collectionList.value.isNotEmpty()
+        _freezeDaysRemaining.value = 0
+    }
+
+    /** Exports saved Lumi Friends JSON for lightweight cross-device Firestore vault backup. */
+    fun exportCollectionJson(context: Context): String? {
+        return getPrefs(context).getString(KEY_COLLECTION, null)?.takeIf { it.isNotBlank() && it != "[]" }
+    }
+
+    /** Restores Lumi Friends JSON from Firestore vault when local storage is empty (e.g., reinstall). */
+    fun importCollectionJsonIfEmpty(context: Context, rawJson: String?) {
+        if (rawJson.isNullOrBlank() || rawJson == "[]") return
+        if (_collectionList.value.isNotEmpty()) return
+        runCatching {
+            val arr = JSONArray(rawJson)
+            if (arr.length() > 0) {
+                getPrefs(context).edit().putString(KEY_COLLECTION, rawJson).apply()
+                init(context)
             }
-            _isCollectionFrozen.value = false
-            _freezeDaysRemaining.value = 0
-            return
-        }
-
-        if (_collectionList.value.isEmpty()) {
-            _isCollectionFrozen.value = false
-            _freezeDaysRemaining.value = 0
-            return
-        }
-
-        val now = System.currentTimeMillis()
-        val frozenSince = prefs.getLong(KEY_FROZEN_SINCE_MS, 0L)
-        if (frozenSince <= 0L) {
-            prefs.edit().putLong(KEY_FROZEN_SINCE_MS, now).apply()
-            _isCollectionFrozen.value = true
-            _freezeDaysRemaining.value = GRACE_FREEZE_DAYS
-            return
-        }
-
-        val elapsedDays = ((now - frozenSince).coerceAtLeast(0L) / DAY_MS).toInt()
-        if (elapsedDays >= GRACE_FREEZE_DAYS) {
-            clearCollection(context)
-        } else {
-            _isCollectionFrozen.value = true
-            _freezeDaysRemaining.value = (GRACE_FREEZE_DAYS - elapsedDays).coerceIn(1, GRACE_FREEZE_DAYS)
         }
     }
 }
