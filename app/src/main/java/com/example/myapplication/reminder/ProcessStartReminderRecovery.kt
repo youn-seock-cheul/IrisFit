@@ -11,6 +11,7 @@ object ProcessStartReminderRecovery {
         restoredThisProcess = true
         val appContext = context.applicationContext
         runCatching { CareReminderScheduler(appContext).restore() }
+        runCatching { SubscriptionRenewalReminderScheduler(appContext).restore() }
         val breakScheduler = BreakReminderScheduler(appContext)
         try {
             breakScheduler.restorePendingReminder()
