@@ -5,11 +5,23 @@ import android.content.SharedPreferences
 import com.example.myapplication.BuildConfig
 import com.example.myapplication.model.PlanType
 import com.example.myapplication.model.SubscriptionState
+import com.example.myapplication.model.SubscriptionStatus
+import com.example.myapplication.reminder.SubscriptionRenewalReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
 
+/**
+ * Authoritative local cache & reactive state holder for IrisFit's full-access subscription model
+ * (billing.md §2 & §4):
+ * - No local free-trial bypass: fresh installs start in SubscriptionStatus.NONE until Google Play
+ *   confirms a 60-day Free Trial Offer or paid Monthly/Annual subscription.
+ * - Free/paid feature boundaries are abolished: valid subscription unlocks 100% of app features.
+ * - Transient network errors never strip a cached valid entitlement before expiryTimeMillis.
+ * - Automatically syncs or cancels D-30..D-1 renewal advance reminders on every state update.
+ */
 class EntitlementManager(private val context: Context) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -30,7 +42,7 @@ class EntitlementManager(private val context: Context) {
 
         val installTime = try {
             context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             System.currentTimeMillis()
         }
         prefs.edit().putLong(KEY_FIRST_INSTALL_TIME, installTime).apply()
@@ -38,85 +50,238 @@ class EntitlementManager(private val context: Context) {
     }
 
     private fun computeInitialState(): SubscriptionState {
+        val now = System.currentTimeMillis()
         val installTime = getInstallTimestamp()
-        val elapsedMillis = System.currentTimeMillis() - installTime
-        val elapsedDays = TimeUnit.MILLISECONDS.toDays(elapsedMillis).toInt()
-        val daysRemaining = (TRIAL_DURATION_DAYS - elapsedDays).coerceAtLeast(0)
 
-        val isHost = prefs.getBoolean(KEY_IS_HOST, false)
-        val isMember = prefs.getBoolean(KEY_IS_MEMBER, false)
-        val isRevoked = prefs.getBoolean(KEY_IS_REVOKED, false)
+        val rawStatusName = prefs.getString(KEY_SUB_STATUS, null)
+        var status = rawStatusName?.let {
+            runCatching { SubscriptionStatus.valueOf(it) }.getOrNull()
+        } ?: inferLegacyStatus()
+
+        val basePlanId = prefs.getString(KEY_BASE_PLAN_ID, null)
+        val purchaseToken = prefs.getString(KEY_PURCHASE_TOKEN, null)
+        val isAutoRenewing = prefs.getBoolean(KEY_IS_AUTO_RENEWING, false)
         val isInGrace = prefs.getBoolean(KEY_IS_GRACE_PERIOD, false)
         val isOfflineLocked = prefs.getBoolean(KEY_IS_OFFLINE_LOCKED, false)
+        val hasAccountMismatch = prefs.getBoolean(KEY_ACCOUNT_MISMATCH, false)
         val expiresAt = prefs.getLong(KEY_EXPIRES_AT_TIMESTAMP, 0L)
 
-        val planType = when {
-            isRevoked -> PlanType.FREE
-            isHost -> PlanType.FAMILY_HOST
-            isMember -> PlanType.FAMILY_MEMBER
-            daysRemaining > 0 -> PlanType.FREE_TRIAL
-            else -> PlanType.EXPIRED
+        // Transition elapsed TRIAL/CANCELED/ACTIVE locally once authoritative expiryTimeMillis passes
+        if (expiresAt > 0L && now >= expiresAt &&
+            (status == SubscriptionStatus.TRIAL || status == SubscriptionStatus.CANCELED || status == SubscriptionStatus.ACTIVE)
+        ) {
+            status = SubscriptionStatus.EXPIRED
+        }
+
+        val daysRemaining = if (expiresAt > now) {
+            ceil((expiresAt - now).toDouble() / TimeUnit.DAYS.toMillis(1).toDouble()).toInt().coerceAtLeast(1)
+        } else {
+            prefs.getInt(KEY_DEBUG_TRIAL_DAYS, 0).takeIf { BuildConfig.DEBUG && status == SubscriptionStatus.TRIAL } ?: 0
+        }
+
+        val planType = when (status) {
+            SubscriptionStatus.TRIAL -> PlanType.FREE_TRIAL
+            SubscriptionStatus.ACTIVE,
+            SubscriptionStatus.CANCELED,
+            SubscriptionStatus.BILLING_RETRY -> PlanType.FAMILY_HOST
+            SubscriptionStatus.EXPIRED,
+            SubscriptionStatus.REFUNDED -> PlanType.EXPIRED
+            SubscriptionStatus.NONE -> PlanType.FREE
         }
 
         return SubscriptionState(
             planType = planType,
+            status = status,
+            activeBasePlanId = basePlanId,
+            activePurchaseToken = purchaseToken,
+            isAutoRenewing = isAutoRenewing,
             installTimestamp = installTime,
             trialDaysRemaining = daysRemaining,
             hostEmail = prefs.getString(KEY_HOST_EMAIL, null),
+            memberEmails = emptyList(),
             inviteCode = prefs.getString(KEY_INVITE_CODE, null),
             expiresAtTimestamp = expiresAt,
             isInGracePeriod = isInGrace,
-            isOfflineLocked = isOfflineLocked
+            isOfflineLocked = isOfflineLocked,
+            hasAccountMismatch = hasAccountMismatch
         )
+    }
+
+    private fun inferLegacyStatus(): SubscriptionStatus {
+        val isHost = prefs.getBoolean(KEY_IS_HOST, false)
+        val isRevoked = prefs.getBoolean(KEY_IS_REVOKED, false)
+        return when {
+            isRevoked -> SubscriptionStatus.EXPIRED
+            isHost -> SubscriptionStatus.ACTIVE
+            else -> SubscriptionStatus.NONE
+        }
     }
 
     fun checkOfflineAndExpirationStatus() {
         val now = System.currentTimeMillis()
-        val isPaidSubscriber = prefs.getBoolean(KEY_IS_HOST, false)
-        if (isPaidSubscriber) {
+        val current = computeInitialState()
+        if (current.isUnlocked) {
             if (prefs.getBoolean(KEY_IS_OFFLINE_LOCKED, false)) {
                 prefs.edit().putBoolean(KEY_IS_OFFLINE_LOCKED, false).apply()
             }
-            refreshState()
-            return
-        }
-
-        val lastKnownTime = prefs.getLong(KEY_LAST_KNOWN_SERVER_TIME, now)
-        if (now < lastKnownTime) {
-            prefs.edit().putBoolean(KEY_IS_OFFLINE_LOCKED, true).apply()
+            prefs.edit().putLong(KEY_LAST_KNOWN_SERVER_TIME, now).apply()
             refreshState()
             return
         }
         prefs.edit().putLong(KEY_LAST_KNOWN_SERVER_TIME, now).apply()
-
-        val lastOnlineTime = prefs.getLong(KEY_LAST_ONLINE_TIME, now)
-        val isExceeded72h = (now - lastOnlineTime) > 72 * 60 * 60 * 1000L
-        if (isExceeded72h) {
-            prefs.edit().putBoolean(KEY_IS_OFFLINE_LOCKED, true).apply()
-        }
-
         refreshState()
     }
 
     fun refreshState() {
-        _subscriptionState.value = computeInitialState()
+        val next = computeInitialState()
+        _subscriptionState.value = next
+        syncRenewalReminders(next)
+    }
+
+    private fun syncRenewalReminders(state: SubscriptionState) {
+        val shouldSchedule = state.isAutoRenewing &&
+            (state.status == SubscriptionStatus.TRIAL || state.status == SubscriptionStatus.ACTIVE) &&
+            state.expiresAtTimestamp > System.currentTimeMillis() &&
+            !state.hasAccountMismatch
+        runCatching {
+            SubscriptionRenewalReminderScheduler(context).sync(
+                expiryTimeMillis = state.expiresAtTimestamp,
+                isAutoRenewing = shouldSchedule,
+                isTrial = state.status == SubscriptionStatus.TRIAL,
+                basePlanId = state.activeBasePlanId
+            )
+        }
     }
 
     /**
-     * Updates subscription status specifically from Google Play Billing query results
-     * without clobbering debug QA overrides or member/revoked states.
+     * Immediate client-side update from Google Play Billing queryPurchasesAsync / purchase completion.
+     * Preserves authoritative server fields (expiryTimeMillis, exact TRIAL vs ACTIVE) when present,
+     * and never strips a valid cached entitlement on transient network errors.
      */
-    fun updatePlayBillingStatus(hasActivePlaySubscription: Boolean) {
+    fun updateFromPlayBillingPurchase(
+        hasActivePurchase: Boolean,
+        isAutoRenewing: Boolean = false,
+        purchaseToken: String? = null,
+        basePlanId: String? = null,
+        isTrialOfferHint: Boolean = false,
+        isTransientError: Boolean = false
+    ) {
         val debugOverride = BuildConfig.DEBUG && prefs.getBoolean(KEY_DEBUG_ADMIN_OVERRIDE, false)
-        if (!debugOverride) {
+        if (debugOverride) {
+            _billingSyncSettled.value = true
+            refreshState()
+            return
+        }
+
+        if (isTransientError) {
+            // billing.md §5: never alter entitlement solely due to transient network error
+            _billingSyncSettled.value = true
+            refreshState()
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val prevStatus = prefs.getString(KEY_SUB_STATUS, null)?.let {
+            runCatching { SubscriptionStatus.valueOf(it) }.getOrNull()
+        } ?: SubscriptionStatus.NONE
+        val prevExpiry = prefs.getLong(KEY_EXPIRES_AT_TIMESTAMP, 0L)
+
+        if (hasActivePurchase) {
+            val resolvedStatus = when {
+                !isAutoRenewing -> SubscriptionStatus.CANCELED
+                prevStatus == SubscriptionStatus.TRIAL && prevExpiry > now -> SubscriptionStatus.TRIAL
+                isTrialOfferHint -> SubscriptionStatus.TRIAL
+                else -> SubscriptionStatus.ACTIVE
+            }
+            val fallbackExpiry = if (prevExpiry > now) {
+                prevExpiry
+            } else if (resolvedStatus == SubscriptionStatus.TRIAL) {
+                now + TimeUnit.DAYS.toMillis(TRIAL_DURATION_DAYS.toLong())
+            } else {
+                0L
+            }
             prefs.edit().apply {
-                putBoolean(KEY_IS_HOST, hasActivePlaySubscription)
-                if (hasActivePlaySubscription) {
-                    putBoolean(KEY_IS_REVOKED, false)
-                    putBoolean(KEY_IS_OFFLINE_LOCKED, false)
-                }
+                putString(KEY_SUB_STATUS, resolvedStatus.name)
+                putBoolean(KEY_IS_HOST, true)
+                putBoolean(KEY_IS_REVOKED, false)
+                putBoolean(KEY_IS_OFFLINE_LOCKED, false)
+                putBoolean(KEY_IS_AUTO_RENEWING, isAutoRenewing)
+                putBoolean(KEY_IS_GRACE_PERIOD, false)
+                if (!purchaseToken.isNullOrBlank()) putString(KEY_PURCHASE_TOKEN, purchaseToken)
+                if (!basePlanId.isNullOrBlank()) putString(KEY_BASE_PLAN_ID, basePlanId)
+                if (fallbackExpiry > 0L) putLong(KEY_EXPIRES_AT_TIMESTAMP, fallbackExpiry)
+                putLong(KEY_LAST_ONLINE_TIME, now)
+            }.apply()
+        } else {
+            val nextStatus = when (prevStatus) {
+                SubscriptionStatus.TRIAL,
+                SubscriptionStatus.ACTIVE,
+                SubscriptionStatus.CANCELED,
+                SubscriptionStatus.BILLING_RETRY,
+                SubscriptionStatus.EXPIRED -> SubscriptionStatus.EXPIRED
+                SubscriptionStatus.REFUNDED -> SubscriptionStatus.REFUNDED
+                SubscriptionStatus.NONE -> SubscriptionStatus.NONE
+            }
+            prefs.edit().apply {
+                putString(KEY_SUB_STATUS, nextStatus.name)
+                putBoolean(KEY_IS_HOST, false)
+                putBoolean(KEY_IS_AUTO_RENEWING, false)
+                putBoolean(KEY_IS_GRACE_PERIOD, false)
+                putBoolean(KEY_ACCOUNT_MISMATCH, false)
+                remove(KEY_PURCHASE_TOKEN)
+                putLong(KEY_LAST_ONLINE_TIME, now)
             }.apply()
         }
+
+        _billingSyncSettled.value = true
+        refreshState()
+    }
+
+    /** Legacy convenience wrapper kept for binary/test compatibility. */
+    fun updatePlayBillingStatus(hasActivePlaySubscription: Boolean) {
+        updateFromPlayBillingPurchase(
+            hasActivePurchase = hasActivePlaySubscription,
+            isAutoRenewing = hasActivePlaySubscription
+        )
+    }
+
+    /**
+     * Authoritative subscription update from Cloud Function (`verifyPlaySubscription` / RTDN Firestore doc).
+     */
+    fun syncFromServerSubscription(
+        status: SubscriptionStatus,
+        basePlanId: String?,
+        expiryTimeMillis: Long,
+        isAutoRenewing: Boolean,
+        isInGracePeriod: Boolean,
+        purchaseToken: String?,
+        hasAccountMismatch: Boolean
+    ) {
+        val debugOverride = BuildConfig.DEBUG && prefs.getBoolean(KEY_DEBUG_ADMIN_OVERRIDE, false)
+        if (debugOverride) return
+
+        val now = System.currentTimeMillis()
+        prefs.edit().apply {
+            putString(KEY_SUB_STATUS, status.name)
+            putBoolean(
+                KEY_IS_HOST,
+                status == SubscriptionStatus.TRIAL ||
+                    status == SubscriptionStatus.ACTIVE ||
+                    status == SubscriptionStatus.CANCELED ||
+                    (status == SubscriptionStatus.BILLING_RETRY && isInGracePeriod)
+            )
+            putBoolean(KEY_IS_REVOKED, status == SubscriptionStatus.REFUNDED)
+            putBoolean(KEY_IS_AUTO_RENEWING, isAutoRenewing)
+            putBoolean(KEY_IS_GRACE_PERIOD, isInGracePeriod)
+            putBoolean(KEY_IS_OFFLINE_LOCKED, false)
+            putBoolean(KEY_ACCOUNT_MISMATCH, hasAccountMismatch)
+            if (!basePlanId.isNullOrBlank()) putString(KEY_BASE_PLAN_ID, basePlanId)
+            if (!purchaseToken.isNullOrBlank()) putString(KEY_PURCHASE_TOKEN, purchaseToken)
+            if (expiryTimeMillis > 0L) putLong(KEY_EXPIRES_AT_TIMESTAMP, expiryTimeMillis)
+            putLong(KEY_LAST_ONLINE_TIME, now)
+            putLong(KEY_LAST_KNOWN_SERVER_TIME, now)
+        }.apply()
+
         _billingSyncSettled.value = true
         refreshState()
     }
@@ -126,18 +291,45 @@ class EntitlementManager(private val context: Context) {
         prefs.edit().putBoolean(KEY_DEBUG_ADMIN_OVERRIDE, enabled).apply()
     }
 
+    fun setDebugSubscriptionStatus(
+        status: SubscriptionStatus,
+        basePlanId: String = "monthly",
+        daysRemaining: Int = TRIAL_DURATION_DAYS,
+        isAutoRenewing: Boolean = (status == SubscriptionStatus.TRIAL || status == SubscriptionStatus.ACTIVE),
+        hasAccountMismatch: Boolean = false
+    ) {
+        if (!BuildConfig.DEBUG) return
+        val clampedDays = daysRemaining.coerceIn(0, 365)
+        val expiryMs = if (clampedDays > 0 && status != SubscriptionStatus.NONE && status != SubscriptionStatus.EXPIRED && status != SubscriptionStatus.REFUNDED) {
+            System.currentTimeMillis() + TimeUnit.DAYS.toMillis(clampedDays.toLong())
+        } else {
+            0L
+        }
+        prefs.edit()
+            .putBoolean(KEY_DEBUG_ADMIN_OVERRIDE, true)
+            .putString(KEY_SUB_STATUS, status.name)
+            .putString(KEY_BASE_PLAN_ID, basePlanId)
+            .putString(KEY_PURCHASE_TOKEN, if (status == SubscriptionStatus.NONE || status == SubscriptionStatus.EXPIRED || status == SubscriptionStatus.REFUNDED) null else "debug_token_mock")
+            .putBoolean(KEY_IS_AUTO_RENEWING, isAutoRenewing)
+            .putBoolean(KEY_IS_GRACE_PERIOD, status == SubscriptionStatus.BILLING_RETRY)
+            .putBoolean(KEY_IS_HOST, status == SubscriptionStatus.ACTIVE || status == SubscriptionStatus.TRIAL || status == SubscriptionStatus.CANCELED)
+            .putBoolean(KEY_IS_REVOKED, status == SubscriptionStatus.REFUNDED)
+            .putBoolean(KEY_IS_OFFLINE_LOCKED, false)
+            .putBoolean(KEY_ACCOUNT_MISMATCH, hasAccountMismatch)
+            .putInt(KEY_DEBUG_TRIAL_DAYS, clampedDays)
+            .putLong(KEY_EXPIRES_AT_TIMESTAMP, expiryMs)
+            .apply()
+        refreshState()
+    }
+
     fun setDebugTrialDaysRemaining(daysRemaining: Int) {
         if (!BuildConfig.DEBUG) return
         val clamped = daysRemaining.coerceIn(0, TRIAL_DURATION_DAYS)
-        val elapsedDays = (TRIAL_DURATION_DAYS - clamped).toLong()
-        val fakeInstallTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(elapsedDays)
-        prefs.edit()
-            .putLong(KEY_FIRST_INSTALL_TIME, fakeInstallTime)
-            .putBoolean(KEY_IS_HOST, false)
-            .putBoolean(KEY_IS_MEMBER, false)
-            .putBoolean(KEY_IS_REVOKED, false)
-            .apply()
-        refreshState()
+        if (clamped == 0) {
+            setDebugSubscriptionStatus(SubscriptionStatus.EXPIRED, daysRemaining = 0, isAutoRenewing = false)
+        } else {
+            setDebugSubscriptionStatus(SubscriptionStatus.TRIAL, basePlanId = "monthly", daysRemaining = clamped, isAutoRenewing = true)
+        }
     }
 
     fun setDebugMemberCount(count: Int) {
@@ -154,10 +346,17 @@ class EntitlementManager(private val context: Context) {
         inviteCode: String? = null,
         isRevoked: Boolean = false
     ) {
+        val nextStatus = when {
+            isRevoked -> SubscriptionStatus.EXPIRED
+            isHost || isMember -> SubscriptionStatus.ACTIVE
+            else -> SubscriptionStatus.NONE
+        }
         prefs.edit()
+            .putString(KEY_SUB_STATUS, nextStatus.name)
             .putBoolean(KEY_IS_HOST, isHost)
             .putBoolean(KEY_IS_MEMBER, isMember)
             .putBoolean(KEY_IS_REVOKED, isRevoked)
+            .putBoolean(KEY_IS_AUTO_RENEWING, isHost)
             .putString(KEY_HOST_EMAIL, hostEmail)
             .putString(KEY_INVITE_CODE, inviteCode)
             .apply()
@@ -186,7 +385,7 @@ class EntitlementManager(private val context: Context) {
         )
     }
 
-    // --- Feature Gating Functions ---
+    // --- Unified Full-Access Gating (billing.md §2-3: No per-feature Free/Pro split) ---
 
     fun isFocusShiftUnlocked(): Boolean = _subscriptionState.value.isUnlocked
 
@@ -194,13 +393,15 @@ class EntitlementManager(private val context: Context) {
 
     fun isHealthConnectUnlocked(): Boolean = _subscriptionState.value.isUnlocked
 
-    fun isColorToneUnlocked(toneIndex: Int): Boolean {
-        return if (toneIndex == 0) true else _subscriptionState.value.isUnlocked
-    }
+    fun isColorToneUnlocked(toneIndex: Int): Boolean = _subscriptionState.value.isUnlocked
 
     companion object {
         private const val PREFS_NAME = "irisfit_subscription_prefs"
         private const val KEY_FIRST_INSTALL_TIME = "first_install_time"
+        private const val KEY_SUB_STATUS = "subscription_status"
+        private const val KEY_BASE_PLAN_ID = "active_base_plan_id"
+        private const val KEY_PURCHASE_TOKEN = "active_purchase_token"
+        private const val KEY_IS_AUTO_RENEWING = "is_auto_renewing"
         private const val KEY_IS_HOST = "is_family_host"
         private const val KEY_IS_MEMBER = "is_family_member"
         private const val KEY_IS_REVOKED = "is_revoked"
@@ -208,10 +409,12 @@ class EntitlementManager(private val context: Context) {
         private const val KEY_INVITE_CODE = "invite_code"
         private const val KEY_IS_GRACE_PERIOD = "is_grace_period"
         private const val KEY_IS_OFFLINE_LOCKED = "is_offline_locked"
+        private const val KEY_ACCOUNT_MISMATCH = "has_account_mismatch"
         private const val KEY_EXPIRES_AT_TIMESTAMP = "expires_at_timestamp"
         private const val KEY_LAST_KNOWN_SERVER_TIME = "last_known_server_time"
         private const val KEY_LAST_ONLINE_TIME = "last_online_time"
         private const val KEY_DEBUG_ADMIN_OVERRIDE = "debug_admin_override"
-        const val TRIAL_DURATION_DAYS = 90
+        private const val KEY_DEBUG_TRIAL_DAYS = "debug_trial_days"
+        const val TRIAL_DURATION_DAYS = 60
     }
 }

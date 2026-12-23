@@ -40,6 +40,10 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
 
     init {
         billingManager.startBillingConnection()
+        com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
+            application,
+            entitlementManager
+        )
     }
 
     private val session = GuidedSession(SystemClock::elapsedRealtime) { UUID.randomUUID().toString() }
@@ -145,6 +149,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         runCatching { getApplication<Application>().unregisterReceiver(dateChangeReceiver) }
         poseDetector.stopListening()
         billingManager.endConnection()
+        com.example.myapplication.billing.FirebaseSubscriptionRepository.stopObserving()
     }
     var savedMarker by mutableStateOf<MarkerPreference?>(null)
         private set
@@ -790,6 +795,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                     runCatching { com.example.myapplication.data.SnowmanGalleryManager.clearCollection(app) }
                     runCatching { GlobalCheerManager.clearAllLocalCheerData(app) }
                     runCatching { com.example.myapplication.reminder.CareReminderScheduler.disable(app) }
+                    runCatching { com.example.myapplication.reminder.SubscriptionRenewalReminderScheduler.cancel(app) }
                     runCatching { com.example.myapplication.service.IrisBuddyOverlayService.stop(app) }
                     runCatching { com.example.myapplication.data.AppFontScaleManager.reset(app) }
                     runCatching { java.io.File(app.filesDir, "snowman_overflow_log.json").delete() }

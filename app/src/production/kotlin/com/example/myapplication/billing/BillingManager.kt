@@ -18,17 +18,20 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.example.myapplication.data.GoogleAuthManager
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Google Play Billing Library 9.2.1 Manager
- * - Uses native enableAutoServiceReconnection() and PendingPurchasesParams (one-time + prepaid).
- * - Uses PBL 8+/9+ QueryProductDetailsResult callback signature.
- * - Marshals all UI callbacks safely onto the Main thread.
- * - Emits localization keys for user-facing error messages instead of hardcoded Korean.
+ * Google Play Billing Library 9.2.1 Manager (billing.md §2 & §4)
+ * - Supports unified single Subscription ID (`irisfit_pro`) with `monthly` ($2 + 60-day new-customer trial)
+ *   and `yearly` ($12) Base Plans, with graceful fallback to legacy SKU IDs during Console migration.
+ * - Selects the 60-day Free Trial Offer automatically when Play marks the account eligible.
+ * - Uses `SubscriptionUpdateParams` + `ReplacementMode.DEFERRED` for Monthly -> Annual plan switches
+ *   so remaining trial/monthly time is preserved with zero double-billing.
+ * - Binds `obfuscatedAccountId` (SHA-256 of Firebase UID) and verifies tokens via `verifyPlaySubscription`.
  */
 class BillingManager(
     private val context: Context,
@@ -44,6 +47,12 @@ class BillingManager(
     // Stores localization keys (e.g. "billing_err_connecting") or Play debug info
     private val _billingErrorMessage = MutableStateFlow<String?>(null)
     val billingErrorMessage: StateFlow<String?> = _billingErrorMessage.asStateFlow()
+
+    @Volatile
+    private var lastLaunchedBasePlanId: String? = null
+
+    @Volatile
+    private var lastLaunchedHadFreeTrial: Boolean = false
 
     private val billingClient: BillingClient = BillingClient.newBuilder(context)
         .setListener(this)
@@ -72,13 +81,16 @@ class BillingManager(
                         BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> "billing_err_unavailable"
                         else -> "billing_err_connecting"
                     }
-                    entitlementManager.updatePlayBillingStatus(hasActivePlaySubscription = false)
+                    // Transient connection failure must not wipe a valid cached entitlement
+                    entitlementManager.updateFromPlayBillingPurchase(
+                        hasActivePurchase = false,
+                        isTransientError = true
+                    )
                 }
             }
 
             override fun onBillingServiceDisconnected() {
                 isConnecting.set(false)
-                // PBL 8+/9+ enableAutoServiceReconnection() handles automatic reconnection natively.
                 Log.w(TAG, "BillingClient temporarily disconnected; auto-reconnection is enabled.")
             }
         })
@@ -92,17 +104,25 @@ class BillingManager(
         }
     }
 
+    fun refreshProducts() {
+        if (billingClient.isReady) {
+            queryProductDetails()
+        } else {
+            startBillingConnection()
+        }
+    }
+
     private fun queryProductDetails() {
         val productList = listOf(
+            PRODUCT_ID_PRO,
+            PRODUCT_ID_PRO_MONTHLY,
+            PRODUCT_ID_PRO_YEARLY
+        ).distinct().map { id ->
             QueryProductDetailsParams.Product.newBuilder()
-                .setProductId(PRODUCT_ID_PRO_MONTHLY)
-                .setProductType(BillingClient.ProductType.SUBS)
-                .build(),
-            QueryProductDetailsParams.Product.newBuilder()
-                .setProductId(PRODUCT_ID_PRO_YEARLY)
+                .setProductId(id)
                 .setProductType(BillingClient.ProductType.SUBS)
                 .build()
-        )
+        }
 
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(productList)
@@ -125,63 +145,175 @@ class BillingManager(
         }
     }
 
-    /**
-     * Selects the base/primary subscription offer and returns all pricing phases cleanly
-     * (e.g., intro price -> recurring price) to comply with Play Subscriptions disclosure policy.
-     */
-    fun getFormattedPrice(productId: String): String? {
-        val details = _productDetailsList.value.firstOrNull { it.productId == productId } ?: return null
-        val offer = selectPreferredOffer(details) ?: return null
-        val phases = offer.pricingPhases.pricingPhaseList
-        if (phases.isEmpty()) return null
-        return if (phases.size > 1) {
-            val first = phases.first().formattedPrice
-            val recurring = phases.last().formattedPrice
-            if (first != recurring) "$first -> $recurring" else recurring
-        } else {
-            phases.first().formattedPrice
+    private data class ResolvedPlanOffer(
+        val details: ProductDetails,
+        val offer: ProductDetails.SubscriptionOfferDetails,
+        val basePlanId: String,
+        val hasFreeTrial: Boolean
+    )
+
+    private fun resolveOfferForPlan(planOrProductKey: String): ResolvedPlanOffer? {
+        val targetBasePlan = when (planOrProductKey) {
+            BASE_PLAN_YEARLY, PRODUCT_ID_PRO_YEARLY -> BASE_PLAN_YEARLY
+            else -> BASE_PLAN_MONTHLY
         }
+        val list = _productDetailsList.value
+
+        // 1. Prefer unified single subscription product `irisfit_pro` matching basePlanId
+        val unified = list.firstOrNull { it.productId == PRODUCT_ID_PRO }
+        if (unified != null) {
+            val matchingOffers = unified.subscriptionOfferDetails.orEmpty()
+                .filter { it.basePlanId == targetBasePlan }
+            val selected = pickBestOffer(matchingOffers, preferFreeTrial = (targetBasePlan == BASE_PLAN_MONTHLY))
+            if (selected != null) {
+                return ResolvedPlanOffer(
+                    details = unified,
+                    offer = selected,
+                    basePlanId = targetBasePlan,
+                    hasFreeTrial = hasZeroPricePhase(selected)
+                )
+            }
+        }
+
+        // 2. Fallback to legacy separate SKU IDs (`irisfit_pro_monthly` / `irisfit_pro_yearly`)
+        val legacyProductId = if (targetBasePlan == BASE_PLAN_YEARLY) PRODUCT_ID_PRO_YEARLY else PRODUCT_ID_PRO_MONTHLY
+        val legacy = list.firstOrNull { it.productId == legacyProductId } ?: return null
+        val selected = pickBestOffer(
+            legacy.subscriptionOfferDetails.orEmpty(),
+            preferFreeTrial = (targetBasePlan == BASE_PLAN_MONTHLY)
+        ) ?: return null
+        return ResolvedPlanOffer(
+            details = legacy,
+            offer = selected,
+            basePlanId = targetBasePlan,
+            hasFreeTrial = hasZeroPricePhase(selected)
+        )
     }
 
-    private fun selectPreferredOffer(details: ProductDetails): ProductDetails.SubscriptionOfferDetails? {
-        val offers = details.subscriptionOfferDetails.orEmpty()
+    private fun hasZeroPricePhase(offer: ProductDetails.SubscriptionOfferDetails): Boolean =
+        offer.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L }
+
+    /**
+     * For monthly signups, Google Play automatically returns the 60-day Free Trial Offer ONLY
+     * to eligible new customers ("Never had any subscription in this app"). We prefer that offer
+     * when present and fall back to the base plan (`offerId == null`) for returning accounts.
+     */
+    private fun pickBestOffer(
+        offers: List<ProductDetails.SubscriptionOfferDetails>,
+        preferFreeTrial: Boolean
+    ): ProductDetails.SubscriptionOfferDetails? {
         if (offers.isEmpty()) return null
-        // Prefer base plan offer (no offerId) when available, otherwise first eligible offer
+        if (preferFreeTrial) {
+            offers.firstOrNull { it.offerId != null && hasZeroPricePhase(it) }?.let { return it }
+        }
         return offers.firstOrNull { it.offerId == null } ?: offers.first()
     }
 
-    fun launchSubscriptionFlow(activity: Activity, productId: String = PRODUCT_ID_PRO_YEARLY) {
+    fun hasFreeTrialOffer(planKey: String = BASE_PLAN_MONTHLY): Boolean {
+        return resolveOfferForPlan(planKey)?.hasFreeTrial == true
+    }
+
+    fun getFreeTrialDays(planKey: String = BASE_PLAN_MONTHLY): Int? {
+        val resolved = resolveOfferForPlan(planKey) ?: return null
+        val freePhase = resolved.offer.pricingPhases.pricingPhaseList.firstOrNull { it.priceAmountMicros == 0L }
+            ?: return null
+        val periodDays = parseIsoPeriodToDays(freePhase.billingPeriod) ?: return null
+        return periodDays * freePhase.billingCycleCount.coerceAtLeast(1)
+    }
+
+    fun getFormattedRecurringPrice(planKey: String): String? {
+        val resolved = resolveOfferForPlan(planKey) ?: return null
+        val phases = resolved.offer.pricingPhases.pricingPhaseList
+        return phases.lastOrNull { it.priceAmountMicros > 0L }?.formattedPrice
+            ?: phases.lastOrNull()?.formattedPrice
+    }
+
+    fun getFormattedPrice(productId: String): String? {
+        val resolved = resolveOfferForPlan(productId) ?: return null
+        val phases = resolved.offer.pricingPhases.pricingPhaseList
+        if (phases.isEmpty()) return null
+        val recurring = phases.lastOrNull { it.priceAmountMicros > 0L }?.formattedPrice ?: phases.last().formattedPrice
+        return recurring
+    }
+
+    /**
+     * Launches initial subscription purchase (defaults to Monthly with 60-day Free Trial Offer if eligible).
+     */
+    fun launchSubscriptionFlow(activity: Activity, planKey: String = BASE_PLAN_MONTHLY) {
+        launchFlowInternal(activity, planKey = planKey, oldPurchaseToken = null)
+    }
+
+    /**
+     * Launches Monthly -> Annual subscription replacement using ReplacementMode.DEFERRED (billing.md §2-1):
+     * preserves the user's remaining 60-day trial or current monthly period and transitions seamlessly
+     * to the Annual plan at expiry with zero double-billing.
+     */
+    fun launchPlanChangeFlow(
+        activity: Activity,
+        targetPlanKey: String = BASE_PLAN_YEARLY,
+        oldPurchaseToken: String? = entitlementManager.subscriptionState.value.activePurchaseToken
+    ) {
+        if (oldPurchaseToken.isNullOrBlank()) {
+            launchSubscriptionFlow(activity, targetPlanKey)
+            return
+        }
+        launchFlowInternal(activity, planKey = targetPlanKey, oldPurchaseToken = oldPurchaseToken)
+    }
+
+    private fun launchFlowInternal(
+        activity: Activity,
+        planKey: String,
+        oldPurchaseToken: String?
+    ) {
         if (!billingClient.isReady) {
             startBillingConnection()
             _billingErrorMessage.value = "billing_err_connecting"
             return
         }
 
-        val details = _productDetailsList.value.firstOrNull { it.productId == productId }
-        if (details == null) {
+        val resolved = resolveOfferForPlan(planKey)
+        if (resolved == null) {
             queryProductDetails()
             _billingErrorMessage.value = "billing_err_no_products"
             return
         }
 
-        val offerToken = selectPreferredOffer(details)?.offerToken.orEmpty()
+        val offerToken = resolved.offer.offerToken
         if (offerToken.isBlank()) {
             _billingErrorMessage.value = "billing_err_no_offer"
             return
         }
 
+        lastLaunchedBasePlanId = resolved.basePlanId
+        lastLaunchedHadFreeTrial = resolved.hasFreeTrial
+
         val productDetailsParamsList = listOf(
             BillingFlowParams.ProductDetailsParams.newBuilder()
-                .setProductDetails(details)
+                .setProductDetails(resolved.details)
                 .setOfferToken(offerToken)
                 .build()
         )
 
-        val flowParams = BillingFlowParams.newBuilder()
+        val flowBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(productDetailsParamsList)
-            .build()
 
-        val result = billingClient.launchBillingFlow(activity, flowParams)
+        // Bind purchase cryptographically to current Firebase UID to block cross-account misuse
+        GoogleAuthManager.obfuscatedAccountIdForCurrentUser()?.let { accountHash ->
+            flowBuilder.setObfuscatedAccountId(accountHash)
+        }
+
+        // Apply ReplacementMode.DEFERRED when switching an existing subscription (Monthly -> Annual)
+        if (!oldPurchaseToken.isNullOrBlank()) {
+            val updateParams = BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                .setOldPurchaseToken(oldPurchaseToken)
+                .setSubscriptionReplacementMode(
+                    BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
+                )
+                .build()
+            flowBuilder.setSubscriptionUpdateParams(updateParams)
+        }
+
+        val result = billingClient.launchBillingFlow(activity, flowBuilder.build())
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
             _billingErrorMessage.value = when (result.responseCode) {
                 BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> "billing_err_unavailable"
@@ -198,6 +330,9 @@ class BillingManager(
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 Log.d(TAG, "User canceled billing flow")
             }
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
+                queryPurchases()
+            }
             BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> {
                 _billingErrorMessage.value = "billing_err_unavailable"
             }
@@ -208,9 +343,19 @@ class BillingManager(
         }
     }
 
+    private fun inferBasePlanFromPurchase(purchase: Purchase): String? {
+        return when {
+            purchase.products.contains(PRODUCT_ID_PRO_YEARLY) -> BASE_PLAN_YEARLY
+            purchase.products.contains(PRODUCT_ID_PRO_MONTHLY) -> BASE_PLAN_MONTHLY
+            else -> lastLaunchedBasePlanId ?: entitlementManager.subscriptionState.value.activeBasePlanId
+        }
+    }
+
     private fun handlePurchase(purchase: Purchase, attempt: Int = 1) {
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PURCHASED -> {
+                val productId = purchase.products.firstOrNull().orEmpty()
+                val basePlanId = inferBasePlanFromPurchase(purchase)
                 if (!purchase.isAcknowledged) {
                     val acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
                         .setPurchaseToken(purchase.purchaseToken)
@@ -219,7 +364,7 @@ class BillingManager(
                         if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                             Log.d(TAG, "Purchase acknowledged successfully")
                             _billingErrorMessage.value = null
-                            entitlementManager.updatePlayBillingStatus(hasActivePlaySubscription = true)
+                            applyConfirmedPurchase(purchase, productId, basePlanId)
                         } else if (attempt < 3) {
                             Log.w(TAG, "Acknowledge failed (${billingResult.responseCode}); retrying attempt ${attempt + 1}")
                             mainHandler.postDelayed({ handlePurchase(purchase, attempt + 1) }, 1500L * attempt)
@@ -230,13 +375,29 @@ class BillingManager(
                     }
                 } else {
                     _billingErrorMessage.value = null
-                    entitlementManager.updatePlayBillingStatus(hasActivePlaySubscription = true)
+                    applyConfirmedPurchase(purchase, productId, basePlanId)
                 }
             }
             Purchase.PurchaseState.PENDING -> {
                 _billingErrorMessage.value = "billing_err_pending"
             }
         }
+    }
+
+    private fun applyConfirmedPurchase(purchase: Purchase, productId: String, basePlanId: String?) {
+        entitlementManager.updateFromPlayBillingPurchase(
+            hasActivePurchase = true,
+            isAutoRenewing = purchase.isAutoRenewing,
+            purchaseToken = purchase.purchaseToken,
+            basePlanId = basePlanId,
+            isTrialOfferHint = lastLaunchedHadFreeTrial
+        )
+        FirebaseSubscriptionRepository.verifyPurchaseWithServer(
+            purchaseToken = purchase.purchaseToken,
+            productId = productId.ifBlank { PRODUCT_ID_PRO },
+            basePlanId = basePlanId,
+            entitlementManager = entitlementManager
+        )
     }
 
     fun queryPurchases() {
@@ -261,19 +422,25 @@ class BillingManager(
         ) { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 val activePurchase = purchases.firstOrNull { purchase ->
-                    (purchase.products.contains(PRODUCT_ID_PRO_MONTHLY) ||
-                        purchase.products.contains(PRODUCT_ID_PRO_YEARLY)) &&
-                        purchase.purchaseState == Purchase.PurchaseState.PURCHASED
+                    val matchesKnownSku = purchase.products.contains(PRODUCT_ID_PRO) ||
+                        purchase.products.contains(PRODUCT_ID_PRO_MONTHLY) ||
+                        purchase.products.contains(PRODUCT_ID_PRO_YEARLY)
+                    matchesKnownSku && purchase.purchaseState == Purchase.PurchaseState.PURCHASED
                 }
                 if (activePurchase != null) {
                     if (!activePurchase.isAcknowledged) {
                         handlePurchase(activePurchase)
                     } else {
-                        entitlementManager.updatePlayBillingStatus(hasActivePlaySubscription = true)
+                        val productId = activePurchase.products.firstOrNull().orEmpty()
+                        val basePlanId = inferBasePlanFromPurchase(activePurchase)
+                        applyConfirmedPurchase(activePurchase, productId, basePlanId)
                     }
                     postResult(true)
                 } else {
-                    entitlementManager.updatePlayBillingStatus(hasActivePlaySubscription = false)
+                    entitlementManager.updateFromPlayBillingPurchase(
+                        hasActivePurchase = false,
+                        isAutoRenewing = false
+                    )
                     postResult(false)
                 }
             } else {
@@ -282,6 +449,11 @@ class BillingManager(
                 } else {
                     "billing_err_connecting"
                 }
+                // Preserve cached entitlement on transient query failure
+                entitlementManager.updateFromPlayBillingPurchase(
+                    hasActivePurchase = false,
+                    isTransientError = true
+                )
                 postResult(false)
             }
         }
@@ -289,10 +461,30 @@ class BillingManager(
 
     companion object {
         private const val TAG = "IrisFitBilling"
+
+        /** Unified single Play Console Subscription ID (billing.md §2-1). */
+        const val PRODUCT_ID_PRO = "irisfit_pro"
+        const val BASE_PLAN_MONTHLY = "monthly"
+        const val BASE_PLAN_YEARLY = "yearly"
+
+        /** Legacy SKU aliases kept for seamless transition. */
         const val PRODUCT_ID_PRO_MONTHLY = "irisfit_pro_monthly"
         const val PRODUCT_ID_PRO_YEARLY = "irisfit_pro_yearly"
         const val PRODUCT_ID_FAMILY_MONTHLY = PRODUCT_ID_PRO_MONTHLY
         const val PRODUCT_ID_FAMILY_YEARLY = PRODUCT_ID_PRO_YEARLY
+
+        internal fun parseIsoPeriodToDays(isoPeriod: String?): Int? {
+            if (isoPeriod.isNullOrBlank()) return null
+            val match = Regex("^P(\\d+)([DWMY])$").matchEntire(isoPeriod.trim().uppercase()) ?: return null
+            val amount = match.groupValues[1].toIntOrNull() ?: return null
+            return when (match.groupValues[2]) {
+                "D" -> amount
+                "W" -> amount * 7
+                "M" -> amount * 30
+                "Y" -> amount * 365
+                else -> null
+            }
+        }
 
         fun openPlaySubscriptionManagement(context: Context): Boolean {
             return runCatching {
