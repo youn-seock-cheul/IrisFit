@@ -9,8 +9,8 @@
 
 ## 1. 개요 & 비즈니스 모델 현행 기준
 
-> [!WARNING]
-> `.ai-roles/role-aso.md`·`role-policy.md`는 **"선결제 유료 앱(1회 결제 평생 소장, 구독 0원)"**을 전제하나, **실제 프로덕션 코드와 `PRIVACY_POLICY.md`**는 **「프리미엄 + 90일 카드 없는 웰컴 체험 + Google Play 월간/연간 자동갱신 개인 정기구독(PBL `9.2.1`)」**으로 구현되어 있습니다. 출시 전 단일 수익 모델 확정 및 문서/코드 동기화가 필요합니다.
+> [!NOTE]
+> 코드, `PRIVACY_POLICY.md`, `.ai-roles/role-aso.md`, `.ai-roles/role-policy.md`는 모두 **「광고 0% + 90일 카드 없는 무료 웰컴 체험 + Google Play 월간/연간 자동갱신 개인 정기구독(PBL `9.2.1`)」** 기준으로 통일되어 있습니다.
 
 ---
 
