@@ -14,8 +14,8 @@
 * **비의료 고지**: *IrisFit은 건강한 화면 휴식 습관 형성을 돕는 웰니스 소프트웨어이며 의료기기가 아닙니다. 질병이나 안과 질환의 진단, 치료, 예방 목적으로 사용할 수 없습니다.*
 
 > [!NOTE]
-> **비즈니스 모델 정렬 완료**:
-> - 코드, `PRIVACY_POLICY.md`, `.ai-roles/role-aso.md`, `.ai-roles/role-policy.md` 모두 **광고 0% + 90일 카드 없는 무료 웰컴 체험 + Google Play 월간/연간 정기구독** (`irisfit_pro_monthly`, `irisfit_pro_yearly`, PBL `9.2.1`) 기준으로 통일되었습니다.
+> **비즈니스 모델 최종 확정 ([billing.md](billing.md))**:
+> - **광고 0% · 무료/유료 기능 경계 폐지(전 기능 단일 구독)** + **신규 회원 60일 무료 체험 Offer(월 $2 자동 전환)** + **기존 회원 연간 $12 변경(`ReplacementMode.DEFERRED`)** (Google Play Billing `9.2.1`, 단일 구독 `irisfit_pro` 하위 `monthly`/`yearly` Base Plan, Play RTDN + `subscriptionsv2.get` 검증, 만료 D-30·15·7~1일 전 연장 결제 사전 알림).
 
 ---
 
@@ -24,6 +24,7 @@
 | 구분 | 문서명 | 주요 내용 및 역할 |
 | :--- | :--- | :--- |
 | **요구사항 현황 (SSOT)** | **[Product_Requirements_Status.md](Product_Requirements_Status.md)** | 전수 코드 감사 기반 탭·화면·팝업·카드·서비스별 구현 상태(`[x]`/`[~]`/`[!]`/`[ ]`), 데드 코드 목록, 우선순위별 결함 원장 |
+| **유료화·운영 정책서** | **[billing.md](billing.md)** | 60일 무료 체험($2/월), 연간 $12(`DEFERRED`), 전면 구독 게이트, RTDN 검증, D-30..D-1 알림, AI/이메일 정책 및 기술 검토 결과 |
 | **아키텍처 & 데이터 흐름** | **[Architecture_Data_Flow.md](Architecture_Data_Flow.md)** | `production`/`main`/`debug`/`release` 소스셋 구조, 배터리·Health Connect·Firebase·Billing 데이터 파이프라인 |
 | **출시 & QA 체크리스트** | **[Release_QA_Checklist.md](Release_QA_Checklist.md)** | 단위 테스트, 정적 분석, 릴리스 경계(`verifyReleaseBoundary`), 16KB ELF 정렬, 실기기 수동 QA 매트릭스 |
 | **개발 플레이북** | **[IRIS_FIT_PLAYBOOK.md](IRIS_FIT_PLAYBOOK.md)** | `IrisComponents` 디자인 시스템, Compose 지연 읽기 성능 최적화, 6개 국어 다국어 원칙 |

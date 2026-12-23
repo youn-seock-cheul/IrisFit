@@ -1,9 +1,9 @@
 # [상세 설계서 04] 눈송이 응원 탭, 프로필 팝업, 보내기·수신함 & Firebase 백엔드 (Cheer Tab)
 
 - **문서 ID**: `SPEC-04-CHEER`
-- **관련 파일**: `CheerTab.kt`, `IrisQuickProfileDialog.kt` (`IrisProfileAvatarButton`, `ZodiacFaceAvatar`), `Snowman3DInteractiveCanvas.kt`, `SnowmanGalleryManager.kt`, `ProfileAvatarManager.kt`, `SnowmanSoundManager.kt`, `GlobalCheerManager.kt`, `FirebaseCheerRepository.kt`, `IrisFitFirebaseMessagingService.kt`, `CheerNotificationDeleteReceiver.kt`, `firestore.rules`, `functions/index.js`
-- **데드 코드**: `GoogleAuthManager.kt`, `SnowmanBuilderCanvas.kt`, `ShortsRemixShareManager.kt` (`CheerTab` 구 인라인 프로필 다이얼로그 블록 정리 완료)
-- **상태**: `[~]` Firebase 백엔드 6대 계약 정렬 및 유료앱 UX/다국어 정화 완료 (딥링크 `irisfit://` 유지)
+- **관련 파일**: `CheerTab.kt`, `IrisQuickProfileDialog.kt` (`IrisProfileAvatarButton`, `ZodiacFaceAvatar`), `Snowman3DInteractiveCanvas.kt`, `SnowmanGalleryManager.kt`, `ProfileAvatarManager.kt`, `SnowmanSoundManager.kt`, `GlobalCheerManager.kt`, `GoogleAuthManager.kt`, `FirebaseCheerRepository.kt`, `FirebaseSubscriptionRepository.kt`, `IrisFitFirebaseMessagingService.kt`, `CheerNotificationDeleteReceiver.kt`, `firestore.rules`, `functions/index.js`
+- **데드 코드**: `SnowmanBuilderCanvas.kt`, `ShortsRemixShareManager.kt` (`GoogleAuthManager.kt`는 페이월·설정 Google 계정 연결로 프로덕션 재연결 완료)
+- **상태**: `[x]` Firebase 백엔드 6대 계약 정렬 · Lumi Friends 영구 보존(7일 삭제 제거 + Firestore 볼트 백업) · 유료앱 UX/다국어 정화 완료
 
 ---
 
@@ -41,7 +41,7 @@
 
 ## 3. 데이터 & 백엔드 설계
 
-* **성장 & 보관 규칙**: 일일 최대 `+2/일`(보내기 `+1` + 답장 `+1`), 최소 3일/사이클, Stage 5 + 당일 눈 습관 1건 이상 시 개봉. 12종 모두 수집 후에는 `★1→★3` 업그레이드. Pro 만료 후 `billingSyncSettled == true` 시 `7일` 동결 유예(`GRACE_FREEZE_DAYS = 7`) 후 초기화.
+* **성장 & 보관 규칙**: 일일 최대 `+2/일`(보내기 `+1` + 답장 `+1`), 최소 3일/사이클, Stage 5 + 당일 눈 습관 1건 이상 시 개봉. 12종 모두 수집 후에는 `★1→★3` 업그레이드. **구독 취소·만료 시에도 Lumi Friends 소장 데이터를 절대 삭제하지 않고 영구 보존**하며(`SnowmanGalleryManager.enforceProCollectionPolicy` 7일 삭제 제거), Google 계정 연결 시 `users/{uid}/vault/lumi_friends`에 경량 백업·재설치 복원을 지원합니다.
 * **쿨다운/큐 상수**: `COOLDOWN_MS = 10_000L`, `MAX_INBOX_SLOTS = 2`, `MAX_PENDING_QUEUE = 10`, `QUEUE_TTL_MS = 7일`.
 * **사운드 (`SnowmanSoundManager`)**: 44.1kHz PCM 합성 (0 눈 밟기 / 1~2 마림바 / 3 실로폰 / 4 크리스탈 / 5 오르골), `RINGER_MODE_NORMAL` 준수.
 * **SharedPreferences**: `iris_global_cheer_prefs`, `iris_snowman_gallery_prefs`, `eye_exercise_prefs`.

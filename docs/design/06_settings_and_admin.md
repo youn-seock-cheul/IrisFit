@@ -16,18 +16,18 @@
 ## 2. 화면 설계 (`SettingsTab.kt` & `AdminControlTowerDialog.kt`)
 
 ### 2.1 설정 탭 상단 카드 & 4섹션 (`SettingsTab.kt` — `520.dp` 1열 + 스크롤 단서)
-0. **상단 멤버십 상태 카드 (`settings_section_membership` / `pro_*`)**: 현재 플랜 상태 + 무료/체험/만료 시 업그레이드/페이월 진입.
+0. **상단 멤버십 · Google 계정 · 연장 결제 사전 알림 카드**: 7상태 구독 요약(`PaywallScreen` 연간 `DEFERRED` 변경/관리 진입) | **Google 계정 연결**(`GoogleAuthManager.signInWithGoogle` + `FirebaseSubscriptionRepository` 동기화) | **연장 결제 사전 알림**(만료 D-30, 15, 7~1일 전 자동 안내).
 1. **알림 (`settings_section_noti`)**: `CareReminderSettings` (스위치 + `POST_NOTIFICATIONS` 요청 + 주기 `20/40/60분` + 시간대 `08~22시`/`평일 09~18시`/`24시간`) + 시스템 알림음 채널 이동.
-2. **일반 (`settings_section_general`)**: 언어 선택(`""/ko/en/ja/es/zh/fr`) | 화면 사용 기록 접근 + **`(?)` `settings_usage_tooltip`** | Health Connect 연동 + **`(?)` `settings_health_tooltip`** | 루미 외출 모드 스위치 + **`(?)` `settings_outing_tooltip`** | 화면 컬러톤(`ColorToneDialog`, 6종 `AppColorTone`) | 눈 편한 화면(`Settings.ACTION_DISPLAY_SETTINGS` OS 설정 직행).
+2. **일반 (`settings_section_general`)**: 언어 선택(`""/ko/en/ja/es/zh/fr`) | 화면 사용 기록 접근 + **`(?)` `settings_usage_tooltip`** | 건강 데이터 연동 + **`(?)` `settings_health_tooltip`** | 루미 외출 모드 스위치 + **`(?)` `settings_outing_tooltip`** | 화면 컬러톤(`ColorToneDialog`, 6종 `AppColorTone`) | 눈 편한 화면(`Settings.ACTION_DISPLAY_SETTINGS` OS 설정 직행).
 3. **지원 (`settings_section_support`)**: 피드백 이메일(`mailto:support@irisfit.app`) | 개인정보처리방침 | 앱 버전 (`settings_version_release_sub` 프로덕션 표기, `BuildConfig.DEBUG`일 때만 `(Build ...)` 노출 및 5연속 탭 `AdminPasswordDialog` 진입).
-4. **데이터 (`settings_section_data`)**: `[모든 데이터 삭제]` 확인 Dialog → `GuidedSessionViewModel.clearAll()`.
+4. **데이터 (`settings_section_data`)**: `[모든 데이터 삭제]` 확인 Dialog → `GuidedSessionViewModel.clearAll()` (`SubscriptionRenewalReminderScheduler.cancel` 포함).
 
 ### 2.2 관리자 컨트롤 타워 (`AdminControlTowerDialog.kt` — Debug 전용)
 * **인증 (`AdminPasswordDialog` + `AdminManager`)**: `!BuildConfig.DEBUG`이면 무조건 차단. 입력값 `SHA-256` 해시 비교(`IrisFit@2026!`), 5회 실패 시 10분 메모리 락아웃.
 * **3카세트 UI (`max 500×640dp`)**:
   - **카세트 1**: 배터리 15% 강제 적용 / 10초 쿨다운 리셋 / 일일 응원·답장 초기화 / 수신 큐 초기화(확인 Dialog) / 가상 임시 응원 1건 주입.
   - **카세트 2**: 시스템 프롬프트 편집·복원 + 대화 보관기간 칩(`3일/7일/14일/30일/영구(0)`).
-  - **카세트 3 (`AdminDebugPanel`)**: Free / 90일 Trial / Paid Pro 스위처 + D-day/동반자 수 `EntitlementManager` 디버그 오버라이드 연동.
+  - **카세트 3 (`AdminDebugPanel`)**: 7상태 구독 QA 시뮬레이터(`NONE` / `TRIAL 1..60d` / `ACTIVE Monthly $2` / `ACTIVE Yearly $12` / `CANCELED` / `BILLING_RETRY` / `EXPIRED` / `REFUNDED`).
 
 ---
 
@@ -35,7 +35,7 @@
 
 * **케어 알림 (`CareReminderScheduler`)**: `SharedPreferences("care_reminder")` (`enabled`, `interval` ∈ `{20,40,60}`, `hours` ∈ `0..2`, `deadline`, `boot`). 비정확 알람 `setAndAllowWhileIdle`, 채널 `"care_reminders"` ID `2010`, 3액션(원근 열기 / 20분 뒤 / 끄기). `CareReminderReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) + `ProcessStartReminderRecovery` 복구.
 * **다국어 (`AppLocalization`)**: `iris_fit_language_pref` / `key_language` (`UserPreferencesRepository`). 폴백: 선택 언어 → `En` → `Ko` → 키.
-  - **현행 키 동기화**: `Ko`/`En`/`Ja`/`Es`/`Zh`/`Fr` **6개 언어 키 100% 일치** (기존 71키 복구 + Adaptive UX 키 + 유료앱 UX/툴팁 51키 추가 동기화, `"Health Connect"` 미포함 규칙 포함 `AppLocalizationTest` 통과).
+  - **현행 키 동기화**: `Ko`/`En`/`Ja`/`Es`/`Zh`/`Fr` **6개 언어 키 100% 일치** (총 1,269라인, 60일 체험·전면 게이트·연간 `DEFERRED`·7상태·D-30..D-1 연장 결제 알림 42키 추가 + 구 90일/삭제 문구 전수 교체, `AppLocalizationTest` 143/143 통과).
 * **전체 삭제 (`clearAll()`)**: `CompletionRepository`, `MarkerPreferences`, `ColorTonePreferences`(`WHITE`), `eye_battery_measurement_v1`, `eye_exercise_prefs`, `iris_voice_mappings`, `eye_battery_snapshot_v1`, `care_reminder`, `break_reminder`, `EyeCheckHistoryStore`, `SnowmanGalleryManager`, `GlobalCheerManager.clearAllLocalCheerData`, `CareReminderScheduler.disable`, `IrisBuddyOverlayService.stop`, `AppFontScaleManager.reset`, `snowman_overflow_log.json`.
 
 ---
