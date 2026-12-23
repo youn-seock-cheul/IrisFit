@@ -63,14 +63,14 @@ private enum class LumiPresencePhase {
     AWAKE,
     SURPRISED,
     CLOSING_EYES,
-    HIDDEN
+    RESTING_ORB
 }
 
 /**
- * Living Floating AI Eye Coach "Lumi" (루미) v4.0 — Soot-Sprite / Firefly Dust Companion
- * - Dynamically tints its glow, orbiting dust motes, and badge to match EyeFatigueStatus.
- * - Opens its expressive eyes on app launch, desk-to-hand pickup, or phone shake (startled!),
- *   then slowly closes its eyes and dissolves away like living magical dust.
+ * Living Floating AI Eye Coach "Lumi" (루미) v4.1 — Soot-Sprite / Firefly Dust Companion
+ * - The glowing status-colored dust orb stays gently floating on screen so you can tap to chat anytime.
+ * - Its expressive eyes appear on app launch, desk-to-hand pickup, or phone shake (startled!),
+ *   then slowly close and fade out into a calm luminous dust orb.
  */
 @Composable
 fun IrisBuddyFloatingView(
@@ -189,7 +189,7 @@ fun IrisBuddyFloatingView(
         showSpeechBubble = false
         presencePhase = LumiPresencePhase.CLOSING_EYES
         delay(950L)
-        presencePhase = LumiPresencePhase.HIDDEN
+        presencePhase = LumiPresencePhase.RESTING_ORB
     }
 
     // Gentle natural blink while AWAKE
@@ -206,7 +206,7 @@ fun IrisBuddyFloatingView(
     val targetEyeOpenness = when {
         presencePhase == LumiPresencePhase.SURPRISED -> 1.28f
         presencePhase == LumiPresencePhase.CLOSING_EYES -> 0f
-        presencePhase == LumiPresencePhase.HIDDEN -> 0f
+        presencePhase == LumiPresencePhase.RESTING_ORB -> 0f
         naturalBlinkClosed -> 0.06f
         else -> 1f
     }
@@ -220,22 +220,18 @@ fun IrisBuddyFloatingView(
         label = "lumi_eye_openness"
     )
 
-    val dockAlpha by animateFloatAsState(
-        targetValue = if (presencePhase == LumiPresencePhase.HIDDEN && !isBeingDragged) 0f else 1f,
-        animationSpec = tween(durationMillis = if (presencePhase == LumiPresencePhase.HIDDEN) 650 else 320),
-        label = "lumi_presence_alpha"
+    // Only the EYES fade out in RESTING_ORB; the glowing dust orb itself stays always visible & tappable!
+    val eyesAlpha by animateFloatAsState(
+        targetValue = if (presencePhase == LumiPresencePhase.RESTING_ORB && !isBeingDragged) 0f else 1f,
+        animationSpec = tween(durationMillis = if (presencePhase == LumiPresencePhase.RESTING_ORB) 700 else 280),
+        label = "lumi_eyes_alpha"
     )
     val dockScale by animateFloatAsState(
-        targetValue = when {
-            presencePhase == LumiPresencePhase.SURPRISED -> 1.18f
-            presencePhase == LumiPresencePhase.HIDDEN && !isBeingDragged -> 0.48f
-            presencePhase == LumiPresencePhase.CLOSING_EYES -> 0.94f
-            else -> 1f
-        },
+        targetValue = if (presencePhase == LumiPresencePhase.SURPRISED) 1.18f else 1f,
         animationSpec = if (presencePhase == LumiPresencePhase.SURPRISED) {
             spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
         } else {
-            tween(durationMillis = 520, easing = FastOutSlowInEasing)
+            tween(durationMillis = 420, easing = FastOutSlowInEasing)
         },
         label = "lumi_presence_scale"
     )
@@ -307,8 +303,8 @@ fun IrisBuddyFloatingView(
             }
         }
 
-        // Completely invisible & non-interactive while HIDDEN so it never obstructs taps
-        if (initialized && dockAlpha > 0.02f) {
+        // Orb stays always visible & tappable; only its eyes fade away when resting
+        if (initialized) {
             val currentX = animX.value
             val isLeftSide = currentX < maxWidthPx * 0.45f
             val bubbleOffsetY = (animY.value + floatOffset - 12f).coerceAtMost(maxHeightPx - 110f)
@@ -369,7 +365,6 @@ fun IrisBuddyFloatingView(
                         )
                     }
                     .graphicsLayer {
-                        alpha = dockAlpha
                         scaleX = dockScale
                         scaleY = dockScale
                         rotationZ = if (presencePhase == LumiPresencePhase.SURPRISED) startledWiggle else 0f
@@ -411,6 +406,7 @@ fun IrisBuddyFloatingView(
                         glowColor = glowColor,
                         highlightColor = highlightColor,
                         eyeOpenness = eyeOpenness,
+                        eyesAlpha = eyesAlpha,
                         isStartled = presencePhase == LumiPresencePhase.SURPRISED,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -440,12 +436,13 @@ fun IrisBuddyFloatingView(
  */
 @Composable
 fun LumiDustFloatingOrbCanvas(
+    modifier: Modifier = Modifier,
     primaryColor: Color = Color(0xFF10B981),
     glowColor: Color = Color(0xFF7CEBC8),
     highlightColor: Color = Color(0xFFECFDF5),
     eyeOpenness: Float = 1f,
-    isStartled: Boolean = false,
-    modifier: Modifier = Modifier
+    eyesAlpha: Float = 1f,
+    isStartled: Boolean = false
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "floating_dust_orb")
     val pulse by infiniteTransition.animateFloat(
@@ -518,46 +515,48 @@ fun LumiDustFloatingOrbCanvas(
             center = Offset(cx, cy)
         )
 
-        // 4. Expressive Soot-Sprite Eyes (open / startled wide / slowly closing into peaceful arcs)
-        val eyeSpacing = coreRadius * 0.42f
-        val eyeY = cy - coreRadius * 0.04f
-        val eyeRadiusX = coreRadius * (if (isStartled) 0.28f else 0.23f)
-        val clampedOpen = eyeOpenness.coerceIn(0f, 1.32f)
+        // 4. Expressive Soot-Sprite Eyes (open / startled wide / slowly closing & fading out while orb stays)
+        if (eyesAlpha > 0.01f) {
+            val eyeSpacing = coreRadius * 0.42f
+            val eyeY = cy - coreRadius * 0.04f
+            val eyeRadiusX = coreRadius * (if (isStartled) 0.28f else 0.23f)
+            val clampedOpen = eyeOpenness.coerceIn(0f, 1.32f)
 
-        listOf(cx - eyeSpacing, cx + eyeSpacing).forEach { ex ->
-            if (clampedOpen > 0.14f) {
-                val eyeRadiusY = eyeRadiusX * 1.18f * clampedOpen
-                // Crisp white sclera oval
-                drawOval(
-                    color = Color.White,
-                    topLeft = Offset(ex - eyeRadiusX, eyeY - eyeRadiusY),
-                    size = Size(eyeRadiusX * 2f, eyeRadiusY * 2f)
-                )
-                // Glossy dark pupil (shrinks slightly when startled!)
-                val pupilR = eyeRadiusX * (if (isStartled) 0.46f else 0.58f)
-                val pupilY = eyeY + (if (isStartled) 0f else eyeRadiusY * 0.06f)
-                drawCircle(
-                    color = Color(0xFF0A1914),
-                    radius = pupilR.coerceAtMost(eyeRadiusY * 0.92f),
-                    center = Offset(ex, pupilY)
-                )
-                // Specular catchlight dot
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.95f),
-                    radius = pupilR * 0.36f,
-                    center = Offset(ex - pupilR * 0.30f, pupilY - pupilR * 0.32f)
-                )
-            } else {
-                // Peaceful curved closed-eye arc right before fading away
-                val arcPath = Path().apply {
-                    moveTo(ex - eyeRadiusX * 0.85f, eyeY)
-                    quadraticTo(ex, eyeY + eyeRadiusX * 0.65f, ex + eyeRadiusX * 0.85f, eyeY)
+            listOf(cx - eyeSpacing, cx + eyeSpacing).forEach { ex ->
+                if (clampedOpen > 0.14f) {
+                    val eyeRadiusY = eyeRadiusX * 1.18f * clampedOpen
+                    // Crisp white sclera oval
+                    drawOval(
+                        color = Color.White.copy(alpha = eyesAlpha),
+                        topLeft = Offset(ex - eyeRadiusX, eyeY - eyeRadiusY),
+                        size = Size(eyeRadiusX * 2f, eyeRadiusY * 2f)
+                    )
+                    // Glossy dark pupil (shrinks slightly when startled!)
+                    val pupilR = eyeRadiusX * (if (isStartled) 0.46f else 0.58f)
+                    val pupilY = eyeY + (if (isStartled) 0f else eyeRadiusY * 0.06f)
+                    drawCircle(
+                        color = Color(0xFF0A1914).copy(alpha = eyesAlpha),
+                        radius = pupilR.coerceAtMost(eyeRadiusY * 0.92f),
+                        center = Offset(ex, pupilY)
+                    )
+                    // Specular catchlight dot
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.95f * eyesAlpha),
+                        radius = pupilR * 0.36f,
+                        center = Offset(ex - pupilR * 0.30f, pupilY - pupilR * 0.32f)
+                    )
+                } else {
+                    // Peaceful curved closed-eye arc fading out smoothly into the glowing orb
+                    val arcPath = Path().apply {
+                        moveTo(ex - eyeRadiusX * 0.85f, eyeY)
+                        quadraticTo(ex, eyeY + eyeRadiusX * 0.65f, ex + eyeRadiusX * 0.85f, eyeY)
+                    }
+                    drawPath(
+                        path = arcPath,
+                        color = Color(0xFF0A1914).copy(alpha = 0.82f * eyesAlpha),
+                        style = Stroke(width = (minDim * 0.030f).coerceAtLeast(1.8f), cap = StrokeCap.Round)
+                    )
                 }
-                drawPath(
-                    path = arcPath,
-                    color = Color(0xFF0A1914).copy(alpha = 0.82f),
-                    style = Stroke(width = (minDim * 0.030f).coerceAtLeast(1.8f), cap = StrokeCap.Round)
-                )
             }
         }
 
