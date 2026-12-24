@@ -153,35 +153,6 @@ fun AnnualPlanManageScreen(
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
-
-                    // Play-compliant subscription utilities
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = sessionModel.tr("paywall_restore_btn"),
-                            color = PlanTextMuted,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.clickable {
-                                sessionModel.billingManager.restorePurchases { restored ->
-                                    val msgKey = if (restored) "paywall_restore_found" else "paywall_restore_empty"
-                                    Toast.makeText(context, sessionModel.tr(msgKey), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
-                        Text("|", color = PlanBorder, fontSize = 11.sp)
-                        Text(
-                            text = sessionModel.tr("billing_manage_sub_short"),
-                            color = PlanTextMuted,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.clickable {
-                                if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                                    Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
-                    }
                 }
             }
         ) { padding ->
@@ -334,6 +305,111 @@ fun AnnualPlanManageScreen(
                         textAlign = TextAlign.Center,
                         lineHeight = 18.sp
                     )
+                }
+
+                // Clear, self-explanatory 2-row subscription utility card
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = PlanGlass.copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, PlanBorder)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Row 1: Restore previous paid subscription
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    sessionModel.billingManager.restorePurchases { restored ->
+                                        val msgKey = if (restored) "paywall_restore_found" else "paywall_restore_empty"
+                                        Toast.makeText(context, sessionModel.tr(msgKey), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_refresh),
+                                contentDescription = null,
+                                tint = PlanMint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("sub_util_restore_title"),
+                                    color = PlanTextPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = sessionModel.tr("sub_util_restore_desc"),
+                                    color = PlanTextSecondary,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_chevron_right),
+                                contentDescription = null,
+                                tint = PlanTextMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            thickness = 0.8.dp,
+                            color = PlanBorder
+                        )
+
+                        // Row 2: Cancel plan or change payment method in Google Play
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (!BillingManager.openPlaySubscriptionManagement(context)) {
+                                        Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_settings),
+                                contentDescription = null,
+                                tint = PlanMint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("sub_util_manage_title"),
+                                    color = PlanTextPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = sessionModel.tr("sub_util_manage_desc"),
+                                    color = PlanTextSecondary,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_chevron_right),
+                                contentDescription = null,
+                                tint = PlanTextMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
 
                 if (!billingError.isNullOrBlank()) {

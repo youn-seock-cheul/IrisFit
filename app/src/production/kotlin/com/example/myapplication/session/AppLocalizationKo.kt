@@ -1311,5 +1311,9 @@ internal val stringsKo: Map<String, String> = mapOf(
     "onb_s5_google_connect_cta" to "Google 계정 연결하기",
     "onb_s5_cta_start_trial_0" to "0원으로 60일 무료체험 시작하세요",
     "settings_replay_guide_title" to "시작 안내 다시 보기",
-    "settings_replay_guide_sub" to "앱 소개와 주요 기능을 다시 확인합니다"
+    "settings_replay_guide_sub" to "앱 소개와 주요 기능을 다시 확인합니다",
+    "sub_util_restore_title" to "이미 결제한 구독 불러오기",
+    "sub_util_restore_desc" to "기기를 바꿨거나 앱을 다시 설치한 경우 기존 구독을 복구합니다",
+    "sub_util_manage_title" to "구독 해지 · 결제수단 변경",
+    "sub_util_manage_desc" to "Google Play 정기 결제 화면에서 해지하거나 카드를 변경합니다"
 )

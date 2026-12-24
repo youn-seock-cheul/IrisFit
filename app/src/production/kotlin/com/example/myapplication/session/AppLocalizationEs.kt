@@ -1311,5 +1311,9 @@ internal val stringsEs: Map<String, String> = mapOf(
     "onb_s5_google_connect_cta" to "Conectar cuenta de Google",
     "onb_s5_cta_start_trial_0" to "Empieza 60 días gratis por $0",
     "settings_replay_guide_title" to "Ver guía de inicio de nuevo",
-    "settings_replay_guide_sub" to "Repasa la introducción y funciones clave"
+    "settings_replay_guide_sub" to "Repasa la introducción y funciones clave",
+    "sub_util_restore_title" to "Recuperar una suscripción ya pagada",
+    "sub_util_restore_desc" to "Vuelve a vincular tu plan si cambiaste de teléfono o reinstalaste",
+    "sub_util_manage_title" to "Cancelar o cambiar método de pago",
+    "sub_util_manage_desc" to "Gestiona cancelaciones o tarjetas en Google Play"
 )

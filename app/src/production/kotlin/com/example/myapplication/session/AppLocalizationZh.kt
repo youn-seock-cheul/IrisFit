@@ -1311,5 +1311,9 @@ internal val stringsZh: Map<String, String> = mapOf(
     "onb_s5_google_connect_cta" to "关联 Google 账号",
     "onb_s5_cta_start_trial_0" to "0 元开启 60 天免费试用",
     "settings_replay_guide_title" to "重新查看新手引导",
-    "settings_replay_guide_sub" to "再次了解应用介绍与核心功能"
+    "settings_replay_guide_sub" to "再次了解应用介绍与核心功能",
+    "sub_util_restore_title" to "找回已购买的订阅",
+    "sub_util_restore_desc" to "更换手机或重装应用后，重新同步您的有效会员",
+    "sub_util_manage_title" to "取消订阅或更换支付方式",
+    "sub_util_manage_desc" to "前往 Google Play 订阅页面管理退订或银行卡"
 )
