@@ -225,25 +225,20 @@ fun EyeGymGameScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (gameState != "PLAYING") {
-            IrisAuroraTrainingBackdrop()
+    Scaffold(
+        topBar = {
+            IrisTopBar(sessionModel.tr("gym_screen_title"), sessionModel.tr("gym_back")) { leaveTraining(false) }
         }
-        Scaffold(
-            containerColor = if (gameState == "PLAYING") MaterialTheme.colorScheme.background else Color.Transparent,
-            topBar = {
-                IrisTopBar(sessionModel.tr("gym_screen_title"), sessionModel.tr("gym_back")) { leaveTraining(false) }
-            }
-        ) { innerPadding ->
-            val readyScrollState = rememberScrollState()
-            IrisScrollMoreBox(
-                scrollState = readyScrollState,
-                fadeColor = if (gameState == "PLAYING") MaterialTheme.colorScheme.background else Color.Transparent,
-                bottomPadding = 10.dp,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
+    ) { innerPadding ->
+        val readyScrollState = rememberScrollState()
+        IrisScrollMoreBox(
+            scrollState = readyScrollState,
+            fadeColor = MaterialTheme.colorScheme.background,
+            bottomPadding = 10.dp,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
             Column(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
@@ -300,10 +295,7 @@ fun EyeGymGameScreen(
                                 }
                             )
 
-                            IrisAuroraPrimaryCtaButton(
-                                text = sessionModel.tr("gym_start"),
-                                iconRes = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock,
-                                enabled = sessionModel.recordsReady && !sessionModel.busy,
+                            Button(
                                 onClick = {
                                     if (isCurrentModeUnlocked) {
                                         val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
@@ -316,8 +308,35 @@ fun EyeGymGameScreen(
                                     } else {
                                         onOpenPaywall()
                                     }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                enabled = sessionModel.recordsReady && !sessionModel.busy
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    IrisAdaptiveButtonLabel(
+                                        text = sessionModel.tr("gym_start"),
+                                        baseFontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 "PLAYING" -> {
@@ -593,7 +612,6 @@ fun EyeGymGameScreen(
                 }
             }
             }
-        }
         }
     }
 }

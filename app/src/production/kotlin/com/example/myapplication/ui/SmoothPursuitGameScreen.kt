@@ -171,24 +171,19 @@ fun SmoothPursuitGameScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (gameState != "PLAYING") {
-            IrisAuroraTrainingBackdrop()
-        }
-        Scaffold(
-            containerColor = if (gameState == "PLAYING") Color(0xFF060B12) else Color.Transparent,
-            topBar = {
-                if (gameState == "READY" || gameState == "PAUSED" || gameState == "FINISHED") {
-                    IrisTopBar(sessionModel.tr("pursuit_screen_title"), sessionModel.tr("gym_back")) { leaveTraining(false) }
-                }
+    Scaffold(
+        topBar = {
+            if (gameState == "READY" || gameState == "PAUSED" || gameState == "FINISHED") {
+                IrisTopBar(sessionModel.tr("pursuit_screen_title"), sessionModel.tr("gym_back")) { leaveTraining(false) }
             }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(if (gameState == "PLAYING") PaddingValues(0.dp) else innerPadding)
-                    .background(if (gameState == "PLAYING") Color(0xFF060B12) else Color.Transparent)
-            ) {
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(if (gameState == "PLAYING") PaddingValues(0.dp) else innerPadding)
+                .background(if (gameState == "PLAYING") Color(0xFF060B12) else MaterialTheme.colorScheme.background)
+        ) {
             when (gameState) {
                 "READY" -> {
                     val readyScrollState = rememberScrollState()
@@ -241,10 +236,7 @@ fun SmoothPursuitGameScreen(
                                 }
                             )
 
-                            IrisAuroraPrimaryCtaButton(
-                                text = sessionModel.tr("pursuit_start"),
-                                iconRes = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock,
-                                enabled = sessionModel.recordsReady && !sessionModel.busy,
+                            Button(
                                 onClick = {
                                     if (isCurrentModeUnlocked) {
                                         val id = sessionModel.prepareWorkoutSessionSafe("smooth_pursuit", totalDurationSeconds)
@@ -258,8 +250,26 @@ fun SmoothPursuitGameScreen(
                                     } else {
                                         onOpenPaywall()
                                     }
-                                }
-                            )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                enabled = sessionModel.recordsReady && !sessionModel.busy
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                IrisAdaptiveButtonLabel(
+                                    text = sessionModel.tr("pursuit_start"),
+                                    baseFontSize = 15.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -489,7 +499,6 @@ fun SmoothPursuitGameScreen(
                     }
                 }
             }
-        }
         }
     }
 }
