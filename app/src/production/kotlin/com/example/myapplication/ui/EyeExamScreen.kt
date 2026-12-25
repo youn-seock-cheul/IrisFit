@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -157,17 +156,11 @@ fun EyeExamScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (currentPhase == 1) {
-            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            val bgBrush = if (isDark) {
-                Brush.verticalGradient(listOf(Color(0xFF0A1614), Color(0xFF0B1715), Color(0xFF070E0D)))
-            } else {
-                Brush.verticalGradient(listOf(Color(0xFFE4F7EF), Color(0xFFF2FBF7), Color(0xFFE9F8F1)))
-            }
-            val bloomColor = if (isDark) Color(0xFF28B88E) else Color(0xFF059669)
-            val accentColor = if (isDark) Color(0xFF83ECCB) else Color(0xFF059669)
-            val accentEnd = if (isDark) Color(0xFF9AF4D7) else Color(0xFF10B981)
-            val trackColor = if (isDark) Color(0xFF1A2D28) else Color(0xFFD2EFE2)
-            val mutedColor = if (isDark) Color(0xFF9EB3AC) else Color(0xFF47635A)
+            val palette = rememberCareAuroraPalette()
+            val accentColor = palette.accent
+            val accentEnd = palette.accentBright
+            val trackColor = palette.border
+            val mutedColor = palette.mutedText
 
             val stepHeaders = listOf(
                 tr("care_step1_header"),
@@ -179,87 +172,74 @@ fun EyeExamScreen(
             )
             val prevHint = EyeCheckHistoryStore.stepPreviousHint(currentAssessmentIndex, latestSnapRecord, tr)
 
-            BoxWithConstraints(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .background(bgBrush)
+            CareAuroraBackgroundBox(
+                modifier = Modifier.padding(padding)
             ) {
-                val isLandscape = maxHeight < 500.dp
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(bloomColor.copy(alpha = if (isDark) 0.20f else 0.14f), Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height * 0.14f),
-                            radius = size.width * 0.78f
-                        ),
-                        radius = size.width * 0.78f,
-                        center = Offset(size.width * 0.5f, size.height * 0.14f)
-                    )
-                }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val isLandscape = maxHeight < 500.dp
 
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .widthIn(max = if (isLandscape) 820.dp else 520.dp)
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // 6-step header + clickable mini jump pills
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stepHeaders.getOrElse(currentAssessmentIndex) { stepHeaders[0] },
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                (0..5).forEach { idx ->
-                                    val selected = idx == currentAssessmentIndex
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(if (selected) accentColor else trackColor)
-                                            .clickable { currentAssessmentIndex = idx },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "${idx + 1}",
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (selected) (if (isDark) Color(0xFF062118) else Color.White) else mutedColor
-                                        )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = if (isLandscape) 820.dp else 520.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // 6-step header + clickable mini jump pills
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stepHeaders.getOrElse(currentAssessmentIndex) { stepHeaders[0] },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    (0..5).forEach { idx ->
+                                        val selected = idx == currentAssessmentIndex
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(if (selected) accentColor else trackColor)
+                                                .clickable { currentAssessmentIndex = idx },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (selected) palette.onAccent else mutedColor
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(trackColor)
-                        ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth((currentAssessmentIndex + 1) / 6f)
-                                    .fillMaxHeight()
+                                    .fillMaxWidth()
+                                    .height(4.dp)
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(Brush.horizontalGradient(listOf(bloomColor, accentEnd)))
-                            )
+                                    .background(trackColor)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((currentAssessmentIndex + 1) / 6f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Brush.horizontalGradient(listOf(accentColor, accentEnd)))
+                                )
+                            }
                         }
-                    }
 
                     val stepModifier = Modifier
                         .fillMaxWidth()
@@ -328,6 +308,7 @@ fun EyeExamScreen(
                             }
                         )
                     }
+                }
                 }
             }
         } else {
@@ -781,26 +762,22 @@ private fun VisualAcuity3DAssessmentScreen(
     onNext: (String, String) -> Unit
 ) {
     val palette = rememberCareAuroraPalette()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val glassCardColor = if (isDark) Color(0xFF101D1A).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.96f)
-    val borderColor = if (isDark) Color(0xFF213831) else Color(0xFFCAE8DB)
-    val accentColor = if (isDark) Color(0xFF83ECCB) else Color(0xFF059669)
-    val accentBright = if (isDark) Color(0xFF9AF4D7) else Color(0xFF10B981)
-    val onAccentColor = if (isDark) Color(0xFF062118) else Color.White
-    val primaryText = if (isDark) Color(0xFFF3FAF7) else Color(0xFF0B221B)
-    val mutedText = if (isDark) Color(0xFF9EB3AC) else Color(0xFF47635A)
-    val chipInactiveBg = if (isDark) Color(0xFF142420) else Color(0xFFE6F6EF)
-    val guideBannerBg = if (isDark) Color(0xFF0C1816) else Color(0xFFF2FBF7)
-    val tileBg = if (isDark) Color(0xFF14221F) else Color(0xFFF4FBF8)
-    val tileBorder = if (isDark) Color(0xFF213831) else Color(0xFFCAE8DB)
-    val iconBoxBg = if (isDark) Color(0xFF152A22) else Color(0xFFE2F7EE)
-    val dpadBg = if (isDark) Color(0xFF172D26) else Color(0xFFE6F7F0)
-    val dpadBorder = if (isDark) accentColor.copy(alpha = 0.45f) else Color(0xFFA7DEC6)
-    val activeChipBrush = if (isDark) {
-        Brush.horizontalGradient(listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7)))
-    } else {
-        Brush.horizontalGradient(listOf(Color(0xFF059669), Color(0xFF10B981)))
-    }
+    val isDark = palette.isDark
+    val glassCardColor = palette.glassCard
+    val borderColor = palette.border
+    val accentColor = palette.accent
+    val accentBright = palette.accentBright
+    val onAccentColor = palette.onAccent
+    val primaryText = palette.primaryText
+    val mutedText = palette.mutedText
+    val chipInactiveBg = palette.chipInactiveBg
+    val guideBannerBg = palette.guideBg
+    val tileBg = palette.tileBg
+    val tileBorder = palette.tileBorder
+    val iconBoxBg = palette.iconBoxBg
+    val dpadBg = palette.iconBoxBg
+    val dpadBorder = palette.accent.copy(alpha = 0.45f)
+    val activeChipBrush = palette.activeBrush
 
     var optotype by rememberSaveable { mutableStateOf(AcuityOptotype.LANDOLT) }
     var eyeStep by rememberSaveable { mutableIntStateOf(0) } // 0: Right Eye, 1: Left Eye

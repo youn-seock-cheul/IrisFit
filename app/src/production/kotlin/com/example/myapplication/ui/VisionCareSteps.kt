@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -103,28 +105,64 @@ internal data class CareAuroraPalette(
 
 @Composable
 internal fun rememberCareAuroraPalette(): CareAuroraPalette {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return remember(isDark) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.5f
+    val accent = cs.primary
+    val accentBright = if (isDark) lerp(cs.primary, Color.White, 0.24f) else lerp(cs.primary, Color.White, 0.14f)
+    return remember(cs, isDark) {
         CareAuroraPalette(
             isDark = isDark,
-            glassCard = if (isDark) Color(0xFF101D1A).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.96f),
-            border = if (isDark) Color(0xFF213831) else Color(0xFFCAE8DB),
-            accent = if (isDark) Color(0xFF83ECCB) else Color(0xFF059669),
-            accentBright = if (isDark) Color(0xFF9AF4D7) else Color(0xFF10B981),
-            onAccent = if (isDark) Color(0xFF062118) else Color.White,
-            primaryText = if (isDark) Color(0xFFF3FAF7) else Color(0xFF0B221B),
-            mutedText = if (isDark) Color(0xFF9EB3AC) else Color(0xFF47635A),
-            chipInactiveBg = if (isDark) Color(0xFF142420) else Color(0xFFE6F6EF),
-            guideBg = if (isDark) Color(0xFF0C1816) else Color(0xFFF2FBF7),
-            tileBg = if (isDark) Color(0xFF14221F) else Color(0xFFF4FBF8),
-            tileBorder = if (isDark) Color(0xFF213831) else Color(0xFFCAE8DB),
-            iconBoxBg = if (isDark) Color(0xFF152A22) else Color(0xFFE2F7EE),
-            activeBrush = if (isDark) {
-                Brush.horizontalGradient(listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7)))
-            } else {
-                Brush.horizontalGradient(listOf(Color(0xFF059669), Color(0xFF10B981)))
-            }
+            glassCard = if (isDark) lerp(cs.background, cs.surfaceVariant, 0.54f).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.96f),
+            border = if (isDark) lerp(cs.outlineVariant, cs.primary, 0.26f) else lerp(cs.outlineVariant, cs.primary, 0.30f),
+            accent = accent,
+            accentBright = accentBright,
+            onAccent = cs.onPrimary,
+            primaryText = cs.onSurface,
+            mutedText = cs.onSurfaceVariant,
+            chipInactiveBg = if (isDark) lerp(cs.background, cs.primaryContainer, 0.40f) else lerp(Color.White, cs.primaryContainer, 0.65f),
+            guideBg = if (isDark) lerp(cs.background, cs.surface, 0.58f) else lerp(Color.White, cs.primaryContainer, 0.35f),
+            tileBg = if (isDark) lerp(cs.surface, cs.surfaceVariant, 0.55f) else lerp(Color.White, cs.surfaceVariant, 0.55f),
+            tileBorder = if (isDark) lerp(cs.outlineVariant, cs.primary, 0.22f) else lerp(cs.outlineVariant, cs.primary, 0.28f),
+            iconBoxBg = if (isDark) cs.primaryContainer.copy(alpha = 0.58f) else cs.primaryContainer.copy(alpha = 0.72f),
+            activeBrush = Brush.horizontalGradient(listOf(accent, accentBright))
         )
+    }
+}
+
+@Composable
+internal fun CareAuroraBackgroundBox(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.5f
+    val topGlow = cs.primary
+    val bgBrush = remember(cs, isDark) {
+        Brush.verticalGradient(
+            listOf(
+                lerp(cs.background, cs.primaryContainer, if (isDark) 0.28f else 0.45f),
+                cs.background,
+                cs.background
+            )
+        )
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bgBrush)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(topGlow.copy(alpha = if (isDark) 0.18f else 0.13f), Color.Transparent),
+                    center = Offset(size.width * 0.5f, size.height * 0.14f),
+                    radius = size.width * 0.78f
+                ),
+                radius = size.width * 0.78f,
+                center = Offset(size.width * 0.5f, size.height * 0.14f)
+            )
+        }
+        content()
     }
 }
 
