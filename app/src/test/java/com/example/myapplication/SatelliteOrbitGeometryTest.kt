@@ -106,4 +106,26 @@ class SatelliteOrbitGeometryTest {
         assertTrue(m3.maxOf { it.x } - m3.minOf { it.x } > 500f)
         assertTrue(m3.maxOf { it.y } - m3.minOf { it.y } > 500f)
     }
+
+    @Test fun allEightPrecisionTrackingModesStayBoundedAndDistinct() {
+        val width = 1000f
+        val height = 1600f
+        val signatures = (0..7).map { mode ->
+            val pts = (0..80).map { step ->
+                com.example.myapplication.ui.PrecisionTrackingGeometry.calculatePosition(
+                    mode = mode,
+                    level = 2,
+                    elapsedNanos = step * 120_000_000L,
+                    width = width,
+                    height = height
+                )
+            }
+            pts.forEach { p ->
+                assertTrue("mode $mode x out of bounds: ${p.x}", p.x in 0f..width)
+                assertTrue("mode $mode y out of bounds: ${p.y}", p.y in 0f..height)
+            }
+            pts.take(20).map { (it.x.toInt() / 10) to (it.y.toInt() / 10) }
+        }
+        assertEquals(8, signatures.distinct().size)
+    }
 }

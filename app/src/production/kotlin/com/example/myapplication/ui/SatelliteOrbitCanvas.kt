@@ -6,10 +6,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -67,11 +67,7 @@ object SatelliteOrbitGeometry {
 }
 
 /**
- * IrisFit Precision Tracking Geometry Engine (v1.0)
- * - Frame-independent delta-time calculations (nanosecond precision).
- * - Explicit endpoint pauses for Horizontal/Vertical paths.
- * - Continuous velocity vectors for Curved S & Figure Eight paths.
- * - Dynamic safety margins (Horizontal 8%, Vertical 11%).
+ * IrisFit Precision Tracking Geometry Engine (v2.0 — 8 Extraocular Stretch Trajectories)
  */
 object PrecisionTrackingGeometry {
 
@@ -79,7 +75,7 @@ object PrecisionTrackingGeometry {
 
     fun calculatePosition(
         mode: Int,
-        level: Int, // 0: Level 1, 1: Level 2, 2: Level 3
+        level: Int, // 0: 부드럽게, 1: 표준, 2: 넓게
         elapsedNanos: Long,
         width: Float,
         height: Float
@@ -93,7 +89,6 @@ object PrecisionTrackingGeometry {
         val centerX = width / 2f
         val centerY = height / 2f
 
-        // Level scale factors: L1 = 0.65, L2 = 0.80, L3 = 0.90
         val scale = when (level.coerceIn(0, 2)) {
             0 -> 0.65f
             1 -> 0.80f
@@ -102,108 +97,125 @@ object PrecisionTrackingGeometry {
 
         val halfW = (usableW / 2f) * scale
         val halfH = (usableH / 2f) * scale
-
         val elapsedSec = elapsedNanos / 1_000_000_000f
 
-        return when (mode.coerceIn(0, 3)) {
+        return when (mode.coerceIn(0, 7)) {
             0 -> calculateHorizontalInfinity(elapsedSec, centerX, centerY, halfW, halfH)
             1 -> calculateVerticalFigureEight(elapsedSec, centerX, centerY, halfW, halfH)
-            2 -> calculateCircle360(elapsedSec, centerX, centerY, halfW, halfH)
-            else -> calculateCurvedS(elapsedSec, centerX, centerY, halfW, halfH)
+            2 -> calculateBidirectionalCircle(elapsedSec, centerX, centerY, halfW, halfH)
+            3 -> calculateCurvedS(elapsedSec, centerX, centerY, halfW, halfH)
+            4 -> calculateDiagonalX(elapsedSec, centerX, centerY, halfW, halfH)
+            5 -> calculateExpandingSpiral(elapsedSec, centerX, centerY, halfW, halfH)
+            6 -> calculateFourPointJump(elapsedSec, centerX, centerY, halfW, halfH)
+            else -> calculateDiamondCornerHold(elapsedSec, centerX, centerY, halfW, halfH)
         }
     }
 
-    /**
-     * Mode 0: Horizontal Infinity Loop (∞) — wide left-right smooth pursuit for monitor fixation fatigue.
-     */
-    private fun calculateHorizontalInfinity(
-        elapsedSec: Float,
-        centerX: Float,
-        centerY: Float,
-        halfW: Float,
-        halfH: Float
-    ): TargetPosition {
-        val speed = 1.15f
-        val angle = elapsedSec * speed
-        val x = centerX + halfW * sin(angle)
-        val y = centerY + (halfH * 0.52f) * sin(2f * angle)
-        return TargetPosition(x, y)
+    private fun easeCosine(t: Float): Float = 0.5f - 0.5f * cos(t.coerceIn(0f, 1f) * PI.toFloat())
+
+    private fun calculateHorizontalInfinity(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+        val angle = elapsedSec * 1.15f
+        return TargetPosition(cx + hw * sin(angle), cy + (hh * 0.52f) * sin(2f * angle))
     }
 
-    /**
-     * Mode 1: Vertical Figure-8 (8) — vertical & diagonal extraocular tracking for phone-scroll fatigue.
-     */
-    private fun calculateVerticalFigureEight(
-        elapsedSec: Float,
-        centerX: Float,
-        centerY: Float,
-        halfW: Float,
-        halfH: Float
-    ): TargetPosition {
-        val speed = 1.15f
-        val angle = elapsedSec * speed
-        val x = centerX + (halfW * 0.62f) * sin(2f * angle)
-        val y = centerY + halfH * sin(angle)
-        return TargetPosition(x, y)
+    private fun calculateVerticalFigureEight(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+        val angle = elapsedSec * 1.15f
+        return TargetPosition(cx + (hw * 0.62f) * sin(2f * angle), cy + hh * sin(angle))
     }
 
-    /**
-     * Mode 2: Full 360° Circular Stretch (○) — even perimeter stretching of all 6 extraocular muscles.
-     */
-    private fun calculateCircle360(
-        elapsedSec: Float,
-        centerX: Float,
-        centerY: Float,
-        halfW: Float,
-        halfH: Float
-    ): TargetPosition {
-        val speed = 1.25f
-        val angle = elapsedSec * speed
-        val radius = minOf(halfW, halfH)
-        val x = centerX + radius * cos(angle)
-        val y = centerY + radius * sin(angle)
-        return TargetPosition(x, y)
+    private fun calculateBidirectionalCircle(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+        val cycleSec = elapsedSec % 20f
+        val signedSec = if (cycleSec < 10f) cycleSec else (20f - cycleSec)
+        val angle = signedSec * 1.25f
+        val radius = minOf(hw, hh)
+        return TargetPosition(cx + radius * cos(angle), cy + radius * sin(angle))
     }
 
-    /**
-     * Mode 3: Gentle Traveling S-Curve (S) — soothing smooth pursuit rhythm before sleep.
-     */
-    private fun calculateCurvedS(
-        elapsedSec: Float,
-        centerX: Float,
-        centerY: Float,
-        halfW: Float,
-        halfH: Float
-    ): TargetPosition {
+    private fun calculateCurvedS(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
         val sweepTime = 3.2f
         val fullCycle = 2f * sweepTime
-        val timeInCycle = (elapsedSec % fullCycle)
+        val t = elapsedSec % fullCycle
+        val progress = if (t < sweepTime) t / sweepTime else 1f - (t - sweepTime) / sweepTime
+        val sp = easeCosine(progress)
+        return TargetPosition(cx - hw + 2f * hw * sp, cy + (hh * 0.72f) * sin(2f * PI.toFloat() * sp))
+    }
 
-        val progress = if (timeInCycle < sweepTime) {
-            timeInCycle / sweepTime
+    private fun calculateDiagonalX(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+        val t = elapsedSec % 10f
+        return if (t < 5f) {
+            val u = easeCosine(t / 5f)
+            TargetPosition(cx - hw + 2f * hw * u, cy - hh + 2f * hh * u)
         } else {
-            1f - (timeInCycle - sweepTime) / sweepTime
+            val u = easeCosine((t - 5f) / 5f)
+            TargetPosition(cx + hw - 2f * hw * u, cy - hh + 2f * hh * u)
         }
+    }
 
-        val smoothProgress = 0.5f - 0.5f * cos(progress * PI.toFloat())
-        val x = centerX - halfW + 2f * halfW * smoothProgress
-        val y = centerY + (halfH * 0.72f) * sin(2f * PI.toFloat() * smoothProgress)
+    private fun calculateExpandingSpiral(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+        val maxR = minOf(hw, hh)
+        val rFactor = 0.22f + 0.78f * (0.5f - 0.5f * cos(elapsedSec * 0.7f))
+        val angle = elapsedSec * 1.65f
+        return TargetPosition(cx + maxR * rFactor * cos(angle), cy + maxR * rFactor * sin(angle))
+    }
 
-        return TargetPosition(x, y)
+    private fun calculateFourPointJump(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+        val slotSec = 1.4f
+        val pts = listOf(
+            TargetPosition(cx, cy - hh * 0.85f),
+            TargetPosition(cx + hw * 0.85f, cy),
+            TargetPosition(cx, cy + hh * 0.85f),
+            TargetPosition(cx - hw * 0.85f, cy)
+        )
+        val idx = ((elapsedSec / slotSec).toInt()) % pts.size
+        val prevIdx = (idx + pts.size - 1) % pts.size
+        val local = elapsedSec % slotSec
+        return if (local < 0.22f) {
+            val u = easeCosine(local / 0.22f)
+            TargetPosition(
+                pts[prevIdx].x + (pts[idx].x - pts[prevIdx].x) * u,
+                pts[prevIdx].y + (pts[idx].y - pts[prevIdx].y) * u
+            )
+        } else {
+            pts[idx]
+        }
+    }
+
+    private fun calculateDiamondCornerHold(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+        val segSec = 1.8f
+        val pts = listOf(
+            TargetPosition(cx, cy - hh),
+            TargetPosition(cx + hw, cy),
+            TargetPosition(cx, cy + hh),
+            TargetPosition(cx - hw, cy)
+        )
+        val idx = ((elapsedSec / segSec).toInt()) % pts.size
+        val nextIdx = (idx + 1) % pts.size
+        val local = elapsedSec % segSec
+        return if (local < 0.9f) {
+            val u = easeCosine(local / 0.9f)
+            TargetPosition(
+                pts[idx].x + (pts[nextIdx].x - pts[idx].x) * u,
+                pts[idx].y + (pts[nextIdx].y - pts[idx].y) * u
+            )
+        } else {
+            pts[nextIdx]
+        }
     }
 }
 
-internal fun pursuitPlanetLocalizationKey(mode: Int): String = when (mode.coerceIn(0, 3)) {
+internal fun pursuitPlanetLocalizationKey(mode: Int): String = when (mode.coerceIn(0, 7)) {
     0 -> "pursuit_planet_earth"
     1 -> "pursuit_planet_jupiter"
     2 -> "pursuit_planet_saturn"
-    else -> "pursuit_planet_venus"
+    3 -> "pursuit_planet_venus"
+    4 -> "pursuit_m4_title"
+    5 -> "pursuit_m5_title"
+    6 -> "pursuit_m6_title"
+    else -> "pursuit_m7_title"
 }
 
 /**
- * IrisFit Precision Tracking Canvas (v1.0)
- * Renders Option B Target (Center Dot + Thin Outer Ring) on a dark navy/charcoal background.
- * Preserves testTag("satellite_orbit_canvas") for test compatibility.
+ * IrisFit Precision Tracking Canvas (v2.0) — dynamically tinted by the active AppColorTone.
  */
 @Composable
 fun SatelliteOrbitCanvas(
@@ -214,9 +226,9 @@ fun SatelliteOrbitCanvas(
     level: Int = 1,
     elapsedNanosProvider: (() -> Long)? = null
 ) {
+    val bgTint = lerp(Color(0xFF060B12), orbitColor, 0.08f)
     Canvas(modifier = modifier.testTag("satellite_orbit_canvas")) {
-        // Deep Navy / Near-Black Background
-        drawRect(Color(0xFF060B12))
+        drawRect(bgTint)
 
         val elapsedNanos = elapsedNanosProvider?.invoke() ?: ((angleProvider() * 1_000_000_000f / 2f).toLong())
         val targetPos = PrecisionTrackingGeometry.calculatePosition(
@@ -228,28 +240,23 @@ fun SatelliteOrbitCanvas(
         )
 
         val targetCenter = Offset(targetPos.x, targetPos.y)
+        val centerDotRadius = 4.5.dp.toPx()
+        val outerRingRadius = 16.dp.toPx()
 
-        // Target Option B Design Parameters
-        val centerDotRadius = 4.dp.toPx()
-        val outerRingRadius = 15.dp.toPx()
-        val ringStrokeWidth = 1.8.dp.toPx()
-
-        // 1. Subtle Outer Glow Ring
+        // 1. Color-tone aura glow
         drawCircle(
-            color = Color.White.copy(alpha = 0.08f),
-            radius = outerRingRadius * 1.35f,
+            color = orbitColor.copy(alpha = 0.28f),
+            radius = outerRingRadius * 1.65f,
             center = targetCenter
         )
-
-        // 2. Outer Precision Ring (Thin Stroke)
+        // 2. Crisp precision outer ring
         drawCircle(
-            color = Color.White.copy(alpha = 0.75f),
+            color = Color.White.copy(alpha = 0.82f),
             radius = outerRingRadius,
             center = targetCenter,
-            style = Stroke(width = ringStrokeWidth)
+            style = Stroke(width = 1.9.dp.toPx())
         )
-
-        // 3. Center Target Dot
+        // 3. Center dot
         drawCircle(
             color = Color.White,
             radius = centerDotRadius,

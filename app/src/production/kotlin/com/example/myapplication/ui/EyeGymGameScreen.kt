@@ -6,16 +6,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Landscape
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
@@ -25,7 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -34,9 +36,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
+import com.example.myapplication.data.IrisChimePlayer
 import com.example.myapplication.data.IrisVoiceManager
 import com.example.myapplication.session.GuidedSessionViewModel
 import kotlinx.coroutines.delay
@@ -56,51 +60,43 @@ fun EyeGymGameScreen(
 ) {
     val view = LocalView.current
     val haptic = LocalHapticFeedback.current
+    val tr: (String) -> String = sessionModel::tr
+
     var gameState by rememberSaveable { mutableStateOf("READY") }
-    var selectedMode by rememberSaveable { mutableIntStateOf(if (initialMode in 0..3) initialMode else 0) }
-    var selectedLevel by rememberSaveable { mutableIntStateOf(1) } // 0: L1 Gentle, 1: L2 Standard, 2: L3 Wide
-    var totalDurationSeconds by rememberSaveable { mutableIntStateOf(20) } // Default 20s preserves UiFollowupTest timing
+    var selectedMode by rememberSaveable { mutableIntStateOf(if (initialMode in 0..7) initialMode else 0) }
+    var selectedLevel by rememberSaveable { mutableIntStateOf(1) } // 0: 부드럽게, 1: 표준, 2: 넓게
+    var totalDurationSeconds by rememberSaveable { mutableIntStateOf(20) }
     var remainingSeconds by rememberSaveable { mutableIntStateOf(20) }
     var workoutId by rememberSaveable { mutableStateOf<String?>(null) }
     var hasSpokenStart by rememberSaveable { mutableStateOf(false) }
 
     val flashAlpha = remember { Animatable(1f) }
     val rippleProgress = remember { Animatable(0f) }
-    // Normalized scale progress 0f..1f (converted cleanly to dp inside Canvas for consistent sizing across DPIs)
     val scaleProgress = remember { Animatable(0f) }
 
     val rangeScale = when (selectedLevel) {
-        0 -> 0.72f
-        2 -> 1.24f
+        0 -> 0.74f
+        2 -> 1.22f
         else -> 1.0f
     }
-
     val isCurrentModeUnlocked = isUnlocked || selectedMode == 0
 
-    // Preload crystalline wind-chime buffers for instant 0ms playback
-    LaunchedEffect(Unit) {
-        com.example.myapplication.data.IrisChimePlayer.preload()
-    }
+    LaunchedEffect(Unit) { IrisChimePlayer.preload() }
 
-    // Prevent screen auto-lock during 40s/60s hands-free eye training & stop chimes cleanly on dispose
     DisposableEffect(view, gameState) {
         view.keepScreenOn = (gameState == "PLAYING")
         onDispose {
             view.keepScreenOn = false
-            if (gameState != "PLAYING") {
-                com.example.myapplication.data.IrisChimePlayer.stopAll()
-            }
+            if (gameState != "PLAYING") IrisChimePlayer.stopAll()
         }
     }
 
     DisposableEffect(Unit) {
-        onDispose {
-            com.example.myapplication.data.IrisChimePlayer.stopAll()
-        }
+        onDispose { IrisChimePlayer.stopAll() }
     }
 
     fun leaveTraining(goHomeTab: Boolean = false) {
-        com.example.myapplication.data.IrisChimePlayer.stopAll()
+        IrisChimePlayer.stopAll()
         sessionModel.cancelWorkoutSession()
         gameState = "READY"
         workoutId = null
@@ -112,54 +108,42 @@ fun EyeGymGameScreen(
 
     LaunchedEffect(sessionModel.activityVisible) {
         if (!sessionModel.activityVisible && gameState == "PLAYING") {
-            com.example.myapplication.data.IrisChimePlayer.stopAll()
+            IrisChimePlayer.stopAll()
             gameState = "PAUSED"
         }
     }
 
-    val modeNames = listOf(
-        sessionModel.tr("focus_mode_pulse"),
-        sessionModel.tr("focus_mode_flash"),
-        sessionModel.tr("focus_mode_wave"),
-        sessionModel.tr("focus_mode_dual")
-    )
-    val modeTitleKeys = listOf(
-        "gym_focus_rx_1_title",
-        "gym_focus_rx_2_title",
-        "gym_focus_rx_3_title",
-        "gym_focus_rx_4_title"
-    )
-    val modeBadgeKeys = listOf(
-        "gym_focus_rx_1_badge",
-        "gym_focus_rx_2_badge",
-        "gym_focus_rx_3_badge",
-        "gym_focus_rx_4_badge"
-    )
     val modeIcons = listOf(
-        R.drawable.ic_ms_all_inclusive,
-        R.drawable.ic_ms_bolt,
-        R.drawable.ic_ms_radio_button_unchecked,
-        R.drawable.ic_ms_target
+        R.drawable.ic_ms_center_focus_strong, // 0 가까이·멀리 숨쉬기
+        R.drawable.ic_ms_visibility,          // 1 촉촉 완전 깜빡임
+        R.drawable.ic_ms_radio_button_unchecked, // 2 잔잔한 물결 이완
+        R.drawable.ic_ms_target,              // 3 좌우 번갈아 보기
+        R.drawable.ic_ms_all_inclusive,       // 4 두 눈 모으기·풀기
+        R.drawable.ic_ms_bolt,                // 5 3단 계단 초점 전환
+        R.drawable.ic_ms_light_mode,          // 6 창밖 6m 먼 곳 휴식
+        R.drawable.ic_ms_self_improvement     // 7 따뜻한 눈 감기 휴식
     )
-    val targetAnatomyKeys = listOf(
-        "focus_clinical_target_0",
-        "focus_clinical_target_1",
-        "focus_clinical_target_2",
-        "focus_clinical_target_3"
-    )
-    val scienceTipKeys = listOf(
-        "focus_science_pulse",
-        "focus_science_flash",
-        "focus_science_wave",
-        "focus_science_dual"
-    )
+
+    val programs = (0..7).map { idx ->
+        TrainingProgramSpec(
+            index = idx,
+            iconRes = modeIcons[idx],
+            title = tr("focus_m${idx}_title"),
+            tag = tr("focus_m${idx}_tag"),
+            liveCue = tr("focus_m${idx}_live"),
+            whenText = tr("focus_m${idx}_when"),
+            howText = tr("focus_m${idx}_how"),
+            benefitText = tr("focus_m${idx}_benefit"),
+            locked = !isUnlocked && idx > 0,
+            recommended = idx == 0
+        )
+    }
 
     LaunchedEffect(gameState, selectedMode, selectedLevel) {
         if (gameState == "PLAYING") {
             launch {
                 when (selectedMode) {
                     1 -> {
-                        // Conscious Complete Blink: always keeps a full 2-second closed phase matching guidance
                         flashAlpha.snapTo(1f)
                         val openHoldMs = when (selectedLevel) {
                             0 -> 2600L
@@ -174,12 +158,12 @@ fun EyeGymGameScreen(
                             delay(2000L)
                         }
                     }
-                    2 -> {
+                    2, 5 -> {
                         rippleProgress.snapTo(0f)
                         val cycleMs = when (selectedLevel) {
-                            0 -> 2400
-                            2 -> 1500
-                            else -> 1900
+                            0 -> 2600
+                            2 -> 1700
+                            else -> 2100
                         }
                         while (gameState == "PLAYING") {
                             rippleProgress.animateTo(1f, animationSpec = tween(cycleMs))
@@ -188,8 +172,13 @@ fun EyeGymGameScreen(
                     }
                     else -> {
                         scaleProgress.snapTo(0f)
+                        val phaseMs = when (selectedMode) {
+                            0 -> 5000
+                            4 -> 3000
+                            6, 7 -> 4000
+                            else -> 2200
+                        }
                         while (gameState == "PLAYING") {
-                            val phaseMs = if (selectedMode == 0) 5000 else 2000
                             scaleProgress.animateTo(1f, animationSpec = tween(phaseMs))
                             scaleProgress.animateTo(0f, animationSpec = tween(phaseMs))
                         }
@@ -202,22 +191,22 @@ fun EyeGymGameScreen(
                 val elapsedSec = totalDurationSeconds - remainingSeconds
                 if (!hasSpokenStart && elapsedSec == 0) {
                     hasSpokenStart = true
-                    com.example.myapplication.data.IrisChimePlayer.playStart(context)
+                    IrisChimePlayer.playStart(context)
                 } else if (selectedMode == 0 && elapsedSec > 0 && elapsedSec % 10 == 5) {
-                    // Exact moment visual banner switches to Look Far (6m+): high crystal chime + haptic
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    com.example.myapplication.data.IrisChimePlayer.playLookFar(context)
+                    IrisChimePlayer.playLookFar(context)
                 } else if (selectedMode == 0 && elapsedSec > 0 && elapsedSec % 10 == 0) {
-                    // Exact moment visual banner returns to Look Near: warm mid chime + light haptic
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    com.example.myapplication.data.IrisChimePlayer.playLookNear(context)
+                    IrisChimePlayer.playLookNear(context)
+                } else if (selectedMode == 6 && elapsedSec > 0 && elapsedSec % 5 == 0) {
+                    IrisChimePlayer.playLookFar(context)
                 }
                 delay(1000L)
                 remainingSeconds--
             }
             if (remainingSeconds == 0) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                com.example.myapplication.data.IrisChimePlayer.playComplete(context)
+                IrisChimePlayer.playComplete(context)
                 hasSpokenStart = false
                 gameState = "FINISHED"
                 workoutId?.let(onGameCompleted)
@@ -227,77 +216,384 @@ fun EyeGymGameScreen(
 
     Scaffold(
         topBar = {
-            IrisTopBar(sessionModel.tr("gym_screen_title"), sessionModel.tr("gym_back")) { leaveTraining(false) }
-        }
+            IrisTopBar(tr("gym_screen_title"), tr("gym_back")) { leaveTraining(false) }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        val readyScrollState = rememberScrollState()
-        IrisScrollMoreBox(
-            scrollState = readyScrollState,
-            fadeColor = MaterialTheme.colorScheme.background,
-            bottomPadding = 10.dp,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
-                    .verticalScroll(readyScrollState),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = if (gameState == "READY") Arrangement.Top else Arrangement.Center
-            ) {
-                when (gameState) {
-                    "READY" -> {
-                        val modeShortKeys = listOf(
-                            "focus_mode_pulse",
-                            "focus_mode_flash",
-                            "focus_mode_wave",
-                            "focus_mode_dual"
-                        )
-                        val quadrantOptions = (0..3).map { idx ->
-                            IrisQuadrantOption(
-                                index = idx,
-                                iconRes = modeIcons[idx],
-                                title = sessionModel.tr(modeShortKeys[idx]),
-                                tag = sessionModel.tr(modeBadgeKeys[idx]),
-                                targetAnatomy = sessionModel.tr(targetAnatomyKeys[idx]),
-                                clinicalMechanism = sessionModel.tr(scienceTipKeys[idx]),
-                                postureGuide = sessionModel.tr("focus_clinical_posture"),
-                                locked = !isUnlocked && idx > 0,
-                                recommended = idx == 0
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            IrisTrainingModeSwitcher(
-                                currentRoute = "gym",
-                                sessionModel = sessionModel,
-                                onSelectExam = onNavigateToExam,
-                                onSelectGym = {},
-                                onSelectPursuit = onNavigateToPursuit
-                            )
-
-                            IrisTrainingQuadrantSetupSection(
-                                sessionModel = sessionModel,
-                                options = quadrantOptions,
-                                selectedIndex = selectedMode,
-                                onSelectMode = { selectedMode = it },
-                                selectedLevel = selectedLevel,
-                                onSelectLevel = { selectedLevel = it },
-                                selectedDurationSec = totalDurationSeconds,
-                                onSelectDurationSec = {
-                                    totalDurationSeconds = it
-                                    remainingSeconds = it
+        val palette = rememberCareAuroraPalette()
+        CareAuroraBackgroundBox(modifier = Modifier.padding(innerPadding)) {
+            when (gameState) {
+                "READY" -> {
+                    AuroraFourZoneTrainingSetup(
+                        sessionModel = sessionModel,
+                        currentRoute = "gym",
+                        zone1Title = tr("train_zone1_focus"),
+                        programs = programs,
+                        selectedIndex = selectedMode,
+                        onSelectMode = { selectedMode = it },
+                        selectedLevel = selectedLevel,
+                        onSelectLevel = { selectedLevel = it },
+                        selectedDurationSec = totalDurationSeconds,
+                        onSelectDurationSec = {
+                            totalDurationSeconds = it
+                            remainingSeconds = it
+                        },
+                        startLabel = tr("gym_start"),
+                        startEnabled = sessionModel.recordsReady && !sessionModel.busy,
+                        isCurrentUnlocked = isCurrentModeUnlocked,
+                        onStartClick = {
+                            if (isCurrentModeUnlocked) {
+                                val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
+                                if (id != null) {
+                                    workoutId = id
+                                    remainingSeconds = totalDurationSeconds
+                                    hasSpokenStart = false
+                                    gameState = "PLAYING"
                                 }
-                            )
+                            } else {
+                                onOpenPaywall()
+                            }
+                        },
+                        onSelectExam = onNavigateToExam,
+                        onSelectGym = {},
+                        onSelectPursuit = onNavigateToPursuit
+                    )
+                }
+                "PLAYING" -> {
+                    val accent = palette.accent
+                    val accentBright = palette.accentBright
+                    val elapsedSec = totalDurationSeconds - remainingSeconds
+                    val isLookFarPhase = selectedMode == 0 && (elapsedSec % 10 >= 5)
+                    val isBlinkClosePhase = selectedMode == 1 && (flashAlpha.value < 0.5f)
+                    val activeProgram = programs[selectedMode.coerceIn(0, programs.lastIndex)]
+                    val phaseCueText = when (selectedMode) {
+                        0 -> if (isLookFarPhase) tr("focus_live_look_far") else tr("focus_live_look_near")
+                        1 -> if (isBlinkClosePhase) tr("focus_live_blink_close") else tr("focus_live_blink_open")
+                        else -> activeProgram.liveCue
+                    }
+                    val phaseIcon = when (selectedMode) {
+                        0 -> if (isLookFarPhase) Icons.Rounded.Landscape else Icons.Rounded.CenterFocusStrong
+                        1 -> if (isBlinkClosePhase) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility
+                        2 -> Icons.Rounded.Air
+                        3, 4 -> Icons.AutoMirrored.Rounded.CompareArrows
+                        else -> Icons.Rounded.SelfImprovement
+                    }
 
+                    // Strictly non-scrolling Aurora bio-feedback PLAYING layout
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = 520.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = activeProgram.title,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = palette.primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                color = palette.iconBoxBg,
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = tr("seconds_short_fmt").format(remainingSeconds),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (palette.isDark) palette.accentBright else palette.accent,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            color = palette.glassCard,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = phaseIcon,
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = phaseCueText,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.primaryText,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("focus_guidance")
+                                )
+                            }
+                        }
+
+                        // Elastic Aurora Bio-Feedback Canvas (zero harsh plain white glare)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .background(
+                                    color = if (selectedMode == 7) Color(0xFF1A140A) else palette.glassCard,
+                                    shape = RoundedCornerShape(24.dp)
+                                )
+                                .border(1.2.dp, palette.border, RoundedCornerShape(24.dp))
+                                .clipToBounds()
+                                .testTag("focus_target"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val cx = size.width / 2f
+                                val cy = size.height / 2f
+                                val minR = 20.dp.toPx()
+                                val maxR = (76.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.42f)
+                                val dynamicR = minR + (maxR - minR) * scaleProgress.value
+
+                                when (selectedMode) {
+                                    0 -> {
+                                        // Aurora near-far breathing orb (no harsh white disc)
+                                        val alphaBoost = if (isLookFarPhase) 0.28f else 0.72f
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                listOf(accent.copy(alpha = alphaBoost * 0.45f), Color.Transparent),
+                                                center = Offset(cx, cy),
+                                                radius = dynamicR * 1.45f
+                                            ),
+                                            radius = dynamicR * 1.45f,
+                                            center = Offset(cx, cy)
+                                        )
+                                        drawCircle(
+                                            color = accent.copy(alpha = alphaBoost),
+                                            radius = dynamicR,
+                                            center = Offset(cx, cy),
+                                            style = Stroke(width = 4.dp.toPx())
+                                        )
+                                        drawCircle(
+                                            color = accentBright.copy(alpha = alphaBoost * 0.42f),
+                                            radius = dynamicR * 0.62f,
+                                            center = Offset(cx, cy)
+                                        )
+                                        drawCircle(
+                                            color = if (isLookFarPhase) accentBright.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.92f),
+                                            radius = 7.dp.toPx(),
+                                            center = Offset(cx, cy)
+                                        )
+                                    }
+                                    1 -> {
+                                        // Gentle closing eyelid blink pulse
+                                        val blinkR = (42.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.34f)
+                                        val a = flashAlpha.value
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                listOf(accent.copy(alpha = a * 0.36f), Color.Transparent),
+                                                center = Offset(cx, cy),
+                                                radius = blinkR * 1.8f
+                                            ),
+                                            radius = blinkR * 1.8f,
+                                            center = Offset(cx, cy)
+                                        )
+                                        drawOval(
+                                            color = accent.copy(alpha = 0.22f + a * 0.60f),
+                                            topLeft = Offset(cx - blinkR * 1.3f, cy - blinkR * (0.14f + 0.78f * a)),
+                                            size = Size(blinkR * 2.6f, blinkR * 2f * (0.14f + 0.78f * a)),
+                                            style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                                        )
+                                        drawCircle(
+                                            color = accentBright.copy(alpha = a),
+                                            radius = (blinkR * 0.36f * a).coerceAtLeast(3.dp.toPx()),
+                                            center = Offset(cx, cy)
+                                        )
+                                    }
+                                    2 -> {
+                                        // Calm concentric ripples
+                                        val maxSpread = (96.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.45f)
+                                        repeat(3) { index ->
+                                            val p = (rippleProgress.value + index / 3f) % 1f
+                                            drawCircle(
+                                                color = accent.copy(alpha = (1f - p) * 0.72f),
+                                                radius = 16.dp.toPx() + p * maxSpread,
+                                                center = Offset(cx, cy),
+                                                style = Stroke(width = 2.6.dp.toPx())
+                                            )
+                                        }
+                                        drawCircle(color = accent, radius = 8.dp.toPx(), center = Offset(cx, cy))
+                                    }
+                                    3 -> {
+                                        // Left / Right alternating focus targets
+                                        val span = (68.dp.toPx() * rangeScale).coerceAtMost(size.width * 0.30f)
+                                        val leftFocus = scaleProgress.value
+                                        val rightFocus = 1f - scaleProgress.value
+                                        drawCircle(accent.copy(alpha = 0.16f + leftFocus * 0.72f), 20.dp.toPx() + leftFocus * 22.dp.toPx(), Offset(cx - span, cy))
+                                        drawCircle(accentBright.copy(alpha = 0.16f + rightFocus * 0.72f), 20.dp.toPx() + rightFocus * 22.dp.toPx(), Offset(cx + span, cy))
+                                        drawCircle(Color.White, 5.dp.toPx(), Offset(cx - span, cy))
+                                        drawCircle(Color.White, 5.dp.toPx(), Offset(cx + span, cy))
+                                    }
+                                    4 -> {
+                                        // Two-eye teaming convergence release: orbs merge & glide apart
+                                        val maxSpan = (92.dp.toPx() * rangeScale).coerceAtMost(size.width * 0.36f)
+                                        val offset = maxSpan * (1f - scaleProgress.value)
+                                        drawLine(accent.copy(alpha = 0.20f), Offset(cx - maxSpan, cy), Offset(cx + maxSpan, cy), strokeWidth = 2.dp.toPx())
+                                        drawCircle(accent.copy(alpha = 0.35f), 32.dp.toPx(), Offset(cx - offset, cy))
+                                        drawCircle(accentBright.copy(alpha = 0.35f), 32.dp.toPx(), Offset(cx + offset, cy))
+                                        drawCircle(accent, 14.dp.toPx(), Offset(cx - offset, cy))
+                                        drawCircle(accentBright, 14.dp.toPx(), Offset(cx + offset, cy))
+                                        drawCircle(Color.White, 4.dp.toPx(), Offset(cx - offset, cy))
+                                        drawCircle(Color.White, 4.dp.toPx(), Offset(cx + offset, cy))
+                                    }
+                                    5 -> {
+                                        // 3-step focus ladder (outer -> mid -> dot)
+                                        val step = (elapsedSec / 3) % 3
+                                        val outerR = (84.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.42f)
+                                        val midR = outerR * 0.56f
+                                        drawCircle(accent.copy(alpha = if (step == 0) 0.90f else 0.20f), outerR, Offset(cx, cy), style = Stroke(width = if (step == 0) 5.dp.toPx() else 2.dp.toPx()))
+                                        drawCircle(accent.copy(alpha = if (step == 1) 0.90f else 0.20f), midR, Offset(cx, cy), style = Stroke(width = if (step == 1) 5.dp.toPx() else 2.dp.toPx()))
+                                        drawCircle(if (step == 2) accentBright else accent.copy(alpha = 0.25f), if (step == 2) 14.dp.toPx() else 7.dp.toPx(), Offset(cx, cy))
+                                    }
+                                    6 -> {
+                                        // Ultra-calm 6m Window Rest (low brightness breathing ring)
+                                        val r = 46.dp.toPx() + scaleProgress.value * 26.dp.toPx()
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                listOf(accent.copy(alpha = 0.24f), Color.Transparent),
+                                                center = Offset(cx, cy),
+                                                radius = r * 1.6f
+                                            ),
+                                            radius = r * 1.6f,
+                                            center = Offset(cx, cy)
+                                        )
+                                        drawCircle(accent.copy(alpha = 0.35f), r, Offset(cx, cy), style = Stroke(width = 2.dp.toPx()))
+                                    }
+                                    else -> {
+                                        // Warm low-light closed-eye amber halo
+                                        val warmAmber = Color(0xFFF59E0B)
+                                        val r = 48.dp.toPx() + scaleProgress.value * 24.dp.toPx()
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                listOf(warmAmber.copy(alpha = 0.24f), Color.Transparent),
+                                                center = Offset(cx, cy),
+                                                radius = r * 1.7f
+                                            ),
+                                            radius = r * 1.7f,
+                                            center = Offset(cx, cy)
+                                        )
+                                        drawCircle(warmAmber.copy(alpha = 0.32f), r, Offset(cx, cy), style = Stroke(width = 2.dp.toPx()))
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    IrisVoiceManager.stop()
+                                    gameState = "PAUSED"
+                                },
+                                modifier = Modifier.weight(1f).height(46.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, palette.border)
+                            ) {
+                                Text(tr("session_pause"), fontWeight = FontWeight.Bold, color = palette.primaryText)
+                            }
                             Button(
                                 onClick = {
-                                    if (isCurrentModeUnlocked) {
+                                    IrisVoiceManager.stop()
+                                    sessionModel.cancelWorkoutSession()
+                                    workoutId = null
+                                    hasSpokenStart = false
+                                    remainingSeconds = totalDurationSeconds
+                                    gameState = "READY"
+                                },
+                                modifier = Modifier.weight(1f).height(46.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text(tr("gym_stop"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                "PAUSED" -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        IrisCard(modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.90f)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(tr("workout_paused_title"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                IrisPrimaryButton(
+                                    text = tr("workout_resume"),
+                                    icon = R.drawable.ic_ms_play_arrow,
+                                    onClick = { gameState = "PLAYING" }
+                                )
+                                TextButton(onClick = {
+                                    IrisVoiceManager.stop()
+                                    sessionModel.cancelWorkoutSession()
+                                    workoutId = null
+                                    hasSpokenStart = false
+                                    remainingSeconds = totalDurationSeconds
+                                    gameState = "READY"
+                                }) {
+                                    Text(tr("workout_cancel"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                "FINISHED" -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        IrisCard(modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.90f)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_ms_check_circle_fill),
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                                Text(tr("gym_finished"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                if (sessionModel.busy) IrisBodyText(tr("workout_saving"))
+                                else if (sessionModel.workoutSaved) IrisBodyText(tr("gym_finished_desc"))
+                                else {
+                                    Text(sessionModel.error ?: tr("workout_save_failed"), color = MaterialTheme.colorScheme.error)
+                                    IrisTonalButton(
+                                        text = tr("workout_retry_save"),
+                                        icon = null,
+                                        onClick = { workoutId?.let(onGameCompleted) }
+                                    )
+                                }
+                                IrisPrimaryButton(
+                                    text = tr("gym_restart"),
+                                    icon = R.drawable.ic_ms_replay,
+                                    onClick = {
                                         val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
                                         if (id != null) {
                                             workoutId = id
@@ -305,312 +601,34 @@ fun EyeGymGameScreen(
                                             hasSpokenStart = false
                                             gameState = "PLAYING"
                                         }
-                                    } else {
-                                        onOpenPaywall()
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                enabled = sessionModel.recordsReady && !sessionModel.busy
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = if (isCurrentModeUnlocked) R.drawable.ic_ms_play_arrow else R.drawable.ic_ms_lock),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    IrisAdaptiveButtonLabel(
-                                        text = sessionModel.tr("gym_start"),
-                                        baseFontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                "PLAYING" -> {
-                    val primaryColor = MaterialTheme.colorScheme.primary
-                    val tertiaryColor = MaterialTheme.colorScheme.tertiary
-                    val elapsedSec = totalDurationSeconds - remainingSeconds
-                    val isLookFarPhase = selectedMode == 0 && (elapsedSec % 10 >= 5)
-                    val isBlinkClosePhase = selectedMode == 1 && (flashAlpha.value < 0.5f)
-
-                    Text(
-                        sessionModel.tr("fmt_mode_seconds").format(modeNames[selectedMode], remainingSeconds),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    val phaseIcon = when (selectedMode) {
-                        0 -> if (isLookFarPhase) Icons.Rounded.Landscape else Icons.Rounded.CenterFocusStrong
-                        1 -> if (isBlinkClosePhase) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility
-                        2 -> Icons.Rounded.Air
-                        else -> Icons.AutoMirrored.Rounded.CompareArrows
-                    }
-                    val phaseContentColor = if (isLookFarPhase || isBlinkClosePhase) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                    Surface(
-                        color = if (isLookFarPhase || isBlinkClosePhase) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = phaseIcon,
-                                contentDescription = null,
-                                tint = phaseContentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = when (selectedMode) {
-                                    0 -> if (isLookFarPhase) sessionModel.tr("focus_live_look_far") else sessionModel.tr("focus_live_look_near")
-                                    1 -> if (isBlinkClosePhase) sessionModel.tr("focus_live_blink_close") else sessionModel.tr("focus_live_blink_open")
-                                    2 -> sessionModel.tr("focus_live_wave_breath")
-                                    else -> sessionModel.tr("focus_live_dual_shift")
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = phaseContentColor,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.95f)
-                            .height(300.dp)
-                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))
-                            .clipToBounds()
-                            .testTag("focus_target"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val centerX = size.width / 2f
-                            val centerY = size.height / 2f
-                            val minRadiusPx = 18.dp.toPx()
-                            val maxRadiusPx = (64.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.42f)
-                            val dynamicR = minRadiusPx + (maxRadiusPx - minRadiusPx) * scaleProgress.value
-
-                            when (selectedMode) {
-                                0 -> {
-                                    val drawColor = if (isLookFarPhase) primaryColor.copy(alpha = 0.25f) else primaryColor
-                                    drawCircle(
-                                        color = drawColor,
-                                        radius = dynamicR,
-                                        center = Offset(centerX, centerY)
-                                    )
-                                    drawCircle(
-                                        color = Color.White,
-                                        radius = dynamicR * 0.28f,
-                                        center = Offset(centerX, centerY)
-                                    )
-                                }
-                                1 -> {
-                                    val blinkR = (28.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.30f)
-                                    drawCircle(
-                                        color = primaryColor.copy(alpha = flashAlpha.value),
-                                        radius = blinkR,
-                                        center = Offset(centerX, centerY)
-                                    )
-                                    drawCircle(
-                                        color = Color.White.copy(alpha = flashAlpha.value),
-                                        radius = blinkR * 0.34f,
-                                        center = Offset(centerX, centerY)
-                                    )
-                                }
-                                2 -> {
-                                    val maxSpread = (78.dp.toPx() * rangeScale).coerceAtMost(size.minDimension * 0.45f)
-                                    val strokePx = 2.5.dp.toPx()
-                                    repeat(3) { index ->
-                                        val phase = (rippleProgress.value + index / 3f) % 1f
-                                        val radius = 12.dp.toPx() + phase * maxSpread
-                                        drawCircle(
-                                            color = primaryColor.copy(alpha = (1f - phase) * 0.72f),
-                                            radius = radius,
-                                            center = Offset(centerX, centerY),
-                                            style = Stroke(width = strokePx)
-                                        )
-                                    }
-                                    drawCircle(color = primaryColor, radius = 6.dp.toPx(), center = Offset(centerX, centerY))
-                                    drawCircle(color = Color.White, radius = 2.5.dp.toPx(), center = Offset(centerX, centerY))
-                                }
-                                else -> {
-                                    val r = dynamicR * 0.65f
-                                    val oppositeR = (minRadiusPx + (maxRadiusPx - minRadiusPx) * (1f - scaleProgress.value)) * 0.65f
-                                    val span = (48.dp.toPx() * rangeScale).coerceAtMost(size.width * 0.30f)
-                                    drawCircle(color = primaryColor, radius = r, center = Offset(centerX - span, centerY))
-                                    drawCircle(
-                                        color = tertiaryColor,
-                                        radius = oppositeR,
-                                        center = Offset(centerX + span, centerY),
-                                        style = Stroke(width = 3.dp.toPx())
-                                    )
-                                    drawCircle(color = Color.White, radius = 5.dp.toPx(), center = Offset(centerX - span, centerY))
-                                    drawCircle(color = Color.White, radius = 5.dp.toPx(), center = Offset(centerX + span, centerY))
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        sessionModel.tr(
-                            when (selectedMode) {
-                                1 -> "focus_mode_flash_desc"
-                                2 -> "focus_mode_wave_desc"
-                                else -> "gym_gazing"
-                            }
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.testTag("focus_guidance")
-                    )
-                    Spacer(modifier = Modifier.height(22.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                IrisVoiceManager.stop()
-                                gameState = "PAUSED"
-                            },
-                            modifier = Modifier.height(44.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            Text(sessionModel.tr("session_pause"), fontWeight = FontWeight.SemiBold)
-                        }
-                        Button(
-                            onClick = {
-                                IrisVoiceManager.stop()
-                                sessionModel.cancelWorkoutSession()
-                                workoutId = null
-                                hasSpokenStart = false
-                                remainingSeconds = totalDurationSeconds
-                                gameState = "READY"
-                            },
-                            modifier = Modifier.height(44.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Text(sessionModel.tr("gym_stop"), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-                "PAUSED" -> {
-                    IrisCard {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(sessionModel.tr("workout_paused_title"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            IrisPrimaryButton(
-                                text = sessionModel.tr("workout_resume"),
-                                icon = R.drawable.ic_ms_play_arrow,
-                                onClick = { gameState = "PLAYING" }
-                            )
-                            TextButton(onClick = {
-                                IrisVoiceManager.stop()
-                                sessionModel.cancelWorkoutSession()
-                                hasSpokenStart = false
-                                remainingSeconds = totalDurationSeconds
-                                gameState = "READY"
-                            }) {
-                                Text(sessionModel.tr("workout_cancel"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-                "FINISHED" -> {
-                    IrisCard {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_ms_check_circle_fill),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(48.dp)
-                            )
-                            Text(sessionModel.tr("gym_finished"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            if (sessionModel.busy) IrisBodyText(sessionModel.tr("workout_saving"))
-                            else if (sessionModel.workoutSaved) IrisBodyText(sessionModel.tr("gym_finished_desc"))
-                            else {
-                                Text(sessionModel.error ?: sessionModel.tr("workout_save_failed"), color = MaterialTheme.colorScheme.error)
+                                    },
+                                    enabled = !sessionModel.busy && sessionModel.workoutSaved
+                                )
                                 IrisTonalButton(
-                                    text = sessionModel.tr("workout_retry_save"),
-                                    icon = null,
-                                    onClick = { workoutId?.let(onGameCompleted) }
+                                    text = tr("training_other_mode_btn"),
+                                    icon = R.drawable.ic_ms_center_focus_strong,
+                                    onClick = {
+                                        remainingSeconds = totalDurationSeconds
+                                        gameState = "READY"
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                IrisTonalButton(
+                                    text = tr("switcher_pursuit"),
+                                    icon = R.drawable.ic_ms_all_inclusive,
+                                    onClick = onNavigateToPursuit,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                IrisTonalButton(
+                                    text = tr("gym_home"),
+                                    icon = R.drawable.ic_ms_arrow_back,
+                                    onClick = { leaveTraining(false) },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                            IrisPrimaryButton(
-                                text = sessionModel.tr("gym_restart"),
-                                icon = R.drawable.ic_ms_replay,
-                                onClick = {
-                                    val id = sessionModel.prepareWorkoutSessionSafe("eye_gym", totalDurationSeconds)
-                                    if (id != null) {
-                                        workoutId = id
-                                        remainingSeconds = totalDurationSeconds
-                                        hasSpokenStart = false
-                                        gameState = "PLAYING"
-                                    }
-                                },
-                                enabled = !sessionModel.busy && sessionModel.workoutSaved
-                            )
-                            IrisTonalButton(
-                                text = sessionModel.tr("training_other_mode_btn"),
-                                icon = R.drawable.ic_ms_center_focus_strong,
-                                onClick = {
-                                    remainingSeconds = totalDurationSeconds
-                                    gameState = "READY"
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            IrisTonalButton(
-                                text = sessionModel.tr("switcher_pursuit"),
-                                icon = R.drawable.ic_ms_all_inclusive,
-                                onClick = onNavigateToPursuit,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            IrisTonalButton(
-                                text = sessionModel.tr("gym_home"),
-                                icon = R.drawable.ic_ms_arrow_back,
-                                onClick = { leaveTraining(false) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
                     }
                 }
-            }
             }
         }
     }
