@@ -1,6 +1,7 @@
 package com.example.myapplication.ai
 
 import android.content.Context
+import com.example.myapplication.data.EyeCheckHistoryStore
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.session.AppLocalization
 import com.google.mlkit.genai.common.DownloadStatus
@@ -113,6 +114,8 @@ Strict rules:
             return "[ACTION:SURPRISED] $urgentMsg"
         }
 
+        val careMemory = runCatching { EyeCheckHistoryStore.buildLumiCoachContextLine(context, effectiveLang) }.getOrDefault("")
+
         // 1. On-device Gemini Nano inference if available
         val activeModel = model
         if (activeModel != null && state == ModelState.AVAILABLE) {
@@ -125,6 +128,7 @@ Strict rules:
                 val prompt = """
                     $systemInstruction
                     - User's current Eye Battery score: $batteryInfo.
+                    - User's recent Eye Care Checkup memory: ${careMemory.ifBlank { "none recorded yet" }}
                     - Language instruction: $langRule
                     User message: $query
                 """.trimIndent()
@@ -134,17 +138,19 @@ Strict rules:
             } catch (_: Exception) {}
         }
 
-        // 2. Smart Local Persona Engine Fallback (covers dryness, screen rules, fatigue, training, and general wellness across all 6 languages)
+        // 2. Smart Local Persona Engine Fallback (covers checkup memory, dryness, screen rules, fatigue, training, and general wellness across all 6 languages)
         val q = query.lowercase()
         val isCalm = tone.contains("calm")
         val suffix = if (isCalm) "_calm" else "_friendly"
 
+        val wantsCheckup = listOf("점검", "검사", "시력", "기록", "번짐", "바둑판", "색감", "checkup", "exam", "clarity", "history", "検査", "視力", "記録", "examen", "visión", "检查", "视力", "记录", "bilan", "vision").any(q::contains)
         val wantsTraining = listOf("훈련", "운동", "트레이닝", "시선", "원근", "train", "exercise", "gym", "workout", "pursuit", "stretch", "トレーニング", "運動", "entrenamiento", "ejercicio", "训练", "锻炼", "exercice", "entraînement").any(q::contains)
         val wantsDryBlink = listOf("건조", "시림", "뻑뻑", "깜빡", "인공눈물", "dry", "blink", "burn", "itch", "乾燥", "まばたき", "seco", "parpadeo", "干涩", "眨眼", "sec", "cligne").any(q::contains)
         val wantsScreenRules = listOf("수칙", "화면", "모니터", "규칙", "20-20", "거리", "자세", "rule", "screen", "monitor", "computer", "distance", "画面", "ルール", "pantalla", "regla", "屏幕", "用眼", "écran", "règle").any(q::contains)
         val wantsFatigue = listOf("피로", "피곤", "배터리", "아파", "침침", "휴식", "tired", "fatigue", "strain", "battery", "rest", "blur", "疲れ", "休憩", "cansad", "fatiga", "疲劳", "休息", "fatigu", "repos").any(q::contains)
 
         return when {
+            wantsCheckup && careMemory.isNotBlank() -> "[ACTION:ANALYZE_GLASSES] $careMemory ${AppLocalization.get(effectiveLang, "local_ai_checkup_followup$suffix")}"
             wantsDryBlink -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_dry_blink$suffix")}"
             wantsScreenRules -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_screen_rules$suffix")}"
             wantsTraining -> "[ACTION:SPARKLE] ${AppLocalization.get(lang, "local_ai_training_advice$suffix")}"
