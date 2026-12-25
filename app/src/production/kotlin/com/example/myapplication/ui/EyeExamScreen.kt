@@ -15,15 +15,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,17 +61,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
@@ -74,6 +89,7 @@ import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.RingDirection
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * IrisFit Vision 2.0 Premium Assessment Screen with 3D Canvas, Dynamic Animations & Smart Camera Distance Calibration
@@ -118,49 +134,143 @@ fun EyeExamScreen(
         topBar = { IrisTopBar(tr("gym_exam_title"), tr("gym_back"), onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        IrisAdaptiveScrollContainer(
-            modifier = Modifier.padding(padding),
-            bottomExtraPadding = 24.dp
-        ) { _ ->
-            when (currentPhase) {
-                0 -> {
-                    IrisTrainingModeSwitcher(
-                        currentRoute = "exam",
-                        sessionModel = sessionModel,
-                        onSelectExam = {},
-                        onSelectGym = onNavigateToGym,
-                        onSelectPursuit = onNavigateToPursuit
+        if (currentPhase == 1 && currentAssessmentIndex == 0) {
+            // Strictly non-scrolling Aurora single screen for Step 1 Visual Acuity (C / Number / Animal)
+            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val bgBrush = if (isDark) {
+                Brush.verticalGradient(listOf(Color(0xFF0A1614), Color(0xFF0B1715), Color(0xFF070E0D)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFFE4F7EF), Color(0xFFF2FBF7), Color(0xFFE9F8F1)))
+            }
+            val bloomColor = if (isDark) Color(0xFF28B88E) else Color(0xFF059669)
+            val accentColor = if (isDark) Color(0xFF83ECCB) else Color(0xFF059669)
+            val accentEnd = if (isDark) Color(0xFF9AF4D7) else Color(0xFF10B981)
+            val trackColor = if (isDark) Color(0xFF1A2D28) else Color(0xFFD2EFE2)
+            val mutedColor = if (isDark) Color(0xFF9EB3AC) else Color(0xFF47635A)
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .background(bgBrush)
+            ) {
+                val isLandscape = maxHeight < 500.dp
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(bloomColor.copy(alpha = if (isDark) 0.20f else 0.14f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.14f),
+                            radius = size.width * 0.78f
+                        ),
+                        radius = size.width * 0.78f,
+                        center = Offset(size.width * 0.5f, size.height * 0.14f)
                     )
-                    VisionIntroScreen(tr = tr, onStart = { currentPhase = 1 })
                 }
-                1 -> VisionAssessmentFlow(
-                    tr = tr,
-                    assessmentIndex = currentAssessmentIndex,
-                    onAssessmentSelected = { currentAssessmentIndex = it },
-                    onCompleted = { lAcuity, rAcuity, astig, central, contrast ->
-                        leftAcuity = lAcuity
-                        rightAcuity = rAcuity
-                        astigmatismResult = astig
-                        centralVisionResult = central
-                        contrastResult = contrast
-                        currentPhase = 2
-                    },
-                    onBackToIntro = { currentPhase = 0 }
-                )
-                2 -> VisionReportScreen(
-                    tr = tr,
-                    leftAcuity = leftAcuity,
-                    rightAcuity = rightAcuity,
-                    astigmatismResult = astigmatismResult,
-                    centralVisionResult = centralVisionResult,
-                    contrastResult = contrastResult,
-                    onRestart = {
-                        currentAssessmentIndex = 0
-                        currentPhase = 0
-                    },
-                    onNavigateToGym = onNavigateToGym,
-                    onNavigateToPursuit = onNavigateToPursuit
-                )
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = if (isLandscape) 780.dp else 520.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("acuity_step_header"),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor
+                            )
+                            Text(
+                                text = "1 / 4",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = mutedColor
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(trackColor)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.25f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Brush.horizontalGradient(listOf(bloomColor, accentEnd)))
+                            )
+                        }
+                    }
+
+                    VisualAcuity3DAssessmentScreen(
+                        tr = tr,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        onNext = { l, r ->
+                            leftAcuity = l
+                            rightAcuity = r
+                            currentAssessmentIndex = 1
+                        }
+                    )
+                }
+            }
+        } else {
+            IrisAdaptiveScrollContainer(
+                modifier = Modifier.padding(padding),
+                bottomExtraPadding = 24.dp
+            ) { _ ->
+                when (currentPhase) {
+                    0 -> {
+                        IrisTrainingModeSwitcher(
+                            currentRoute = "exam",
+                            sessionModel = sessionModel,
+                            onSelectExam = {},
+                            onSelectGym = onNavigateToGym,
+                            onSelectPursuit = onNavigateToPursuit
+                        )
+                        VisionIntroScreen(tr = tr, onStart = { currentPhase = 1 })
+                    }
+                    1 -> VisionAssessmentFlow(
+                        tr = tr,
+                        assessmentIndex = currentAssessmentIndex,
+                        initialLeftAcuity = leftAcuity,
+                        initialRightAcuity = rightAcuity,
+                        onAssessmentSelected = { currentAssessmentIndex = it },
+                        onCompleted = { lAcuity, rAcuity, astig, central, contrast ->
+                            leftAcuity = lAcuity
+                            rightAcuity = rAcuity
+                            astigmatismResult = astig
+                            centralVisionResult = central
+                            contrastResult = contrast
+                            currentPhase = 2
+                        },
+                        onBackToIntro = { currentPhase = 0 }
+                    )
+                    2 -> VisionReportScreen(
+                        tr = tr,
+                        leftAcuity = leftAcuity,
+                        rightAcuity = rightAcuity,
+                        astigmatismResult = astigmatismResult,
+                        centralVisionResult = centralVisionResult,
+                        contrastResult = contrastResult,
+                        onRestart = {
+                            currentAssessmentIndex = 0
+                            currentPhase = 0
+                        },
+                        onNavigateToGym = onNavigateToGym,
+                        onNavigateToPursuit = onNavigateToPursuit
+                    )
+                }
             }
         }
     }
@@ -377,14 +487,16 @@ private fun IrisSelectableChoiceCard(
 private fun VisionAssessmentFlow(
     tr: (String) -> String,
     assessmentIndex: Int,
+    initialLeftAcuity: String?,
+    initialRightAcuity: String?,
     onAssessmentSelected: (Int) -> Unit,
     onCompleted: (String, String, String, String, String) -> Unit,
     onBackToIntro: () -> Unit
 ) {
     val defaultRight = tr("exam_right_eye")
     val defaultLeft = tr("exam_left_eye")
-    var leftAcuity by rememberSaveable { mutableStateOf("1.0 ($defaultLeft)") }
-    var rightAcuity by rememberSaveable { mutableStateOf("1.0 ($defaultRight)") }
+    var leftAcuity by rememberSaveable(initialLeftAcuity) { mutableStateOf(initialLeftAcuity ?: "1.0 ($defaultLeft)") }
+    var rightAcuity by rememberSaveable(initialRightAcuity) { mutableStateOf(initialRightAcuity ?: "1.0 ($defaultRight)") }
     var astigmatism by rememberSaveable { mutableStateOf(tr("exam_no_astigmatism")) }
     var centralVision by rememberSaveable { mutableStateOf(tr("exam_no_distortion")) }
     var contrast by rememberSaveable { mutableStateOf(tr("exam_contrast_good")) }
@@ -392,7 +504,7 @@ private fun VisionAssessmentFlow(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Sequential 4-step progress header (prevents skipping stages)
         val stepLabels = listOf(
-            "1/4 · 시력 선명도",
+            tr("acuity_step_header"),
             "2/4 · 난시 균형",
             "3/4 · 중심 시야 격자",
             "4/4 · 저대비 시인성"
@@ -456,157 +568,796 @@ private fun VisionAssessmentFlow(
     }
 }
 
+private enum class AcuityOptotype { LANDOLT, NUMBER, ANIMAL }
+
+private val AcuityNumbers = listOf(2, 3, 5, 6, 8, 9)
+private val AcuityAnimalKeys = listOf(
+    "acuity_animal_fish",
+    "acuity_animal_butterfly",
+    "acuity_animal_rabbit",
+    "acuity_animal_bird",
+    "acuity_animal_cat",
+    "acuity_animal_turtle"
+)
+private val AcuityStageSizesDp = listOf(102, 54, 24)
+
+private fun acuityChoiceCount(type: AcuityOptotype): Int =
+    if (type == AcuityOptotype.LANDOLT) RingDirection.entries.size else 6
+
+private fun acuityScoreFromMask(mask: Int): String {
+    return when (Integer.bitCount(mask and 0b111)) {
+        3 -> "1.0"
+        2 -> "0.7"
+        1 -> "0.4"
+        else -> "0.2"
+    }
+}
+
+private fun DrawScope.drawAcuityAnimal(kind: Int, fgColor: Color, cutoutColor: Color) {
+    val w = size.width
+    val h = size.height
+    when (kind) {
+        0 -> { // fish
+            val body = Path().apply {
+                moveTo(w * 0.12f, h * 0.50f)
+                cubicTo(w * 0.28f, h * 0.20f, w * 0.62f, h * 0.20f, w * 0.74f, h * 0.48f)
+                lineTo(w * 0.92f, h * 0.28f)
+                lineTo(w * 0.86f, h * 0.50f)
+                lineTo(w * 0.92f, h * 0.72f)
+                lineTo(w * 0.74f, h * 0.52f)
+                cubicTo(w * 0.62f, h * 0.80f, w * 0.28f, h * 0.80f, w * 0.12f, h * 0.50f)
+                close()
+            }
+            drawPath(body, fgColor)
+            drawCircle(cutoutColor, w * 0.048f, Offset(w * 0.30f, h * 0.46f))
+        }
+        1 -> { // butterfly
+            drawOval(fgColor, Offset(w * 0.10f, h * 0.18f), Size(w * 0.36f, h * 0.34f))
+            drawOval(fgColor, Offset(w * 0.16f, h * 0.48f), Size(w * 0.30f, h * 0.30f))
+            drawOval(fgColor, Offset(w * 0.54f, h * 0.18f), Size(w * 0.36f, h * 0.34f))
+            drawOval(fgColor, Offset(w * 0.54f, h * 0.48f), Size(w * 0.30f, h * 0.30f))
+            drawRoundRect(fgColor, Offset(w * 0.45f, h * 0.24f), Size(w * 0.10f, h * 0.52f), CornerRadius(w * 0.05f))
+            drawLine(fgColor, Offset(w * 0.48f, h * 0.26f), Offset(w * 0.38f, h * 0.10f), w * 0.035f, StrokeCap.Round)
+            drawLine(fgColor, Offset(w * 0.52f, h * 0.26f), Offset(w * 0.62f, h * 0.10f), w * 0.035f, StrokeCap.Round)
+        }
+        2 -> { // rabbit
+            drawOval(fgColor, Offset(w * 0.28f, h * 0.06f), Size(w * 0.16f, h * 0.42f))
+            drawOval(fgColor, Offset(w * 0.56f, h * 0.06f), Size(w * 0.16f, h * 0.42f))
+            drawCircle(fgColor, w * 0.27f, Offset(w * 0.50f, h * 0.64f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.40f, h * 0.60f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.60f, h * 0.60f))
+        }
+        3 -> { // bird
+            drawCircle(fgColor, w * 0.16f, Offset(w * 0.36f, h * 0.34f))
+            drawOval(fgColor, Offset(w * 0.26f, h * 0.42f), Size(w * 0.46f, h * 0.34f))
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.22f, h * 0.32f)
+                    lineTo(w * 0.08f, h * 0.38f)
+                    lineTo(w * 0.24f, h * 0.43f)
+                    close()
+                },
+                fgColor
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.66f, h * 0.52f)
+                    lineTo(w * 0.90f, h * 0.40f)
+                    lineTo(w * 0.84f, h * 0.64f)
+                    close()
+                },
+                fgColor
+            )
+            drawCircle(cutoutColor, w * 0.038f, Offset(w * 0.33f, h * 0.32f))
+        }
+        4 -> { // cat
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.20f, h * 0.44f)
+                    lineTo(w * 0.22f, h * 0.12f)
+                    lineTo(w * 0.42f, h * 0.30f)
+                    close()
+                },
+                fgColor
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.80f, h * 0.44f)
+                    lineTo(w * 0.78f, h * 0.12f)
+                    lineTo(w * 0.58f, h * 0.30f)
+                    close()
+                },
+                fgColor
+            )
+            drawCircle(fgColor, w * 0.31f, Offset(w * 0.50f, h * 0.60f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.39f, h * 0.56f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.61f, h * 0.56f))
+        }
+        else -> { // turtle
+            drawArc(fgColor, 180f, 180f, true, Offset(w * 0.16f, h * 0.22f), Size(w * 0.60f, h * 0.60f))
+            drawRoundRect(fgColor, Offset(w * 0.16f, h * 0.50f), Size(w * 0.60f, h * 0.14f), CornerRadius(w * 0.04f))
+            drawCircle(fgColor, w * 0.10f, Offset(w * 0.84f, h * 0.46f))
+            drawRoundRect(fgColor, Offset(w * 0.24f, h * 0.62f), Size(w * 0.12f, h * 0.18f), CornerRadius(w * 0.04f))
+            drawRoundRect(fgColor, Offset(w * 0.56f, h * 0.62f), Size(w * 0.12f, h * 0.18f), CornerRadius(w * 0.04f))
+        }
+    }
+}
+
 @Composable
-private fun VisualAcuity3DAssessmentScreen(tr: (String) -> String, onNext: (String, String) -> Unit) {
+private fun RowScope.AcuityAuroraChoiceTile(
+    height: Dp,
+    bgColor: Color,
+    borderColor: Color,
+    onClick: () -> Unit,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.weight(1f).height(height),
+        shape = RoundedCornerShape(15.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
+    }
+}
+
+@Composable
+private fun VisualAcuity3DAssessmentScreen(
+    tr: (String) -> String,
+    modifier: Modifier = Modifier,
+    onNext: (String, String) -> Unit
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val glassCardColor = if (isDark) Color(0xFF101D1A).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.96f)
+    val borderColor = if (isDark) Color(0xFF213831) else Color(0xFFCAE8DB)
+    val accentColor = if (isDark) Color(0xFF83ECCB) else Color(0xFF059669)
+    val accentBright = if (isDark) Color(0xFF9AF4D7) else Color(0xFF10B981)
+    val onAccentColor = if (isDark) Color(0xFF062118) else Color.White
+    val primaryText = if (isDark) Color(0xFFF3FAF7) else Color(0xFF0B221B)
+    val mutedText = if (isDark) Color(0xFF9EB3AC) else Color(0xFF47635A)
+    val chipInactiveBg = if (isDark) Color(0xFF142420) else Color(0xFFE6F6EF)
+    val guideBannerBg = if (isDark) Color(0xFF0C1816) else Color(0xFFF2FBF7)
+    val tileBg = if (isDark) Color(0xFF14221F) else Color(0xFFF4FBF8)
+    val tileBorder = if (isDark) Color(0xFF213831) else Color(0xFFCAE8DB)
+    val iconBoxBg = if (isDark) Color(0xFF152A22) else Color(0xFFE2F7EE)
+    val dpadBg = if (isDark) Color(0xFF172D26) else Color(0xFFE6F7F0)
+    val dpadBorder = if (isDark) accentColor.copy(alpha = 0.45f) else Color(0xFFA7DEC6)
+    val activeChipBrush = if (isDark) {
+        Brush.horizontalGradient(listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7)))
+    } else {
+        Brush.horizontalGradient(listOf(Color(0xFF059669), Color(0xFF10B981)))
+    }
+
+    var optotype by rememberSaveable { mutableStateOf(AcuityOptotype.LANDOLT) }
     var eyeStep by rememberSaveable { mutableIntStateOf(0) } // 0: Right Eye, 1: Left Eye
-    var level by rememberSaveable { mutableIntStateOf(0) }
-    var trial by rememberSaveable { mutableIntStateOf(0) }
-    var correctInLevel by rememberSaveable { mutableIntStateOf(0) }
-    var rightResult by rememberSaveable { mutableStateOf<String?>(null) }
-    var direction by rememberSaveable { mutableStateOf(RingDirection.UP) }
-    val sizes = listOf(130, 90, 60, 40, 26, 18)
-    val acuityScale = listOf("0.2", "0.4", "0.6", "0.8", "1.0", "1.2")
+    var stage by rememberSaveable { mutableIntStateOf(0) } // 0, 1, 2 (1/3, 2/3, 3/3)
+    var stageCorrectMask by rememberSaveable { mutableIntStateOf(0) }
+    var rightPartial by rememberSaveable { mutableStateOf<String?>(null) }
+    var target by rememberSaveable { mutableIntStateOf(0) }
+    var runDone by rememberSaveable { mutableStateOf(false) }
+
+    // Packed "right|left" per optotype ("" = unmeasured)
+    var resLandolt by rememberSaveable { mutableStateOf("") }
+    var resNumber by rememberSaveable { mutableStateOf("") }
+    var resAnimal by rememberSaveable { mutableStateOf("") }
 
     val rightStr = tr("exam_right_eye")
     val leftStr = tr("exam_left_eye")
+    val cLabel = tr("acuity_type_c")
+    val numLabel = tr("acuity_type_num")
+    val animalLabel = tr("acuity_type_animal")
 
-    val infiniteTransition = rememberInfiniteTransition(label = "acuity3d")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-
-    val handleAnswer = { answer: RingDirection ->
-        val updatedCorrect = correctInLevel + if (answer == direction) 1 else 0
-        if (trial < 2) {
-            correctInLevel = updatedCorrect
-            trial++
-        } else {
-            val passedLevel = updatedCorrect >= 2
-            if (passedLevel && level < sizes.lastIndex) {
-                level++
-                trial = 0
-                correctInLevel = 0
-            } else {
-                val measuredAcuity = when {
-                    passedLevel -> acuityScale[level]
-                    level > 0 -> acuityScale[level - 1]
-                    else -> "0.1"
-                }
-                if (eyeStep == 0) {
-                    rightResult = "$measuredAcuity ($rightStr)"
-                    eyeStep = 1
-                    level = 0
-                    trial = 0
-                    correctInLevel = 0
-                } else {
-                    val leftResult = "$measuredAcuity ($leftStr)"
-                    onNext(leftResult, rightResult ?: "0.1 ($rightStr)")
-                }
-            }
-        }
-        val candidates = RingDirection.entries.filter { it != direction }
-        direction = candidates.random()
+    fun packedFor(type: AcuityOptotype): String = when (type) {
+        AcuityOptotype.LANDOLT -> resLandolt
+        AcuityOptotype.NUMBER -> resNumber
+        AcuityOptotype.ANIMAL -> resAnimal
     }
 
-    IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "01. 시력 선명도 (${if (eyeStep == 0) rightStr else leftStr})")
+    fun labelFor(type: AcuityOptotype): String = when (type) {
+        AcuityOptotype.LANDOLT -> cLabel
+        AcuityOptotype.NUMBER -> numLabel
+        AcuityOptotype.ANIMAL -> animalLabel
+    }
 
-        // Clear eye-covering instruction banner
+    fun measuredEntries(): List<Pair<String, String>> = listOf(
+        cLabel to resLandolt,
+        numLabel to resNumber,
+        animalLabel to resAnimal
+    ).filter { it.second.isNotEmpty() }
+
+    val hasAnyMeasured = resLandolt.isNotEmpty() || resNumber.isNotEmpty() || resAnimal.isNotEmpty()
+
+    fun startRun(type: AcuityOptotype) {
+        optotype = type
+        eyeStep = 0
+        stage = 0
+        stageCorrectMask = 0
+        rightPartial = null
+        runDone = false
+        target = Random.nextInt(acuityChoiceCount(type))
+    }
+
+    fun handleChipClick(type: AcuityOptotype) {
+        val isCompleted = packedFor(type).isNotEmpty()
+        if (type == optotype) {
+            if (runDone) startRun(type)
+            return
+        }
+        if (isCompleted) {
+            optotype = type
+            runDone = true
+        } else {
+            startRun(type)
+        }
+    }
+
+    fun buildFinalAcuityPair(): Pair<String, String> {
+        val entries = measuredEntries()
+        return if (entries.isEmpty()) {
+            "0.2 ($leftStr)" to "0.2 ($rightStr)"
+        } else if (entries.size == 1) {
+            val (name, packed) = entries[0]
+            val parts = packed.split("|")
+            val rScore = parts.getOrElse(0) { "0.2" }
+            val lScore = parts.getOrElse(1) { "0.2" }
+            "$lScore ($leftStr · $name)" to "$rScore ($rightStr · $name)"
+        } else {
+            val rightText = "$rightStr(${entries.joinToString("/") { "${it.first} ${it.second.split("|").getOrElse(0) { "0.2" }}" }})"
+            val leftText = "$leftStr(${entries.joinToString("/") { "${it.first} ${it.second.split("|").getOrElse(1) { "0.2" }}" }})"
+            leftText to rightText
+        }
+    }
+
+    val handleAnswer = { answer: Int ->
+        val updatedMask = if (answer == target) (stageCorrectMask or (1 shl stage)) else stageCorrectMask
+        if (stage < 2) {
+            stageCorrectMask = updatedMask
+            stage += 1
+        } else {
+            val measured = acuityScoreFromMask(updatedMask)
+            if (eyeStep == 0) {
+                rightPartial = measured
+                eyeStep = 1
+                stage = 0
+                stageCorrectMask = 0
+            } else {
+                val packed = "${rightPartial ?: "0.2"}|$measured"
+                when (optotype) {
+                    AcuityOptotype.LANDOLT -> resLandolt = packed
+                    AcuityOptotype.NUMBER -> resNumber = packed
+                    AcuityOptotype.ANIMAL -> resAnimal = packed
+                }
+                runDone = true
+            }
+        }
+        val count = acuityChoiceCount(optotype)
+        var next = Random.nextInt(count)
+        if (next == target) next = (next + 1) % count
+        target = next
+    }
+
+    @Composable
+    fun HeaderRow() {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(iconBoxBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = tr("acuity_card_title_fmt").format(if (eyeStep == 0) rightStr else leftStr),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!runDone) {
+                Surface(
+                    color = iconBoxBg,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = tr("acuity_stage_badge_fmt").format(stage + 1),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) accentBright else accentColor,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun OptotypeChipsRow() {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AcuityOptotype.entries.forEach { type ->
+                val selected = optotype == type
+                val done = packedFor(type).isNotEmpty()
+                val text = (if (done) "✓ " else "") + labelFor(type)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .then(
+                            if (selected) {
+                                Modifier.background(activeChipBrush)
+                            } else {
+                                Modifier
+                                    .background(chipInactiveBg)
+                                    .border(1.dp, if (done) accentColor.copy(alpha = 0.55f) else borderColor, RoundedCornerShape(18.dp))
+                            }
+                        )
+                        .clickable { handleChipClick(type) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = text,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (selected) onAccentColor else if (done) (if (isDark) accentBright else accentColor) else mutedText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun GuideBanner() {
         Surface(
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-            shape = RoundedCornerShape(10.dp),
+            color = guideBannerBg,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, borderColor),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Visibility,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (eyeStep == 0) {
-                        "왼쪽 눈을 손으로 가리고 오른쪽 눈으로만 뚫린 방향을 선택하세요."
-                    } else {
-                        "이제 오른쪽 눈을 손으로 가리고 왼쪽 눈으로만 뚫린 방향을 선택하세요."
-                    },
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+            val cover = if (eyeStep == 0) tr("acuity_cover_left") else tr("acuity_cover_right")
+            val task = when (optotype) {
+                AcuityOptotype.LANDOLT -> tr("acuity_task_c")
+                AcuityOptotype.NUMBER -> tr("acuity_task_num")
+                AcuityOptotype.ANIMAL -> tr("acuity_task_animal")
             }
+            Text(
+                text = "$cover $task",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 16.sp,
+                color = mutedText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            )
         }
+    }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .background(Color.White, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
+    @Composable
+    fun OptotypeDisplayBox(boxModifier: Modifier) {
+        val density = LocalDensity.current
+        Surface(
+            modifier = boxModifier,
+            shape = RoundedCornerShape(18.dp),
+            color = Color.White,
+            border = BorderStroke(1.4.dp, accentColor.copy(alpha = 0.35f)),
+            shadowElevation = 3.dp
         ) {
-            Canvas(Modifier.size((sizes[level] * pulseScale).dp)) {
-                val stroke = size.width * 0.22f
-                drawArc(
-                    color = Color.Black,
-                    startAngle = direction.startAngle,
-                    sweepAngle = 270f,
-                    useCenter = false,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    style = Stroke(stroke)
-                )
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                val rawDp = AcuityStageSizesDp[stage.coerceIn(0, AcuityStageSizesDp.lastIndex)].dp
+                val clampedDp = minOf(rawDp, maxHeight * 0.74f, maxWidth * 0.74f)
+                when (optotype) {
+                    AcuityOptotype.LANDOLT -> {
+                        val direction = RingDirection.entries[target.coerceIn(0, RingDirection.entries.lastIndex)]
+                        Canvas(Modifier.size(clampedDp)) {
+                            val stroke = size.width * 0.22f
+                            drawArc(
+                                color = Color(0xFF0A0F0E),
+                                startAngle = direction.startAngle,
+                                sweepAngle = 270f,
+                                useCenter = false,
+                                topLeft = Offset(stroke / 2f, stroke / 2f),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                            )
+                        }
+                    }
+                    AcuityOptotype.NUMBER -> {
+                        val fontSp = with(density) { (clampedDp * 0.86f).toSp() }
+                        Text(
+                            text = AcuityNumbers[target.coerceIn(0, AcuityNumbers.lastIndex)].toString(),
+                            fontSize = fontSp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF0A0F0E),
+                            maxLines = 1
+                        )
+                    }
+                    AcuityOptotype.ANIMAL -> {
+                        Canvas(Modifier.size(clampedDp * 0.94f)) {
+                            drawAcuityAnimal(
+                                kind = target.coerceIn(0, 5),
+                                fgColor = Color(0xFF0A0F0E),
+                                cutoutColor = Color.White
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
 
-        Text(
-            text = "${tr("acuity_step_fmt").format(level + 1)} · ${trial + 1}/3",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp
-        )
+    @Composable
+    fun AnswerControlsBlock() {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            when (optotype) {
+                AcuityOptotype.LANDOLT -> {
+                    @Composable
+                    fun DirBtn(dir: RingDirection, icon: ImageVector, desc: String) {
+                        Surface(
+                            onClick = { handleAnswer(dir.ordinal) },
+                            shape = CircleShape,
+                            color = dpadBg,
+                            border = BorderStroke(1.2.dp, dpadBorder),
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = desc,
+                                    tint = primaryText,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        DirBtn(RingDirection.UP, Icons.Rounded.KeyboardArrowUp, tr("dir_up"))
+                        Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                            DirBtn(RingDirection.LEFT, Icons.Rounded.KeyboardArrowLeft, tr("dir_left"))
+                            DirBtn(RingDirection.RIGHT, Icons.Rounded.KeyboardArrowRight, tr("dir_right"))
+                        }
+                        DirBtn(RingDirection.DOWN, Icons.Rounded.KeyboardArrowDown, tr("dir_down"))
+                    }
+                }
+                AcuityOptotype.NUMBER -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AcuityNumbers.chunked(3).forEachIndexed { rowIdx, rowNums ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowNums.forEachIndexed { colIdx, num ->
+                                    val idx = rowIdx * 3 + colIdx
+                                    AcuityAuroraChoiceTile(
+                                        height = 52.dp,
+                                        bgColor = tileBg,
+                                        borderColor = tileBorder,
+                                        onClick = { handleAnswer(idx) }
+                                    ) {
+                                        Text(
+                                            text = num.toString(),
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = primaryText
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                AcuityOptotype.ANIMAL -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AcuityAnimalKeys.chunked(3).forEachIndexed { rowIdx, rowKeys ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowKeys.forEachIndexed { colIdx, key ->
+                                    val idx = rowIdx * 3 + colIdx
+                                    AcuityAuroraChoiceTile(
+                                        height = 68.dp,
+                                        bgColor = tileBg,
+                                        borderColor = tileBorder,
+                                        onClick = { handleAnswer(idx) }
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Canvas(Modifier.size(28.dp)) {
+                                                drawAcuityAnimal(
+                                                    kind = idx,
+                                                    fgColor = primaryText,
+                                                    cutoutColor = tileBg
+                                                )
+                                            }
+                                            Text(
+                                                text = tr(key),
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (hasAnyMeasured) {
+                TextButton(
+                    onClick = {
+                        val (l, r) = buildFinalAcuityPair()
+                        onNext(l, r)
+                    },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp)
+                ) {
+                    Text(
+                        text = "${tr("acuity_skip_to_next")} →",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun CompletedSummaryBlock(summaryModifier: Modifier) {
+        val entries = measuredEntries()
+        val unmeasured = AcuityOptotype.entries.filter { packedFor(it).isEmpty() }
 
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = summaryModifier,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(
-                onClick = { handleAnswer(RingDirection.UP) },
-                modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
             ) {
-                Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = tr("dir_up"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                IconButton(
-                    onClick = { handleAnswer(RingDirection.LEFT) },
-                    modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(42.dp)
+                )
+                Text(
+                    text = tr("acuity_done_title"),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = primaryText,
+                    textAlign = TextAlign.Center
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = tr("dir_left"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+                    entries.forEach { (name, packed) ->
+                        val parts = packed.split("|")
+                        val rScore = parts.getOrElse(0) { "0.2" }
+                        val lScore = parts.getOrElse(1) { "0.2" }
+                        Surface(
+                            color = iconBoxBg,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "✓ $name",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) accentBright else accentColor
+                                )
+                                Text(
+                                    text = "$rightStr $rScore · $leftStr $lScore",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = primaryText
+                                )
+                            }
+                        }
+                    }
                 }
-                IconButton(
-                    onClick = { handleAnswer(RingDirection.RIGHT) },
-                    modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
-                ) {
-                    Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = tr("dir_right"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+                Text(
+                    text = tr("acuity_done_more"),
+                    fontSize = 11.5.sp,
+                    color = mutedText,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 16.sp
+                )
+                if (unmeasured.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        unmeasured.forEach { other ->
+                            Surface(
+                                onClick = { startRun(other) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp),
+                                shape = RoundedCornerShape(19.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f))
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                                    Text(
+                                        text = tr("acuity_measure_also_fmt").format(labelFor(other)),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) accentBright else accentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            IconButton(
-                onClick = { handleAnswer(RingDirection.DOWN) },
-                modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(activeChipBrush)
+                    .clickable {
+                        val (l, r) = buildFinalAcuityPair()
+                        onNext(l, r)
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = tr("dir_down"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+                Text(
+                    text = "${tr("next_exam")} →",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = onAccentColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isCompactHeight = maxHeight < 460.dp
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(24.dp),
+            color = glassCardColor,
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = if (isDark) 2.dp else 1.5.dp
+        ) {
+            if (isCompactHeight) {
+                // Landscape 2-column layout (zero scrolling, crisp aspect ratio)
+                if (runDone) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HeaderRow()
+                        OptotypeChipsRow()
+                        CompletedSummaryBlock(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.46f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HeaderRow()
+                            OptotypeChipsRow()
+                            OptotypeDisplayBox(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(0.54f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            GuideBanner()
+                            AnswerControlsBlock()
+                        }
+                    }
+                }
+            } else {
+                // Portrait non-scrolling single screen (white optotype canvas flexes with weight(1f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HeaderRow()
+                    OptotypeChipsRow()
+                    if (runDone) {
+                        CompletedSummaryBlock(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    } else {
+                        GuideBanner()
+                        OptotypeDisplayBox(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                        AnswerControlsBlock()
+                    }
+                }
             }
         }
     }
@@ -834,7 +1585,7 @@ private fun VisionReportScreen(
                 ReportInterpretationItem(
                     label = "01. 근거리 선명도 (양안)",
                     value = "${rightAcuity ?: unmeasuredStr} · ${leftAcuity ?: unmeasuredStr}",
-                    interpretation = "란돌트 C 6단계 측정 결과로, 양안 선명도 균형을 확인했습니다."
+                    interpretation = tr("acuity_report_interp")
                 )
                 ReportInterpretationItem(
                     label = "02. 난시 방사선 균형",
