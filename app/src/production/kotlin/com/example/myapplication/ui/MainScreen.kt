@@ -103,6 +103,7 @@ fun MainScreen(
                     0 -> WellnessHomeTab(
                         sessionModel = sessionModel,
                         modifier = tabModifier,
+                        onNavigateToExam = onNavigateToExam,
                         onNavigateToGym = { modeIdx ->
                             if (sessionModel.entitlementManager.isFocusShiftUnlocked() || modeIdx <= 0) {
                                 if (modeIdx >= 0) onNavigateToGymMode(modeIdx) else onNavigateToGym()
@@ -150,10 +151,7 @@ fun MainScreen(
                         modifier = tabModifier,
                         onOpenPaywall = { showPaywall = true },
                         onStartEyeHabit = {
-                            updateTab(0)
-                            if (sessionModel.recordsReady && !sessionModel.busy) {
-                                sessionModel.prepare()
-                            }
+                            onNavigateToExam()
                         }
                     )
                     3 -> ProSubscriptionTab(

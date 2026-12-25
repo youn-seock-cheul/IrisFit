@@ -51,6 +51,10 @@ import com.example.myapplication.data.LanguageManager
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.data.ScreenTimeManager
 import com.example.myapplication.session.AppLocalization
+import com.example.myapplication.session.CompletionRecord
+import com.example.myapplication.session.FileCompletionStorage
+import java.time.LocalDate
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -537,29 +541,47 @@ class IrisBuddyOverlayService : Service() {
         }
         container.addView(miniBreakBtn)
 
-        // Action 2: Open Full IrisFit Gym Training
-        val openGymBtn = createPillButton(
-            label = tr("lumi_outing_open_gym_btn"),
-            bgColor = Color.parseColor("#1F2937"),
-            textColor = Color.WHITE,
-            borderColor = Color.parseColor("#5538BDF8")
-        ).apply {
+        // Action 2: Compact 3-Chip Quick Launch Row (Checkup / Focus 8 / Stretch 8)
+        val quickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(38f)
+                LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8f) }
-            setOnClickListener {
-                miniTimer?.cancel()
-                miniTimer = null
-                removePanel()
-                val launch = Intent(this@IrisBuddyOverlayService, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    putExtra("target_screen", "gym")
-                }
-                runCatching { startActivity(launch) }
-            }
         }
-        container.addView(openGymBtn)
+        val quickTargets = listOf(
+            Triple("outing_chip_exam", "exam", "#5510B981"),
+            Triple("outing_chip_focus", "gym", "#5538BDF8"),
+            Triple("outing_chip_pursuit", "pursuit", "#55A78BFA")
+        )
+        quickTargets.forEachIndexed { idx, (labelKey, targetScreen, borderHex) ->
+            val chip = createPillButton(
+                label = tr(labelKey),
+                bgColor = Color.parseColor("#1F2937"),
+                textColor = Color.WHITE,
+                borderColor = Color.parseColor(borderHex)
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(36f), 1f).apply {
+                    if (idx < quickTargets.lastIndex) marginEnd = dp(4f)
+                }
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(dp(4f), 0, dp(4f), 0)
+                setOnClickListener {
+                    miniTimer?.cancel()
+                    miniTimer = null
+                    removePanel()
+                    val launch = Intent(this@IrisBuddyOverlayService, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra("target_screen", targetScreen)
+                    }
+                    runCatching { startActivity(launch) }
+                }
+            }
+            quickRow.addView(chip)
+        }
+        container.addView(quickRow)
 
         // Bottom Row: 1h Snooze + Stop Outing Mode
         val footerRow = LinearLayout(this).apply {
@@ -633,6 +655,21 @@ class IrisBuddyOverlayService : Service() {
                 actionBtn.isEnabled = true
                 actionBtn.alpha = 1f
                 vibrateSoftly()
+                Thread {
+                    runCatching {
+                        FileCompletionStorage.repository(applicationContext).save(
+                            CompletionRecord(
+                                sessionId = UUID.randomUUID().toString(),
+                                completedAtEpochMillis = System.currentTimeMillis(),
+                                completedLocalDate = LocalDate.now().toString(),
+                                routineId = "screen_rest",
+                                routineVersion = 1,
+                                plannedDurationSeconds = 20,
+                                confirmation = "user_confirmed"
+                            )
+                        )
+                    }
+                }.start()
                 mainHandler.postDelayed({
                     removePanel()
                     showDustOrb()

@@ -110,8 +110,8 @@ fun PaywallScreen(
         subscriptionState.status == SubscriptionStatus.NONE &&
         !subscriptionState.hasAccountMismatch
     val pagerState = rememberPagerState(
-        initialPage = initialPageOverride ?: if (showOnboardingIntro) 0 else 3,
-        pageCount = { 5 }
+        initialPage = initialPageOverride ?: if (showOnboardingIntro) 0 else 4,
+        pageCount = { 6 }
     )
 
     var googleEmail by remember { mutableStateOf(GoogleAuthManager.currentGoogleEmail()) }
@@ -205,13 +205,14 @@ fun PaywallScreen(
     val configuration = LocalConfiguration.current
     val isCompactHeight = configuration.screenHeightDp < 540
 
+    val skipTargetPage = if (isExpiredOrRefunded) 4 else 5
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(AuroraBg),
         contentAlignment = Alignment.TopCenter
     ) {
-        // Always host all 5 steps in HorizontalPager (Steps 1-3 intro -> Step 4 Google start -> Step 5 Profile Name)
+        // 6-step HorizontalPager: Hook -> Battery -> Care Showcase -> Lumi Coach -> Paywall -> Profile Setup
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -221,20 +222,25 @@ fun PaywallScreen(
             when (page) {
                 0 -> OnboardingStep1Hook(
                     sessionModel = sessionModel,
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
                     onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
                 )
                 1 -> OnboardingStep2Battery(
                     sessionModel = sessionModel,
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
                     onNext = { scope.launch { pagerState.animateScrollToPage(2) } }
                 )
-                2 -> OnboardingStep3Coach(
+                2 -> OnboardingStep3CareShowcase(
                     sessionModel = sessionModel,
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
                     onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
                 )
-                3 -> OnboardingStep4Paywall(
+                3 -> OnboardingStep3Coach(
+                    sessionModel = sessionModel,
+                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(4) } }
+                )
+                4 -> OnboardingStep4Paywall(
                     sessionModel = sessionModel,
                     subscriptionState = subscriptionState,
                     isHardGate = isHardGate,
@@ -247,7 +253,7 @@ fun PaywallScreen(
                     annualDynamicPrice = annualDynamicPrice,
                     billingError = billingError,
                     onGoToProfileStep = {
-                        scope.launch { pagerState.animateScrollToPage(4) }
+                        scope.launch { pagerState.animateScrollToPage(5) }
                     },
                     onSubscribeClicked = onSubscribeClicked,
                     onSwitchToAnnualClicked = onSwitchToAnnualClicked,
@@ -261,7 +267,7 @@ fun PaywallScreen(
                     isConnectingGoogle = isConnectingGoogle,
                     billingError = billingError,
                     onConnectGoogle = { connectGoogleAccount() },
-                    onBackToStep4 = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onBackToStep4 = { scope.launch { pagerState.animateScrollToPage(4) } },
                     onCompleteAndStart = { handleCompleteProfileAndEnter() },
                     onClose = onClose
                 )
@@ -354,7 +360,7 @@ private fun AuroraOnboardingBottomBar(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            repeat(5) { idx ->
+            repeat(6) { idx ->
                 Box(
                     modifier = Modifier
                         .size(if (idx == activeIndex) 8.dp else 6.5.dp)
@@ -881,6 +887,142 @@ private fun FloatingTrainingGlassBadge(
 }
 
 @Composable
+private fun OnboardingStep3CareShowcase(
+    sessionModel: GuidedSessionViewModel,
+    onSkip: () -> Unit,
+    onNext: () -> Unit
+) {
+    val showcaseBg = Color(0xFF06110F)
+    val cards = listOf(
+        Triple(Icons.Outlined.Visibility, sessionModel.tr("onb_showcase_c1_title"), sessionModel.tr("onb_showcase_c1_sub")),
+        Triple(Icons.Outlined.CenterFocusWeak, sessionModel.tr("onb_showcase_c2_title"), sessionModel.tr("onb_showcase_c2_sub")),
+        Triple(Icons.Rounded.AllInclusive, sessionModel.tr("onb_showcase_c3_title"), sessionModel.tr("onb_showcase_c3_sub"))
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF091B17), showcaseBg, showcaseBg)))
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), onSkip = onSkip) },
+            bottomBar = { AuroraOnboardingBottomBar(activeIndex = 2, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                append(sessionModel.tr("onb_showcase_title_top"))
+                                append("\n")
+                            }
+                            withStyle(SpanStyle(color = AuroraMint)) {
+                                append(sessionModel.tr("onb_showcase_title_accent"))
+                            }
+                        },
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 32.sp
+                    )
+                    Text(
+                        text = sessionModel.tr("onb_showcase_sub"),
+                        color = AuroraTextSecondary,
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    cards.forEachIndexed { idx, (icon, title, sub) ->
+                        val accent = when (idx) {
+                            0 -> AuroraMint
+                            1 -> Color(0xFF7DD3FC)
+                            else -> Color(0xFFC4B5FD)
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = AuroraGlass,
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.34f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(accent.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(icon, null, tint = accent, modifier = Modifier.size(23.dp))
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        color = AuroraTextPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = sub,
+                                        color = AuroraTextSecondary,
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF132922),
+                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.40f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = AuroraMintBright, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = sessionModel.tr("onb_showcase_memory_pill"),
+                            color = Color(0xFFD5F9EC),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun OnboardingStep3Coach(
     sessionModel: GuidedSessionViewModel,
     onSkip: () -> Unit,
@@ -895,7 +1037,7 @@ private fun OnboardingStep3Coach(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), onSkip = onSkip) },
-            bottomBar = { AuroraOnboardingBottomBar(activeIndex = 2, ctaText = sessionModel.tr("onb_see_benefits"), onNext = onNext) }
+            bottomBar = { AuroraOnboardingBottomBar(activeIndex = 3, ctaText = sessionModel.tr("onb_see_benefits"), onNext = onNext) }
         ) { padding ->
             Column(
                 modifier = Modifier
@@ -1073,8 +1215,8 @@ private fun OnboardingStep4Paywall(
 ) {
     val context = LocalContext.current
     val giftCardBg = Color(0xFF141E1C)
-    val resolvedMonthly = monthlyDynamicPrice ?: "$2.00"
-    val resolvedAnnual = annualDynamicPrice ?: "$12.00"
+    val resolvedMonthly = monthlyDynamicPrice ?: "$3.99"
+    val resolvedAnnual = annualDynamicPrice ?: "$24.99"
 
     Box(
         modifier = Modifier
@@ -1104,24 +1246,24 @@ private fun OnboardingStep4Paywall(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // 5-step page indicator matching Steps 1-5
+                    // 6-step page indicator matching Steps 1-6 (Paywall = index 4)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(bottom = 2.dp)
                     ) {
-                        repeat(5) { idx ->
+                        repeat(6) { idx ->
                             Box(
                                 modifier = Modifier
-                                    .size(if (idx == 3) 8.dp else 6.dp)
+                                    .size(if (idx == 4) 8.dp else 6.dp)
                                     .clip(CircleShape)
-                                    .background(if (idx == 3) AuroraMint else Color.White.copy(alpha = 0.24f))
+                                    .background(if (idx == 4) AuroraMint else Color.White.copy(alpha = 0.24f))
                             )
                         }
                     }
 
                     if (isExpiredOrRefunded) {
-                        // 60-day trial expired/consumed: require real Google Play paid subscription ($2/mo or $12/yr)
+                        // 60-day trial expired/consumed: require real Google Play paid subscription ($3.99/mo or $24.99/yr)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1354,8 +1496,23 @@ private fun OnboardingStep4Paywall(
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (!(isActiveOrTrial && !isAlreadyYearly)) {
+                                Surface(
+                                    color = AuroraMint.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.38f))
+                                ) {
+                                    Text(
+                                        text = sessionModel.tr("onb_s4_monthly_badge"),
+                                        color = AuroraMintBright,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
                             Text(
                                 text = when {
                                     isActiveOrTrial && !isAlreadyYearly ->
@@ -1370,17 +1527,32 @@ private fun OnboardingStep4Paywall(
                                 fontWeight = FontWeight.ExtraBold,
                                 lineHeight = 26.sp
                             )
-                            Text(
-                                text = if (isActiveOrTrial && !isAlreadyYearly) {
-                                    sessionModel.tr("paywall_deferred_note")
-                                } else {
-                                    sessionModel.tr("onb_s4_price_yearly_fmt").format(resolvedAnnual)
-                                },
-                                color = AuroraTextSecondary,
-                                fontSize = 12.5.sp,
-                                lineHeight = 17.sp
-                            )
+                            if (isActiveOrTrial && !isAlreadyYearly) {
+                                Text(
+                                    text = sessionModel.tr("paywall_deferred_note"),
+                                    color = AuroraTextSecondary,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp
+                                )
+                            }
                         }
+                    }
+                }
+
+                // Subtle annual option tucked to the side below the monthly card
+                if (!(isActiveOrTrial && !isAlreadyYearly)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Text(
+                            text = sessionModel.tr("onb_s4_annual_side_fmt").format(resolvedAnnual),
+                            color = AuroraTextMuted,
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.End
+                        )
                     }
                 }
 
@@ -1503,17 +1675,17 @@ private fun OnboardingStep5ProfileSetup(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // 5-step indicator (Step 5 active)
+                    // 6-step indicator (Profile Setup = index 5)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        repeat(5) { idx ->
+                        repeat(6) { idx ->
                             Box(
                                 modifier = Modifier
-                                    .size(if (idx == 4) 8.dp else 6.dp)
+                                    .size(if (idx == 5) 8.dp else 6.dp)
                                     .clip(CircleShape)
-                                    .background(if (idx == 4) AuroraMint else Color.White.copy(alpha = 0.24f))
+                                    .background(if (idx == 5) AuroraMint else Color.White.copy(alpha = 0.24f))
                             )
                         }
                     }

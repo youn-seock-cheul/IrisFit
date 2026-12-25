@@ -102,6 +102,7 @@ import java.util.Locale
 fun WellnessHomeTab(
     sessionModel: GuidedSessionViewModel,
     modifier: Modifier,
+    onNavigateToExam: () -> Unit = {},
     onNavigateToGym: (Int) -> Unit = {},
     onNavigateToPursuit: () -> Unit = {},
     onNavigateToPursuitSelect: () -> Unit = {},
@@ -124,7 +125,7 @@ fun WellnessHomeTab(
         }
     }
     val streakDays = remember(sessionModel.records, todayDate) {
-        RestHistory.currentRestStreak(sessionModel.records, todayDate)
+        RestHistory.currentCareStreak(sessionModel.records, todayDate)
     }
     val totalRecordsCount = sessionModel.records.size
 
@@ -215,12 +216,12 @@ fun WellnessHomeTab(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         IrisPrimaryButton(
-                            text = sessionModel.tr("home_rest_tile"),
-                            shortText = sessionModel.tr("home_rest_tile_short"),
-                            icon = R.drawable.ic_ms_timer,
+                            text = sessionModel.tr("home_exam_tile"),
+                            shortText = sessionModel.tr("home_exam_tile_short"),
+                            icon = R.drawable.ic_ms_ophthalmology,
                             onClick = {
                                 showFatigueStartupDialog = false
-                                sessionModel.prepare()
+                                onNavigateToExam()
                             }
                         )
 
@@ -413,6 +414,7 @@ fun WellnessHomeTab(
                     LegacyBatteryTheme {
                         EyePedometerCard(
                             sessionModel = sessionModel,
+                            onNavigateToExam = onNavigateToExam,
                             onNavigateToGym = { onNavigateToGym(-1) },
                             onNavigateToPursuit = onNavigateToPursuit,
                             onOpenPaywall = onOpenPaywall
@@ -431,6 +433,7 @@ fun WellnessHomeTab(
             LegacyBatteryTheme {
                 EyePedometerCard(
                     sessionModel = sessionModel,
+                    onNavigateToExam = onNavigateToExam,
                     onNavigateToGym = { onNavigateToGym(-1) },
                     onNavigateToPursuit = onNavigateToPursuit,
                     onOpenPaywall = onOpenPaywall

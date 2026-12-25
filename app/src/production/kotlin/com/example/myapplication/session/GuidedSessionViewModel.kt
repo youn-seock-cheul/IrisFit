@@ -766,6 +766,38 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /** Credits a short screen_rest ledger entry (e.g., 6-step checkup completion or Outing Lumi 20s break). */
+    fun recordCareRestCredit(plannedSeconds: Int = 20) {
+        val safeSeconds = if (plannedSeconds in setOf(20, 30, 40, 60)) plannedSeconds else 20
+        val record = CompletionRecord(
+            sessionId = java.util.UUID.randomUUID().toString(),
+            completedAtEpochMillis = System.currentTimeMillis(),
+            completedLocalDate = LocalDate.now().toString(),
+            routineId = "screen_rest",
+            routineVersion = 1,
+            plannedDurationSeconds = safeSeconds,
+            confirmation = "user_confirmed"
+        )
+        viewModelScope.launch {
+            try {
+                val saveResult = withContext(Dispatchers.IO) {
+                    repository.save(record)
+                }
+                if (saveResult.isSuccess) {
+                    records = saveResult.getOrThrow()
+                    val app = getApplication<Application>()
+                    val updatedStats = eyeBatteryStats
+                    withContext(Dispatchers.IO) {
+                        com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(app, updatedStats)
+                    }
+                    com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(app)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("GuidedSessionViewModel", "Failed to record care rest credit", e)
+            }
+        }
+    }
+
     /**
      * Permanently deletes ALL locally stored user records, preferences, chat history,
      * 3D snowman collection, clarity check history, voice mappings, and scheduled reminders

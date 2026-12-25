@@ -26,8 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Google Play Billing Library 9.2.1 Manager (billing.md §2 & §4)
- * - Supports unified single Subscription ID (`irisfit_pro`) with `monthly` ($2 + 60-day new-customer trial)
- *   and `yearly` ($12) Base Plans, with graceful fallback to legacy SKU IDs during Console migration.
+ * - Supports unified single Subscription ID (`irisfit_pro`) with `monthly` ($3.99 + 60-day new-customer trial)
+ *   and `yearly` ($24.99) Base Plans, with graceful fallback to legacy SKU IDs during Console migration.
  * - Selects the 60-day Free Trial Offer automatically when Play marks the account eligible.
  * - Uses `SubscriptionUpdateParams` + `ReplacementMode.DEFERRED` for Monthly -> Annual plan switches
  *   so remaining trial/monthly time is preserved with zero double-billing.

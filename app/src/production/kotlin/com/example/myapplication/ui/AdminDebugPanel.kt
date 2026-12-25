@@ -41,7 +41,7 @@ fun AdminDebugPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "QA 7상태 구독 시뮬레이터 (60일 체험 / $2 / $12)",
+                text = "QA 7상태 구독 시뮬레이터 (60일 체험 / $3.99 / $24.99)",
                 color = Color.White,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold
@@ -55,8 +55,8 @@ fun AdminDebugPanel(
             val options = listOf(
                 Triple("NONE (미가입 게이트)", SubscriptionStatus.NONE, BillingManager.BASE_PLAN_MONTHLY),
                 Triple("TRIAL (60일 무료 체험)", SubscriptionStatus.TRIAL, BillingManager.BASE_PLAN_MONTHLY),
-                Triple("ACTIVE (월간 $2)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_MONTHLY),
-                Triple("ACTIVE (연간 $12)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_YEARLY),
+                Triple("ACTIVE (월간 $3.99)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("ACTIVE (연간 $24.99)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_YEARLY),
                 Triple("CANCELED (만료일까지 이용)", SubscriptionStatus.CANCELED, BillingManager.BASE_PLAN_MONTHLY),
                 Triple("BILLING_RETRY (결제 유예)", SubscriptionStatus.BILLING_RETRY, BillingManager.BASE_PLAN_MONTHLY),
                 Triple("EXPIRED (만료 게이트)", SubscriptionStatus.EXPIRED, BillingManager.BASE_PLAN_MONTHLY),

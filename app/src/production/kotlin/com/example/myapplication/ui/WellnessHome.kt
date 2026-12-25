@@ -98,6 +98,7 @@ import java.time.LocalDate
 @Composable
 fun EyePedometerCard(
     sessionModel: GuidedSessionViewModel,
+    onNavigateToExam: () -> Unit = {},
     onNavigateToGym: () -> Unit = {},
     onNavigateToPursuit: () -> Unit = {},
     onOpenPaywall: () -> Unit = {}
@@ -603,10 +604,10 @@ fun EyePedometerCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // 1. Rest Tile
+                // 1. Eye Checkup Tile (replaces 30s Rest Tile)
                 Surface(
-                    onClick = { sessionModel.prepare() },
-                    modifier = Modifier.weight(1f).testTag("home_rest_tile"),
+                    onClick = { onNavigateToExam() },
+                    modifier = Modifier.weight(1f).testTag("home_exam_tile"),
                     color = actionTileBg,
                     shape = RoundedCornerShape(14.dp),
                     border = actionTileBorder
@@ -617,12 +618,12 @@ fun EyePedometerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_self_improvement), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_ophthalmology), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
                             Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
                         IrisAdaptiveButtonLabel(
-                            text = sessionModel.tr("home_rest_tile"),
-                            shortText = sessionModel.tr("home_rest_tile_short"),
+                            text = sessionModel.tr("home_exam_tile"),
+                            shortText = sessionModel.tr("home_exam_tile_short"),
                             baseFontSize = 13.5.sp,
                             color = if (isDark) Color.White else statusColor,
                             modifier = Modifier.fillMaxWidth()

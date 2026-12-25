@@ -142,6 +142,7 @@ fun EyeExamScreen(
                 blinkDetail = blinkDetail.ifBlank { tr("blink_res_skipped") }
             )
             EyeCheckHistoryStore.recordComprehensiveCareCheck(context = context, snapshot = snapshot)
+            sessionModel.recordCareRestCredit(20)
             previousSnapshotRecord = EyeCheckHistoryStore.previousComprehensiveRecord(context, skipLatest = true)
             hasRecordedSession = true
         }

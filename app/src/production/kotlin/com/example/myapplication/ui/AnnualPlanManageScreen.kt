@@ -67,10 +67,10 @@ fun AnnualPlanManageScreen(
     val billingError by sessionModel.billingManager.billingErrorMessage.collectAsState()
 
     val annualDynamicPrice = remember(productDetails) {
-        sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_YEARLY) ?: "$12.00"
+        sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_YEARLY) ?: "$24.99"
     }
     val monthlyDynamicPrice = remember(productDetails) {
-        sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_MONTHLY) ?: "$2.00"
+        sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_MONTHLY) ?: "$3.99"
     }
     val isAlreadyYearly = subscriptionState.isUnlocked &&
         subscriptionState.activeBasePlanId == BillingManager.BASE_PLAN_YEARLY

@@ -44,7 +44,7 @@ fun GoalAchievementCard(
     val isMeasured = stats.screenTimeMeasured && stats.eyeHealthScore >= 0
     val batteryScore = if (isMeasured) stats.eyeHealthScore else -1
     val todayCounts = RestHistory.counts(sessionModel.records, today, today)
-    val streakDays = RestHistory.currentRestStreak(sessionModel.records, today)
+    val streakDays = RestHistory.currentCareStreak(sessionModel.records, today)
     val exerciseStreakDays = remember(sessionModel.records, today) {
         var streak = 0
         var d = today
@@ -76,8 +76,9 @@ fun GoalAchievementCard(
         )
     }
 
+    val totalCareToday = todayCounts.rests + todayCounts.exercises
     val goalStatuses = allGoals.map { goal ->
-        goal to goal.checkCondition(batteryScore, todayCounts.rests, todayCounts.exercises, streakDays)
+        goal to goal.checkCondition(batteryScore, totalCareToday, todayCounts.exercises, streakDays)
     }
 
     val completedCount = goalStatuses.count { it.second }
