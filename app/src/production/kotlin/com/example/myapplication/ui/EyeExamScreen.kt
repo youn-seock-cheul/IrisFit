@@ -1598,17 +1598,28 @@ private fun VisionReportScreen(
         }
 
         IrisCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IrisCardHeader(R.drawable.ic_ms_analytics, tr("report_title"))
-                TextButton(onClick = onOpenHistory) {
-                    Text(tr("care_history_btn"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            IrisCardHeader(
+                icon = R.drawable.ic_ms_analytics,
+                title = tr("report_title"),
+                trailing = {
+                    Surface(
+                        onClick = onOpenHistory,
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.iconBoxBg,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = tr("care_history_btn"),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (palette.isDark) palette.accentBright else palette.accent,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CareTrendReportRow(
                     label = "01 · ${tr("care_step1_short")}",
                     detail = snapshot.clarityDetail,

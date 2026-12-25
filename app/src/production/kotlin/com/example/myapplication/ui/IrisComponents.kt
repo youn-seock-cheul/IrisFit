@@ -347,9 +347,15 @@ fun IrisCardHeader(
     title: String,
     subtitle: String? = null,
     badge: String? = null,
-    @DrawableRes badgeIcon: Int? = null
+    @DrawableRes badgeIcon: Int? = null,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         IrisIconBox(icon)
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -360,6 +366,7 @@ fun IrisCardHeader(
         if (badge != null) {
             IrisPill(badge, icon = badgeIcon)
         }
+        trailing?.invoke()
     }
 }
 
