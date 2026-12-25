@@ -1318,7 +1318,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "sub_util_manage_desc" to "Google Playの定期購入画面で解約やカード変更を行います",
     "acuity_step_header" to "1/4 · 視力鮮明度",
     "acuity_card_title_fmt" to "01. 視力鮮明度 (%s)",
-    "acuity_stage_badge_fmt" to "ステップ %d/3",
+    "acuity_stage_badge_fmt" to "ステップ %d/5",
     "acuity_type_c" to "C視標",
     "acuity_type_num" to "数字",
     "acuity_type_animal" to "動物",
@@ -1337,6 +1337,6 @@ internal val stringsJa: Map<String, String> = mapOf(
     "acuity_done_more" to "上のチップで他の視標も測定するか、次の検査へ進めます。",
     "acuity_measure_also_fmt" to "+ %sも測定",
     "acuity_skip_to_next" to "測定結果で次へ進む",
-    "acuity_report_interp" to "選択した視標（C視標・数字・動物）の3段階測定で両眼の近距離バランスを確認しました。",
+    "acuity_report_interp" to "選択した視標（C視標・数字・動物）の5段階（0.4〜2.0）測定で両眼の近距離バランスを確認しました。",
     "acuity_measuring_target_fmt" to "測定視力 %s"
 )

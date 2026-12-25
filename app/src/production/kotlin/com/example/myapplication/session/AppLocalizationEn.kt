@@ -1318,7 +1318,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "sub_util_manage_desc" to "Manage cancellation, billing dates, or cards in Google Play",
     "acuity_step_header" to "1/4 · Visual Clarity",
     "acuity_card_title_fmt" to "01. Visual Clarity (%s)",
-    "acuity_stage_badge_fmt" to "Stage %d/3",
+    "acuity_stage_badge_fmt" to "Stage %d/5",
     "acuity_type_c" to "C Chart",
     "acuity_type_num" to "Numbers",
     "acuity_type_animal" to "Animals",
@@ -1337,6 +1337,6 @@ internal val stringsEn: Map<String, String> = mapOf(
     "acuity_done_more" to "Try another chart above or continue to the next check.",
     "acuity_measure_also_fmt" to "+ Test %s",
     "acuity_skip_to_next" to "Continue with measured result",
-    "acuity_report_interp" to "Checked near visual clarity balance across both eyes using 3-stage chart testing.",
+    "acuity_report_interp" to "Checked near visual clarity balance (0.4–2.0) across both eyes using 5-stage chart testing.",
     "acuity_measuring_target_fmt" to "Testing %s"
 )

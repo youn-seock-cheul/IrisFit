@@ -579,14 +579,16 @@ private val AcuityAnimalKeys = listOf(
     "acuity_animal_cat",
     "acuity_animal_turtle"
 )
-private val AcuityStageSizesDp = listOf(102, 54, 24)
-private val AcuityStageTargets = listOf("0.4", "0.7", "1.0")
+internal val AcuityStageSizesDp = listOf(102, 56, 32, 21, 15)
+internal val AcuityStageTargets = listOf("0.4", "0.7", "1.0", "1.5", "2.0")
 
 private fun acuityChoiceCount(type: AcuityOptotype): Int =
     if (type == AcuityOptotype.LANDOLT) RingDirection.entries.size else 6
 
-private fun acuityScoreFromMask(mask: Int): String {
-    return when (Integer.bitCount(mask and 0b111)) {
+internal fun acuityScoreFromMask(mask: Int): String {
+    return when (Integer.bitCount(mask and 0b11111)) {
+        5 -> "2.0"
+        4 -> "1.5"
         3 -> "1.0"
         2 -> "0.7"
         1 -> "0.4"
@@ -732,7 +734,7 @@ private fun VisualAcuity3DAssessmentScreen(
 
     var optotype by rememberSaveable { mutableStateOf(AcuityOptotype.LANDOLT) }
     var eyeStep by rememberSaveable { mutableIntStateOf(0) } // 0: Right Eye, 1: Left Eye
-    var stage by rememberSaveable { mutableIntStateOf(0) } // 0, 1, 2 (1/3, 2/3, 3/3)
+    var stage by rememberSaveable { mutableIntStateOf(0) } // 0..4 (0.4, 0.7, 1.0, 1.5, 2.0)
     var stageCorrectMask by rememberSaveable { mutableIntStateOf(0) }
     var rightPartial by rememberSaveable { mutableStateOf<String?>(null) }
     var target by rememberSaveable { mutableIntStateOf(0) }
@@ -813,7 +815,7 @@ private fun VisualAcuity3DAssessmentScreen(
 
     val handleAnswer = { answer: Int ->
         val updatedMask = if (answer == target) (stageCorrectMask or (1 shl stage)) else stageCorrectMask
-        if (stage < 2) {
+        if (stage < AcuityStageTargets.lastIndex) {
             stageCorrectMask = updatedMask
             stage += 1
         } else {
@@ -975,59 +977,65 @@ private fun VisualAcuity3DAssessmentScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 val rawDp = AcuityStageSizesDp[stage.coerceIn(0, AcuityStageSizesDp.lastIndex)].dp
-                val clampedDp = minOf(rawDp, (maxHeight - 44.dp).coerceAtLeast(24.dp) * 0.82f, maxWidth * 0.72f)
+                val clampedDp = minOf(rawDp, (maxHeight - 44.dp).coerceAtLeast(15.dp) * 0.82f, maxWidth * 0.72f)
 
-                // Top-left live target acuity pill ("측정 시력 0.4" / "0.7" / "1.0")
-                Surface(
-                    color = Color(0xFFE6F7F0),
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = tr("acuity_measuring_target_fmt").format(currentTargetAcuity),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF064E3B),
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-
-                // Top-right 3-step acuity scale indicator (0.4 · 0.7 · 1.0)
+                // Top HUD row: live target acuity pill + 5-step scale (0.4 · 0.7 · 1.0 · 1.5 · 2.0)
                 Row(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AcuityStageTargets.forEachIndexed { idx, label ->
-                        if (idx == stage) {
-                            Surface(
-                                color = Color(0xFF059669),
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
+                    Surface(
+                        color = Color(0xFFE6F7F0),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.35f)),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Text(
+                            text = tr("acuity_measuring_target_fmt").format(currentTargetAcuity),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF064E3B),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AcuityStageTargets.forEachIndexed { idx, label ->
+                            if (idx == stage) {
+                                Surface(
+                                    color = Color(0xFF059669),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                }
+                            } else {
                                 Text(
                                     text = label,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF94A3B8),
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 1.dp)
                                 )
                             }
-                        } else {
-                            Text(
-                                text = label,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF94A3B8),
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 2.dp)
-                            )
                         }
                     }
                 }

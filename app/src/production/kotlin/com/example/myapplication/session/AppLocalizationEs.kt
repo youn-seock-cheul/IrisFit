@@ -1318,7 +1318,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "sub_util_manage_desc" to "Gestiona cancelaciones o tarjetas en Google Play",
     "acuity_step_header" to "1/4 · Nitidez visual",
     "acuity_card_title_fmt" to "01. Nitidez visual (%s)",
-    "acuity_stage_badge_fmt" to "Nivel %d/3",
+    "acuity_stage_badge_fmt" to "Nivel %d/5",
     "acuity_type_c" to "Tabla C",
     "acuity_type_num" to "Números",
     "acuity_type_animal" to "Animales",
@@ -1337,6 +1337,6 @@ internal val stringsEs: Map<String, String> = mapOf(
     "acuity_done_more" to "Prueba otro tipo arriba o avanza a la siguiente prueba.",
     "acuity_measure_also_fmt" to "+ Medir %s",
     "acuity_skip_to_next" to "Continuar con lo medido",
-    "acuity_report_interp" to "Se verificó el equilibrio de nitidez cercana en ambos ojos mediante medición de 3 niveles.",
+    "acuity_report_interp" to "Se verificó el equilibrio de nitidez cercana (0.4–2.0) en ambos ojos mediante medición de 5 niveles.",
     "acuity_measuring_target_fmt" to "Midiendo %s"
 )

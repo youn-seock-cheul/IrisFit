@@ -1318,7 +1318,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "sub_util_manage_desc" to "前往 Google Play 订阅页面管理退订或银行卡",
     "acuity_step_header" to "1/4 · 视力清晰度",
     "acuity_card_title_fmt" to "01. 视力清晰度 (%s)",
-    "acuity_stage_badge_fmt" to "第 %d/3 级",
+    "acuity_stage_badge_fmt" to "第 %d/5 级",
     "acuity_type_c" to "C字表",
     "acuity_type_num" to "数字",
     "acuity_type_animal" to "动物",
@@ -1337,6 +1337,6 @@ internal val stringsZh: Map<String, String> = mapOf(
     "acuity_done_more" to "可点击上方标签继续测试其他视标，或进入下一项检查。",
     "acuity_measure_also_fmt" to "+ 继续测%s",
     "acuity_skip_to_next" to "使用已测结果进入下一项",
-    "acuity_report_interp" to "已通过所选视标（C字表/数字/动物）3级测试确认双眼近距离清晰度平衡。",
+    "acuity_report_interp" to "已通过所选视标（C字表/数字/动物）5级（0.4~2.0）测试确认双眼近距离清晰度平衡。",
     "acuity_measuring_target_fmt" to "当前测试 %s"
 )

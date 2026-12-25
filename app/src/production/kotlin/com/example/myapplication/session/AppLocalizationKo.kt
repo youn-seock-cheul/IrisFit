@@ -1318,7 +1318,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "sub_util_manage_desc" to "Google Play 정기 결제 화면에서 해지하거나 카드를 변경합니다",
     "acuity_step_header" to "1/4 · 시력 선명도",
     "acuity_card_title_fmt" to "01. 시력 선명도 (%s)",
-    "acuity_stage_badge_fmt" to "%d/3 단계",
+    "acuity_stage_badge_fmt" to "%d/5 단계",
     "acuity_type_c" to "C표",
     "acuity_type_num" to "숫자",
     "acuity_type_animal" to "동물",
@@ -1337,6 +1337,6 @@ internal val stringsKo: Map<String, String> = mapOf(
     "acuity_done_more" to "상단 칩이나 아래 버튼으로 다른 시표도 측정해 보거나 다음 검사로 이동하세요.",
     "acuity_measure_also_fmt" to "+ %s 시표도 측정",
     "acuity_skip_to_next" to "측정 완료 결과로 다음 이동",
-    "acuity_report_interp" to "선택한 시표(C표·숫자·동물) 3단계 측정 결과로 양안 근거리 선명도 균형을 확인했습니다.",
+    "acuity_report_interp" to "선택한 시표(C표·숫자·동물) 5단계(0.4~2.0) 측정 결과로 양안 근거리 선명도 균형을 확인했습니다.",
     "acuity_measuring_target_fmt" to "측정 시력 %s"
 )

@@ -1318,7 +1318,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "sub_util_manage_desc" to "Gérez l'annulation ou le paiement dans Google Play",
     "acuity_step_header" to "1/4 · Netteté visuelle",
     "acuity_card_title_fmt" to "01. Netteté visuelle (%s)",
-    "acuity_stage_badge_fmt" to "Étape %d/3",
+    "acuity_stage_badge_fmt" to "Étape %d/5",
     "acuity_type_c" to "Test C",
     "acuity_type_num" to "Chiffres",
     "acuity_type_animal" to "Animaux",
@@ -1337,6 +1337,6 @@ internal val stringsFr: Map<String, String> = mapOf(
     "acuity_done_more" to "Testez un autre optotype ci-dessus ou passez au test suivant.",
     "acuity_measure_also_fmt" to "+ Tester %s",
     "acuity_skip_to_next" to "Continuer avec le résultat",
-    "acuity_report_interp" to "Équilibre de netteté de près vérifié aux deux yeux sur 3 niveaux d'optotypes.",
+    "acuity_report_interp" to "Équilibre de netteté de près (0.4–2.0) vérifié aux deux yeux sur 5 niveaux d'optotypes.",
     "acuity_measuring_target_fmt" to "Mesure %s"
 )
