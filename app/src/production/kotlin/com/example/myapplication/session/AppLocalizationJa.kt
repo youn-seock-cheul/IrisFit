@@ -1139,7 +1139,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "home_card_pursuit_short" to "追従",
     "gym_situation_hint" to "目の疲れと時間帯に合わせた1タップおすすめルーティンをすぐ始められます。",
     "gym_exam_card_title" to "視覚セルフチェック",
-    "gym_exam_card_desc" to "鮮明度・乱視バランス・中心視野・コントラストを4ステップで確認します。",
+    "gym_exam_card_desc" to "くっきりさ・線の見え方・マス目・淡い文字・色・まばたきを6ステップで手軽に確認します。",
     "gym_start_exam_btn" to "視覚セルフチェックを始める",
     "gym_start_exam_btn_short" to "セルフチェック",
     "gym_focus_card_desc" to "近くと遠くを交互に見つめ、ピントの緊張をやさしくほぐします。",

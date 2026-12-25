@@ -27,7 +27,7 @@
 * **3카세트 UI (`max 500×640dp`)**:
   - **카세트 1**: 배터리 15% 강제 적용 / 10초 쿨다운 리셋 / 일일 응원·답장 초기화 / 수신 큐 초기화(확인 Dialog) / 가상 임시 응원 1건 주입.
   - **카세트 2**: 시스템 프롬프트 편집·복원 + 대화 보관기간 칩(`3일/7일/14일/30일/영구(0)`).
-  - **카세트 3 (`AdminDebugPanel`)**: 7상태 구독 QA 시뮬레이터(`NONE` / `TRIAL 1..60d` / `ACTIVE Monthly $2` / `ACTIVE Yearly $12` / `CANCELED` / `BILLING_RETRY` / `EXPIRED` / `REFUNDED`).
+  - **카세트 3 (`AdminDebugPanel`)**: 7상태 구독 QA 시뮬레이터(`NONE` / `TRIAL 1..60d` / `ACTIVE Monthly $3.99` / `ACTIVE Yearly $24.99` / `CANCELED` / `BILLING_RETRY` / `EXPIRED` / `REFUNDED`).
 
 ---
 

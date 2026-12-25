@@ -1139,7 +1139,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "home_card_pursuit_short" to "追踪",
     "gym_situation_hint" to "根据眼部疲劳度与时段，一键开启推荐护眼方案。",
     "gym_exam_card_title" to "眼部自测",
-    "gym_exam_card_desc" to "通过清晰度、散光平衡、中心视野与对比度 4 步快速自检。",
+    "gym_exam_card_desc" to "通过清晰度、线条、方格、浅字、色彩与眨眼 6 步轻松自检。",
     "gym_start_exam_btn" to "开始眼部自测",
     "gym_start_exam_btn_short" to "眼部自测",
     "gym_focus_card_desc" to "远近交替注视，轻松舒缓长时间看屏幕的焦距紧张。",

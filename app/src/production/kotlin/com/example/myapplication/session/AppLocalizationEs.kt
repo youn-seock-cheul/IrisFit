@@ -1139,7 +1139,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "home_card_pursuit_short" to "Seguir",
     "gym_situation_hint" to "Rutina recomendada en 1 toque según tu fatiga ocular y hora del día.",
     "gym_exam_card_title" to "Chequeo visual",
-    "gym_exam_card_desc" to "Revisa nitidez, astigmatismo, rejilla central y contraste en 4 pasos.",
+    "gym_exam_card_desc" to "Revisa nitidez, líneas, cuadrícula, texto suave, color y parpadeo en 6 pasos simples.",
     "gym_start_exam_btn" to "Iniciar chequeo visual",
     "gym_start_exam_btn_short" to "Chequear",
     "gym_focus_card_desc" to "Alterna enfoque cercano y lejano para relajar la tensión ocular.",

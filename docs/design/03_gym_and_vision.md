@@ -1,9 +1,9 @@
 # [상세 설계서 03] 눈동자 훈련 탭, Vision 2.0 자가점검 & 안구 운동 게임 (Eye Gym & Vision)
 
 - **문서 ID**: `SPEC-03-GYM`
-- **관련 파일**: `GymTab.kt`, `GoalAchievementCard.kt`, `EyeExamScreen.kt`, `VisionCareSteps.kt`, `SmartDistanceEyeCheckDialog.kt`, `EyeGymGameScreen.kt`, `SmoothPursuitGameScreen.kt`, `SatelliteOrbitCanvas.kt`, `SharedGymComponents.kt` (`ClinicalTrainingSetupSection`), `GuidedSessionCard.kt`, `GuidedSession.kt`, `MarkerPath.kt`, `MarkerPreferences.kt`, `WorkoutCompletion.kt`, `CompletionRepository.kt`, `FileCompletionStorage.kt`, `EndSignalMode.kt`, `EndSignalPlayer.kt`, `IrisChimePlayer.kt`, `RingDirection.kt`, `EyeCheckHistoryStore.kt`, `debug/release/.../SmartCameraDistanceProvider.kt`
+- **관련 파일**: `GymTab.kt`, `GoalAchievementCard.kt`, `EyeExamScreen.kt`, `VisionCareSteps.kt`, `TrainingAuroraComponents.kt`, `SmartDistanceEyeCheckDialog.kt`, `EyeGymGameScreen.kt`, `SmoothPursuitGameScreen.kt`, `SatelliteOrbitCanvas.kt`, `SharedGymComponents.kt`, `GuidedSessionCard.kt`, `GuidedSession.kt`, `MarkerPath.kt`, `MarkerPreferences.kt`, `WorkoutCompletion.kt`, `CompletionRepository.kt`, `FileCompletionStorage.kt`, `EndSignalMode.kt`, `EndSignalPlayer.kt`, `IrisChimePlayer.kt`, `RingDirection.kt`, `EyeCheckHistoryStore.kt`, `debug/release/.../SmartCameraDistanceProvider.kt`
 - **디버그 전용 / 데드 코드**: `main/java/.../vision/CameraEyeExamDialog.kt` (`CameraXLiveView` — Debug 전용!), `GazeTracker.kt` (Debug 전용), `PursuitOrbitSelectDialog.kt` (Dead), `PursuitOrbitSelectScreen.kt` (Unreachable), `TrainingSetupCard.kt` (Dead), `GymRxModeSelectableList.kt` (Dead), `GymRxModeGrid` (Dead)
-- **상태**: `[~]` 프로덕션 릴리스 컴파일/경계/채점 수정 및 유료앱 UX(`(?)` 툴팁·1줄 카피·Lv.8 실계산·명료도 스티키 푸터) 반영 완료
+- **상태**: `[x]` **동적 컬러톤 오로라 엔진(`AppColorTone` 6종 × 다크/라이트) · 비스크롤 4구역 훈련 UI · 임상 16종 눈 피로 해소 훈련(원근·깜빡임 8종 + 시선 스트레칭 8종) · 루미 `💬` 말풍선 안내 · 6단계 점검 20초 케어 원장 반영 완료**
 
 ---
 
@@ -48,16 +48,18 @@
 * **진입**: `AiCoachBottomSheet` → `MainScreen` 경유로 오픈.
 * **3단계**: 헤더 `(?)` `HelpOutline` (`clarity_tooltip` 다이얼로그) + 스크롤 영역(Stage 0 Debug `SmartCameraDistancePreview` `240dp` 또는 Release 40cm 센서·수동 체크박스 `camera_exam_guide_sub`/`pose_*_label`) + **스티키 하단 시작 버튼**(`camera_exam_btn_test_start`) → Stage 1 (7단계 란돌트 C `104~18dp`, `288°` 호, 연속 방향 중복 방지, 실제 정오답 채점) → Stage 2 (`correctCount / 7` 저장 `type="clarity_40cm"`).
 
-### 2.4 원근 조절 (`EyeGymGameScreen.kt`) & 시선 추적 (`SmoothPursuitGameScreen.kt`)
-* **공통 상태 머신**: `READY` (`ClinicalTrainingSetupSection`: `2×2` 선택 + `(?)` 해부학/기전 툴팁, 범위 `L1/L2/L3`, 시간 `20/40/60s`, `.widthIn(max = 520.dp)`) → `PLAYING` (`keepScreenOn`, 백그라운드 자동 일시정지) ↔ `PAUSED` → `FINISHED` (`[이전으로 돌아가기]` `leaveTraining(false)`).
-* **원근 조절 4종 모드 (`300.dp` Canvas)**: `0` 펄스 줌(무료, 5초 근/원) · `1` 완전 깜빡임(Pro) · `2` 동심원 파동(Pro) · `3` 좌우 듀얼 타겟(Pro). 범위 배율 `0.72x / 1.00x / 1.24x`.
-* **시선 추적 4종 궤도 (`SatelliteOrbitCanvas`, Vsync `withFrameNanos`, `#060B12`)**:
-  - **렌더링**: 2D 미니멀 흰색 레티클("Option B Target": 글로우 `20.25dp` + 링 `15dp` + 점 `4dp`) + 상단 HUD 행성명.
+### 2.4 원근·깜빡임 케어 8종 (`EyeGymGameScreen.kt`) & 시선 스트레칭 8종 (`SmoothPursuitGameScreen.kt`)
+* **공통 동적 컬러톤 오로라 엔진 (`VisionCareSteps.kt`)**: `rememberCareAuroraPalette(colorTone, isDark)`가 6종 `AppColorTone`(`WHITE/GREEN/BLUE/LAVENDER/PEACH/GRAY`) × 다크/라이트 모드에 맞춰 배경 오로라·글래스 카드·강조 색상을 실시간 전환합니다. (시력 시표 내부 캔버스는 검사 정확도 유지를 위해 흰 배경 + 진한 잉크 고정)
+* **공통 비스크롤 4구역 훈련 UI (`TrainingAuroraComponents.kt` — `AuroraFourZoneTrainingSetup`)**:
+  - **1구역(상단 고정)**: `[자가점검] [원근조절] [시선추적]` 모드 전환 바.
+  - **2구역(중앙 `weight(1f)` 글래스 카드)**: 내부 스크롤 전용 2열 `LazyVerticalGrid` (가로 모드 대응), 각 카드에 **`💬` 루미 설명 팝업 버튼**(`LumiTrainingInfoDialog`) 부착.
+  - **3구역(하단 고정)**: 강도(`L1 부드럽게 / L2 표준 / L3 넓게`) · 시간(`20초 / 40초 / 60초`) 설정 카드.
+  - **4구역(최하단 고정)**: `[훈련 시작하기]` 오로라 CTA 버튼.
+* **원근·깜빡임 케어 8종 (`focus_m0..m7_*`)**: `0` 맥동 줌 · `1` 완전 깜빡임 · `2` 파동 리플 · `3` 교차 타겟 · `4` 두 눈 모으기 · `5` 원근 리듬 호흡 · `6` 창밖 6m 먼 곳 휴식 · `7` 눈 근육 풀기 이완. `PLAYING` 화면은 비스크롤 오로라 바이오 피드백 캔버스(`keepScreenOn`, 백그라운드 자동 일시정지) 사용.
+* **시선 스트레칭 8종 (`pursuit_m0..m7_*`, `SatelliteOrbitCanvas`, Vsync `withFrameNanos`)**:
   - **궤도 수식 (`PrecisionTrackingGeometry`, 범위 `L1 0.65 / L2 0.80 / L3 0.90`)**:
-    - Mode 0 수평 무한대(∞, 무료): $\omega = 1.15$, $x = c_x + W\sin(\omega t)$, $y = c_y + 0.52H\sin(2\omega t)$
-    - Mode 1 수직 8자(Pro): $\omega = 1.15$, $x = c_x + 0.62W\sin(2\omega t)$, $y = c_y + H\sin(\omega t)$
-    - Mode 2 원형(Pro): $\omega = 1.25$, $r = \min(W, H)$, $(r\cos\omega t, r\sin\omega t)$
-    - Mode 3 S자(Pro): 6.4초 왕복 코사인 이징 $u \in [0,1]$, $y = c_y + 0.72H\sin(2\pi u)$
+    - `0` 수평 무한대(∞) · `1` 수직 8자 · `2` 양방향 원형(10초 후 회전 방향 반전) · `3` S자 스캔 · `4` 대각선 X자 · `5` 달팽이 나선 · `6` 부드러운 점프(Saccade) · `7` 4방향 사각 박스.
+* **케어 원장·스트릭 연계**: 6단계 자가점검 완료 시 `sessionModel.recordCareRestCredit(20)` 호출, 외출 루미 20초 미니 휴식 완료 시 `FileCompletionStorage`에 `"screen_rest"` 20초 원장을 직접 기록. `GoalAchievementCard` 및 홈 7일 회복 리듬 카드는 통합 `RestHistory.currentCareStreak` 및 `rests + exercises`를 기준으로 달성도를 산출.
 
 ---
 

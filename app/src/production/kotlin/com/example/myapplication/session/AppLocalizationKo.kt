@@ -1139,7 +1139,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "home_card_pursuit_short" to "시선",
     "gym_situation_hint" to "현재 눈 피로도와 시간대에 맞춘 1탭 추천 루틴을 바로 시작할 수 있습니다.",
     "gym_exam_card_title" to "눈동자 자가 점검",
-    "gym_exam_card_desc" to "선명도 · 난시 균형 · 중심 시야 · 저대비를 4단계로 간편히 확인합니다.",
+    "gym_exam_card_desc" to "또렷함 · 선 번짐 · 바둑판 · 흐린 글자 · 색감 · 깜빡임을 6단계로 간편히 확인합니다.",
     "gym_start_exam_btn" to "눈동자 자가 점검 시작하기",
     "gym_start_exam_btn_short" to "자가 점검",
     "gym_focus_card_desc" to "가까운 곳과 먼 곳을 번갈아 보며 긴장된 초점을 편안하게 풀어줍니다.",

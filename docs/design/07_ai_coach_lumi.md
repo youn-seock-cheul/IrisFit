@@ -28,11 +28,13 @@
 
 ## 3. 데이터 & 기능 설계 (`LumiActionRouter`, `GeminiNanoCoachManager`, `IrisVoiceManager`)
 
-* **`LumiActionRouter` 14종 6개국어 명령 (우선순위 1→13)**: `StartRest30s`, `StartFocusShift`, `StartSmoothPursuit`, `OpenEyeClarityCheck`, `ChangeFontScale(UP/DOWN/RESET)`, `ChangeColorTone`, `ChangeLanguage`, `ToggleOutingMode`, `ChangeVoiceVolume`, `ChangeVoiceTone` (`calm`/`friendly` 2종), `ShowLiveBriefing`, `OpenCheerTab`, `OpenQuickProfile`, `OpenPaywall`.
+* **`LumiActionRouter` 14종 6개국어 명령 (우선순위 1→13)**: `StartRest30s`, `StartFocusShift(modeIndex 0..7)`, `StartSmoothPursuit(modeIndex 0..7)`, `OpenEyeClarityCheck`(6단계 종합 점검 직접 진입), `ChangeFontScale(UP/DOWN/RESET)`, `ChangeColorTone`, `ChangeLanguage`, `ToggleOutingMode`, `ChangeVoiceVolume`, `ChangeVoiceTone` (`calm`/`friendly` 2종), `ShowLiveBriefing`, `OpenCheerTab`, `OpenQuickProfile`, `OpenPaywall`.
 * **`GeminiNanoCoachManager` (`com.google.mlkit:genai-prompt:1.0.0-beta4`)**:
   - **응급 증상 가드레일 (`containsUrgentSymptom`)**: LLM 호출 전 6개 국어 응급 안과 키워드 감지 시 즉시 `[ACTION:SURPRISED]` 응급 진료 권고.
-  - **루미 케어 메모리 연동**: `EyeCheckHistoryStore.buildLumiCoachContextLine(context, effectiveLang)`로 최근 6단계 눈 케어 점검 기록을 Gemini Nano 프롬프트와 6개국어 로컬 폴백(`wantsCheckup`) 양쪽에 주입해 지난 기록 기반 답변 제공.
-  - **시스템 프롬프트**: `customGeminiSystemPrompt` 우선, 미설정 시 `DEFAULT_SYSTEM_PROMPT`.
+  - **한국어 페르소나 프롬프트 (`KOREAN_LUMI_SYSTEM_PROMPT`)**: 친근한 해요체 1~2문장, 3개 예시(모르는 질문 솔직 전환·휴식/훈련 추천·안경), **휴식 0회 또는 화면 사용 1시간 이상일 때 무조건 칭찬 금지**, 실시간 미제공 정보(날씨/뉴스) 솔직 안내 원칙 내장.
+  - **슬라이딩 대화 기억 (`buildLumiPrompt`)**: 최근 4개 메시지(`messages.takeLast(4)`)만 컨텍스트에 주입하고 히스토리 내 `[ACTION:*]` 접두사를 제거해 자연스러운 꼬리 대화 유지(`LumiPromptBuilderTest` 검증).
+  - **기기·습관 실시간 컨텍스트 (`buildDeviceAndHabitContextLine`)**: 눈 배터리, 화면 사용 시간(`ScreenTimeQueryResult.Success.minutes`), 휴식/훈련 횟수, 7일 평균 케어, 스마트폰 배터리(`BatteryManager`), 화면 밝기(`Settings.System.SCREEN_BRIGHTNESS`), 현재 시각, 최근 6단계 점검 기록(`EyeCheckHistoryStore.buildLumiCoachContextLine`) 통합 주입.
+  - **첫 진입/브리핑 정직 분기**: `restCount + miniGameCount == 0` 또는 `fgMinutes >= 60`일 때 `lumi_reply_briefing_zero_care` 안내 노출.
   - **대화 보관**: `eye_exercise_prefs` / `chat_history` (최대 40건, `chat_retention_days` 기준 자동 만료).
 * **`IrisVoiceManager`**: 매너 모드(`SILENT`/`VIBRATE`) 자동 무음, 남성(`0.78f`/`0.82f`)·여성(`0.96f`/`1.06f`) 피치 변환, `volume^0.38` Stevens 곡선.
 

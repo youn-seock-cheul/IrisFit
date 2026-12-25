@@ -28,7 +28,7 @@
 │  ├─ 중앙 원형 오로라 링 게이지(`196.dp`) + 브랜드 눈 심볼 + 대형 점수("--%" / "82%") │
 │  ├─ 링 하단 오버랩 상태 필 (`쾌적`/`초기 피로`/`피로 누적`/`휴식 시급`/`미측정`) │
 │  ├─ 2행 프로스트 글래스 요약 카드: [오늘의 사용 시간] + [권장 휴식 상태 & descKey] │
-│  ├─ 3액션 타일: [30초 휴식] [원근 조절] [시선 추적]      │  <-- min 12sp, 확대 글꼴 비축소, shortText
+│  ├─ 3액션 타일: [눈 자가점검] [원근 조절] [시선 추적]   │  <-- min 12sp, 확대 글꼴 비축소, shortText
 │  ├─ 인라인 Health Connect 섹션: [새로고침] [관리] + 요약│  <-- 다국어 폴백 (health_empty_summary / health_sleep_only_fmt)
 │  └─ [ sns_share ] TextButton                           │
 ├────────────────────────────────────────────────────────┤
@@ -38,13 +38,13 @@
 │  └─ [ AI 24시간 심층 리포트 보기 ] (Pro 게이트)         │  ──▶ 인라인 AlertDialog + 이메일 전송
 ├────────────────────────────────────────────────────────┤
 │ [3] 최근 7일 회복 리듬 카드 (HomeTab.kt 인라인)         │
-│  └─ 일별 (휴식+훈련) 막대 차트 + 연속 스트릭 필 (🔥 N일) │  <-- streak_days_short_fmt
+│  └─ 일별 (휴식+훈련) 막대 차트 + 연속 스트릭 필 (🔥 N일) │  <-- RestHistory.currentCareStreak + streak_days_short_fmt
 └────────────────────────────────────────────────────────┘
 ```
 
 * **호스팅 팝업 3종**:
   1. **AI 24시간 심층 리포트 팝업 (`RestHistoryCard.kt`)**: Pro 해금 시 오픈. `report_badge_24h`, 고정 Report ID, `report_distribution_title`, 4색 분포(`duration_hours_minutes`), 2종 KPI(`coerceAtLeast(0)`), AI 요약 영역, `[report_send_email_btn]`(`mailto:`, `report_email_*` 6개국어).
-  2. **피로 경고 시작 팝업 (`HomeTab.kt`)**: 세션당 1회 `WARNING`/`DANGER` 시 자동 노출. 스크롤 본문과 분리된 **스티키 CTA 푸터** 3버튼(`[home_rest_tile]`, `[fatigue_btn_gym]`, `[fatigue_btn_pursuit]`, `RoundedCornerShape(14.dp)`) + `[btn_cancel]`.
+  2. **피로 경고 시작 팝업 (`HomeTab.kt`)**: 세션당 1회 `WARNING`/`DANGER` 시 자동 노출. 스크롤 본문과 분리된 **스티키 CTA 푸터** 3버튼(`[home_exam_tile]`, `[fatigue_btn_gym]`, `[fatigue_btn_pursuit]`, `RoundedCornerShape(14.dp)`) + `[btn_cancel]`.
   3. **30초 가이드 휴식 모달 (`HomeTab.kt` → `GuidedSessionCard.kt`)**: `phase != HOME` 시 닫기 불가 `Dialog` (`160.dp` 원형 타이머 `seconds_short_fmt` · `heightIn(min=46.dp)` 중단 버튼 → 완료 저장 확인).
 
 ---

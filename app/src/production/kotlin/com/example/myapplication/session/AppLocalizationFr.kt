@@ -1139,7 +1139,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "home_card_pursuit_short" to "Suivi",
     "gym_situation_hint" to "Routine recommandée en 1 clic selon votre fatigue et l'heure.",
     "gym_exam_card_title" to "Bilan visuel",
-    "gym_exam_card_desc" to "Vérifiez netteté, astigmatisme, grille centrale et contraste en 4 étapes.",
+    "gym_exam_card_desc" to "Vérifiez netteté, lignes, grille, contraste, couleur et clignement en 6 étapes simples.",
     "gym_start_exam_btn" to "Lancer le bilan visuel",
     "gym_start_exam_btn_short" to "Bilan",
     "gym_focus_card_desc" to "Alternez vision de près et de loin pour détendre la mise au point.",

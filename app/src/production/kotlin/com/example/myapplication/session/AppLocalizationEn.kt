@@ -1139,7 +1139,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "home_card_pursuit_short" to "Track",
     "gym_situation_hint" to "1-tap tailored routine based on your current eye battery and time of day.",
     "gym_exam_card_title" to "Vision Self-Check",
-    "gym_exam_card_desc" to "Quickly check clarity, astigmatism balance, central grid, and contrast in 4 steps.",
+    "gym_exam_card_desc" to "Quickly check clarity, line balance, grid, soft text, color, and blinking in 6 steps.",
     "gym_start_exam_btn" to "Start Vision Self-Check",
     "gym_start_exam_btn_short" to "Self-Check",
     "gym_focus_card_desc" to "Alternate near and far focus to gently relax strained screen eyes.",

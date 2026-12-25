@@ -1,7 +1,7 @@
 # IrisFit 유료화 및 운영 구조 통합 개발 기획안 (최종 확정본)
 
 **문서 상태:** 구현 및 자동 검증 완료 · Google Play Console 설정 및 실결제 테스트 대기  
-**최종 수정일:** 2026-12-23  
+**최종 수정일:** 2026-12-25  
 **대상:** IrisFit Android 앱 (`com.irisfit.app`)
 
 ---
@@ -30,17 +30,18 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 |---|---|
 | 결제 플랫폼 | Google Play Billing Library `9.2.1` |
 | Play Console 상품 구조 | 단일 Subscription ID (`irisfit_pro`) 하위 2개 Base Plan (`monthly`, `yearly`) |
-| 최초 가입 상품 | 월간 구독 (`monthly`, **USD $2 / 월**, 현지 통화 자동 환산) |
+| 최초 가입 상품 | 월간 구독 (`monthly`, **USD $3.99 / 월**, 현지 통화 자동 환산) |
 | 무료 체험 | **60일** (`monthly` Base Plan 하위 신규 고객 전용 Free Trial Offer, `P60D`) |
-| 체험 종료 후 | 월 **$2** 자동 결제 및 매월 자동 갱신 |
+| 체험 종료 후 | 월 **$3.99** 자동 결제 및 매월 자동 갱신 |
 | 연장 결제 사전 알림 | 만료일 기준 **30일, 15일, 7일, 6일, 5일, 4일, 3일, 2일, 1일 전** 사전 알림 발송 |
-| 연간 구독 | 연간 구독 (`yearly`, **USD $12 / 년**) — 기존 회원이 원할 때 선택적 변경 |
-| 월간 → 연간 교체 방식 | `SubscriptionUpdateParams` + **`ReplacementMode.DEFERRED`** (기존 60일 체험·월간 잔여 기간 종료 후 자동으로 연 $12 전환, 이중 결제 없음) |
+| 연간 구독 | 연간 구독 (`yearly`, **USD $24.99 / 년**, 월간 대비 약 **48%** 절약) — 기존 회원이 원할 때 선택적 변경 |
+| 월간 → 연간 교체 방식 | `SubscriptionUpdateParams` + **`ReplacementMode.DEFERRED`** (기존 60일 체험·월간 잔여 기간 종료 후 자동으로 연 $24.99 전환, 이중 결제 없음) |
 | 동반자 공유 | 초기 유료화 범위에서 제외 (개인 구독 전용) |
 
-- 최초 가입은 **Google 계정 연결 + 월간 구독(60일 무료 체험 Offer)**으로 진행한다.
+- 최초 가입은 **6단계 시작 안내(`문제 공감 → 눈 배터리 → 6단계·16종 케어 소개 → 루미 코치 → 구독 안내 → 프로필 설정`)** 흐름으로 진행한다. (`건너뛰기`는 신규/유효 사용자 기준 **프로필 설정(6단계)**으로, 만료/환불 사용자는 **구독 안내(5단계)**로 이동)
+- 구독 안내(5단계) 카드에는 **월간 $3.99 플랜만 단독 강조**하고, 연간 $24.99 옵션은 카드 하단 우측 보조 문구로 절제되게 안내한다.
 - 무료 체험 신청 시 결제수단 등록과 자동 갱신 조건에 동의해야 하며, 체험 기간 중 취소하면 체험 종료 시 요금이 청구되지 않는다(취소하더라도 남은 체험 기간까지 전체 기능 이용 가능).
-- 기존 회원이 연간 구독($12)으로 변경하면 **`ReplacementMode.DEFERRED`**가 적용되어, 남은 60일 체험 기간 또는 현재 월간 결제 주기가 끝난 시점에 자동으로 연간 구독이 시작된다.
+- 기존 회원이 연간 구독($24.99)으로 변경하면 **`ReplacementMode.DEFERRED`**가 적용되어, 남은 60일 체험 기간 또는 현재 월간 결제 주기가 끝난 시점에 자동으로 연간 구독이 시작된다.
 
 ### 2-2. 무료 체험 중복 방지
 
@@ -55,7 +56,7 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 - **앱 내 개별 기능 잠금(무료 vs Pro 경계)을 전면 폐지한다.**
 - **유효 구독 상태**(`TRIAL`, `ACTIVE`, `CANCELED` 잔여 기간, `BILLING_RETRY` 유예 기간)에서는 아래를 포함한 **모든 기능을 100% 제한 없이 사용**한다:
   - 눈 건강 배터리 · 24시간 타임라인 · 24시간 AI 눈 피로 분석 리포트(`mailto:` 전송 포함) · Health Connect 연동
-  - Vision 2.0 자가 점검 · 원근 조절 4종 · 시선 추적 4종 · 40cm 명료도 점검
+  - 6단계 눈 종합 케어 점검(루미 케어 메모리) · 원근·깜빡임 8종 · 시선 스트레칭 8종 · 40cm 명료도 점검
   - Lumi AI Coach 채팅 · 음성 제어 · 눈먼지 외출 모드(오버레이)
   - 눈송이 응원 · Lumi Friends 3D 도감 소장 · 화면 컬러톤 6종 · 동적 앱 아이콘 10종
 - **미구독(`NONE`) 또는 만료/환불(`EXPIRED`, `REFUNDED`) 상태**에서는 앱 본 화면 진입 대신 **전면 구독 게이트(Paywall)**를 표시한다.
@@ -97,7 +98,7 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 
 | 상태 | 의미 | 앱 기능 접근 권한 |
 |---|---|---|
-| `NONE` | 최초 설치 후 미가입 | 구독 게이트 (월간 $2 · 60일 무료 체험 시작) |
+| `NONE` | 최초 설치 후 미가입 | 구독 게이트 (월간 $3.99 · 60일 무료 체험 시작) |
 | `TRIAL` | 60일 무료 체험 중 | **전체 기능 100% 허용** |
 | `ACTIVE` | 유료 구독(월간/연간) 정상 이용 중 | **전체 기능 100% 허용** |
 | `CANCELED` | 구독 취소했으나 유효 기간(`expiryTimeMillis`) 잔존 | **만료 시각까지 전체 기능 100% 허용** |
@@ -149,7 +150,7 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 2. **Phase 2 — Google Play Billing 60일 Offer · 월→연 `DEFERRED` · 전면 구독 게이트**
    - `EntitlementManager.kt`에서 로컬 90일 무료 체험 제거 및 7상태(`NONE/TRIAL/ACTIVE/CANCELED/BILLING_RETRY/EXPIRED/REFUNDED`) + `expiryTimeMillis` 모델 전환.
    - `BillingManager.kt`를 단일 Subscription ID(`irisfit_pro`) + `monthly`/`yearly` Base Plan 구조로 업데이트: 60일 무료 체험 Offer 우선 선택, `setObfuscatedAccountId(sha256(uid))`, `launchPlanChangeFlow(..., ReplacementMode.DEFERRED)` 구현.
-   - `PaywallScreen.kt` 개편: 신규 가입(월간 $2 + 60일 무료 체험 중심 + Gemini Nano 기기 지원 상태 사전 고지) / 기존 구독자(연간 $12 전환 + `DEFERRED` 안내) / 만료자(재가입·복원·데이터 보존·계정 삭제) 분기 및 루트 구독 게이트 연동.
+   - `PaywallScreen.kt` 개편: 신규 가입(월간 $3.99 + 60일 무료 체험 중심 + Gemini Nano 기기 지원 상태 사전 고지) / 기존 구독자(연간 $24.99 전환 + `DEFERRED` 안내) / 만료자(재가입·복원·데이터 보존·계정 삭제) 분기 및 루트 구독 게이트 연동.
 3. **Phase 3 — Firebase Cloud Functions (Play RTDN + `subscriptionsv2.get`) & 연장 결제 사전 알림**
    - `functions/`에 Play RTDN(Pub/Sub) 수신 + `purchases.subscriptionsv2.get` 검증 + `purchaseToken`↔`uid` 소유권 바인딩 함수 추가 및 `firestore.rules` 업데이트.
    - `expiryTimeMillis` 기반 **D-30, D-15, D-7, D-6, D-5, D-4, D-3, D-2, D-1** 연장 결제 사전 알림 스케줄러(6개 국어, 부팅 복구, 취소 시 자동 해제) 구현.
@@ -162,12 +163,12 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 
 ## 8. 완료 조건 (Acceptance Criteria)
 
-1. Google Play Console에 단일 구독(`irisfit_pro`) 하위 `monthly`($2 + 60일 신규 고객 무료 체험) / `yearly`($12) 설정 확인
+1. Google Play Console에 단일 구독(`irisfit_pro`) 하위 `monthly`($3.99 + 60일 신규 고객 무료 체험) / `yearly`($24.99) 설정 확인
 2. 신규 고객 자격 제한(재가입 시 60일 체험 미제공) 실기기 테스트 확인
 3. 최초 Google 로그인 + 월간 구독 및 60일 무료 체험 신청 정상 작동
 4. 체험 중 취소 시 만료일까지 전 기능 이용 가능 & 연장 결제 알림 자동 해제 확인
 5. 만료일 기준 D-30, 15, 7, 6, 5, 4, 3, 2, 1 연장 결제 사전 알림 스케줄링 검증
-6. 월간(또는 체험 중) → 연간($12) 변경 시 `ReplacementMode.DEFERRED` 적용 및 이중 결제 없음 확인
+6. 월간(또는 체험 중) → 연간($24.99) 변경 시 `ReplacementMode.DEFERRED` 적용 및 이중 결제 없음 확인
 7. 취소·만료·결제재시도·환불 상태(RTDN + `subscriptionsv2.get`) 반영 확인
 8. 재설치 및 기기 변경 시 구매 권한 복원 & 타 계정 오적용 방어 확인
 9. 구독 만료 시 사용자 데이터 및 Lumi Friends 소장 기록 삭제되지 않음 확인
