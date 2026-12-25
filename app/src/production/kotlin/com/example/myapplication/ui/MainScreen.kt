@@ -232,13 +232,17 @@ fun MainScreen(
                     showPaywall = true
                 }
             },
-            onNavigateToPursuit = {
+            onNavigateToPursuit = { modeIdx ->
                 showAiBuddyChat = false
-                if (sessionModel.entitlementManager.isSmoothPursuitUnlocked()) onNavigateToPursuit() else showPaywall = true
+                if (sessionModel.entitlementManager.isSmoothPursuitUnlocked() || modeIdx <= 0) {
+                    if (modeIdx >= 0) onNavigateToPursuitMode(modeIdx) else onNavigateToPursuit()
+                } else {
+                    showPaywall = true
+                }
             },
             onOpenEyeClarityCheck = {
                 showAiBuddyChat = false
-                showSmartEyeCheck = true
+                onNavigateToExam()
             },
             onOpenCheerTab = {
                 showAiBuddyChat = false

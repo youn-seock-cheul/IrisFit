@@ -146,11 +146,10 @@ fun ChatBubbleItem(
 
                             // Comfortable 2-column grid for all 9 IrisFit functions
                             val helpItems = listOf(
-                                Triple(com.example.myapplication.ai.LumiAction.StartRest30s, com.example.myapplication.R.drawable.ic_ms_self_improvement, "lumi_act_rest" to true),
-                                Triple(com.example.myapplication.ai.LumiAction.ShowLiveBriefing, com.example.myapplication.R.drawable.ic_ms_description, "lumi_act_briefing" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.OpenEyeClarityCheck, com.example.myapplication.R.drawable.ic_ms_visibility, "lumi_act_clarity" to true),
                                 Triple(com.example.myapplication.ai.LumiAction.StartFocusShift(-1), com.example.myapplication.R.drawable.ic_ms_center_focus_strong, "lumi_act_focus" to false),
                                 Triple(com.example.myapplication.ai.LumiAction.StartSmoothPursuit(-1), com.example.myapplication.R.drawable.ic_ms_all_inclusive, "lumi_act_pursuit" to false),
-                                Triple(com.example.myapplication.ai.LumiAction.OpenEyeClarityCheck, com.example.myapplication.R.drawable.ic_ms_visibility, "lumi_act_clarity" to false),
+                                Triple(com.example.myapplication.ai.LumiAction.ShowLiveBriefing, com.example.myapplication.R.drawable.ic_ms_description, "lumi_act_briefing" to false),
                                 Triple(com.example.myapplication.ai.LumiAction.ToggleOutingMode(true), com.example.myapplication.R.drawable.ic_ms_smartphone, "lumi_act_outing" to false),
                                 Triple(com.example.myapplication.ai.LumiAction.ChangeFontScale(com.example.myapplication.ai.LumiAction.FontDirection.UP), com.example.myapplication.R.drawable.ic_ms_settings, "lumi_act_font" to false),
                                 Triple(com.example.myapplication.ai.LumiAction.OpenQuickProfile, com.example.myapplication.R.drawable.ic_ms_light_mode, "lumi_act_profile" to false),

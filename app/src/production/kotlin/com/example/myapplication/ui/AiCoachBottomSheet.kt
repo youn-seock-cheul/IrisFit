@@ -121,7 +121,7 @@ fun AiCoachBottomSheet(
     lang: String,
     onStartRest: () -> Unit,
     onNavigateToGym: (Int) -> Unit,
-    onNavigateToPursuit: () -> Unit,
+    onNavigateToPursuit: (Int) -> Unit,
     onOpenEyeClarityCheck: () -> Unit,
     onOpenCheerTab: () -> Unit,
     onOpenQuickProfile: () -> Unit,
@@ -239,7 +239,7 @@ fun AiCoachBottomSheet(
             }
             is LumiAction.StartSmoothPursuit -> {
                 appendCoachReply(tr("lumi_reply_start_pursuit"), LumiState.SPARKLE)
-                launchWithDelay { onNavigateToPursuit() }
+                launchWithDelay { onNavigateToPursuit(action.modeIndex) }
             }
             LumiAction.OpenEyeClarityCheck -> {
                 appendCoachReply(tr("lumi_reply_open_clarity"), LumiState.ANALYZE)
@@ -362,10 +362,12 @@ fun AiCoachBottomSheet(
                 val screenTimeStr = sessionModel.screenTimeResult?.let {
                     ScreenTimeManager.formatScreenTime(it, lang)
                 } ?: tr("not_measured")
-                val advice = if (stats.eyeHealthScore in 0..64) {
-                    tr("lumi_reply_briefing_need_rest")
-                } else {
-                    tr("lumi_reply_briefing_good")
+                val fgMinutes = (sessionModel.screenTimeResult as? com.example.myapplication.data.ScreenTimeQueryResult.Success)?.minutes ?: 0
+                val totalCare = stats.restCount + stats.miniGameCount
+                val advice = when {
+                    stats.eyeHealthScore in 0..64 -> tr("lumi_reply_briefing_need_rest")
+                    totalCare == 0 || fgMinutes >= 60 -> tr("lumi_reply_briefing_zero_care")
+                    else -> tr("lumi_reply_briefing_good")
                 }
                 val reply = tr("lumi_reply_briefing_fmt").format(
                     batteryStr,
@@ -374,7 +376,10 @@ fun AiCoachBottomSheet(
                     stats.miniGameCount,
                     advice
                 )
-                appendCoachReply(reply, if (stats.eyeHealthScore in 0..64) LumiState.ANALYZE else LumiState.CHEER)
+                appendCoachReply(
+                    reply,
+                    if (stats.eyeHealthScore in 0..64 || totalCare == 0 || fgMinutes >= 60) LumiState.ANALYZE else LumiState.CHEER
+                )
             }
             LumiAction.OpenCheerTab -> {
                 appendCoachReply(tr("lumi_reply_open_cheer"), LumiState.CHEER)
@@ -423,7 +428,7 @@ fun AiCoachBottomSheet(
         when (action) {
             LumiAction.StartRest30s -> onStartRest()
             is LumiAction.StartFocusShift -> onNavigateToGym(action.modeIndex)
-            is LumiAction.StartSmoothPursuit -> onNavigateToPursuit()
+            is LumiAction.StartSmoothPursuit -> onNavigateToPursuit(action.modeIndex)
             LumiAction.OpenEyeClarityCheck -> onOpenEyeClarityCheck()
             LumiAction.ShowLiveBriefing -> Unit
             is LumiAction.ToggleOutingMode -> {
@@ -471,12 +476,28 @@ fun AiCoachBottomSheet(
         busy = true
         headerLumiState = LumiState.ANALYZE
         scope.launch {
+            val stats = sessionModel.eyeBatteryStats
+            val screenTimeStr = sessionModel.screenTimeResult?.let {
+                ScreenTimeManager.formatScreenTime(it, lang)
+            }.orEmpty()
+            val sevenDayAvg = (sessionModel.records.size / 7f)
+            val statusContext = GeminiNanoCoachManager.buildDeviceAndHabitContextLine(
+                context = context,
+                batteryScore = stats.eyeHealthScore,
+                screenTimeStr = screenTimeStr,
+                restCount = stats.restCount,
+                trainingCount = stats.miniGameCount,
+                sevenDayAvgActions = sevenDayAvg,
+                lang = lang
+            )
             val rawResponse = GeminiNanoCoachManager.getCoachResponse(
                 context = context,
                 userQuery = text,
                 currentFatigueScore = currentFatigueScore,
                 tone = prefs.aiTone,
-                lang = lang
+                lang = lang,
+                recentMessages = messages.toList(),
+                statusContextLine = statusContext
             )
             val (parsedState, cleanAnswer) = GeminiNanoCoachManager.parseActionTag(rawResponse)
             headerLumiState = parsedState
@@ -656,12 +677,23 @@ fun AiCoachBottomSheet(
             val screenTime = sessionModel.currentScreenTimeText
             val restCnt = sessionModel.todayRestCount
             val workoutCnt = sessionModel.todayWorkoutCount
-            val briefingText = tr("lumi_first_open_briefing_fmt").format(
-                batteryPct,
-                screenTime,
-                restCnt,
-                workoutCnt
-            )
+            val fgMinutes = (sessionModel.screenTimeResult as? com.example.myapplication.data.ScreenTimeQueryResult.Success)?.minutes ?: 0
+            val briefingText = if (restCnt + workoutCnt == 0 || fgMinutes >= 60) {
+                tr("lumi_reply_briefing_fmt").format(
+                    if (batteryPct >= 0) "$batteryPct%" else tr("not_measured"),
+                    screenTime,
+                    restCnt,
+                    workoutCnt,
+                    tr("lumi_reply_briefing_zero_care")
+                )
+            } else {
+                tr("lumi_first_open_briefing_fmt").format(
+                    batteryPct,
+                    screenTime,
+                    restCnt,
+                    workoutCnt
+                )
+            }
             val briefingMsg = ChatMessage("coach", briefingText)
             messages.add(briefingMsg)
             saveHistory()
@@ -686,11 +718,10 @@ fun AiCoachBottomSheet(
 
     val quickActions = remember(lang) {
         listOf(
-            QuickActionChipSpec("lumi_act_rest", Icons.Rounded.SelfImprovement) { LumiAction.StartRest30s },
-            QuickActionChipSpec("lumi_act_briefing", Icons.Rounded.AutoAwesome) { LumiAction.ShowLiveBriefing },
+            QuickActionChipSpec("lumi_act_clarity", Icons.Rounded.Visibility) { LumiAction.OpenEyeClarityCheck },
             QuickActionChipSpec("lumi_act_focus", Icons.Rounded.CenterFocusStrong) { LumiAction.StartFocusShift(-1) },
             QuickActionChipSpec("lumi_act_pursuit", Icons.Rounded.AllInclusive) { LumiAction.StartSmoothPursuit(-1) },
-            QuickActionChipSpec("lumi_act_clarity", Icons.Rounded.Visibility) { LumiAction.OpenEyeClarityCheck },
+            QuickActionChipSpec("lumi_act_briefing", Icons.Rounded.AutoAwesome) { LumiAction.ShowLiveBriefing },
             QuickActionChipSpec("lumi_act_outing", Icons.Rounded.PictureInPictureAlt) {
                 val currentlyOn = IrisBuddyOverlayService.isRunning.value || prefs.isLumiOutingEnabled
                 LumiAction.ToggleOutingMode(!currentlyOn)
