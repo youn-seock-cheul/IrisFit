@@ -31,6 +31,7 @@
 * **`LumiActionRouter` 14종 6개국어 명령 (우선순위 1→13)**: `StartRest30s`, `StartFocusShift`, `StartSmoothPursuit`, `OpenEyeClarityCheck`, `ChangeFontScale(UP/DOWN/RESET)`, `ChangeColorTone`, `ChangeLanguage`, `ToggleOutingMode`, `ChangeVoiceVolume`, `ChangeVoiceTone` (`calm`/`friendly` 2종), `ShowLiveBriefing`, `OpenCheerTab`, `OpenQuickProfile`, `OpenPaywall`.
 * **`GeminiNanoCoachManager` (`com.google.mlkit:genai-prompt:1.0.0-beta4`)**:
   - **응급 증상 가드레일 (`containsUrgentSymptom`)**: LLM 호출 전 6개 국어 응급 안과 키워드 감지 시 즉시 `[ACTION:SURPRISED]` 응급 진료 권고.
+  - **루미 케어 메모리 연동**: `EyeCheckHistoryStore.buildLumiCoachContextLine(context, effectiveLang)`로 최근 6단계 눈 케어 점검 기록을 Gemini Nano 프롬프트와 6개국어 로컬 폴백(`wantsCheckup`) 양쪽에 주입해 지난 기록 기반 답변 제공.
   - **시스템 프롬프트**: `customGeminiSystemPrompt` 우선, 미설정 시 `DEFAULT_SYSTEM_PROMPT`.
   - **대화 보관**: `eye_exercise_prefs` / `chat_history` (최대 40건, `chat_retention_days` 기준 자동 만료).
 * **`IrisVoiceManager`**: 매너 모드(`SILENT`/`VIBRATE`) 자동 무음, 남성(`0.78f`/`0.82f`)·여성(`0.96f`/`1.06f`) 피치 변환, `volume^0.38` Stevens 곡선.

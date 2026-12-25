@@ -1,7 +1,7 @@
 # [상세 설계서 03] 눈동자 훈련 탭, Vision 2.0 자가점검 & 안구 운동 게임 (Eye Gym & Vision)
 
 - **문서 ID**: `SPEC-03-GYM`
-- **관련 파일**: `GymTab.kt`, `GoalAchievementCard.kt`, `EyeExamScreen.kt`, `SmartDistanceEyeCheckDialog.kt`, `EyeGymGameScreen.kt`, `SmoothPursuitGameScreen.kt`, `SatelliteOrbitCanvas.kt`, `SharedGymComponents.kt` (`ClinicalTrainingSetupSection`), `GuidedSessionCard.kt`, `GuidedSession.kt`, `MarkerPath.kt`, `MarkerPreferences.kt`, `WorkoutCompletion.kt`, `CompletionRepository.kt`, `FileCompletionStorage.kt`, `EndSignalMode.kt`, `EndSignalPlayer.kt`, `IrisChimePlayer.kt`, `RingDirection.kt`, `EyeCheckHistoryStore.kt`, `debug/release/.../SmartCameraDistanceProvider.kt`
+- **관련 파일**: `GymTab.kt`, `GoalAchievementCard.kt`, `EyeExamScreen.kt`, `VisionCareSteps.kt`, `SmartDistanceEyeCheckDialog.kt`, `EyeGymGameScreen.kt`, `SmoothPursuitGameScreen.kt`, `SatelliteOrbitCanvas.kt`, `SharedGymComponents.kt` (`ClinicalTrainingSetupSection`), `GuidedSessionCard.kt`, `GuidedSession.kt`, `MarkerPath.kt`, `MarkerPreferences.kt`, `WorkoutCompletion.kt`, `CompletionRepository.kt`, `FileCompletionStorage.kt`, `EndSignalMode.kt`, `EndSignalPlayer.kt`, `IrisChimePlayer.kt`, `RingDirection.kt`, `EyeCheckHistoryStore.kt`, `debug/release/.../SmartCameraDistanceProvider.kt`
 - **디버그 전용 / 데드 코드**: `main/java/.../vision/CameraEyeExamDialog.kt` (`CameraXLiveView` — Debug 전용!), `GazeTracker.kt` (Debug 전용), `PursuitOrbitSelectDialog.kt` (Dead), `PursuitOrbitSelectScreen.kt` (Unreachable), `TrainingSetupCard.kt` (Dead), `GymRxModeSelectableList.kt` (Dead), `GymRxModeGrid` (Dead)
 - **상태**: `[~]` 프로덕션 릴리스 컴파일/경계/채점 수정 및 유료앱 UX(`(?)` 툴팁·1줄 카피·Lv.8 실계산·명료도 스티키 푸터) 반영 완료
 
@@ -32,14 +32,17 @@
 └────────────────────────────────────────────────────────┘
 ```
 
-### 2.2 Vision 2.0 4대 자가 점검 (`EyeExamScreen.kt` — `"exam"`)
-* **Phase 0 (`VisionIntroScreen`)**: 안내 배너 + `SmartCameraDistancePreview`(`240.dp`, `35~45cm` 적정 판정, 루미 AR 마스크 `lumi_origin_00`) + 4대 검사 목록 + 시작 버튼.
-* **Phase 1 (`VisionAssessmentFlow`)**: 상단 4 `FilterChip` 자유 점프 가능:
-  1. `01. Visual Acuity`: **비스크롤 단일 오로라 화면**(Dark/Light 적응형, 가로 2단 대응, `weight(1f)` 고대비 백색 시표 박스). 상단 **`[ C표 ] [ 숫자 ] [ 동물 ]` 3종 선택 칩**(단일 또는 3종 전체 측정 지원, 완료 시 `✓` 표시, 측정 요약에서 미측정 시표 바로 이어가기). 눈별 **5단계(`102/56/32/21/15dp`, `0.4 · 0.7 · 1.0 · 1.5 · 2.0`)** 우안→좌안 진행(`2.0/1.5/1.0/0.7/0.4/0.2` 실채점): **C표** 컴팩트 4방향 패드(`270°` 호), **숫자** `3×2` 6지선다(`2,3,5,6,8,9`), **동물** `3×2` 고대비 실루엣 6지선다(`물고기, 나비, 토끼, 새, 고양이, 거북이`, 6개국어). 상단 HUD 단일 `Row`에 `측정 시력 X.X` 필과 `0.4 · 0.7 · 1.0 · 1.5 · 2.0` 5단계 스케일 배치.
-  2. `02. Astigmatism`: 16개 방사선(`22.5°` 간격), 20초 주기 360° 회전, 3지선다.
-  3. `03. Clinical Grid Cube`: 3D 투시 정육면체(6면 5분할 격자, `rotX 54s`/`rotY 72s`, 중앙 루비 점), 3지선다 + 비의료 배너.
-  4. `04. Contrast`: 백색 박스 내 고정 `"E S D N"` (`34.sp`, `alpha = 0.35f`), 3지선다.
-* **Phase 2 (`VisionReportScreen`)**: `EyeCheckHistoryStore` 기록 + 결과 요약 + 원근/시선 바로가기 + 재검사.
+### 2.2 6단계 눈 종합 케어 점검 & 루미 케어 메모리 (`EyeExamScreen.kt` + `VisionCareSteps.kt` — `"exam"`)
+* **전문 용어 없는 일상어 + 비스크롤 오로라 단일 화면** (`01~06` 전 단계, 가로 2단 대응, 우측 상단 **`💬 설명`** 버튼 → `LumiEasyInfoDialog` 말풍선 팝업으로 *무엇을 확인하나요 / 어떻게 보면 좋나요 / 루미가 기억하는 지난 기록* 제공).
+* **Phase 0 (`VisionIntroScreen`)**: 루미 케어 노트 카드(`buildPreExamLumiBriefing`, `[내 기록 보기]` → `LumiCareHistoryDialog`) + `SmartCameraDistancePreview`(Debug `180.dp` / Release 40cm 배너) + 6단계 시작 CTA + `3×2` 바로가기 칩.
+* **Phase 1 (`currentAssessmentIndex 0..5`)**: 상단 6단계 진행 바 + 클릭형 `1..6` 점프 필:
+  1. `01. 글자·모양 또렷함`: `[ C 모양 ] [ 숫자 ] [ 동물 ]`, 눈별 **5단계(`102/56/32/21/15dp`, `0.4 · 0.7 · 1.0 · 1.5 · 2.0`)**, 우안→좌안 실채점(`2.0/1.5/1.0/0.7/0.4/0.2`).
+  2. `02. 선 번짐 · 방향 균형`: **`[ 시계 방향 선 ] [ 부채꼴 선 ] [ 가로·세로 선 ]`**, 기존 2배 굵기 버그 교정(**전 선 100% 동일 굵기**), 단안(우안→좌안) 4지선다.
+  3. `03. 바둑판 선 반듯함`: 안과 표준 **20×20** 4종 **`[ 흰색 기본 ] [ 검은 대각선 ] [ 가운데 촘촘 ] [ 빨간 격자 ]`**, 단안(우안→좌안) 4지선다.
+  4. `04. 흐린 글자 · 초점 편안함`: **`[ 밝은 바탕 ] [ 어두운 밤 바탕 ] [ 빨강·초록 초점 ]`** (4단계 대비 사다리 + 안경원 스타일 적/녹 균형).
+  5. `05. 색감 구분 컨디션`: 점 무늬 속 숫자 3문항(`12` / `8` / `6`), `3×2` 응답 타일(`잘 안 보여요` 포함).
+  6. `06. 눈 깜빡임 · 건조도 체크` (**옵션 A 하이브리드**): Debug 전면 카메라 실시간 눈 깜빡임 자동 감지(`SmartEyeBlinkCameraPreview`) + 터치 15초 타이머, Release 100% 무카메라 15초 터치 타이머, 상시 **`[어려운 환경이면 건너뛰기]`** 버튼.
+* **Phase 2 (`VisionReportScreen`)**: `EyeCareSnapshot` 저장(`type="comprehensive_6step"`) + 직전 기록 대비 비교 배지(`▲ 지난번보다 좋아졌어요 / ● 잘 유지 중 / ▼ 오늘은 휴식 권장 / ★ 첫 기준 기록 / 건너뜀`) + 루미 케어 요약 + 6개국어 훈련 바로가기.
 
 ### 2.3 40cm 스마트 7단계 명료도 팝업 (`SmartDistanceEyeCheckDialog.kt` — AI 코치 전용)
 * **진입**: `AiCoachBottomSheet` → `MainScreen` 경유로 오픈.
@@ -65,8 +68,8 @@
 | **스마트 처방 5분기** (`GymTab`) | `score < 0` → Focus 0(무료) \| `21~05시` → Focus 2(Pro) \| `0..55` → Focus 0(무료) \| `56..75` → Focus 1(Pro) \| `> 75` → Pursuit 1(Pro) |
 | **10단계 목표** (`GoalAchievementCard`) | `battery>=50, rests>=1, streak>=3, ex>=1, battery>=70, rests>=3, streak>=7, exStreak>=3, battery>=85, streak>=30` (3배수 달성 시 알림) |
 | **완료 원장** (`CompletionRepository`) | `filesDir/guided_sessions_v1.txt` TSV (`sessionId`, `epochMs`, `localDate`, `routineId` ∈ `{screen_rest, eye_gym, smooth_pursuit}`, `duration` ∈ `{20,30,40,60}`) |
-| **자가점검 기록** (`EyeCheckHistoryStore`) | `SharedPreferences("iris_eye_check_history_v1")` / `records_json` (최대 30건) |
-| **카메라 거리 추정** | Debug `SmartCameraDistanceProvider`: `14.5f / (boxWidth / shortEdge)` + EMA `0.65/0.35`; Release: No-op 스텁 |
+| **자가점검 기록 & 루미 메모리** (`EyeCheckHistoryStore`) | `SharedPreferences("iris_eye_check_history_v1")` / `records_json` (최대 30건, `EyeCareSnapshot` 포함 하위호환) + 변화 비교(`CareTrend`) + 루미 코치 컨텍스트 요약(`buildLumiCoachContextLine`) |
+| **카메라 거리/깜빡임 추정 (옵션 A)** | Debug `SmartCameraDistanceProvider`: `SmartCameraDistancePreview`(`14.5f / (boxWidth / shortEdge)` + EMA) & `SmartEyeBlinkCameraPreview`(ML Kit `CLASSIFICATION_MODE_ALL` 깜빡임 카운트); Release: 100% 무카메라 No-op 스텁 |
 | **오디오/진동** | `IrisChimePlayer` (44.1kHz PCM 차임, `RINGER_MODE_NORMAL`); `EndSignalPlayer` (`VIBRATION` 180ms 기본, DND/무음 시 억제) |
 
 ---
