@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -98,6 +99,8 @@ fun PaywallScreen(
     onClose: () -> Unit,
     isHardGate: Boolean = false,
     initialPageOverride: Int? = null,
+    autoCloseCountdownSeconds: Int? = null,
+    onSkipToHome: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -113,6 +116,26 @@ fun PaywallScreen(
         initialPage = initialPageOverride ?: if (showOnboardingIntro) 0 else 4,
         pageCount = { 6 }
     )
+    var autoCloseCancelled by rememberSaveable { mutableStateOf(false) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(autoCloseCountdownSeconds ?: 0) }
+
+    LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress) {
+        if (pagerState.currentPage > 0 || pagerState.isScrollInProgress) {
+            autoCloseCancelled = true
+        }
+    }
+
+    LaunchedEffect(autoCloseCountdownSeconds, autoCloseCancelled) {
+        if (autoCloseCountdownSeconds != null && !autoCloseCancelled) {
+            while (secondsLeft > 0) {
+                kotlinx.coroutines.delay(1000L)
+                secondsLeft--
+            }
+            if (!autoCloseCancelled) {
+                (onSkipToHome ?: onClose).invoke()
+            }
+        }
+    }
 
     var googleEmail by remember { mutableStateOf(GoogleAuthManager.currentGoogleEmail()) }
     var isGoogleLinked by remember { mutableStateOf(GoogleAuthManager.isGoogleSignedIn()) }
@@ -227,25 +250,57 @@ fun PaywallScreen(
                 0 -> OnboardingStep1Hook(
                     sessionModel = sessionModel,
                     showSkip = allowSkip,
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
-                    onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
+                    countdownLabel = if (autoCloseCountdownSeconds != null && !autoCloseCancelled && pagerState.currentPage == 0) {
+                        sessionModel.tr("onb_returning_auto_home_fmt").format(secondsLeft)
+                    } else {
+                        null
+                    },
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
+                        }
+                    },
+                    onNext = {
+                        autoCloseCancelled = true
+                        scope.launch { pagerState.animateScrollToPage(1) }
+                    }
                 )
                 1 -> OnboardingStep2Battery(
                     sessionModel = sessionModel,
                     showSkip = allowSkip,
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
+                        }
+                    },
                     onNext = { scope.launch { pagerState.animateScrollToPage(2) } }
                 )
                 2 -> OnboardingStep3CareShowcase(
                     sessionModel = sessionModel,
                     showSkip = allowSkip,
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
+                        }
+                    },
                     onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
                 )
                 3 -> OnboardingStep3Coach(
                     sessionModel = sessionModel,
                     showSkip = allowSkip,
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
+                        }
+                    },
                     onNext = { scope.launch { pagerState.animateScrollToPage(4) } }
                 )
                 4 -> OnboardingStep4Paywall(
@@ -1790,12 +1845,20 @@ private fun OnboardingStep5ProfileSetup(
                                     )
                                 }
                             )
-                            .clickable(enabled = isReadyToStart) {
+                            .clickable(enabled = !isSaving) {
+                                if (!isGoogleLinked) {
+                                    Toast.makeText(
+                                        context,
+                                        sessionModel.tr("onb_s5_need_google"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@clickable
+                                }
                                 val clean = nicknameInput.trim()
                                 if (clean.isBlank()) {
                                     Toast.makeText(
                                         context,
-                                        sessionModel.tr("onb_s5_name_required_toast"),
+                                        sessionModel.tr("onb_s5_need_name"),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     return@clickable
@@ -2067,41 +2130,28 @@ private fun OnboardingStep5ProfileSetup(
 }
 
 /**
- * Returning-user Start Guide splash shown on app launch:
- * - Displays Start Guide Step 1 with a 10-second auto-entry countdown to Home tab
- *   and an immediate "Skip" action.
+ * Returning-user Start Guide shown on app launch:
+ * - Hosts the full 6-page HorizontalPager starting at Step 1.
+ * - Auto-enters Home after 10 seconds if the user stays idle on Step 1; cancels the countdown
+ *   as soon as the user swipes or taps Next so they can browse all 6 steps freely.
  */
 @Composable
 fun ReturningUserIntroScreen(
     sessionModel: GuidedSessionViewModel,
+    subscriptionState: SubscriptionState,
+    onSubscribeClicked: (String) -> Unit = {},
+    onSwitchToAnnualClicked: () -> Unit = {},
     onEnterHome: () -> Unit
 ) {
-    var secondsLeft by remember { mutableIntStateOf(10) }
-    LaunchedEffect(Unit) {
-        while (secondsLeft > 0) {
-            kotlinx.coroutines.delay(1000L)
-            secondsLeft--
-        }
-        onEnterHome()
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AuroraBg),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxSize()
-        ) {
-            OnboardingStep1Hook(
-                sessionModel = sessionModel,
-                showSkip = true,
-                countdownLabel = sessionModel.tr("onb_returning_auto_home_fmt").format(secondsLeft),
-                onSkip = onEnterHome,
-                onNext = onEnterHome
-            )
-        }
-    }
+    PaywallScreen(
+        sessionModel = sessionModel,
+        subscriptionState = subscriptionState,
+        onSubscribeClicked = onSubscribeClicked,
+        onSwitchToAnnualClicked = onSwitchToAnnualClicked,
+        onClose = onEnterHome,
+        isHardGate = false,
+        initialPageOverride = 0,
+        autoCloseCountdownSeconds = 10,
+        onSkipToHome = onEnterHome
+    )
 }

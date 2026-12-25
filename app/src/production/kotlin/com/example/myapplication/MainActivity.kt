@@ -255,6 +255,16 @@ class MainActivity : ComponentActivity() {
                     } else if (showReturningIntroSplash) {
                         com.example.myapplication.ui.ReturningUserIntroScreen(
                             sessionModel = sessionModel,
+                            subscriptionState = subscriptionState,
+                            onSubscribeClicked = { planKey ->
+                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, planKey)
+                            },
+                            onSwitchToAnnualClicked = {
+                                sessionModel.billingManager.launchPlanChangeFlow(
+                                    this@MainActivity,
+                                    com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                                )
+                            },
                             onEnterHome = {
                                 showReturningIntroSplash = false
                                 currentScreen = "home"

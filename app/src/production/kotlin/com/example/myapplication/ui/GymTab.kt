@@ -190,8 +190,8 @@ fun GymAndExamTab(
         val auroraPalette = rememberCareAuroraPalette()
         val isDark = auroraPalette.isDark
         val accentCheck = auroraPalette.accent
-        val accentFocus = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7)
-        val accentPursuit = if (isDark) Color(0xFFC4B5FD) else Color(0xFF7C3AED)
+        val accentFocus = auroraPalette.accent
+        val accentPursuit = auroraPalette.accent
 
         @Composable
         fun ShowcaseHubCard(
@@ -284,13 +284,13 @@ fun GymAndExamTab(
                                 text = sessionModel.tr("gym_start_pill"),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isDark) Color(0xFF062118) else Color.White,
+                                color = auroraPalette.onAccent,
                                 maxLines = 1
                             )
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_ms_chevron_right),
                                 contentDescription = null,
-                                tint = if (isDark) Color(0xFF062118) else Color.White,
+                                tint = auroraPalette.onAccent,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
