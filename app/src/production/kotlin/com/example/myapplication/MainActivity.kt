@@ -181,9 +181,19 @@ class MainActivity : ComponentActivity() {
                     var pursuitModeIdx by rememberSaveable { mutableIntStateOf(-1) }
                     var eyeGymModeIdx by rememberSaveable { mutableIntStateOf(-1) }
                     var showRootPaywall by rememberSaveable { mutableStateOf(false) }
+                    var showReturningIntroSplash by rememberSaveable {
+                        mutableStateOf(
+                            isProUnlocked &&
+                                !openedFromDeepLink &&
+                                pendingScreenRoute == null &&
+                                !pendingCheerTabRequest &&
+                                !pendingRestLaunch
+                        )
+                    }
 
                     LaunchedEffect(pendingCheerTabRequest) {
                         if (pendingCheerTabRequest) {
+                            showReturningIntroSplash = false
                             currentScreen = "home"
                             selectedTab = 2
                             pendingCheerTabRequest = false
@@ -192,6 +202,7 @@ class MainActivity : ComponentActivity() {
 
                     LaunchedEffect(pendingScreenRoute) {
                         val route = pendingScreenRoute ?: return@LaunchedEffect
+                        showReturningIntroSplash = false
                         pendingScreenRoute = null
                         when (route) {
                             "cheer" -> {
@@ -216,6 +227,7 @@ class MainActivity : ComponentActivity() {
 
                     LaunchedEffect(pendingRestLaunch, sessionModel.recordsReady) {
                         if (pendingRestLaunch && sessionModel.recordsReady && !sessionModel.busy) {
+                            showReturningIntroSplash = false
                             pendingRestLaunch = false
                             sessionModel.prepare()
                         }
@@ -239,6 +251,15 @@ class MainActivity : ComponentActivity() {
                             },
                             onClose = {},
                             isHardGate = true
+                        )
+                    } else if (showReturningIntroSplash) {
+                        com.example.myapplication.ui.ReturningUserIntroScreen(
+                            sessionModel = sessionModel,
+                            onEnterHome = {
+                                showReturningIntroSplash = false
+                                currentScreen = "home"
+                                selectedTab = 0
+                            }
                         )
                     } else {
                     when (currentScreen) {

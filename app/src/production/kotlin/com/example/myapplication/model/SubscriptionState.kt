@@ -74,6 +74,22 @@ data class SubscriptionState(
             activeBasePlanId != "yearly" &&
             !activePurchaseToken.isNullOrBlank()
 
+    /**
+     * Formats the exact start ~ end date range (`yyyy.MM.dd ~ yyyy.MM.dd`) for the active period.
+     */
+    fun formattedPeriodRange(): String? {
+        if (expiresAtTimestamp <= 0L) return null
+        val days = when {
+            status == SubscriptionStatus.TRIAL -> 60L
+            activeBasePlanId == "yearly" -> 365L
+            else -> 30L
+        }
+        val startMs = (expiresAtTimestamp - java.util.concurrent.TimeUnit.DAYS.toMillis(days))
+            .coerceAtLeast(installTimestamp.takeIf { it > 0L && it < expiresAtTimestamp } ?: 0L)
+        val fmt = java.text.SimpleDateFormat("yyyy.MM.dd", java.util.Locale.getDefault())
+        return "${fmt.format(java.util.Date(startMs))} ~ ${fmt.format(java.util.Date(expiresAtTimestamp))}"
+    }
+
     companion object {
         fun defaultStatusFor(planType: PlanType): SubscriptionStatus = when (planType) {
             PlanType.FREE_TRIAL -> SubscriptionStatus.TRIAL

@@ -40,6 +40,8 @@ import com.example.myapplication.model.SubscriptionState
 import com.example.myapplication.model.SubscriptionStatus
 import com.example.myapplication.session.GuidedSessionViewModel
 
+import androidx.compose.runtime.*
+
 private val PlanBg = Color(0xFF070E0D)
 private val PlanMint = Color(0xFF83ECCB)
 private val PlanMintDeep = Color(0xFF28B88E)
@@ -51,14 +53,16 @@ private val PlanTextSecondary = Color(0xFF9EB3AC)
 private val PlanTextMuted = Color(0xFF6B8079)
 
 /**
- * Dedicated Annual Plan Upgrade & Subscription Management screen opened from Pro Lounge / Settings.
- * Kept strictly separate from the 1-5 Step Onboarding intro pager (PaywallScreen).
+ * Dedicated Plan Selection & Subscription Management screen opened from Pro Lounge / Home badge.
+ * - Highlights Monthly ($3.99) first so users never feel pressured into Annual.
+ * - Shows exact period start ~ end dates (`yyyy.MM.dd ~ yyyy.MM.dd`).
+ * - Trial & Annual users can choose Monthly or Annual; Monthly users can switch to Annual.
  */
 @Composable
 fun AnnualPlanManageScreen(
     sessionModel: GuidedSessionViewModel,
     subscriptionState: SubscriptionState,
-    onSwitchToAnnualClicked: () -> Unit,
+    onSelectPlanClicked: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -72,11 +76,24 @@ fun AnnualPlanManageScreen(
     val monthlyDynamicPrice = remember(productDetails) {
         sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_MONTHLY) ?: "$3.99"
     }
+    val isTrial = subscriptionState.status == SubscriptionStatus.TRIAL
     val isAlreadyYearly = subscriptionState.isUnlocked &&
+        !isTrial &&
         subscriptionState.activeBasePlanId == BillingManager.BASE_PLAN_YEARLY
+    val isAlreadyMonthly = subscriptionState.isUnlocked &&
+        !isTrial &&
+        subscriptionState.activeBasePlanId != BillingManager.BASE_PLAN_YEARLY
+
+    // Trial or Yearly users can pick between Monthly and Yearly (Monthly emphasized by default);
+    // Monthly users see Annual upgrade option.
+    var selectedPlanKey by remember(isTrial, isAlreadyYearly, isAlreadyMonthly) {
+        mutableStateOf(
+            if (isAlreadyMonthly) BillingManager.BASE_PLAN_YEARLY else BillingManager.BASE_PLAN_MONTHLY
+        )
+    }
 
     val currentStatusLabel = when (subscriptionState.status) {
-        SubscriptionStatus.TRIAL -> sessionModel.tr("sub_status_trial_fmt").format(subscriptionState.trialDaysRemaining)
+        SubscriptionStatus.TRIAL -> sessionModel.tr("sub_status_trial_fmt").format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
         SubscriptionStatus.ACTIVE -> if (isAlreadyYearly) {
             sessionModel.tr("sub_status_active_yearly")
         } else {
@@ -86,6 +103,7 @@ fun AnnualPlanManageScreen(
         SubscriptionStatus.BILLING_RETRY -> sessionModel.tr("sub_status_billing_retry")
         else -> sessionModel.tr("plan_pro")
     }
+    val periodRange = remember(subscriptionState) { subscriptionState.formattedPeriodRange() }
 
     Box(
         modifier = modifier
@@ -117,10 +135,10 @@ fun AnnualPlanManageScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val primaryCtaLabel = if (isAlreadyYearly) {
-                        sessionModel.tr("billing_manage_sub_btn")
+                    val primaryCtaLabel = if (selectedPlanKey == BillingManager.BASE_PLAN_MONTHLY) {
+                        sessionModel.tr("sub_cta_select_monthly").format(monthlyDynamicPrice)
                     } else {
-                        sessionModel.tr("paywall_cta_switch_annual")
+                        sessionModel.tr("sub_cta_select_yearly").format(annualDynamicPrice)
                     }
                     Box(
                         modifier = Modifier
@@ -132,15 +150,7 @@ fun AnnualPlanManageScreen(
                                     listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
                                 )
                             )
-                            .clickable {
-                                if (isAlreadyYearly) {
-                                    if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                                        Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                                    }
-                                } else {
-                                    onSwitchToAnnualClicked()
-                                }
-                            },
+                            .clickable { onSelectPlanClicked(selectedPlanKey) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -163,7 +173,7 @@ fun AnnualPlanManageScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -187,7 +197,7 @@ fun AnnualPlanManageScreen(
                     ) {
                         Icon(Icons.Rounded.Star, null, tint = Color(0xFFFDE047), modifier = Modifier.size(16.dp))
                         Text(
-                            text = sessionModel.tr("paywall_annual_upgrade_header"),
+                            text = sessionModel.tr("sub_plan_choose_title"),
                             color = Color(0xFFD5F9EC),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
@@ -195,75 +205,175 @@ fun AnnualPlanManageScreen(
                     }
                 }
 
-                Text(
-                    text = currentStatusLabel,
-                    color = PlanTextPrimary,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 30.sp
-                )
-
-                // Annual Plan Card with 3D Mint Gift Box
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = PlanGlass,
-                    border = BorderStroke(1.2.dp, PlanMint.copy(alpha = 0.38f)),
-                    shadowElevation = 6.dp
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(86.dp)
-                                .clip(RoundedCornerShape(16.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.onboarding_gift_3d),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                    Text(
+                        text = currentStatusLabel,
+                        color = PlanTextPrimary,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 28.sp
+                    )
+                    if (!periodRange.isNullOrBlank()) {
+                        Surface(
+                            color = PlanGlass,
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, PlanMint.copy(alpha = 0.30f))
                         ) {
                             Text(
-                                text = "$annualDynamicPrice / ${sessionModel.tr("paywall_period_year")}",
-                                color = PlanTextPrimary,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "${sessionModel.tr("paywall_period_month")} $monthlyDynamicPrice → 50% OFF",
+                                text = sessionModel.tr("sub_period_fmt").format(
+                                    periodRange.substringBefore(" ~ "),
+                                    periodRange.substringAfter(" ~ ")
+                                ),
                                 color = PlanMint,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = sessionModel.tr("paywall_deferred_note"),
-                                color = PlanTextSecondary,
                                 fontSize = 12.sp,
-                                lineHeight = 17.sp
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
                     }
                 }
+
+                // Plan Option Cards:
+                // - Trial & Yearly users: Monthly (highlighted first) + Annual
+                // - Monthly users: Monthly (current badge) + Annual (selectable upgrade)
+                @Composable
+                fun PlanSelectCard(
+                    planKey: String,
+                    title: String,
+                    priceLine: String,
+                    descLine: String,
+                    badge: String?,
+                    isCurrent: Boolean,
+                    enabled: Boolean
+                ) {
+                    val isSelected = selectedPlanKey == planKey
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(enabled = enabled) { selectedPlanKey = planKey },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) Color(0xFF162723) else PlanGlass,
+                        border = BorderStroke(
+                            if (isSelected) 1.6.dp else 1.dp,
+                            if (isSelected) PlanMint else PlanBorder
+                        ),
+                        shadowElevation = if (isSelected) 6.dp else 0.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (planKey == BillingManager.BASE_PLAN_MONTHLY) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.onboarding_gift_3d),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
+                            } else {
+                                Surface(
+                                    color = PlanMint.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.size(56.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Star, null, tint = PlanMint, modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        color = PlanTextPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    val pillLabel = if (isCurrent) sessionModel.tr("sub_plan_current_badge") else badge
+                                    if (!pillLabel.isNullOrBlank()) {
+                                        Surface(
+                                            color = PlanMint.copy(alpha = 0.16f),
+                                            shape = RoundedCornerShape(999.dp)
+                                        ) {
+                                            Text(
+                                                text = pillLabel,
+                                                color = PlanMint,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = priceLine,
+                                    color = PlanTextPrimary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = descLine,
+                                    color = PlanTextSecondary,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = if (enabled) ({ selectedPlanKey = planKey }) else null,
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = PlanMint,
+                                    unselectedColor = PlanTextMuted
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // 1. Monthly Card (always visible & prominent)
+                PlanSelectCard(
+                    planKey = BillingManager.BASE_PLAN_MONTHLY,
+                    title = sessionModel.tr("sub_plan_monthly_title"),
+                    priceLine = "$monthlyDynamicPrice / ${sessionModel.tr("paywall_period_month")}",
+                    descLine = sessionModel.tr("sub_plan_monthly_desc_fmt").format(monthlyDynamicPrice),
+                    badge = sessionModel.tr("sub_plan_recommended_badge"),
+                    isCurrent = isAlreadyMonthly,
+                    enabled = !isAlreadyMonthly
+                )
+
+                // 2. Annual Card
+                PlanSelectCard(
+                    planKey = BillingManager.BASE_PLAN_YEARLY,
+                    title = sessionModel.tr("sub_plan_yearly_title"),
+                    priceLine = "$annualDynamicPrice / ${sessionModel.tr("paywall_period_year")}",
+                    descLine = sessionModel.tr("sub_plan_yearly_desc_fmt").format(annualDynamicPrice),
+                    badge = null,
+                    isCurrent = isAlreadyYearly,
+                    enabled = true
+                )
 
                 // Benefit Checklist
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     listOf(
                         sessionModel.tr("onb_s4_check_1"),
@@ -278,7 +388,7 @@ fun AnnualPlanManageScreen(
                             Text(
                                 text = benefit,
                                 color = Color(0xFFE3F2ED),
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -299,11 +409,11 @@ fun AnnualPlanManageScreen(
                             .size(15.dp)
                     )
                     Text(
-                        text = sessionModel.tr("onb_s4_notice"),
+                        text = "${sessionModel.tr("paywall_deferred_note")}\n${sessionModel.tr("onb_s4_notice")}",
                         color = PlanTextSecondary,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 18.sp
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.Start,
+                        lineHeight = 17.sp
                     )
                 }
 

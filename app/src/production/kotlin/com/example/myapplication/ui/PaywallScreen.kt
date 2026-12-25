@@ -140,8 +140,11 @@ fun PaywallScreen(
     val isActiveOrTrial = subscriptionState.isUnlocked
     val isAlreadyYearly = isActiveOrTrial && subscriptionState.activeBasePlanId == BillingManager.BASE_PLAN_YEARLY
 
-    fun connectGoogleAccount(afterSuccess: (String?) -> Unit = {}) {
+    fun connectGoogleAccount(signOutFirst: Boolean = false, afterSuccess: (String?) -> Unit = {}) {
         if (activity == null) return
+        if (signOutFirst) {
+            GoogleAuthManager.signOut()
+        }
         isConnectingGoogle = true
         GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
             isConnectingGoogle = false
@@ -206,6 +209,7 @@ fun PaywallScreen(
     val isCompactHeight = configuration.screenHeightDp < 540
 
     val skipTargetPage = if (isExpiredOrRefunded) 4 else 5
+    val allowSkip = !isHardGate
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -222,21 +226,25 @@ fun PaywallScreen(
             when (page) {
                 0 -> OnboardingStep1Hook(
                     sessionModel = sessionModel,
+                    showSkip = allowSkip,
                     onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
                     onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
                 )
                 1 -> OnboardingStep2Battery(
                     sessionModel = sessionModel,
+                    showSkip = allowSkip,
                     onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
                     onNext = { scope.launch { pagerState.animateScrollToPage(2) } }
                 )
                 2 -> OnboardingStep3CareShowcase(
                     sessionModel = sessionModel,
+                    showSkip = allowSkip,
                     onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
                     onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
                 )
                 3 -> OnboardingStep3Coach(
                     sessionModel = sessionModel,
+                    showSkip = allowSkip,
                     onSkip = { scope.launch { pagerState.animateScrollToPage(skipTargetPage) } },
                     onNext = { scope.launch { pagerState.animateScrollToPage(4) } }
                 )
@@ -266,7 +274,7 @@ fun PaywallScreen(
                     googleEmail = googleEmail,
                     isConnectingGoogle = isConnectingGoogle,
                     billingError = billingError,
-                    onConnectGoogle = { connectGoogleAccount() },
+                    onConnectGoogle = { connectGoogleAccount(signOutFirst = isGoogleLinked) },
                     onBackToStep4 = { scope.launch { pagerState.animateScrollToPage(4) } },
                     onCompleteAndStart = { handleCompleteProfileAndEnter() },
                     onClose = onClose
@@ -302,6 +310,8 @@ internal fun IrisBrandEyeMark(
 @Composable
 private fun AuroraOnboardingTopBar(
     skipLabel: String,
+    showSkip: Boolean = true,
+    countdownLabel: String? = null,
     onSkip: () -> Unit
 ) {
     Row(
@@ -324,17 +334,34 @@ private fun AuroraOnboardingTopBar(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.2.sp
             )
+            if (!countdownLabel.isNullOrBlank()) {
+                Surface(
+                    color = AuroraMint.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = countdownLabel,
+                        color = AuroraMintBright,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
         }
-        Text(
-            text = skipLabel,
-            color = AuroraTextSecondary,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onSkip)
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-        )
+        if (showSkip) {
+            Text(
+                text = skipLabel,
+                color = AuroraTextSecondary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSkip)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
     }
 }
 
@@ -448,6 +475,8 @@ private fun AuroraSilkBackdrop(modifier: Modifier = Modifier) {
 @Composable
 private fun OnboardingStep1Hook(
     sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
+    countdownLabel: String? = null,
     onSkip: () -> Unit,
     onNext: () -> Unit
 ) {
@@ -510,7 +539,14 @@ private fun OnboardingStep1Hook(
 
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), onSkip = onSkip) },
+            topBar = {
+                AuroraOnboardingTopBar(
+                    skipLabel = sessionModel.tr("onb_skip"),
+                    showSkip = showSkip,
+                    countdownLabel = countdownLabel,
+                    onSkip = onSkip
+                )
+            },
             bottomBar = { AuroraOnboardingBottomBar(activeIndex = 0, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
         ) { padding ->
             if (isCompactHeight) {
@@ -619,6 +655,7 @@ private fun OnboardingStep1Hook(
 @Composable
 private fun OnboardingStep2Battery(
     sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
     onSkip: () -> Unit,
     onNext: () -> Unit
 ) {
@@ -644,7 +681,7 @@ private fun OnboardingStep2Battery(
 
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), onSkip = onSkip) },
+            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), showSkip = showSkip, onSkip = onSkip) },
             bottomBar = { AuroraOnboardingBottomBar(activeIndex = 1, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
         ) { padding ->
             Column(
@@ -889,6 +926,7 @@ private fun FloatingTrainingGlassBadge(
 @Composable
 private fun OnboardingStep3CareShowcase(
     sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
     onSkip: () -> Unit,
     onNext: () -> Unit
 ) {
@@ -905,7 +943,7 @@ private fun OnboardingStep3CareShowcase(
     ) {
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), onSkip = onSkip) },
+            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), showSkip = showSkip, onSkip = onSkip) },
             bottomBar = { AuroraOnboardingBottomBar(activeIndex = 2, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
         ) { padding ->
             Column(
@@ -1025,6 +1063,7 @@ private fun OnboardingStep3CareShowcase(
 @Composable
 private fun OnboardingStep3Coach(
     sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
     onSkip: () -> Unit,
     onNext: () -> Unit
 ) {
@@ -1036,7 +1075,7 @@ private fun OnboardingStep3Coach(
     ) {
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), onSkip = onSkip) },
+            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), showSkip = showSkip, onSkip = onSkip) },
             bottomBar = { AuroraOnboardingBottomBar(activeIndex = 3, ctaText = sessionModel.tr("onb_see_benefits"), onNext = onNext) }
         ) { padding ->
             Column(
@@ -1498,41 +1537,40 @@ private fun OnboardingStep4Paywall(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            if (!(isActiveOrTrial && !isAlreadyYearly)) {
-                                Surface(
-                                    color = AuroraMint.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.38f))
-                                ) {
-                                    Text(
-                                        text = sessionModel.tr("onb_s4_monthly_badge"),
-                                        color = AuroraMintBright,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                                    )
-                                }
+                            Surface(
+                                color = AuroraMint.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.38f))
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("onb_s4_monthly_badge"),
+                                    color = AuroraMintBright,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
                             }
                             Text(
-                                text = when {
-                                    isActiveOrTrial && !isAlreadyYearly ->
-                                        "$resolvedAnnual / ${sessionModel.tr("paywall_period_year")}"
-                                    hasFreeTrialOffer ->
-                                        sessionModel.tr("onb_s4_price_trial_fmt").format(resolvedMonthly)
-                                    else ->
-                                        "$resolvedMonthly / ${sessionModel.tr("paywall_period_month")}"
+                                text = if (hasFreeTrialOffer) {
+                                    sessionModel.tr("onb_s4_price_trial_fmt").format(resolvedMonthly)
+                                } else {
+                                    "$resolvedMonthly / ${sessionModel.tr("paywall_period_month")}"
                                 },
                                 color = AuroraTextPrimary,
                                 fontSize = 19.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 lineHeight = 26.sp
                             )
-                            if (isActiveOrTrial && !isAlreadyYearly) {
+                            val periodRange = subscriptionState.formattedPeriodRange()
+                            if (isActiveOrTrial && !periodRange.isNullOrBlank()) {
                                 Text(
-                                    text = sessionModel.tr("paywall_deferred_note"),
-                                    color = AuroraTextSecondary,
-                                    fontSize = 12.5.sp,
-                                    lineHeight = 17.sp
+                                    text = sessionModel.tr("sub_period_fmt").format(
+                                        periodRange.substringBefore(" ~ "),
+                                        periodRange.substringAfter(" ~ ")
+                                    ),
+                                    color = AuroraMint,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -1540,20 +1578,18 @@ private fun OnboardingStep4Paywall(
                 }
 
                 // Subtle annual option tucked to the side below the monthly card
-                if (!(isActiveOrTrial && !isAlreadyYearly)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        Text(
-                            text = sessionModel.tr("onb_s4_annual_side_fmt").format(resolvedAnnual),
-                            color = AuroraTextMuted,
-                            fontSize = 11.5.sp,
-                            textAlign = TextAlign.End
-                        )
-                    }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Text(
+                        text = sessionModel.tr("onb_s4_annual_side_fmt").format(resolvedAnnual),
+                        color = AuroraTextMuted,
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.End
+                    )
                 }
 
                 // Preserved Data reassurance for expired/returning users
@@ -1703,6 +1739,38 @@ private fun OnboardingStep5ProfileSetup(
                             fontSize = 11.5.sp,
                             textAlign = TextAlign.Center
                         )
+                    }
+
+                    // Friendly inline guidance when Google account or profile name is still missing
+                    if (!isReadyToStart) {
+                        Surface(
+                            color = Color(0xFF132420),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (!isGoogleLinked) {
+                                    Text(
+                                        text = "• ${sessionModel.tr("onb_s5_need_google")}",
+                                        color = Color(0xFFFDE68A),
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                                if (nicknameInput.trim().isBlank()) {
+                                    Text(
+                                        text = "• ${sessionModel.tr("onb_s5_need_name")}",
+                                        color = AuroraMintBright,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // Primary CTA: Enabled ONLY once Google account is linked AND profile name is entered
@@ -1894,6 +1962,18 @@ private fun OnboardingStep5ProfileSetup(
                                 tint = AuroraMint,
                                 modifier = Modifier.size(16.dp)
                             )
+                            Surface(
+                                color = AuroraMint.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("onb_s5_change_account"),
+                                    color = AuroraMintBright,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1982,6 +2062,46 @@ private fun OnboardingStep5ProfileSetup(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Returning-user Start Guide splash shown on app launch:
+ * - Displays Start Guide Step 1 with a 10-second auto-entry countdown to Home tab
+ *   and an immediate "Skip" action.
+ */
+@Composable
+fun ReturningUserIntroScreen(
+    sessionModel: GuidedSessionViewModel,
+    onEnterHome: () -> Unit
+) {
+    var secondsLeft by remember { mutableIntStateOf(10) }
+    LaunchedEffect(Unit) {
+        while (secondsLeft > 0) {
+            kotlinx.coroutines.delay(1000L)
+            secondsLeft--
+        }
+        onEnterHome()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AuroraBg),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxSize()
+        ) {
+            OnboardingStep1Hook(
+                sessionModel = sessionModel,
+                showSkip = true,
+                countdownLabel = sessionModel.tr("onb_returning_auto_home_fmt").format(secondsLeft),
+                onSkip = onEnterHome,
+                onNext = onEnterHome
+            )
         }
     }
 }

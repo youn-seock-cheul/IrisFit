@@ -395,15 +395,6 @@ fun WellnessHomeTab(
             }
         }
 
-        val screenTime = sessionModel.screenTimeResult?.let {
-            ScreenTimeManager.formatScreenTime(it, sessionModel.currentLang)
-        } ?: sessionModel.tr("not_measured")
-        Text(
-            sessionModel.tr("screen_usage_today").format(screenTime),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
         if (metrics.isTwoPane) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -272,16 +272,17 @@ fun MainScreen(
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             if (state.isUnlocked) {
-                // Dedicated Annual Plan Upgrade & Subscription Management screen (separate from Onboarding Step 4)
+                // Dedicated Plan Selection & Subscription Management screen
                 AnnualPlanManageScreen(
                     sessionModel = sessionModel,
                     subscriptionState = state,
-                    onSwitchToAnnualClicked = {
+                    onSelectPlanClicked = { planKey ->
                         activity?.let {
-                            sessionModel.billingManager.launchPlanChangeFlow(
-                                it,
-                                com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
-                            )
+                            if (state.activePurchaseToken.isNullOrBlank()) {
+                                sessionModel.billingManager.launchSubscriptionFlow(it, planKey)
+                            } else {
+                                sessionModel.billingManager.launchPlanChangeFlow(it, planKey)
+                            }
                         }
                     },
                     onClose = { showPaywall = false }

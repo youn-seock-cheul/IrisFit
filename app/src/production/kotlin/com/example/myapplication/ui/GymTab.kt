@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -185,90 +186,131 @@ fun GymAndExamTab(
             )
         }
 
-        // 2. Moved to 2nd position: "눈동자 자가 점검"
-        IrisCard {
-            IrisCardHeader(
-                icon = R.drawable.ic_ms_ophthalmology,
-                title = sessionModel.tr("gym_exam_card_title"),
-                subtitle = sessionModel.tr("gym_exam_meta")
-            )
+        // 2~4. Start-Guide Inspired Sleek 3-Card Hub (Eye Checkup / Focus 8 / Stretch 8)
+        val auroraPalette = rememberCareAuroraPalette()
+        val isDark = auroraPalette.isDark
+        val accentCheck = auroraPalette.accent
+        val accentFocus = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7)
+        val accentPursuit = if (isDark) Color(0xFFC4B5FD) else Color(0xFF7C3AED)
 
-            IrisBodyText(sessionModel.tr("gym_exam_card_desc"))
-
-            checkHistory.firstOrNull()?.let { latest ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+        @Composable
+        fun ShowcaseHubCard(
+            iconRes: Int,
+            accent: Color,
+            title: String,
+            subtitle: String,
+            badgeText: String? = null,
+            onClick: () -> Unit,
+            modifier: Modifier = Modifier
+        ) {
+            Surface(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClick),
+                shape = RoundedCornerShape(20.dp),
+                color = auroraPalette.glassCard,
+                border = BorderStroke(1.2.dp, accent.copy(alpha = if (isDark) 0.38f else 0.42f)),
+                tonalElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        color = accent.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(id = iconRes),
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = sessionModel.tr("clarity_latest_record_fmt").format(latest.dateLabel, latest.score, latest.maxScore),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = title,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = auroraPalette.primaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = sessionModel.tr("clarity_record_count_fmt").format(checkHistory.size),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+                            text = subtitle,
+                            fontSize = 12.5.sp,
+                            color = auroraPalette.mutedText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 17.sp
                         )
+                        if (!badgeText.isNullOrBlank()) {
+                            Surface(
+                                color = accent.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.padding(top = 3.dp)
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        color = accent,
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = sessionModel.tr("gym_start_pill"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isDark) Color(0xFF062118) else Color.White,
+                                maxLines = 1
+                            )
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_chevron_right),
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFF062118) else Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
             }
-
-            IrisPrimaryButton(
-                text = sessionModel.tr("gym_start_exam_btn"),
-                shortText = sessionModel.tr("gym_start_exam_btn_short"),
-                icon = R.drawable.ic_ms_check_circle,
-                onClick = onNavigateToExam
-            )
         }
 
-        // 3. Focus Training Card
-        val focusCard: @Composable () -> Unit = {
-            IrisCard {
-                IrisCardHeader(
-                    icon = R.drawable.ic_ms_center_focus_strong,
-                    title = sessionModel.tr("gym_focus_title"),
-                    subtitle = sessionModel.tr("gym_focus_meta")
-                )
-
-                IrisBodyText(sessionModel.tr("gym_focus_card_desc"))
-
-                IrisPrimaryButton(
-                    text = sessionModel.tr("gym_start_focus_btn"),
-                    shortText = sessionModel.tr("gym_start_focus_btn_short"),
-                    icon = R.drawable.ic_ms_play_arrow,
-                    onClick = { onNavigateToGym(-1) }
-                )
-            }
+        val latestBadge = checkHistory.firstOrNull()?.let { latest ->
+            sessionModel.tr("clarity_latest_record_fmt").format(latest.dateLabel, latest.score, latest.maxScore)
         }
 
-        // 4. Pursuit Training Card
-        val pursuitCard: @Composable () -> Unit = {
-            IrisCard {
-                IrisCardHeader(
-                    icon = R.drawable.ic_ms_all_inclusive,
-                    title = sessionModel.tr("gym_pursuit_title"),
-                    subtitle = sessionModel.tr("gym_pursuit_meta")
-                )
-
-                IrisBodyText(sessionModel.tr("gym_pursuit_card_desc"))
-
-                IrisPrimaryButton(
-                    text = sessionModel.tr("gym_start_pursuit_btn"),
-                    shortText = sessionModel.tr("gym_start_pursuit_btn_short"),
-                    icon = R.drawable.ic_ms_play_arrow,
-                    onClick = { onNavigateToPursuitMode(-1) }
-                )
-            }
-        }
+        ShowcaseHubCard(
+            iconRes = R.drawable.ic_ms_ophthalmology,
+            accent = accentCheck,
+            title = sessionModel.tr("gym_exam_card_title"),
+            subtitle = sessionModel.tr("onb_showcase_c1_sub"),
+            badgeText = latestBadge,
+            onClick = onNavigateToExam
+        )
 
         if (metrics.isTwoPane) {
             Row(
@@ -276,15 +318,41 @@ fun GymAndExamTab(
                 horizontalArrangement = Arrangement.spacedBy(metrics.sectionSpacing),
                 verticalAlignment = Alignment.Top
             ) {
-                Box(modifier = Modifier.weight(1f)) { focusCard() }
-                Box(modifier = Modifier.weight(1f)) { pursuitCard() }
+                ShowcaseHubCard(
+                    iconRes = R.drawable.ic_ms_center_focus_strong,
+                    accent = accentFocus,
+                    title = sessionModel.tr("onb_showcase_c2_title"),
+                    subtitle = sessionModel.tr("onb_showcase_c2_sub"),
+                    onClick = { onNavigateToGym(-1) },
+                    modifier = Modifier.weight(1f)
+                )
+                ShowcaseHubCard(
+                    iconRes = R.drawable.ic_ms_all_inclusive,
+                    accent = accentPursuit,
+                    title = sessionModel.tr("onb_showcase_c3_title"),
+                    subtitle = sessionModel.tr("onb_showcase_c3_sub"),
+                    onClick = { onNavigateToPursuitMode(-1) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         } else {
-            focusCard()
-            pursuitCard()
+            ShowcaseHubCard(
+                iconRes = R.drawable.ic_ms_center_focus_strong,
+                accent = accentFocus,
+                title = sessionModel.tr("onb_showcase_c2_title"),
+                subtitle = sessionModel.tr("onb_showcase_c2_sub"),
+                onClick = { onNavigateToGym(-1) }
+            )
+            ShowcaseHubCard(
+                iconRes = R.drawable.ic_ms_all_inclusive,
+                accent = accentPursuit,
+                title = sessionModel.tr("onb_showcase_c3_title"),
+                subtitle = sessionModel.tr("onb_showcase_c3_sub"),
+                onClick = { onNavigateToPursuitMode(-1) }
+            )
         }
 
-        // 5. Goal Achievement Card at the very bottom
+        // 5. Goal Achievement Card at the bottom
         GoalAchievementCard(sessionModel)
     }
 }

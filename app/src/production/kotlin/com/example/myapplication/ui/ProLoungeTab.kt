@@ -63,6 +63,12 @@ fun ProSubscriptionTab(
 
     var activeIconIndex by remember { mutableIntStateOf(DynamicIconManager.getActiveIconIndex(context)) }
     var showOutingPreviewDialog by remember { mutableStateOf(false) }
+    var showAiCompatDialog by remember { mutableStateOf(false) }
+    var aiModelState by remember { mutableStateOf(GeminiNanoCoachManager.ModelState.UNKNOWN) }
+
+    LaunchedEffect(Unit) {
+        aiModelState = GeminiNanoCoachManager.checkAvailability(context)
+    }
 
     val totalRecordsCount = sessionModel.records.size
     val snowmanCollection by SnowmanGalleryManager.collectionList.collectAsState()
@@ -101,11 +107,12 @@ fun ProSubscriptionTab(
             com.example.myapplication.model.SubscriptionStatus.BILLING_RETRY -> sessionModel.tr("billing_manage_sub_btn")
             else -> sessionModel.tr("pro_pass_free_sub")
         }
-        val showSubscribeCta = !isYearly
+        val showSubscribeCta = true
+        val periodRange = remember(subscriptionState) { subscriptionState.formattedPeriodRange() }
         val ctaLabel = when {
             status == com.example.myapplication.model.SubscriptionStatus.TRIAL ||
                 status == com.example.myapplication.model.SubscriptionStatus.ACTIVE ->
-                sessionModel.tr("paywall_cta_switch_annual")
+                sessionModel.tr("sub_plan_choose_title")
             else -> sessionModel.tr("pro_pass_upgrade_btn")
         }
 
@@ -153,6 +160,25 @@ fun ProSubscriptionTab(
                     fontSize = 12.5.sp,
                     color = Color(0xFF94A3B8)
                 )
+
+                if (!periodRange.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFF0F172A),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF334155))
+                    ) {
+                        Text(
+                            text = sessionModel.tr("sub_period_fmt").format(
+                                periodRange.substringBefore(" ~ "),
+                                periodRange.substringAfter(" ~ ")
+                            ),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF83ECCB),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
 
                 if (showSubscribeCta) {
                     Button(
@@ -249,8 +275,50 @@ fun ProSubscriptionTab(
                         text = sessionModel.tr("pro_vip_card_bullets"),
                         fontSize = 12.5.sp,
                         color = Color(0xFFE2E8F0),
-                        lineHeight = 18.sp
+                        lineHeight = 19.sp
                     )
+
+                    val isAiSupported = aiModelState == GeminiNanoCoachManager.ModelState.AVAILABLE ||
+                        aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADABLE ||
+                        aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADING
+                    Surface(
+                        color = if (isAiSupported) Color(0xFF10B981).copy(alpha = 0.16f) else Color(0xFFF59E0B).copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isAiSupported) Color(0xFF34D399).copy(alpha = 0.45f) else Color(0xFFFBBF24).copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = sessionModel.tr(if (isAiSupported) "pro_ai_supported_pill" else "pro_ai_fallback_pill"),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                                lineHeight = 15.sp
+                            )
+                            Surface(
+                                color = Color.White.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable { showAiCompatDialog = true }
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("pro_ai_compat_btn"),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF93C5FD),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -517,14 +585,17 @@ fun ProSubscriptionTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowThemes.forEach { theme ->
-                            val requiredCount = when {
-                                theme.index <= 4 -> 0
-                                theme.index == 5 -> 1
-                                theme.index == 6 -> 2
-                                theme.index == 7 -> 3
-                                theme.index == 8 -> 5
-                                theme.index == 9 -> 7
-                                else -> 10
+                            val requiredCount = when (theme.index) {
+                                1 -> 0
+                                2 -> 3
+                                3 -> 5
+                                4 -> 8
+                                5 -> 12
+                                6 -> 18
+                                7 -> 25
+                                8 -> 35
+                                9 -> 50
+                                else -> 75
                             }
                             val themeUnlocked = theme.index == 1 || (isUnlocked && totalRecordsCount >= requiredCount)
                             val isApplied = activeIconIndex == theme.index
@@ -643,69 +714,177 @@ fun ProSubscriptionTab(
         }
     }
 
-    // In-App Floating Dust Outing Mode Preview Dialog
-    if (showOutingPreviewDialog) {
+    // AI Coach Device Compatibility Info Dialog
+    if (showAiCompatDialog) {
         AlertDialog(
-            onDismissRequest = { showOutingPreviewDialog = false },
+            onDismissRequest = { showAiCompatDialog = false },
             title = {
-                Text(sessionModel.tr("pro_outing_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(sessionModel.tr("pro_ai_compat_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
             text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        text = sessionModel.tr("pro_outing_dialog_body"),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-
-                    // Glowing Dust Orb Preview Animation
-                    InAppDustOrbPreview()
-
-                    Text(
-                        text = sessionModel.tr("pro_outing_dialog_perm_note"),
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                Text(
+                    text = sessionModel.tr("pro_ai_compat_body"),
+                    fontSize = 13.sp,
+                    lineHeight = 20.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             },
             confirmButton = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            showOutingPreviewDialog = false
-                            if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
-                                com.example.myapplication.service.IrisBuddyOverlayService.start(context)
-                                Toast.makeText(context, sessionModel.tr("pro_outing_started_toast"), Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, sessionModel.tr("pro_outing_perm_needed_toast"), Toast.LENGTH_LONG).show()
-                                com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(sessionModel.tr("pro_outing_start_btn"), fontWeight = FontWeight.Bold)
-                    }
-
-                    TextButton(
-                        onClick = { showOutingPreviewDialog = false },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
-                    }
+                TextButton(onClick = { showAiCompatDialog = false }) {
+                    Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
                 }
             }
         )
+    }
+
+    // Detailed Outing Lumi Explanation Sheet (Killing Point Showcase)
+    if (showOutingPreviewDialog) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showOutingPreviewDialog = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 520.dp)
+                    .heightIn(max = 680.dp),
+                shape = RoundedCornerShape(26.dp),
+                color = Color(0xFF0A1413),
+                border = BorderStroke(1.2.dp, Color(0xFF83ECCB).copy(alpha = 0.35f)),
+                tonalElevation = 8.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            color = Color(0xFF83ECCB).copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, Color(0xFF83ECCB).copy(alpha = 0.42f))
+                        ) {
+                            Text(
+                                text = sessionModel.tr("pro_outing_hero_badge"),
+                                color = Color(0xFF83ECCB),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            text = sessionModel.tr("pro_outing_dialog_title"),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 19.sp,
+                            color = Color(0xFFF3FAF7),
+                            textAlign = TextAlign.Center
+                        )
+                        InAppDustOrbPreview()
+                        Text(
+                            text = sessionModel.tr("pro_outing_dialog_body"),
+                            fontSize = 13.sp,
+                            color = Color(0xFF9EB3AC),
+                            textAlign = TextAlign.Center,
+                            lineHeight = 19.sp
+                        )
+                        val features = listOf(
+                            "pro_outing_feat_1_title" to "pro_outing_feat_1_desc",
+                            "pro_outing_feat_2_title" to "pro_outing_feat_2_desc",
+                            "pro_outing_feat_3_title" to "pro_outing_feat_3_desc",
+                            "pro_outing_feat_4_title" to "pro_outing_feat_4_desc"
+                        )
+                        features.forEachIndexed { idx, (tKey, dKey) ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFF111D1B),
+                                border = BorderStroke(1.dp, Color(0xFF233B34))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        color = Color(0xFF83ECCB).copy(alpha = 0.16f),
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                color = Color(0xFF83ECCB),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            text = sessionModel.tr(tKey),
+                                            color = Color(0xFFF3FAF7),
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = sessionModel.tr(dKey),
+                                            color = Color(0xFF9EB3AC),
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = sessionModel.tr("pro_outing_dialog_perm_note"),
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF83ECCB),
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                showOutingPreviewDialog = false
+                                if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
+                                    com.example.myapplication.service.IrisBuddyOverlayService.start(context)
+                                    Toast.makeText(context, sessionModel.tr("pro_outing_started_toast"), Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, sessionModel.tr("pro_outing_perm_needed_toast"), Toast.LENGTH_LONG).show()
+                                    com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF83ECCB),
+                                contentColor = Color(0xFF062118)
+                            )
+                        ) {
+                            Text(sessionModel.tr("pro_outing_start_btn"), fontWeight = FontWeight.ExtraBold)
+                        }
+                        TextButton(
+                            onClick = { showOutingPreviewDialog = false },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold, color = Color(0xFF9EB3AC))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
