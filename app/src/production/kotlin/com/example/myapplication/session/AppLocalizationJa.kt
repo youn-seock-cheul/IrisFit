@@ -1337,5 +1337,6 @@ internal val stringsJa: Map<String, String> = mapOf(
     "acuity_done_more" to "上のチップで他の視標も測定するか、次の検査へ進めます。",
     "acuity_measure_also_fmt" to "+ %sも測定",
     "acuity_skip_to_next" to "測定結果で次へ進む",
-    "acuity_report_interp" to "選択した視標（C視標・数字・動物）の3段階測定で両眼の近距離バランスを確認しました。"
+    "acuity_report_interp" to "選択した視標（C視標・数字・動物）の3段階測定で両眼の近距離バランスを確認しました。",
+    "acuity_measuring_target_fmt" to "測定視力 %s"
 )

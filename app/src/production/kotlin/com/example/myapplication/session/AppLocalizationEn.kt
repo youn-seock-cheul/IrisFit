@@ -1337,5 +1337,6 @@ internal val stringsEn: Map<String, String> = mapOf(
     "acuity_done_more" to "Try another chart above or continue to the next check.",
     "acuity_measure_also_fmt" to "+ Test %s",
     "acuity_skip_to_next" to "Continue with measured result",
-    "acuity_report_interp" to "Checked near visual clarity balance across both eyes using 3-stage chart testing."
+    "acuity_report_interp" to "Checked near visual clarity balance across both eyes using 3-stage chart testing.",
+    "acuity_measuring_target_fmt" to "Testing %s"
 )

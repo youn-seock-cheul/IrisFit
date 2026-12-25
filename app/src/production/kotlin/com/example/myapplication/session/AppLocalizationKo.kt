@@ -1337,5 +1337,6 @@ internal val stringsKo: Map<String, String> = mapOf(
     "acuity_done_more" to "상단 칩이나 아래 버튼으로 다른 시표도 측정해 보거나 다음 검사로 이동하세요.",
     "acuity_measure_also_fmt" to "+ %s 시표도 측정",
     "acuity_skip_to_next" to "측정 완료 결과로 다음 이동",
-    "acuity_report_interp" to "선택한 시표(C표·숫자·동물) 3단계 측정 결과로 양안 근거리 선명도 균형을 확인했습니다."
+    "acuity_report_interp" to "선택한 시표(C표·숫자·동물) 3단계 측정 결과로 양안 근거리 선명도 균형을 확인했습니다.",
+    "acuity_measuring_target_fmt" to "측정 시력 %s"
 )

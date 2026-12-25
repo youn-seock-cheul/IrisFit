@@ -580,6 +580,7 @@ private val AcuityAnimalKeys = listOf(
     "acuity_animal_turtle"
 )
 private val AcuityStageSizesDp = listOf(102, 54, 24)
+private val AcuityStageTargets = listOf("0.4", "0.7", "1.0")
 
 private fun acuityChoiceCount(type: AcuityOptotype): Int =
     if (type == AcuityOptotype.LANDOLT) RingDirection.entries.size else 6
@@ -744,6 +745,7 @@ private fun VisualAcuity3DAssessmentScreen(
 
     val rightStr = tr("exam_right_eye")
     val leftStr = tr("exam_left_eye")
+    val currentTargetAcuity = AcuityStageTargets[stage.coerceIn(0, AcuityStageTargets.lastIndex)]
     val cLabel = tr("acuity_type_c")
     val numLabel = tr("acuity_type_num")
     val animalLabel = tr("acuity_type_animal")
@@ -879,7 +881,7 @@ private fun VisualAcuity3DAssessmentScreen(
                     border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
                 ) {
                     Text(
-                        text = tr("acuity_stage_badge_fmt").format(stage + 1),
+                        text = "${tr("acuity_stage_badge_fmt").format(stage + 1)} · $currentTargetAcuity",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) accentBright else accentColor,
@@ -970,44 +972,106 @@ private fun VisualAcuity3DAssessmentScreen(
             shadowElevation = 3.dp
         ) {
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+                modifier = Modifier.fillMaxSize()
             ) {
                 val rawDp = AcuityStageSizesDp[stage.coerceIn(0, AcuityStageSizesDp.lastIndex)].dp
-                val clampedDp = minOf(rawDp, maxHeight * 0.74f, maxWidth * 0.74f)
-                when (optotype) {
-                    AcuityOptotype.LANDOLT -> {
-                        val direction = RingDirection.entries[target.coerceIn(0, RingDirection.entries.lastIndex)]
-                        Canvas(Modifier.size(clampedDp)) {
-                            val stroke = size.width * 0.22f
-                            drawArc(
-                                color = Color(0xFF0A0F0E),
-                                startAngle = direction.startAngle,
-                                sweepAngle = 270f,
-                                useCenter = false,
-                                topLeft = Offset(stroke / 2f, stroke / 2f),
-                                size = Size(size.width - stroke, size.height - stroke),
-                                style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                val clampedDp = minOf(rawDp, (maxHeight - 44.dp).coerceAtLeast(24.dp) * 0.82f, maxWidth * 0.72f)
+
+                // Top-left live target acuity pill ("측정 시력 0.4" / "0.7" / "1.0")
+                Surface(
+                    color = Color(0xFFE6F7F0),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = tr("acuity_measuring_target_fmt").format(currentTargetAcuity),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF064E3B),
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                // Top-right 3-step acuity scale indicator (0.4 · 0.7 · 1.0)
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AcuityStageTargets.forEachIndexed { idx, label ->
+                        if (idx == stage) {
+                            Surface(
+                                color = Color(0xFF059669),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = label,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF94A3B8),
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 2.dp)
                             )
                         }
                     }
-                    AcuityOptotype.NUMBER -> {
-                        val fontSp = with(density) { (clampedDp * 0.86f).toSp() }
-                        Text(
-                            text = AcuityNumbers[target.coerceIn(0, AcuityNumbers.lastIndex)].toString(),
-                            fontSize = fontSp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFF0A0F0E),
-                            maxLines = 1
-                        )
-                    }
-                    AcuityOptotype.ANIMAL -> {
-                        Canvas(Modifier.size(clampedDp * 0.94f)) {
-                            drawAcuityAnimal(
-                                kind = target.coerceIn(0, 5),
-                                fgColor = Color(0xFF0A0F0E),
-                                cutoutColor = Color.White
+                }
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (optotype) {
+                        AcuityOptotype.LANDOLT -> {
+                            val direction = RingDirection.entries[target.coerceIn(0, RingDirection.entries.lastIndex)]
+                            Canvas(Modifier.size(clampedDp)) {
+                                val stroke = size.width * 0.22f
+                                drawArc(
+                                    color = Color(0xFF0A0F0E),
+                                    startAngle = direction.startAngle,
+                                    sweepAngle = 270f,
+                                    useCenter = false,
+                                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                                    size = Size(size.width - stroke, size.height - stroke),
+                                    style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                                )
+                            }
+                        }
+                        AcuityOptotype.NUMBER -> {
+                            val fontSp = with(density) { (clampedDp * 0.86f).toSp() }
+                            Text(
+                                text = AcuityNumbers[target.coerceIn(0, AcuityNumbers.lastIndex)].toString(),
+                                fontSize = fontSp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF0A0F0E),
+                                maxLines = 1
                             )
+                        }
+                        AcuityOptotype.ANIMAL -> {
+                            Canvas(Modifier.size(clampedDp * 0.94f)) {
+                                drawAcuityAnimal(
+                                    kind = target.coerceIn(0, 5),
+                                    fgColor = Color(0xFF0A0F0E),
+                                    cutoutColor = Color.White
+                                )
+                            }
                         }
                     }
                 }

@@ -1337,5 +1337,6 @@ internal val stringsZh: Map<String, String> = mapOf(
     "acuity_done_more" to "可点击上方标签继续测试其他视标，或进入下一项检查。",
     "acuity_measure_also_fmt" to "+ 继续测%s",
     "acuity_skip_to_next" to "使用已测结果进入下一项",
-    "acuity_report_interp" to "已通过所选视标（C字表/数字/动物）3级测试确认双眼近距离清晰度平衡。"
+    "acuity_report_interp" to "已通过所选视标（C字表/数字/动物）3级测试确认双眼近距离清晰度平衡。",
+    "acuity_measuring_target_fmt" to "当前测试 %s"
 )

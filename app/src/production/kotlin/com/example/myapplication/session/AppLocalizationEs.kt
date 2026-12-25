@@ -1337,5 +1337,6 @@ internal val stringsEs: Map<String, String> = mapOf(
     "acuity_done_more" to "Prueba otro tipo arriba o avanza a la siguiente prueba.",
     "acuity_measure_also_fmt" to "+ Medir %s",
     "acuity_skip_to_next" to "Continuar con lo medido",
-    "acuity_report_interp" to "Se verificó el equilibrio de nitidez cercana en ambos ojos mediante medición de 3 niveles."
+    "acuity_report_interp" to "Se verificó el equilibrio de nitidez cercana en ambos ojos mediante medición de 3 niveles.",
+    "acuity_measuring_target_fmt" to "Midiendo %s"
 )
