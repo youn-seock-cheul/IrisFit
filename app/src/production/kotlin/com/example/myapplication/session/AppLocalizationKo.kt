@@ -1401,7 +1401,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "care_info_s4_rg_what" to "안경원처럼 빨강·초록 바탕 글자의 선명도를 비교해 눈의 초점 피로를 살펴봐요.",
     "care_info_s4_rg_how" to "양쪽 글자를 2초씩 번갈아 보고 어느 쪽이 더 진하고 또렷한지 편안히 골라주세요.",
     "care_info_s5_color_what" to "알록달록한 점 무늬 속에 숨은 숫자를 찾으며 색감 구별 컨디션을 가볍게 확인해요.",
-    "care_info_s5_color_how" to "밝은 곳에서 화면을 똑바로 보고, 숫자가 안 보이면 부담 없이 ‘잘 안 보여요’를 눌러주세요.",
+    "care_info_s5_color_how" to "밝은 곳에서 화면을 똑바로 보고, 숫자가 안 보이면 부담 없이 ‘안보임’을 눌러주세요.",
     "care_info_s6_blink_what" to "15초 동안 눈 깜빡임과 눈이 편안히 버티는 시간을 살펴 건조함을 체크해요.",
     "care_info_s6_blink_how" to "자연스럽게 깜빡여 주세요. 어둡거나 이동 중이라 측정이 어렵다면 ‘건너뛰기’로 바로 넘어가세요.",
     "line_type_clock" to "시계 방향 선",
@@ -1439,7 +1439,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "rg_ans_blur" to "양쪽 다 약간 번짐",
     "color_plate_badge_fmt" to "문제 %d / 3",
     "color_guide_one_line" to "점 무늬 속에 보이는 숫자를 골라주세요.",
-    "color_cant_see" to "잘 안 보여요",
+    "color_cant_see" to "안보임",
     "color_result_good" to "3문제 모두 편안히 구분",
     "color_result_care_fmt" to "%d/3 구분 (휴식 후 재확인)",
     "blink_mode_camera" to "카메라 자동 측정",
@@ -1632,5 +1632,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "pro_outing_feat_3_title" to "자가점검 · 16종 훈련 원터치 실행",
     "pro_outing_feat_3_desc" to "확장 패널의 [자가점검], [원근조절], [시선추적] 칩으로 원하는 눈 케어 화면을 즉시 열 수 있어요.",
     "pro_outing_feat_4_title" to "1시간 잠시 숨기기 & 언제든 종료",
-    "pro_outing_feat_4_desc" to "집중이 필요할 때는 '1시간 잠시 끄기'로 조용히 숨기거나 원할 때 바로 종료할 수 있어요."
+    "pro_outing_feat_4_desc" to "집중이 필요할 때는 '1시간 잠시 끄기'로 조용히 숨기거나 원할 때 바로 종료할 수 있어요.",
+    "acuity_feedback_wrong_fmt" to "✕ 오답 (정답: %s)",
+    "acuity_feedback_correct" to "✓ 정답"
 )

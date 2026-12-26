@@ -474,10 +474,21 @@ private fun VisionIntroScreen(
         }
 
         if (isLiveCameraDistanceSupported) {
+            val distanceAccentColor = when {
+                !isFaceDetected -> MaterialTheme.colorScheme.outlineVariant
+                isDistanceOptimal -> Color(0xFF00E676) // ~40cm (35..45cm): bright green
+                realCameraDistanceCm < 35 -> Color(0xFFFF5252) // too close: coral red
+                else -> Color(0xFFFFB300) // too far: amber
+            }
+            val lumOverlayTint = when {
+                isDistanceOptimal -> Color(0xFF052E1C)
+                realCameraDistanceCm < 35 -> Color(0xFF3B1117)
+                else -> Color(0xFF362609)
+            }
             Surface(
                 color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.5.dp, if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.outlineVariant),
+                border = BorderStroke(1.5.dp, if (isFaceDetected) distanceAccentColor.copy(alpha = 0.75f) else MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -492,7 +503,7 @@ private fun VisionIntroScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .border(
                                 2.dp,
-                                if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.outlineVariant,
+                                distanceAccentColor,
                                 RoundedCornerShape(14.dp)
                             ),
                         contentAlignment = Alignment.Center
@@ -509,8 +520,8 @@ private fun VisionIntroScreen(
                             Box(
                                 modifier = Modifier
                                     .size(92.dp)
-                                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                                    .border(2.dp, Color(0xFF00E676), CircleShape),
+                                    .background(lumOverlayTint.copy(alpha = 0.60f), CircleShape)
+                                    .border(3.dp, distanceAccentColor, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
@@ -533,10 +544,10 @@ private fun VisionIntroScreen(
                             text = if (isFaceDetected) tr("exam_face_detected_fmt").format(realCameraDistanceCm) else tr("exam_face_not_detected"),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isFaceDetected) distanceAccentColor else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Surface(
-                            color = if (isDistanceOptimal) Color(0xFF00E676).copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (isFaceDetected) distanceAccentColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
@@ -548,7 +559,7 @@ private fun VisionIntroScreen(
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isFaceDetected) distanceAccentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -741,6 +752,7 @@ private fun RowScope.AcuityAuroraChoiceTile(
     height: Dp,
     bgColor: Color,
     borderColor: Color,
+    borderWidth: Dp = 1.dp,
     onClick: () -> Unit,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -749,7 +761,7 @@ private fun RowScope.AcuityAuroraChoiceTile(
         modifier = Modifier.weight(1f).height(height),
         shape = RoundedCornerShape(15.dp),
         color = bgColor,
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(borderWidth, borderColor)
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
     }
@@ -788,6 +800,8 @@ private fun VisualAcuity3DAssessmentScreen(
     var target by rememberSaveable { mutableIntStateOf(0) }
     var runDone by rememberSaveable { mutableStateOf(false) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
+    var pendingSelectedIdx by remember { mutableIntStateOf(-1) }
+    var pendingIsWrong by remember { mutableStateOf(false) }
 
     // Packed "right|left" per optotype ("" = unmeasured)
     var resLandolt by rememberSaveable { mutableStateOf("") }
@@ -800,6 +814,17 @@ private fun VisualAcuity3DAssessmentScreen(
     val cLabel = tr("acuity_type_c")
     val numLabel = tr("acuity_type_num")
     val animalLabel = tr("acuity_type_animal")
+
+    fun targetAnswerLabel(): String = when (optotype) {
+        AcuityOptotype.LANDOLT -> when (RingDirection.entries[target.coerceIn(0, RingDirection.entries.lastIndex)]) {
+            RingDirection.UP -> "↑ ${tr("dir_up")}"
+            RingDirection.DOWN -> "↓ ${tr("dir_down")}"
+            RingDirection.LEFT -> "← ${tr("dir_left")}"
+            RingDirection.RIGHT -> "→ ${tr("dir_right")}"
+        }
+        AcuityOptotype.NUMBER -> AcuityNumbers[target.coerceIn(0, AcuityNumbers.lastIndex)].toString()
+        AcuityOptotype.ANIMAL -> tr(AcuityAnimalKeys[target.coerceIn(0, AcuityAnimalKeys.lastIndex)])
+    }
 
     fun packedFor(type: AcuityOptotype): String = when (type) {
         AcuityOptotype.LANDOLT -> resLandolt
@@ -822,6 +847,8 @@ private fun VisualAcuity3DAssessmentScreen(
     val hasAnyMeasured = resLandolt.isNotEmpty() || resNumber.isNotEmpty() || resAnimal.isNotEmpty()
 
     fun startRun(type: AcuityOptotype) {
+        pendingSelectedIdx = -1
+        pendingIsWrong = false
         optotype = type
         eyeStep = 0
         stage = 0
@@ -832,6 +859,8 @@ private fun VisualAcuity3DAssessmentScreen(
     }
 
     fun handleChipClick(type: AcuityOptotype) {
+        pendingSelectedIdx = -1
+        pendingIsWrong = false
         val isCompleted = packedFor(type).isNotEmpty()
         if (type == optotype) {
             if (runDone) startRun(type)
@@ -862,7 +891,7 @@ private fun VisualAcuity3DAssessmentScreen(
         }
     }
 
-    val handleAnswer = { answer: Int ->
+    fun commitAdvance(answer: Int) {
         val updatedMask = if (answer == target) (stageCorrectMask or (1 shl stage)) else stageCorrectMask
         if (stage < AcuityStageTargets.lastIndex) {
             stageCorrectMask = updatedMask
@@ -888,6 +917,22 @@ private fun VisualAcuity3DAssessmentScreen(
         var next = Random.nextInt(count)
         if (next == target) next = (next + 1) % count
         target = next
+        pendingSelectedIdx = -1
+        pendingIsWrong = false
+    }
+
+    LaunchedEffect(pendingSelectedIdx) {
+        if (pendingSelectedIdx >= 0) {
+            kotlinx.coroutines.delay(if (pendingIsWrong) 680L else 230L)
+            commitAdvance(pendingSelectedIdx)
+        }
+    }
+
+    val handleAnswer = { answer: Int ->
+        if (pendingSelectedIdx < 0) {
+            pendingSelectedIdx = answer
+            pendingIsWrong = (answer != target)
+        }
     }
 
     @Composable
@@ -1030,7 +1075,11 @@ private fun VisualAcuity3DAssessmentScreen(
             modifier = boxModifier,
             shape = RoundedCornerShape(18.dp),
             color = Color.White,
-            border = BorderStroke(1.4.dp, accentColor.copy(alpha = 0.35f)),
+            border = when {
+                pendingSelectedIdx < 0 -> BorderStroke(1.4.dp, accentColor.copy(alpha = 0.35f))
+                pendingIsWrong -> BorderStroke(2.4.dp, Color(0xFFEF4444))
+                else -> BorderStroke(2.2.dp, Color(0xFF10B981))
+            },
             shadowElevation = 3.dp
         ) {
             BoxWithConstraints(
@@ -1143,6 +1192,30 @@ private fun VisualAcuity3DAssessmentScreen(
                         }
                     }
                 }
+
+                if (pendingSelectedIdx >= 0) {
+                    Surface(
+                        color = if (pendingIsWrong) Color(0xFFDC2626) else Color(0xFF059669),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 8.dp)
+                    ) {
+                        Text(
+                            text = if (pendingIsWrong) {
+                                tr("acuity_feedback_wrong_fmt").format(targetAnswerLabel())
+                            } else {
+                                tr("acuity_feedback_correct")
+                            },
+                            color = Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -1158,11 +1231,26 @@ private fun VisualAcuity3DAssessmentScreen(
                 AcuityOptotype.LANDOLT -> {
                     @Composable
                     fun DirBtn(dir: RingDirection, icon: ImageVector, desc: String) {
+                        val idx = dir.ordinal
+                        val isWrongTap = pendingSelectedIdx == idx && pendingIsWrong
+                        val isCorrectTap = pendingSelectedIdx == idx && !pendingIsWrong
+                        val isRevealCorrect = pendingSelectedIdx >= 0 && pendingIsWrong && idx == target
+                        val btnBg = when {
+                            isWrongTap -> Color(0xFFEF4444).copy(alpha = 0.24f)
+                            isCorrectTap -> Color(0xFF10B981).copy(alpha = 0.22f)
+                            isRevealCorrect -> Color(0xFF10B981).copy(alpha = 0.14f)
+                            else -> dpadBg
+                        }
+                        val btnBorder = when {
+                            isWrongTap -> BorderStroke(2.dp, Color(0xFFEF4444))
+                            isCorrectTap || isRevealCorrect -> BorderStroke(2.dp, Color(0xFF10B981))
+                            else -> BorderStroke(1.2.dp, dpadBorder)
+                        }
                         Surface(
-                            onClick = { handleAnswer(dir.ordinal) },
+                            onClick = { handleAnswer(idx) },
                             shape = CircleShape,
-                            color = dpadBg,
-                            border = BorderStroke(1.2.dp, dpadBorder),
+                            color = btnBg,
+                            border = btnBorder,
                             modifier = Modifier.size(46.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1197,10 +1285,26 @@ private fun VisualAcuity3DAssessmentScreen(
                             ) {
                                 rowNums.forEachIndexed { colIdx, num ->
                                     val idx = rowIdx * 3 + colIdx
+                                    val isWrongTap = pendingSelectedIdx == idx && pendingIsWrong
+                                    val isCorrectTap = pendingSelectedIdx == idx && !pendingIsWrong
+                                    val isRevealCorrect = pendingSelectedIdx >= 0 && pendingIsWrong && idx == target
+                                    val cBg = when {
+                                        isWrongTap -> Color(0xFFEF4444).copy(alpha = 0.24f)
+                                        isCorrectTap -> Color(0xFF10B981).copy(alpha = 0.22f)
+                                        isRevealCorrect -> Color(0xFF10B981).copy(alpha = 0.14f)
+                                        else -> tileBg
+                                    }
+                                    val cBorder = when {
+                                        isWrongTap -> Color(0xFFEF4444)
+                                        isCorrectTap || isRevealCorrect -> Color(0xFF10B981)
+                                        else -> tileBorder
+                                    }
+                                    val cWidth = if (isWrongTap || isCorrectTap || isRevealCorrect) 2.dp else 1.dp
                                     AcuityAuroraChoiceTile(
                                         height = 52.dp,
-                                        bgColor = tileBg,
-                                        borderColor = tileBorder,
+                                        bgColor = cBg,
+                                        borderColor = cBorder,
+                                        borderWidth = cWidth,
                                         onClick = { handleAnswer(idx) }
                                     ) {
                                         Text(
@@ -1224,10 +1328,26 @@ private fun VisualAcuity3DAssessmentScreen(
                             ) {
                                 rowKeys.forEachIndexed { colIdx, key ->
                                     val idx = rowIdx * 3 + colIdx
+                                    val isWrongTap = pendingSelectedIdx == idx && pendingIsWrong
+                                    val isCorrectTap = pendingSelectedIdx == idx && !pendingIsWrong
+                                    val isRevealCorrect = pendingSelectedIdx >= 0 && pendingIsWrong && idx == target
+                                    val cBg = when {
+                                        isWrongTap -> Color(0xFFEF4444).copy(alpha = 0.24f)
+                                        isCorrectTap -> Color(0xFF10B981).copy(alpha = 0.22f)
+                                        isRevealCorrect -> Color(0xFF10B981).copy(alpha = 0.14f)
+                                        else -> tileBg
+                                    }
+                                    val cBorder = when {
+                                        isWrongTap -> Color(0xFFEF4444)
+                                        isCorrectTap || isRevealCorrect -> Color(0xFF10B981)
+                                        else -> tileBorder
+                                    }
+                                    val cWidth = if (isWrongTap || isCorrectTap || isRevealCorrect) 2.dp else 1.dp
                                     AcuityAuroraChoiceTile(
                                         height = 68.dp,
-                                        bgColor = tileBg,
-                                        borderColor = tileBorder,
+                                        bgColor = cBg,
+                                        borderColor = cBorder,
+                                        borderWidth = cWidth,
                                         onClick = { handleAnswer(idx) }
                                     ) {
                                         Column(
@@ -1238,7 +1358,7 @@ private fun VisualAcuity3DAssessmentScreen(
                                                 drawAcuityAnimal(
                                                     kind = idx,
                                                     fgColor = primaryText,
-                                                    cutoutColor = tileBg
+                                                    cutoutColor = cBg
                                                 )
                                             }
                                             Text(

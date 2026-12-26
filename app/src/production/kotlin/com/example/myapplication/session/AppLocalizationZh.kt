@@ -1401,7 +1401,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "care_info_s4_rg_what" to "像配镜检查一样对比红绿底文字清晰度，了解对焦疲劳。",
     "care_info_s4_rg_how" to "左右各看两秒，选择哪一侧文字显得更清晰。",
     "care_info_s5_color_what" to "在彩色圆点里找出数字，轻松确认色彩分辨状态。",
-    "care_info_s5_color_how" to "请在明亮环境下正对屏幕，看不清可直接点“看不清”。",
+    "care_info_s5_color_how" to "请在明亮环境下正对屏幕，看不清可直接点“看不见”。",
     "care_info_s6_blink_what" to "用 15 秒记录自然眨眼或眼部舒适时长，感知干涩状态。",
     "care_info_s6_blink_how" to "自然眨眼即可。光线昏暗或外出时可随时“跳过”。",
     "line_type_clock" to "时钟线",
@@ -1439,7 +1439,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "rg_ans_blur" to "两侧都略模糊",
     "color_plate_badge_fmt" to "第 %d / 3 题",
     "color_guide_one_line" to "请选择圆点里隐藏的数字。",
-    "color_cant_see" to "看不清",
+    "color_cant_see" to "看不见",
     "color_result_good" to "3 题全部轻松辨认",
     "color_result_care_fmt" to "辨认 %d/3（休息后再测）",
     "blink_mode_camera" to "相机自动计数",
@@ -1632,5 +1632,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "pro_outing_feat_3_title" to "一键直达自检与 16 项训练",
     "pro_outing_feat_3_desc" to "展开面板即可一键打开护眼自检、调焦 8 种或拉伸 8 种。",
     "pro_outing_feat_4_title" to "1 小时暂隐与随时关闭",
-    "pro_outing_feat_4_desc" to "需要专注时可暂隐 1 小时，也可随时完全关闭外出模式。"
+    "pro_outing_feat_4_desc" to "需要专注时可暂隐 1 小时，也可随时完全关闭外出模式。",
+    "acuity_feedback_wrong_fmt" to "✕ 选错了（正确: %s）",
+    "acuity_feedback_correct" to "✓ 正确"
 )

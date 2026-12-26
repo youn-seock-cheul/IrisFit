@@ -1544,69 +1544,155 @@ internal fun ContrastFocusCareStepScreen(
 }
 
 // ============================================================================================
-// STEP 05: 색감 구분 컨디션 (점 무늬 속 숫자 3문항 — 12 / 8 / 6)
+// STEP 05: 색감 구분 컨디션 (고선명 벡터-SDF 이시하라 도트 패킹 + 랜덤 출제)
 // ============================================================================================
 
-private val ColorPlateTargets = listOf(12, 8, 6)
-private val ColorPlateAnswers = listOf("12", "8", "6", "5", "3")
+internal val ColorPlatePool = listOf(2, 3, 4, 5, 6, 7, 8, 9, 12, 15)
 
-private val GlyphMasks: Map<Char, List<String>> = mapOf(
-    '1' to listOf("0010", "0110", "0010", "0010", "0010", "0010", "0111"),
-    '2' to listOf("0110", "1001", "0001", "0010", "0100", "1000", "1111"),
-    '6' to listOf("0111", "1000", "1000", "1110", "1001", "1001", "0110"),
-    '8' to listOf("0110", "1001", "1001", "0110", "1001", "1001", "0110")
+internal data class PlateDot(val nx: Float, val ny: Float, val nr: Float, val isFigure: Boolean, val shadeIdx: Int)
+
+private data class GlyphCircle(val cx: Float, val cy: Float, val r: Float)
+private data class GlyphPolyline(val pts: List<Pair<Float, Float>>)
+
+private val DigitCircles: Map<Char, List<GlyphCircle>> = mapOf(
+    '6' to listOf(GlyphCircle(0.50f, 0.67f, 0.21f)),
+    '8' to listOf(GlyphCircle(0.50f, 0.31f, 0.18f), GlyphCircle(0.50f, 0.68f, 0.21f)),
+    '9' to listOf(GlyphCircle(0.50f, 0.33f, 0.21f))
 )
 
-private data class PlateDot(val nx: Float, val ny: Float, val nr: Float, val isFigure: Boolean, val shadeIdx: Int)
+private val DigitPolylines: Map<Char, List<GlyphPolyline>> = mapOf(
+    '1' to listOf(
+        GlyphPolyline(listOf(0.34f to 0.25f, 0.54f to 0.14f, 0.54f to 0.86f)),
+        GlyphPolyline(listOf(0.32f to 0.86f, 0.76f to 0.86f))
+    ),
+    '2' to listOf(
+        GlyphPolyline(
+            listOf(
+                0.28f to 0.28f, 0.38f to 0.15f, 0.62f to 0.15f, 0.72f to 0.28f,
+                0.70f to 0.42f, 0.26f to 0.85f, 0.75f to 0.85f
+            )
+        )
+    ),
+    '3' to listOf(
+        GlyphPolyline(
+            listOf(
+                0.28f to 0.20f, 0.44f to 0.14f, 0.65f to 0.17f, 0.72f to 0.30f,
+                0.62f to 0.46f, 0.44f to 0.49f, 0.65f to 0.53f, 0.74f to 0.68f,
+                0.66f to 0.83f, 0.44f to 0.86f, 0.27f to 0.80f
+            )
+        )
+    ),
+    '4' to listOf(
+        GlyphPolyline(listOf(0.62f to 0.14f, 0.24f to 0.64f, 0.78f to 0.64f)),
+        GlyphPolyline(listOf(0.62f to 0.14f, 0.62f to 0.86f))
+    ),
+    '5' to listOf(
+        GlyphPolyline(
+            listOf(
+                0.72f to 0.15f, 0.30f to 0.15f, 0.28f to 0.46f, 0.50f to 0.44f,
+                0.68f to 0.52f, 0.73f to 0.67f, 0.65f to 0.82f, 0.45f to 0.86f, 0.27f to 0.80f
+            )
+        )
+    ),
+    '6' to listOf(
+        GlyphPolyline(listOf(0.64f to 0.14f, 0.42f to 0.28f, 0.30f to 0.48f, 0.29f to 0.67f))
+    ),
+    '7' to listOf(
+        GlyphPolyline(listOf(0.25f to 0.15f, 0.75f to 0.15f, 0.42f to 0.86f))
+    ),
+    '9' to listOf(
+        GlyphPolyline(listOf(0.71f to 0.33f, 0.70f to 0.52f, 0.58f to 0.72f, 0.38f to 0.86f))
+    )
+)
 
-private fun isInNumberMask(text: String, nx: Float, ny: Float): Boolean {
-    val glyphs = text.mapNotNull { GlyphMasks[it] }
-    if (glyphs.isEmpty()) return false
-    val totalCols = glyphs.sumOf { it[0].length } + (glyphs.size - 1)
-    val rows = glyphs[0].size
-    val scaleX = 0.62f / totalCols
-    val scaleY = 0.56f / rows
-    val startX = 0.5f - (totalCols * scaleX) / 2f
-    val startY = 0.5f - (rows * scaleY) / 2f
-    val colF = (nx - startX) / scaleX
-    val rowF = (ny - startY) / scaleY
-    val r = rowF.toInt()
-    val c = colF.toInt()
-    if (r !in 0 until rows || c < 0 || c >= totalCols) return false
-    var cursor = 0
-    glyphs.forEachIndexed { idx, g ->
-        val w = g[0].length
-        if (c in cursor until (cursor + w)) {
-            return g[r][c - cursor] == '1'
-        }
-        cursor += w
-        if (idx < glyphs.lastIndex) cursor += 1
-    }
-    return false
+private fun distToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+    val abx = bx - ax
+    val aby = by - ay
+    val apx = px - ax
+    val apy = py - ay
+    val lenSq = abx * abx + aby * aby
+    val t = if (lenSq <= 1e-6f) 0f else ((apx * abx + apy * aby) / lenSq).coerceIn(0f, 1f)
+    val cx = ax + t * abx
+    val cy = ay + t * aby
+    return kotlin.math.hypot(px - cx, py - cy)
 }
 
-private fun generatePseudoIsochromaticDots(target: Int): List<PlateDot> {
-    val rng = Random(target * 9973L + 42L)
+private fun distToSingleDigit(ch: Char, px: Float, py: Float, left: Float, top: Float, width: Float, height: Float): Float {
+    var best = Float.MAX_VALUE
+    DigitCircles[ch]?.forEach { c ->
+        val cx = left + c.cx * width
+        val cy = top + c.cy * height
+        val rx = c.r * width
+        val ry = c.r * height
+        val rAvg = (rx + ry) * 0.5f
+        val d = kotlin.math.abs(kotlin.math.hypot(px - cx, py - cy) - rAvg)
+        if (d < best) best = d
+    }
+    DigitPolylines[ch]?.forEach { poly ->
+        for (i in 0 until poly.pts.lastIndex) {
+            val (ax, ay) = poly.pts[i]
+            val (bx, by) = poly.pts[i + 1]
+            val d = distToSegment(
+                px, py,
+                left + ax * width, top + ay * height,
+                left + bx * width, top + by * height
+            )
+            if (d < best) best = d
+        }
+    }
+    return best
+}
+
+private fun signedDistanceToNumberStroke(text: String, nx: Float, ny: Float): Float {
+    if (text.isEmpty()) return Float.MAX_VALUE
+    return if (text.length == 1) {
+        val strokeRadius = 0.058f
+        distToSingleDigit(text[0], nx, ny, left = 0.24f, top = 0.17f, width = 0.52f, height = 0.66f) - strokeRadius
+    } else {
+        val strokeRadius = 0.046f
+        val d0 = distToSingleDigit(text[0], nx, ny, left = 0.16f, top = 0.20f, width = 0.31f, height = 0.60f)
+        val d1 = distToSingleDigit(text[1], nx, ny, left = 0.53f, top = 0.20f, width = 0.31f, height = 0.60f)
+        minOf(d0, d1) - strokeRadius
+    }
+}
+
+internal fun generatePseudoIsochromaticDots(target: Int, seed: Long): List<PlateDot> {
+    val rng = Random(seed)
     val dots = mutableListOf<PlateDot>()
     val text = target.toString()
-    val targetCount = 260
-    var attempts = 0
-    while (dots.size < targetCount && attempts < 5200) {
-        attempts++
-        val nx = 0.06f + rng.nextFloat() * 0.88f
-        val ny = 0.06f + rng.nextFloat() * 0.88f
-        val dx = nx - 0.5f
-        val dy = ny - 0.5f
-        if (dx * dx + dy * dy > 0.44f * 0.44f) continue
-        val nr = 0.017f + rng.nextFloat() * 0.022f
-        val overlaps = dots.any { d ->
-            val ox = d.nx - nx
-            val oy = d.ny - ny
-            val minDist = d.nr + nr + 0.005f
-            ox * ox + oy * oy < minDist * minDist
+    val passes = listOf(
+        Triple(0.016f, 0.023f, 2400),
+        Triple(0.0115f, 0.016f, 3600),
+        Triple(0.0082f, 0.0115f, 4500),
+        Triple(0.0060f, 0.0082f, 4500)
+    )
+    val plateRadius = 0.455f
+    val gap = 0.0028f
+
+    for ((minR, maxR, attempts) in passes) {
+        repeat(attempts) {
+            val nr = minR + rng.nextFloat() * (maxR - minR)
+            val nx = (0.5f - plateRadius + nr) + rng.nextFloat() * (2f * (plateRadius - nr))
+            val ny = (0.5f - plateRadius + nr) + rng.nextFloat() * (2f * (plateRadius - nr))
+            val dx = nx - 0.5f
+            val dy = ny - 0.5f
+            val maxCenter = plateRadius - nr
+            if (dx * dx + dy * dy > maxCenter * maxCenter) return@repeat
+
+            val signedDist = signedDistanceToNumberStroke(text, nx, ny)
+            // Keep figure and background circles cleanly separated across the digit contour
+            if (kotlin.math.abs(signedDist) < nr * 0.62f) return@repeat
+
+            val overlaps = dots.any { d ->
+                val ox = d.nx - nx
+                val oy = d.ny - ny
+                val minDist = d.nr + nr + gap
+                ox * ox + oy * oy < minDist * minDist
+            }
+            if (overlaps) return@repeat
+
+            dots.add(PlateDot(nx, ny, nr, signedDist < 0f, rng.nextInt(4)))
         }
-        if (overlaps) continue
-        dots.add(PlateDot(nx, ny, nr, isInNumberMask(text, nx, ny), rng.nextInt(4)))
     }
     return dots
 }
@@ -1619,35 +1705,55 @@ internal fun ColorPlateCareStepScreen(
     onNext: (status: String, detail: String) -> Unit
 ) {
     val palette = rememberCareAuroraPalette()
+    val sessionSeed = rememberSaveable { kotlin.random.Random.nextLong() }
+    val sessionTargets = remember(sessionSeed) {
+        ColorPlatePool.shuffled(Random(sessionSeed)).take(3)
+    }
+    val paletteOrder = remember(sessionSeed) {
+        listOf(0, 1, 2).shuffled(Random(sessionSeed xor 0x5A5AL))
+    }
+
     var plateIdx by rememberSaveable { mutableIntStateOf(0) }
     var correctCount by rememberSaveable { mutableIntStateOf(0) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
 
-    val target = ColorPlateTargets[plateIdx.coerceIn(0, ColorPlateTargets.lastIndex)]
-    val dots = remember(target) { generatePseudoIsochromaticDots(target) }
-    val figColors = remember(plateIdx) {
-        when (plateIdx) {
+    val safeIdx = plateIdx.coerceIn(0, sessionTargets.lastIndex)
+    val target = sessionTargets[safeIdx]
+    val dots = remember(target, sessionSeed, safeIdx) {
+        generatePseudoIsochromaticDots(target, sessionSeed + safeIdx * 104729L)
+    }
+    val activePaletteId = paletteOrder[safeIdx]
+    val figColors = remember(activePaletteId) {
+        when (activePaletteId) {
             0 -> listOf(Color(0xFFEA580C), Color(0xFFF97316), Color(0xFFDC2626), Color(0xFFFB923C))
             1 -> listOf(Color(0xFFEF4444), Color(0xFFDC2626), Color(0xFFF97316), Color(0xFFE11D48))
             else -> listOf(Color(0xFFEA580C), Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFDC2626))
         }
     }
-    val bgColors = remember(plateIdx) {
-        when (plateIdx) {
+    val bgColors = remember(activePaletteId) {
+        when (activePaletteId) {
             0 -> listOf(Color(0xFF0D9488), Color(0xFF14B8A6), Color(0xFF0F766E), Color(0xFF2DD4BF))
             1 -> listOf(Color(0xFF65A30D), Color(0xFF84CC16), Color(0xFF4D7C0F), Color(0xFFA3E635))
             else -> listOf(Color(0xFF059669), Color(0xFF10B981), Color(0xFF047857), Color(0xFF34D399))
         }
     }
 
+    val choiceNumbers = remember(target, sessionSeed, safeIdx) {
+        val distractors = ColorPlatePool
+            .filter { it != target }
+            .shuffled(Random(sessionSeed + safeIdx * 7919L))
+            .take(4)
+        (listOf(target) + distractors).sorted().map { it.toString() }
+    }
+
     fun submitAnswer(label: String) {
         val nextCorrect = if (label == target.toString()) correctCount + 1 else correctCount
-        if (plateIdx < ColorPlateTargets.lastIndex) {
+        if (plateIdx < sessionTargets.lastIndex) {
             correctCount = nextCorrect
             plateIdx += 1
         } else {
-            val status = if (nextCorrect == ColorPlateTargets.size) "good" else "care"
-            val detail = if (nextCorrect == ColorPlateTargets.size) {
+            val status = if (nextCorrect == sessionTargets.size) "good" else "care"
+            val detail = if (nextCorrect == sessionTargets.size) {
                 tr("color_result_good")
             } else {
                 tr("color_result_care_fmt").format(nextCorrect)
@@ -1677,7 +1783,7 @@ internal fun ColorPlateCareStepScreen(
                         modifier = Modifier.align(Alignment.TopStart)
                     ) {
                         Text(
-                            text = tr("color_plate_badge_fmt").format(plateIdx + 1),
+                            text = tr("color_plate_badge_fmt").format(safeIdx + 1),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (palette.isDark) palette.accentBright else palette.accent,
@@ -1702,7 +1808,7 @@ internal fun ColorPlateCareStepScreen(
         }
     }
 
-    val tileLabels = ColorPlateAnswers + tr("color_cant_see")
+    val tileLabels = choiceNumbers + tr("color_cant_see")
 
     @Composable
     fun PlateAnswerGrid() {
@@ -1716,7 +1822,7 @@ internal fun ColorPlateCareStepScreen(
                         val isCantSee = item == tr("color_cant_see")
                         Surface(
                             onClick = { submitAnswer(item) },
-                            modifier = Modifier.weight(1f).height(50.dp),
+                            modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(14.dp),
                             color = palette.tileBg,
                             border = BorderStroke(1.dp, palette.tileBorder)
@@ -1724,9 +1830,13 @@ internal fun ColorPlateCareStepScreen(
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
                                 Text(
                                     text = item,
-                                    fontSize = if (isCantSee) 11.5.sp else 19.sp,
+                                    fontSize = if (isCantSee) 16.5.sp else 19.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (isCantSee) palette.mutedText else palette.primaryText,
+                                    color = if (isCantSee) {
+                                        if (palette.isDark) Color(0xFFFDE68A) else palette.primaryText
+                                    } else {
+                                        palette.primaryText
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

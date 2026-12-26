@@ -1401,7 +1401,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "care_info_s4_rg_what" to "Compara letras sobre rojo y verde para notar si tu enfoque est\u00e1 equilibrado.",
     "care_info_s4_rg_how" to "Mira ambos lados dos segundos y elige cu\u00e1l se nota m\u00e1s definido.",
     "care_info_s5_color_what" to "Encuentra n\u00fameros entre puntos de color para una revisi\u00f3n visual ligera.",
-    "care_info_s5_color_how" to "Hazlo con buena luz. Si no lo ves claro, toca 'No se ve bien'.",
+    "care_info_s5_color_how" to "Hazlo con buena luz. Si no lo ves claro, toca 'No veo'.",
     "care_info_s6_blink_what" to "Mide 15 segundos de parpadeo o comodidad ocular para notar sequedad.",
     "care_info_s6_blink_how" to "Parpadea normal. Si est\u00e1s a oscuras o en movimiento, puedes saltar este paso.",
     "line_type_clock" to "Reloj",
@@ -1439,7 +1439,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "rg_ans_blur" to "Ambos algo borrosos",
     "color_plate_badge_fmt" to "Carta %d / 3",
     "color_guide_one_line" to "Elige el n\u00famero escondido en los puntos.",
-    "color_cant_see" to "No se ve bien",
+    "color_cant_see" to "No veo",
     "color_result_good" to "3/3 n\u00fameros claros",
     "color_result_care_fmt" to "%d/3 vistos (revisar descansado)",
     "blink_mode_camera" to "C\u00e1mara auto",
@@ -1632,5 +1632,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "pro_outing_feat_3_title" to "Acceso directo a chequeo y 16 rutinas",
     "pro_outing_feat_3_desc" to "Abre chequeo ocular, enfoque 8 o estiramiento 8 en un toque.",
     "pro_outing_feat_4_title" to "Pausa de 1h o cierre inmediato",
-    "pro_outing_feat_4_desc" to "Ocúltalo 1 hora cuando necesites concentrarte o desactívalo cuando quieras."
+    "pro_outing_feat_4_desc" to "Ocúltalo 1 hora cuando necesites concentrarte o desactívalo cuando quieras.",
+    "acuity_feedback_wrong_fmt" to "✕ Incorrecto (Era: %s)",
+    "acuity_feedback_correct" to "✓ Correcto"
 )

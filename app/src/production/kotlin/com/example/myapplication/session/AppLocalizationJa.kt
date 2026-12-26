@@ -1401,7 +1401,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "care_info_s4_rg_what" to "赤と緑の背景の文字を比べて、ピントの疲れ具合を確認します。",
     "care_info_s4_rg_how" to "左右を2秒ずつ見比べて、どちらの文字がくっきり見えるか選んでください。",
     "care_info_s5_color_what" to "カラフルな点の中に隠れた数字を見つけて、色の見分けコンディションを見ます。",
-    "care_info_s5_color_how" to "明るい場所で画面を正面から見て、見にくければ「見えにくい」を選んでください。",
+    "care_info_s5_color_how" to "明るい場所で画面を正面から見て、見にくければ「見えない」を選んでください。",
     "care_info_s6_blink_what" to "15秒間のまばたきや、目を楽に開けていられる時間から乾き具合を見ます。",
     "care_info_s6_blink_how" to "自然にまばたきしてください。暗い場所や移動中なら「スキップ」できます。",
     "line_type_clock" to "時計の線",
@@ -1439,7 +1439,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "rg_ans_blur" to "両方少しにじむ",
     "color_plate_badge_fmt" to "問題 %d / 3",
     "color_guide_one_line" to "点の中に見える数字を選んでください。",
-    "color_cant_see" to "見えにくい",
+    "color_cant_see" to "見えない",
     "color_result_good" to "3問すべて見分け良好",
     "color_result_care_fmt" to "%d/3 見分け (休憩後に再確認)",
     "blink_mode_camera" to "カメラ自動計測",
@@ -1632,5 +1632,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "pro_outing_feat_3_title" to "セルフチェック・16種訓練へ即移動",
     "pro_outing_feat_3_desc" to "パネルの3つのチップからチェック・遠近8種・視線8種をすぐに開けます。",
     "pro_outing_feat_4_title" to "1時間オフ＆いつでも終了",
-    "pro_outing_feat_4_desc" to "集中したい時は1時間だけ隠すか、いつでもお出かけモードを終了できます。"
+    "pro_outing_feat_4_desc" to "集中したい時は1時間だけ隠すか、いつでもお出かけモードを終了できます。",
+    "acuity_feedback_wrong_fmt" to "✕ 不正解（正解: %s）",
+    "acuity_feedback_correct" to "✓ 正解"
 )

@@ -1401,7 +1401,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "care_info_s4_rg_what" to "Just like an eye shop test, this compares red and green panels for focus comfort.",
     "care_info_s4_rg_how" to "Glance at both sides for two seconds each and pick which letters look sharper.",
     "care_info_s5_color_what" to "Find hidden numbers inside colorful dots for a light color-view wellness check.",
-    "care_info_s5_color_how" to "View under normal room lighting. If a number is hard to spot, tap 'Hard to see'.",
+    "care_info_s5_color_how" to "View under normal room lighting. If a number is hard to spot, tap 'Unseen'.",
     "care_info_s6_blink_what" to "Tracks natural blinking or eye comfort for 15 seconds to sense dryness.",
     "care_info_s6_blink_how" to "Blink naturally. In dark rooms or on the go, feel free to skip directly to results.",
     "line_type_clock" to "Clock Lines",
@@ -1439,7 +1439,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "rg_ans_blur" to "Both feel slightly soft",
     "color_plate_badge_fmt" to "Plate %d / 3",
     "color_guide_one_line" to "Tap the number hidden inside the dots.",
-    "color_cant_see" to "Hard to see",
+    "color_cant_see" to "Unseen",
     "color_result_good" to "All 3 plates easy to spot",
     "color_result_care_fmt" to "%d/3 spotted (recheck rested)",
     "blink_mode_camera" to "Camera Auto",
@@ -1632,5 +1632,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "pro_outing_feat_3_title" to "1-Tap Checkup & 16 Routines",
     "pro_outing_feat_3_desc" to "Jump straight to Eye Checkup, Focus 8, or Stretch 8 from the expanded quick chips.",
     "pro_outing_feat_4_title" to "1h Snooze or Stop Anytime",
-    "pro_outing_feat_4_desc" to "Hide quietly for 1 hour when focusing, or turn off Outing Mode whenever you like."
+    "pro_outing_feat_4_desc" to "Hide quietly for 1 hour when focusing, or turn off Outing Mode whenever you like.",
+    "acuity_feedback_wrong_fmt" to "✕ Wrong (Answer: %s)",
+    "acuity_feedback_correct" to "✓ Correct"
 )

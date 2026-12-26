@@ -1401,7 +1401,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "care_info_s4_rg_what" to "Compare des lettres sur fond rouge et vert pour sentir le confort de focus.",
     "care_info_s4_rg_how" to "Regardez chaque c\u00f4t\u00e9 2 secondes et choisissez le plus net.",
     "care_info_s5_color_what" to "Rep\u00e9rez des chiffres cach\u00e9s dans des points color\u00e9s pour un contr\u00f4le l\u00e9ger.",
-    "care_info_s5_color_how" to "Regardez sous un bon \u00e9clairage ou touchez 'Difficile \u00e0 voir'.",
+    "care_info_s5_color_how" to "Regardez sous un bon \u00e9clairage ou touchez 'Invisible'.",
     "care_info_s6_blink_what" to "Observe 15 secondes de clignement ou de confort pour noter la s\u00e9cheresse.",
     "care_info_s6_blink_how" to "Clignez naturellement. Dans le noir ou en d\u00e9placement, passez cette \u00e9tape.",
     "line_type_clock" to "Cadran",
@@ -1439,7 +1439,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "rg_ans_blur" to "Les deux un peu flous",
     "color_plate_badge_fmt" to "Planche %d / 3",
     "color_guide_one_line" to "Touchez le chiffre cach\u00e9 dans les points.",
-    "color_cant_see" to "Difficile \u00e0 voir",
+    "color_cant_see" to "Invisible",
     "color_result_good" to "3/3 chiffres visibles",
     "color_result_care_fmt" to "%d/3 vus (retester repos\u00e9)",
     "blink_mode_camera" to "Cam\u00e9ra auto",
@@ -1632,5 +1632,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "pro_outing_feat_3_title" to "Accès 1-tap au bilan et 16 routines",
     "pro_outing_feat_3_desc" to "Ouvrez Bilan, Focus 8 ou Étirer 8 directement depuis le panneau.",
     "pro_outing_feat_4_title" to "Pause 1h ou arrêt immédiat",
-    "pro_outing_feat_4_desc" to "Masquez 1 heure pour vous concentrer ou arrêtez le mode à tout moment."
+    "pro_outing_feat_4_desc" to "Masquez 1 heure pour vous concentrer ou arrêtez le mode à tout moment.",
+    "acuity_feedback_wrong_fmt" to "✕ Incorrect (R\u00e9ponse : %s)",
+    "acuity_feedback_correct" to "✓ Correct"
 )
