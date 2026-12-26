@@ -80,7 +80,7 @@ data class SubscriptionState(
     fun formattedPeriodRange(): String? {
         if (expiresAtTimestamp <= 0L) return null
         val days = when {
-            status == SubscriptionStatus.TRIAL -> 60L
+            status == SubscriptionStatus.TRIAL -> 30L
             activeBasePlanId == "yearly" -> 365L
             else -> 30L
         }

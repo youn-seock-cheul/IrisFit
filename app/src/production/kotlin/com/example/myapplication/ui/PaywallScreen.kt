@@ -157,7 +157,7 @@ fun PaywallScreen(
         if (productDetails.isNotEmpty()) playHasOffer else subscriptionState.status == SubscriptionStatus.NONE
     }
     val trialDays = remember(productDetails) {
-        sessionModel.billingManager.getFreeTrialDays(BillingManager.BASE_PLAN_MONTHLY) ?: 60
+        sessionModel.billingManager.getFreeTrialDays(BillingManager.BASE_PLAN_MONTHLY) ?: 30
     }
 
     val isActiveOrTrial = subscriptionState.isUnlocked

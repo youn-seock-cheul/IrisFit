@@ -53,7 +53,7 @@ android {
         applicationId = "com.irisfit.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 26112920
+        versionCode = 26112921
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

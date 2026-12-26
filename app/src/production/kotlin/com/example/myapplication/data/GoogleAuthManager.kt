@@ -26,6 +26,11 @@ object GoogleAuthManager {
      * or falls back to custom override.
      */
     fun getWebClientId(context: Context): String {
+        val direct = runCatching {
+            context.getString(com.example.myapplication.R.string.default_web_client_id)
+        }.getOrNull()
+        if (!direct.isNullOrBlank()) return direct
+
         val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
         if (resId != 0) {
             val resClientId = context.getString(resId)
