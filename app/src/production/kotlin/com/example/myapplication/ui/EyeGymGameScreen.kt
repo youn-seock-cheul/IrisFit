@@ -206,7 +206,6 @@ fun EyeGymGameScreen(
             }
             if (remainingSeconds == 0) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                IrisChimePlayer.playComplete(context)
                 hasSpokenStart = false
                 gameState = "FINISHED"
                 workoutId?.let(onGameCompleted)
@@ -617,12 +616,6 @@ fun EyeGymGameScreen(
                                     text = tr("switcher_pursuit"),
                                     icon = R.drawable.ic_ms_all_inclusive,
                                     onClick = onNavigateToPursuit,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                IrisTonalButton(
-                                    text = tr("gym_home"),
-                                    icon = R.drawable.ic_ms_arrow_back,
-                                    onClick = { leaveTraining(false) },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }

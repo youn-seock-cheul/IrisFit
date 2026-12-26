@@ -180,6 +180,9 @@ internal fun AuroraFourZoneTrainingSetup(
     onSelectLevel: (Int) -> Unit,
     selectedDurationSec: Int,
     onSelectDurationSec: (Int) -> Unit,
+    directionOptions: List<Pair<Int, String>>? = null,
+    selectedDirection: Int = 0,
+    onSelectDirection: ((Int) -> Unit)? = null,
     startLabel: String,
     startEnabled: Boolean,
     isCurrentUnlocked: Boolean,
@@ -400,6 +403,15 @@ internal fun AuroraFourZoneTrainingSetup(
                     palette = palette,
                     onSelect = onSelectDurationSec
                 )
+                if (directionOptions != null && onSelectDirection != null) {
+                    SettingChipRow(
+                        label = tr("train_dir_label"),
+                        items = directionOptions,
+                        selectedValue = selectedDirection,
+                        palette = palette,
+                        onSelect = onSelectDirection
+                    )
+                }
             }
         }
     }

@@ -49,6 +49,7 @@ fun SmoothPursuitGameScreen(
     var gameState by rememberSaveable { mutableStateOf("READY") }
     var selectedMode by rememberSaveable { mutableIntStateOf(if (initialMode in 0..7) initialMode else 0) }
     var selectedLevel by rememberSaveable { mutableIntStateOf(1) } // 0: 부드럽게, 1: 표준, 2: 넓게
+    var selectedDirection by rememberSaveable { mutableIntStateOf(0) } // 0: 정방향(시계), 1: 역방향(반시계)
     var totalDurationSeconds by rememberSaveable { mutableIntStateOf(20) }
     var remainingSeconds by rememberSaveable { mutableIntStateOf(20) }
     var workoutId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -139,7 +140,6 @@ fun SmoothPursuitGameScreen(
             animJob.cancel()
             if (remainingSeconds == 0) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                IrisChimePlayer.playComplete(context)
                 hasSpokenStart = false
                 gameState = "FINISHED"
                 workoutId?.let(onGameCompleted)
@@ -173,6 +173,12 @@ fun SmoothPursuitGameScreen(
                             totalDurationSeconds = it
                             remainingSeconds = it
                         },
+                        directionOptions = listOf(
+                            0 to tr("train_dir_forward"),
+                            1 to tr("train_dir_reverse")
+                        ),
+                        selectedDirection = selectedDirection,
+                        onSelectDirection = { selectedDirection = it },
                         startLabel = tr("pursuit_start"),
                         startEnabled = sessionModel.recordsReady && !sessionModel.busy,
                         isCurrentUnlocked = isCurrentModeUnlocked,
@@ -209,6 +215,7 @@ fun SmoothPursuitGameScreen(
                         orbitColor = palette.accent,
                         modifier = Modifier.fillMaxSize(),
                         level = selectedLevel,
+                        reverse = (selectedDirection == 1),
                         elapsedNanosProvider = { currentElapsedNanos }
                     )
 
@@ -382,12 +389,6 @@ fun SmoothPursuitGameScreen(
                                     text = tr("switcher_gym"),
                                     icon = R.drawable.ic_ms_center_focus_strong,
                                     onClick = onNavigateToGym,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                IrisTonalButton(
-                                    text = tr("gym_home"),
-                                    icon = R.drawable.ic_ms_arrow_back,
-                                    onClick = { leaveTraining(false) },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }

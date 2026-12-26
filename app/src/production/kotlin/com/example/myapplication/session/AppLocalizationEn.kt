@@ -1574,9 +1574,9 @@ internal val stringsEn: Map<String, String> = mapOf(
     "pursuit_m5_benefit" to "Encourages open, relaxed awareness across your full screen.",
     "pursuit_m6_title" to "4-Point Jump",
     "pursuit_m6_tag" to "Losing lines while reading",
-    "pursuit_m6_live" to "Shift gaze cleanly to each lit cardinal point",
+    "pursuit_m6_live" to "Shift gaze cleanly to each lit rectangle corner",
     "pursuit_m6_when" to "Helpful when your eyes skip lines during long reading sessions.",
-    "pursuit_m6_how" to "Let your eyes hop lightly from dot to dot while your head stays still.",
+    "pursuit_m6_how" to "Let your eyes hop lightly from corner to corner while your head stays still.",
     "pursuit_m6_benefit" to "Builds light, accurate gaze shifts across targets.",
     "pursuit_m7_title" to "Diamond Corner Hold",
     "pursuit_m7_tag" to "Stiff heavy eye motion",
@@ -1635,5 +1635,10 @@ internal val stringsEn: Map<String, String> = mapOf(
     "pro_outing_feat_4_desc" to "Hide quietly for 1 hour when focusing, or turn off Outing Mode whenever you like.",
     "acuity_feedback_wrong_fmt" to "✕ Wrong (Answer: %s)",
     "acuity_feedback_correct" to "✓ Correct",
-    "sub_save_48_suffix" to "(Save ~48%)"
+    "sub_save_48_suffix" to "(Save ~48%)",
+    "train_dir_label" to "Direction",
+    "train_dir_forward" to "Clockwise",
+    "train_dir_reverse" to "Counter-CW",
+    "cheer_custom_msg_label" to "Custom Cheer Message (Optional)",
+    "cheer_custom_msg_hint" to "Typing here sends your custom message instead of a preset"
 )

@@ -78,7 +78,8 @@ object PrecisionTrackingGeometry {
         level: Int, // 0: 부드럽게, 1: 표준, 2: 넓게
         elapsedNanos: Long,
         width: Float,
-        height: Float
+        height: Float,
+        reverse: Boolean = false
     ): TargetPosition {
         val marginX = width * 0.08f
         val marginY = height * 0.11f
@@ -100,72 +101,77 @@ object PrecisionTrackingGeometry {
         val elapsedSec = elapsedNanos / 1_000_000_000f
 
         return when (mode.coerceIn(0, 7)) {
-            0 -> calculateHorizontalInfinity(elapsedSec, centerX, centerY, halfW, halfH)
-            1 -> calculateVerticalFigureEight(elapsedSec, centerX, centerY, halfW, halfH)
-            2 -> calculateBidirectionalCircle(elapsedSec, centerX, centerY, halfW, halfH)
-            3 -> calculateCurvedS(elapsedSec, centerX, centerY, halfW, halfH)
-            4 -> calculateDiagonalX(elapsedSec, centerX, centerY, halfW, halfH)
-            5 -> calculateExpandingSpiral(elapsedSec, centerX, centerY, halfW, halfH)
-            6 -> calculateFourPointJump(elapsedSec, centerX, centerY, halfW, halfH)
-            else -> calculateDiamondCornerHold(elapsedSec, centerX, centerY, halfW, halfH)
+            0 -> calculateHorizontalInfinity(elapsedSec, centerX, centerY, halfW, halfH, reverse)
+            1 -> calculateVerticalFigureEight(elapsedSec, centerX, centerY, halfW, halfH, reverse)
+            2 -> calculateBidirectionalCircle(elapsedSec, centerX, centerY, halfW, halfH, reverse)
+            3 -> calculateCurvedS(elapsedSec, centerX, centerY, halfW, halfH, reverse)
+            4 -> calculateDiagonalX(elapsedSec, centerX, centerY, halfW, halfH, reverse)
+            5 -> calculateExpandingSpiral(elapsedSec, centerX, centerY, halfW, halfH, reverse)
+            6 -> calculateFourPointJump(elapsedSec, centerX, centerY, halfW, halfH, reverse)
+            else -> calculateDiamondCornerHold(elapsedSec, centerX, centerY, halfW, halfH, reverse)
         }
     }
 
     private fun easeCosine(t: Float): Float = 0.5f - 0.5f * cos(t.coerceIn(0f, 1f) * PI.toFloat())
 
-    private fun calculateHorizontalInfinity(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
-        val angle = elapsedSec * 1.15f
+    private fun calculateHorizontalInfinity(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
+        val angle = (if (reverse) -elapsedSec else elapsedSec) * 1.15f
         return TargetPosition(cx + hw * sin(angle), cy + (hh * 0.52f) * sin(2f * angle))
     }
 
-    private fun calculateVerticalFigureEight(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
-        val angle = elapsedSec * 1.15f
+    private fun calculateVerticalFigureEight(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
+        val angle = (if (reverse) -elapsedSec else elapsedSec) * 1.15f
         return TargetPosition(cx + (hw * 0.62f) * sin(2f * angle), cy + hh * sin(angle))
     }
 
-    private fun calculateBidirectionalCircle(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+    private fun calculateBidirectionalCircle(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
         val cycleSec = elapsedSec % 20f
-        val signedSec = if (cycleSec < 10f) cycleSec else (20f - cycleSec)
+        val baseSec = if (cycleSec < 10f) cycleSec else (20f - cycleSec)
+        val signedSec = if (reverse) -baseSec else baseSec
         val angle = signedSec * 1.25f
         val radius = minOf(hw, hh)
         return TargetPosition(cx + radius * cos(angle), cy + radius * sin(angle))
     }
 
-    private fun calculateCurvedS(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+    private fun calculateCurvedS(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
         val sweepTime = 3.2f
         val fullCycle = 2f * sweepTime
         val t = elapsedSec % fullCycle
-        val progress = if (t < sweepTime) t / sweepTime else 1f - (t - sweepTime) / sweepTime
+        val rawProgress = if (t < sweepTime) t / sweepTime else 1f - (t - sweepTime) / sweepTime
+        val progress = if (reverse) 1f - rawProgress else rawProgress
         val sp = easeCosine(progress)
         return TargetPosition(cx - hw + 2f * hw * sp, cy + (hh * 0.72f) * sin(2f * PI.toFloat() * sp))
     }
 
-    private fun calculateDiagonalX(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+    private fun calculateDiagonalX(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
         val t = elapsedSec % 10f
         return if (t < 5f) {
-            val u = easeCosine(t / 5f)
+            val raw = easeCosine(t / 5f)
+            val u = if (reverse) 1f - raw else raw
             TargetPosition(cx - hw + 2f * hw * u, cy - hh + 2f * hh * u)
         } else {
-            val u = easeCosine((t - 5f) / 5f)
+            val raw = easeCosine((t - 5f) / 5f)
+            val u = if (reverse) 1f - raw else raw
             TargetPosition(cx + hw - 2f * hw * u, cy - hh + 2f * hh * u)
         }
     }
 
-    private fun calculateExpandingSpiral(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+    private fun calculateExpandingSpiral(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
         val maxR = minOf(hw, hh)
         val rFactor = 0.22f + 0.78f * (0.5f - 0.5f * cos(elapsedSec * 0.7f))
-        val angle = elapsedSec * 1.65f
+        val angle = (if (reverse) -elapsedSec else elapsedSec) * 1.65f
         return TargetPosition(cx + maxR * rFactor * cos(angle), cy + maxR * rFactor * sin(angle))
     }
 
-    private fun calculateFourPointJump(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+    private fun calculateFourPointJump(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
         val slotSec = 1.4f
-        val pts = listOf(
-            TargetPosition(cx, cy - hh * 0.85f),
-            TargetPosition(cx + hw * 0.85f, cy),
-            TargetPosition(cx, cy + hh * 0.85f),
-            TargetPosition(cx - hw * 0.85f, cy)
+        val basePts = listOf(
+            TargetPosition(cx - hw * 0.88f, cy - hh * 0.88f), // Top-Left
+            TargetPosition(cx + hw * 0.88f, cy - hh * 0.88f), // Top-Right
+            TargetPosition(cx + hw * 0.88f, cy + hh * 0.88f), // Bottom-Right
+            TargetPosition(cx - hw * 0.88f, cy + hh * 0.88f)  // Bottom-Left
         )
+        val pts = if (reverse) basePts.reversed() else basePts
         val idx = ((elapsedSec / slotSec).toInt()) % pts.size
         val prevIdx = (idx + pts.size - 1) % pts.size
         val local = elapsedSec % slotSec
@@ -180,14 +186,15 @@ object PrecisionTrackingGeometry {
         }
     }
 
-    private fun calculateDiamondCornerHold(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float): TargetPosition {
+    private fun calculateDiamondCornerHold(elapsedSec: Float, cx: Float, cy: Float, hw: Float, hh: Float, reverse: Boolean): TargetPosition {
         val segSec = 1.8f
-        val pts = listOf(
+        val basePts = listOf(
             TargetPosition(cx, cy - hh),
             TargetPosition(cx + hw, cy),
             TargetPosition(cx, cy + hh),
             TargetPosition(cx - hw, cy)
         )
+        val pts = if (reverse) basePts.reversed() else basePts
         val idx = ((elapsedSec / segSec).toInt()) % pts.size
         val nextIdx = (idx + 1) % pts.size
         val local = elapsedSec % segSec
@@ -224,6 +231,7 @@ fun SatelliteOrbitCanvas(
     orbitColor: Color,
     modifier: Modifier = Modifier,
     level: Int = 1,
+    reverse: Boolean = false,
     elapsedNanosProvider: (() -> Long)? = null
 ) {
     val bgTint = lerp(Color(0xFF060B12), orbitColor, 0.08f)
@@ -236,7 +244,8 @@ fun SatelliteOrbitCanvas(
             level = level,
             elapsedNanos = elapsedNanos,
             width = size.width,
-            height = size.height
+            height = size.height,
+            reverse = reverse
         )
 
         val targetCenter = Offset(targetPos.x, targetPos.y)

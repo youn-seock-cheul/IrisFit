@@ -1574,9 +1574,9 @@ internal val stringsZh: Map<String, String> = mapOf(
     "pursuit_m5_benefit" to "帮助重新打开轻松宽广的视觉感受。",
     "pursuit_m6_title" to "四向定点跳转",
     "pursuit_m6_tag" to "阅读易串行时",
-    "pursuit_m6_live" to "轻快移向依次亮起的上下左右光点",
+    "pursuit_m6_live" to "轻快移向依次亮起的四角光点",
     "pursuit_m6_when" to "读长文容易看串行、注意力散时。",
-    "pursuit_m6_how" to "头保持不动，双眼轻快精准切换落点。",
+    "pursuit_m6_how" to "头保持不动，双眼轻快精准切换四角落点。",
     "pursuit_m6_benefit" to "锻炼轻盈精准的目标切换节奏。",
     "pursuit_m7_title" to "菱形端点停留",
     "pursuit_m7_tag" to "眼球沉重僵硬时",
@@ -1635,5 +1635,10 @@ internal val stringsZh: Map<String, String> = mapOf(
     "pro_outing_feat_4_desc" to "需要专注时可暂隐 1 小时，也可随时完全关闭外出模式。",
     "acuity_feedback_wrong_fmt" to "✕ 选错了（正确: %s）",
     "acuity_feedback_correct" to "✓ 正确",
-    "sub_save_48_suffix" to "(约省 48%)"
+    "sub_save_48_suffix" to "(约省 48%)",
+    "train_dir_label" to "方向",
+    "train_dir_forward" to "顺时针",
+    "train_dir_reverse" to "逆时针",
+    "cheer_custom_msg_label" to "自定义鼓励语（可选）",
+    "cheer_custom_msg_hint" to "输入后将优先发送您的自定义消息"
 )

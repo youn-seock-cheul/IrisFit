@@ -1574,9 +1574,9 @@ internal val stringsJa: Map<String, String> = mapOf(
     "pursuit_m5_benefit" to "狭まった視界感覚を柔らかく広げます。",
     "pursuit_m6_title" to "4方向ポイント移動",
     "pursuit_m6_tag" to "行を見失いやすい時",
-    "pursuit_m6_live" to "上下左右に光る点へ視線を軽く移します",
+    "pursuit_m6_live" to "四角の4隅に光る点へ視線を軽く移します",
     "pursuit_m6_when" to "長い文章で行が飛びやすい時に。",
-    "pursuit_m6_how" to "顔を固定して点から点へ軽く視線を運びます。",
+    "pursuit_m6_how" to "顔を固定して四角の隅から隅へ軽く視線を運びます。",
     "pursuit_m6_benefit" to "狙った位置へ正確に目を移す感覚を整えます。",
     "pursuit_m7_title" to "ひし形コーナー静止",
     "pursuit_m7_tag" to "目が重く動きにくい時",
@@ -1635,5 +1635,10 @@ internal val stringsJa: Map<String, String> = mapOf(
     "pro_outing_feat_4_desc" to "集中したい時は1時間だけ隠すか、いつでもお出かけモードを終了できます。",
     "acuity_feedback_wrong_fmt" to "✕ 不正解（正解: %s）",
     "acuity_feedback_correct" to "✓ 正解",
-    "sub_save_48_suffix" to "(約48%お得)"
+    "sub_save_48_suffix" to "(約48%お得)",
+    "train_dir_label" to "方向",
+    "train_dir_forward" to "時計回り",
+    "train_dir_reverse" to "反時計回り",
+    "cheer_custom_msg_label" to "自由メッセージ入力（任意）",
+    "cheer_custom_msg_hint" to "入力すると下の定型文の代わりにこのメッセージが送られます"
 )

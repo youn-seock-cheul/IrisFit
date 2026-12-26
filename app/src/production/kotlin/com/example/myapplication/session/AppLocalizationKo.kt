@@ -1574,9 +1574,9 @@ internal val stringsKo: Map<String, String> = mapOf(
     "pursuit_m5_benefit" to "좁아진 시야 감각을 바깥으로 부드럽게 열어주는 데 도움이 돼요.",
     "pursuit_m6_title" to "4방향 포인트 점프",
     "pursuit_m6_tag" to "글 읽다 줄을 놓칠 때",
-    "pursuit_m6_live" to "상·하·좌·우 켜지는 점으로 시선을 가볍게 옮기세요",
+    "pursuit_m6_live" to "좌상·우상·우하·좌하 사각 모서리로 시선을 가볍게 옮기세요",
     "pursuit_m6_when" to "긴 글을 읽다가 줄이 자꾸 헷갈리거나 집중이 흐려질 때 좋아요.",
-    "pursuit_m6_how" to "점이 새 위치에 나타나면 고개는 두고 눈동자만 가볍게 점프해 바라보세요.",
+    "pursuit_m6_how" to "점이 사각 모서리에 나타나면 고개는 두고 눈동자만 가볍게 점프해 바라보세요.",
     "pursuit_m6_benefit" to "시선을 원하는 곳으로 정확하고 빠르게 옮기는 감각을 깨워줘요.",
     "pursuit_m7_title" to "마름모 끝점 머물기",
     "pursuit_m7_tag" to "눈동자가 무겁고 뻣뻣할 때",
@@ -1635,5 +1635,10 @@ internal val stringsKo: Map<String, String> = mapOf(
     "pro_outing_feat_4_desc" to "집중이 필요할 때는 '1시간 잠시 끄기'로 조용히 숨기거나 원할 때 바로 종료할 수 있어요.",
     "acuity_feedback_wrong_fmt" to "✕ 오답 (정답: %s)",
     "acuity_feedback_correct" to "✓ 정답",
-    "sub_save_48_suffix" to "(약 48% 절약)"
+    "sub_save_48_suffix" to "(약 48% 절약)",
+    "train_dir_label" to "방향",
+    "train_dir_forward" to "정방향 (시계)",
+    "train_dir_reverse" to "역방향 (반시계)",
+    "cheer_custom_msg_label" to "직접 응원 메시지 입력 (선택)",
+    "cheer_custom_msg_hint" to "직접 입력하면 아래 문구 대신 이 메시지가 전송돼요"
 )

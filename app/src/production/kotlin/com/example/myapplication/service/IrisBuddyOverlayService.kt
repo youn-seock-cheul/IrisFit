@@ -368,7 +368,9 @@ class IrisBuddyOverlayService : Service() {
             y = (metrics.heightPixels * 0.36f).toInt()
         }
 
-        val orb = LumiDustOrbView(this)
+        val orb = LumiDustOrbView(this).apply {
+            alpha = 0.46f
+        }
         var startX = 0
         var startY = 0
         var touchX = 0f
@@ -378,6 +380,7 @@ class IrisBuddyOverlayService : Service() {
         orb.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    orb.alpha = 0.94f
                     startX = params.x
                     startY = params.y
                     touchX = event.rawX
@@ -395,6 +398,7 @@ class IrisBuddyOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    orb.animate().alpha(0.46f).setDuration(300L).start()
                     if (!moved) {
                         expandLumiFacePanel(params.y)
                     } else {
@@ -407,6 +411,10 @@ class IrisBuddyOverlayService : Service() {
                         params.x = targetX
                         runCatching { wm.updateViewLayout(orb, params) }
                     }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    orb.animate().alpha(0.46f).setDuration(300L).start()
                     true
                 }
                 else -> false

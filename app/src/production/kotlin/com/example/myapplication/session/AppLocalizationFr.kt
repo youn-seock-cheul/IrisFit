@@ -1574,9 +1574,9 @@ internal val stringsFr: Map<String, String> = mapOf(
     "pursuit_m5_benefit" to "Rouvre une sensation d'espace visuel.",
     "pursuit_m6_title" to "Saut 4 points",
     "pursuit_m6_tag" to "Perte de ligne",
-    "pursuit_m6_live" to "Rejoignez chaque point \u00e9clair\u00e9",
+    "pursuit_m6_live" to "Rejoignez chaque coin \u00e9clair\u00e9",
     "pursuit_m6_when" to "Si vos yeux sautent des lignes en lisant.",
-    "pursuit_m6_how" to "Passez l\u00e9g\u00e8rement d'un point \u00e0 l'autre.",
+    "pursuit_m6_how" to "Passez l\u00e9g\u00e8rement d'un coin \u00e0 l'autre sans bouger la t\u00eate.",
     "pursuit_m6_benefit" to "Aff\u00fbte la pr\u00e9cision des d\u00e9placements visuels.",
     "pursuit_m7_title" to "Pause en losange",
     "pursuit_m7_tag" to "Regard lourd et raide",
@@ -1635,5 +1635,10 @@ internal val stringsFr: Map<String, String> = mapOf(
     "pro_outing_feat_4_desc" to "Masquez 1 heure pour vous concentrer ou arrêtez le mode à tout moment.",
     "acuity_feedback_wrong_fmt" to "✕ Incorrect (R\u00e9ponse : %s)",
     "acuity_feedback_correct" to "✓ Correct",
-    "sub_save_48_suffix" to "(~48 % d'économie)"
+    "sub_save_48_suffix" to "(~48 % d'économie)",
+    "train_dir_label" to "Sens",
+    "train_dir_forward" to "Horaire",
+    "train_dir_reverse" to "Antihoraire",
+    "cheer_custom_msg_label" to "Message personnalisé (optionnel)",
+    "cheer_custom_msg_hint" to "Saisissez ici pour envoyer votre texte au lieu du modèle"
 )

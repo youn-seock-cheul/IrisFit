@@ -1574,9 +1574,9 @@ internal val stringsEs: Map<String, String> = mapOf(
     "pursuit_m5_benefit" to "Devuelve sensaci\u00f3n de amplitud visual.",
     "pursuit_m6_title" to "Salto 4 puntos",
     "pursuit_m6_tag" to "Perder renglones",
-    "pursuit_m6_live" to "Salta con la vista a cada punto encendido",
+    "pursuit_m6_live" to "Salta con la vista a cada esquina encendida",
     "pursuit_m6_when" to "Si te cuesta seguir l\u00edneas largas.",
-    "pursuit_m6_how" to "Cambia suavemente entre arriba, lados y abajo.",
+    "pursuit_m6_how" to "Cambia suavemente entre las cuatro esquinas sin mover la cabeza.",
     "pursuit_m6_benefit" to "Mejora la precisi\u00f3n y agilidad visual.",
     "pursuit_m7_title" to "Pausa en rombo",
     "pursuit_m7_tag" to "Mirada pesada",
@@ -1635,5 +1635,10 @@ internal val stringsEs: Map<String, String> = mapOf(
     "pro_outing_feat_4_desc" to "Ocúltalo 1 hora cuando necesites concentrarte o desactívalo cuando quieras.",
     "acuity_feedback_wrong_fmt" to "✕ Incorrecto (Era: %s)",
     "acuity_feedback_correct" to "✓ Correcto",
-    "sub_save_48_suffix" to "(Ahorra ~48%)"
+    "sub_save_48_suffix" to "(Ahorra ~48%)",
+    "train_dir_label" to "Dirección",
+    "train_dir_forward" to "Horario",
+    "train_dir_reverse" to "Antihorario",
+    "cheer_custom_msg_label" to "Mensaje propio (opcional)",
+    "cheer_custom_msg_hint" to "Si escribes aquí se enviará tu texto en lugar del predefinido"
 )

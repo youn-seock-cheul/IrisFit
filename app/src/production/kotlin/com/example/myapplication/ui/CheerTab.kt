@@ -478,12 +478,14 @@ fun CheerTab(
             GlobalCheerManager.getFixedSendMessages(sessionModel.currentLang)
         }
         var selectedMsgIndex by remember { mutableIntStateOf(0) }
+        var customCheerText by remember { mutableStateOf("") }
 
         LaunchedEffect(showSendSheet) {
             if (showSendSheet) {
                 searchQuery = ""
                 selectedTarget = ""
                 remoteVerifiedTarget = ""
+                customCheerText = ""
                 hasSearched = false
                 isCheckingHandle = false
             }
@@ -753,12 +755,32 @@ fun CheerTab(
                     }
                 }
 
+                // Custom Message Input Field (Optional)
+                OutlinedTextField(
+                    value = customCheerText,
+                    onValueChange = { if (it.length <= 60) customCheerText = it },
+                    label = { Text(sessionModel.tr("cheer_custom_msg_label"), fontSize = 12.sp) },
+                    placeholder = { Text(sessionModel.tr("cheer_custom_msg_hint"), fontSize = 11.5.sp) },
+                    singleLine = true,
+                    trailingIcon = {
+                        if (customCheerText.isNotEmpty()) {
+                            IconButton(onClick = { customCheerText = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                val effectiveCheerMessage = customCheerText.trim().ifBlank { presetMessages[selectedMsgIndex] }
+
                 Button(
                     onClick = {
                         isSending = true
                         GlobalCheerManager.sendSelectedCheer(
                             context = context,
-                            selectedMessage = presetMessages[selectedMsgIndex],
+                            selectedMessage = effectiveCheerMessage,
                             targetUserId = selectedTarget,
                             isPro = isProUnlocked
                         ) { ok, feedback ->
@@ -791,7 +813,7 @@ fun CheerTab(
 
                 OutlinedButton(
                     onClick = {
-                        val msg = presetMessages[selectedMsgIndex]
+                        val msg = effectiveCheerMessage
                         val verifiedTarget = selectedTarget.takeIf { isVerifiedSelected }
                         if (cooldownSec <= 0) {
                             val grew = GlobalCheerManager.advanceSnowmanOnLinkShare(context, verifiedTarget)
