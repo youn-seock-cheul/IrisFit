@@ -408,13 +408,22 @@ fun AnnualPlanManageScreen(
                             .padding(top = 2.dp)
                             .size(15.dp)
                     )
-                    Text(
-                        text = "${sessionModel.tr("paywall_deferred_note")}\n${sessionModel.tr("onb_s4_notice")}",
-                        color = PlanTextSecondary,
-                        fontSize = 11.5.sp,
-                        textAlign = TextAlign.Start,
-                        lineHeight = 17.sp
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = sessionModel.tr("paywall_deferred_note"),
+                            color = PlanTextSecondary,
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Start,
+                            lineHeight = 17.sp
+                        )
+                        Text(
+                            text = sessionModel.tr("onb_s4_notice"),
+                            color = PlanTextSecondary,
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Start,
+                            lineHeight = 17.sp
+                        )
+                    }
                 }
 
                 // Clear, self-explanatory 2-row subscription utility card

@@ -1474,11 +1474,7 @@ private fun OnboardingStep4Paywall(
                     ) {
                         Icon(Icons.Rounded.Star, null, tint = Color(0xFFFDE047), modifier = Modifier.size(16.dp))
                         Text(
-                            text = if (isActiveOrTrial) {
-                                sessionModel.tr("paywall_annual_upgrade_header")
-                            } else {
-                                sessionModel.tr("onb_s4_badge")
-                            },
+                            text = sessionModel.tr("onb_s4_badge"),
                             color = Color(0xFFD5F9EC),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
@@ -1606,45 +1602,21 @@ private fun OnboardingStep4Paywall(
                                 )
                             }
                             Text(
-                                text = if (hasFreeTrialOffer) {
-                                    sessionModel.tr("onb_s4_price_trial_fmt").format(resolvedMonthly)
-                                } else {
-                                    "$resolvedMonthly / ${sessionModel.tr("paywall_period_month")}"
-                                },
+                                text = "$resolvedMonthly / ${sessionModel.tr("paywall_period_month")}",
                                 color = AuroraTextPrimary,
-                                fontSize = 19.5.sp,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                lineHeight = 26.sp
+                                lineHeight = 25.sp
                             )
-                            val periodRange = subscriptionState.formattedPeriodRange()
-                            if (isActiveOrTrial && !periodRange.isNullOrBlank()) {
-                                Text(
-                                    text = sessionModel.tr("sub_period_fmt").format(
-                                        periodRange.substringBefore(" ~ "),
-                                        periodRange.substringAfter(" ~ ")
-                                    ),
-                                    color = AuroraMint,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                            Text(
+                                text = "$resolvedAnnual / ${sessionModel.tr("paywall_period_year")} ${sessionModel.tr("sub_save_48_suffix")}",
+                                color = AuroraMint,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 20.sp
+                            )
                         }
                     }
-                }
-
-                // Subtle annual option tucked to the side below the monthly card
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Text(
-                        text = sessionModel.tr("onb_s4_annual_side_fmt").format(resolvedAnnual),
-                        color = AuroraTextMuted,
-                        fontSize = 11.5.sp,
-                        textAlign = TextAlign.End
-                    )
                 }
 
                 // Preserved Data reassurance for expired/returning users
@@ -1678,7 +1650,7 @@ private fun OnboardingStep4Paywall(
                         text = sessionModel.tr("onb_s4_notice"),
                         color = AuroraTextSecondary,
                         fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                         lineHeight = 18.sp
                     )
                 }

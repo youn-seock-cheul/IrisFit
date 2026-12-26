@@ -101,8 +101,7 @@ fun ProSubscriptionTab(
         }
         val subText = when (status) {
             com.example.myapplication.model.SubscriptionStatus.TRIAL -> sessionModel.tr("pro_pass_welcome_sub")
-            com.example.myapplication.model.SubscriptionStatus.ACTIVE ->
-                if (isYearly) sessionModel.tr("pro_pass_active_sub") else sessionModel.tr("paywall_deferred_note")
+            com.example.myapplication.model.SubscriptionStatus.ACTIVE -> sessionModel.tr("pro_pass_active_sub")
             com.example.myapplication.model.SubscriptionStatus.CANCELED -> sessionModel.tr("paywall_data_preserved_note")
             com.example.myapplication.model.SubscriptionStatus.BILLING_RETRY -> sessionModel.tr("billing_manage_sub_btn")
             else -> sessionModel.tr("pro_pass_free_sub")
