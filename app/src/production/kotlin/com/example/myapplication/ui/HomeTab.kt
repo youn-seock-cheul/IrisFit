@@ -102,6 +102,7 @@ import java.util.Locale
 fun WellnessHomeTab(
     sessionModel: GuidedSessionViewModel,
     modifier: Modifier,
+    onNavigateToExam: () -> Unit = {},
     onNavigateToGym: (Int) -> Unit = {},
     onNavigateToPursuit: () -> Unit = {},
     onNavigateToPursuitSelect: () -> Unit = {},
@@ -112,7 +113,7 @@ fun WellnessHomeTab(
     var showFatigueStartupDialog by remember { mutableStateOf(false) }
     var hasShownStartupPopup by rememberSaveable { mutableStateOf(false) }
 
-    val todayDate = remember { LocalDate.parse(sessionModel.today) }
+    val todayDate = remember(sessionModel.today) { LocalDate.parse(sessionModel.today) }
     val sevenDayPoints = remember(sessionModel.records, todayDate, sessionModel.currentLang) {
         val locale = Locale.forLanguageTag(sessionModel.currentLang)
         (6 downTo 0).map { offset ->
@@ -124,7 +125,7 @@ fun WellnessHomeTab(
         }
     }
     val streakDays = remember(sessionModel.records, todayDate) {
-        RestHistory.currentRestStreak(sessionModel.records, todayDate)
+        RestHistory.currentCareStreak(sessionModel.records, todayDate)
     }
     val totalRecordsCount = sessionModel.records.size
 
@@ -151,80 +152,96 @@ fun WellnessHomeTab(
                 tonalElevation = 8.dp
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    val fatigueScrollState = rememberScrollState()
+                    IrisScrollMoreBox(
+                        scrollState = fatigueScrollState,
+                        fadeColor = MaterialTheme.colorScheme.surfaceVariant,
+                        bottomPadding = 4.dp,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .size(40.dp)
-                                .background(Color(0xFFFF5252).copy(alpha = 0.2f), CircleShape),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .verticalScroll(fatigueScrollState),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_ms_lightbulb),
-                                contentDescription = null,
-                                tint = Color(0xFFFF5252),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .background(Color(0xFFFF5252).copy(alpha = 0.2f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_ms_lightbulb),
+                                        contentDescription = null,
+                                        tint = Color(0xFFFF5252),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = sessionModel.tr("fatigue_popup_title"),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = sessionModel.tr("fatigue_popup_sub"),
+                                        fontSize = 11.sp,
+                                        color = Color(0xFFFF5252),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
                             Text(
-                                text = sessionModel.tr("fatigue_popup_title"),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = sessionModel.tr("fatigue_popup_sub"),
-                                fontSize = 11.sp,
-                                color = Color(0xFFFF5252),
-                                fontWeight = FontWeight.SemiBold
+                                text = sessionModel.tr("fatigue_popup_body"),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 18.sp
                             )
                         }
                     }
 
-                    Text(
-                        text = sessionModel.tr("fatigue_popup_body"),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 18.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
+                    // Sticky Zero-Scroll CTA Footer
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Button(
+                        IrisPrimaryButton(
+                            text = sessionModel.tr("home_exam_tile"),
+                            shortText = sessionModel.tr("home_exam_tile_short"),
+                            icon = R.drawable.ic_ms_ophthalmology,
                             onClick = {
                                 showFatigueStartupDialog = false
-                                sessionModel.prepare()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                        ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_timer), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("home_rest_tile"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
+                                onNavigateToExam()
+                            }
+                        )
 
                         OutlinedButton(
                             onClick = {
                                 showFatigueStartupDialog = false
                                 onNavigateToGym(0)
                             },
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("fatigue_btn_gym"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            IrisAdaptiveButtonLabel(
+                                text = sessionModel.tr("fatigue_btn_gym"),
+                                shortText = sessionModel.tr("gym_start_focus_btn_short"),
+                                baseFontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
 
                         OutlinedButton(
@@ -232,20 +249,26 @@ fun WellnessHomeTab(
                                 showFatigueStartupDialog = false
                                 onNavigateToPursuit()
                             },
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(sessionModel.tr("fatigue_btn_pursuit"), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            IrisAdaptiveButtonLabel(
+                                text = sessionModel.tr("fatigue_btn_pursuit"),
+                                shortText = sessionModel.tr("gym_start_pursuit_btn_short"),
+                                baseFontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                    }
 
-                    TextButton(
-                        onClick = { showFatigueStartupDialog = false },
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    ) {
-                        Text(sessionModel.tr("btn_cancel"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(
+                            onClick = { showFatigueStartupDialog = false },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(sessionModel.tr("btn_cancel"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -272,7 +295,7 @@ fun WellnessHomeTab(
                     )
                 }
                 IrisPill(
-                    text = "${streakDays}d",
+                    text = sessionModel.tr("streak_days_short_fmt").format(streakDays),
                     icon = R.drawable.ic_ms_local_fire_department
                 )
             }
@@ -372,15 +395,6 @@ fun WellnessHomeTab(
             }
         }
 
-        val screenTime = sessionModel.screenTimeResult?.let {
-            ScreenTimeManager.formatScreenTime(it, sessionModel.currentLang)
-        } ?: sessionModel.tr("not_measured")
-        Text(
-            sessionModel.tr("screen_usage_today").format(screenTime),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
         if (metrics.isTwoPane) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -391,6 +405,7 @@ fun WellnessHomeTab(
                     LegacyBatteryTheme {
                         EyePedometerCard(
                             sessionModel = sessionModel,
+                            onNavigateToExam = onNavigateToExam,
                             onNavigateToGym = { onNavigateToGym(-1) },
                             onNavigateToPursuit = onNavigateToPursuit,
                             onOpenPaywall = onOpenPaywall
@@ -409,6 +424,7 @@ fun WellnessHomeTab(
             LegacyBatteryTheme {
                 EyePedometerCard(
                     sessionModel = sessionModel,
+                    onNavigateToExam = onNavigateToExam,
                     onNavigateToGym = { onNavigateToGym(-1) },
                     onNavigateToPursuit = onNavigateToPursuit,
                     onOpenPaywall = onOpenPaywall

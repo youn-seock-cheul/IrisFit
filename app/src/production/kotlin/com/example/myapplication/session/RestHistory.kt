@@ -21,6 +21,21 @@ object RestHistory {
         return streak
     }
 
+    /** Counts consecutive days with any recorded eye-care action (rest, checkup credit, focus, or stretch). */
+    fun currentCareStreak(records: List<CompletionRecord>, today: LocalDate): Int {
+        val careDays = records.asSequence()
+            .map { LocalDate.parse(it.completedLocalDate) }
+            .filter { !it.isAfter(today) }
+            .toSet()
+        var day = if (today in careDays) today else today.minusDays(1)
+        var streak = 0
+        while (day in careDays) {
+            streak++
+            day = day.minusDays(1)
+        }
+        return streak
+    }
+
     fun counts(records: List<CompletionRecord>, from: LocalDate, through: LocalDate): RestCounts {
         require(!through.isBefore(from))
         val selected = records.filter {

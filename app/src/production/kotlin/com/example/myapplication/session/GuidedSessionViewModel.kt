@@ -40,6 +40,10 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
 
     init {
         billingManager.startBillingConnection()
+        com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
+            application,
+            entitlementManager
+        )
     }
 
     private val session = GuidedSession(SystemClock::elapsedRealtime) { UUID.randomUUID().toString() }
@@ -145,6 +149,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         runCatching { getApplication<Application>().unregisterReceiver(dateChangeReceiver) }
         poseDetector.stopListening()
         billingManager.endConnection()
+        com.example.myapplication.billing.FirebaseSubscriptionRepository.stopObserving()
     }
     var savedMarker by mutableStateOf<MarkerPreference?>(null)
         private set
@@ -421,6 +426,12 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                         }
                     } else null
                 }
+                val scaledPose = currentPoseMinutes.copy(
+                    faceDown = (currentPoseMinutes.faceDown * ratio).toInt(),
+                    flatOnDesk = (currentPoseMinutes.flatOnDesk * ratio).toInt(),
+                    handheld = (currentPoseMinutes.handheld * ratio).toInt(),
+                    lyingDown = (currentPoseMinutes.lyingDown * ratio).toInt()
+                )
                 EyeBatteryEngine.calculateBattery(
                     screenTimeMinutes = cumulativeScreen,
                     weightedScreenTimeMinutes = cumulativeWeighted,
@@ -428,7 +439,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                     miniGameCount = recordsToday.count { it.routineId != "screen_rest" },
                     healthSignals = health,
                     recoveryEvents = events,
-                    poseMinutes = currentPoseMinutes,
+                    poseMinutes = scaledPose,
                     currentTotalMinutes = slotEndMins
                 ).fatigueStatus
             }
@@ -755,6 +766,38 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /** Credits a short screen_rest ledger entry (e.g., 6-step checkup completion or Outing Lumi 20s break). */
+    fun recordCareRestCredit(plannedSeconds: Int = 20) {
+        val safeSeconds = if (plannedSeconds in setOf(20, 30, 40, 60)) plannedSeconds else 20
+        val record = CompletionRecord(
+            sessionId = java.util.UUID.randomUUID().toString(),
+            completedAtEpochMillis = System.currentTimeMillis(),
+            completedLocalDate = LocalDate.now().toString(),
+            routineId = "screen_rest",
+            routineVersion = 1,
+            plannedDurationSeconds = safeSeconds,
+            confirmation = "user_confirmed"
+        )
+        viewModelScope.launch {
+            try {
+                val saveResult = withContext(Dispatchers.IO) {
+                    repository.save(record)
+                }
+                if (saveResult.isSuccess) {
+                    records = saveResult.getOrThrow()
+                    val app = getApplication<Application>()
+                    val updatedStats = eyeBatteryStats
+                    withContext(Dispatchers.IO) {
+                        com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(app, updatedStats)
+                    }
+                    com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(app)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("GuidedSessionViewModel", "Failed to record care rest credit", e)
+            }
+        }
+    }
+
     /**
      * Permanently deletes ALL locally stored user records, preferences, chat history,
      * 3D snowman collection, clarity check history, voice mappings, and scheduled reminders
@@ -784,6 +827,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                     runCatching { com.example.myapplication.data.SnowmanGalleryManager.clearCollection(app) }
                     runCatching { GlobalCheerManager.clearAllLocalCheerData(app) }
                     runCatching { com.example.myapplication.reminder.CareReminderScheduler.disable(app) }
+                    runCatching { com.example.myapplication.reminder.SubscriptionRenewalReminderScheduler.cancel(app) }
                     runCatching { com.example.myapplication.service.IrisBuddyOverlayService.stop(app) }
                     runCatching { com.example.myapplication.data.AppFontScaleManager.reset(app) }
                     runCatching { java.io.File(app.filesDir, "snowman_overflow_log.json").delete() }

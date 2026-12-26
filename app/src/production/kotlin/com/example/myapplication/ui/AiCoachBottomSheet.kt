@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Visibility
@@ -120,7 +121,7 @@ fun AiCoachBottomSheet(
     lang: String,
     onStartRest: () -> Unit,
     onNavigateToGym: (Int) -> Unit,
-    onNavigateToPursuit: () -> Unit,
+    onNavigateToPursuit: (Int) -> Unit,
     onOpenEyeClarityCheck: () -> Unit,
     onOpenCheerTab: () -> Unit,
     onOpenQuickProfile: () -> Unit,
@@ -238,7 +239,7 @@ fun AiCoachBottomSheet(
             }
             is LumiAction.StartSmoothPursuit -> {
                 appendCoachReply(tr("lumi_reply_start_pursuit"), LumiState.SPARKLE)
-                launchWithDelay { onNavigateToPursuit() }
+                launchWithDelay { onNavigateToPursuit(action.modeIndex) }
             }
             LumiAction.OpenEyeClarityCheck -> {
                 appendCoachReply(tr("lumi_reply_open_clarity"), LumiState.ANALYZE)
@@ -361,10 +362,12 @@ fun AiCoachBottomSheet(
                 val screenTimeStr = sessionModel.screenTimeResult?.let {
                     ScreenTimeManager.formatScreenTime(it, lang)
                 } ?: tr("not_measured")
-                val advice = if (stats.eyeHealthScore in 0..64) {
-                    tr("lumi_reply_briefing_need_rest")
-                } else {
-                    tr("lumi_reply_briefing_good")
+                val fgMinutes = (sessionModel.screenTimeResult as? com.example.myapplication.data.ScreenTimeQueryResult.Success)?.minutes ?: 0
+                val totalCare = stats.restCount + stats.miniGameCount
+                val advice = when {
+                    stats.eyeHealthScore in 0..64 -> tr("lumi_reply_briefing_need_rest")
+                    totalCare == 0 || fgMinutes >= 60 -> tr("lumi_reply_briefing_zero_care")
+                    else -> tr("lumi_reply_briefing_good")
                 }
                 val reply = tr("lumi_reply_briefing_fmt").format(
                     batteryStr,
@@ -373,7 +376,10 @@ fun AiCoachBottomSheet(
                     stats.miniGameCount,
                     advice
                 )
-                appendCoachReply(reply, if (stats.eyeHealthScore in 0..64) LumiState.ANALYZE else LumiState.CHEER)
+                appendCoachReply(
+                    reply,
+                    if (stats.eyeHealthScore in 0..64 || totalCare == 0 || fgMinutes >= 60) LumiState.ANALYZE else LumiState.CHEER
+                )
             }
             LumiAction.OpenCheerTab -> {
                 appendCoachReply(tr("lumi_reply_open_cheer"), LumiState.CHEER)
@@ -413,24 +419,18 @@ fun AiCoachBottomSheet(
     fun executeDirectLaunch(action: LumiAction) {
         stopInlineSpeech()
         IrisVoiceManager.stop()
+        if (action == LumiAction.ShowLiveBriefing) {
+            // Keep sheet open so user can read the generated live briefing inside chat
+            executeAction(LumiAction.ShowLiveBriefing)
+            return
+        }
         closeSheet()
         when (action) {
             LumiAction.StartRest30s -> onStartRest()
             is LumiAction.StartFocusShift -> onNavigateToGym(action.modeIndex)
-            is LumiAction.StartSmoothPursuit -> onNavigateToPursuit()
+            is LumiAction.StartSmoothPursuit -> onNavigateToPursuit(action.modeIndex)
             LumiAction.OpenEyeClarityCheck -> onOpenEyeClarityCheck()
-            LumiAction.ShowLiveBriefing -> {
-                appendCoachReply(
-                    tr("lumi_reply_briefing_fmt").format(
-                        sessionModel.currentBatteryPercent,
-                        sessionModel.currentScreenTimeText,
-                        sessionModel.todayRestCount,
-                        sessionModel.todayWorkoutCount,
-                        tr("lumi_reply_briefing_good")
-                    ),
-                    LumiState.CHEER
-                )
-            }
+            LumiAction.ShowLiveBriefing -> Unit
             is LumiAction.ToggleOutingMode -> {
                 if (action.enable) {
                     if (IrisBuddyOverlayService.canDrawOverlays(context)) {
@@ -476,12 +476,28 @@ fun AiCoachBottomSheet(
         busy = true
         headerLumiState = LumiState.ANALYZE
         scope.launch {
+            val stats = sessionModel.eyeBatteryStats
+            val screenTimeStr = sessionModel.screenTimeResult?.let {
+                ScreenTimeManager.formatScreenTime(it, lang)
+            }.orEmpty()
+            val sevenDayAvg = (sessionModel.records.size / 7f)
+            val statusContext = GeminiNanoCoachManager.buildDeviceAndHabitContextLine(
+                context = context,
+                batteryScore = stats.eyeHealthScore,
+                screenTimeStr = screenTimeStr,
+                restCount = stats.restCount,
+                trainingCount = stats.miniGameCount,
+                sevenDayAvgActions = sevenDayAvg,
+                lang = lang
+            )
             val rawResponse = GeminiNanoCoachManager.getCoachResponse(
                 context = context,
                 userQuery = text,
                 currentFatigueScore = currentFatigueScore,
                 tone = prefs.aiTone,
-                lang = lang
+                lang = lang,
+                recentMessages = messages.toList(),
+                statusContextLine = statusContext
             )
             val (parsedState, cleanAnswer) = GeminiNanoCoachManager.parseActionTag(rawResponse)
             headerLumiState = parsedState
@@ -661,12 +677,23 @@ fun AiCoachBottomSheet(
             val screenTime = sessionModel.currentScreenTimeText
             val restCnt = sessionModel.todayRestCount
             val workoutCnt = sessionModel.todayWorkoutCount
-            val briefingText = tr("lumi_first_open_briefing_fmt").format(
-                batteryPct,
-                screenTime,
-                restCnt,
-                workoutCnt
-            )
+            val fgMinutes = (sessionModel.screenTimeResult as? com.example.myapplication.data.ScreenTimeQueryResult.Success)?.minutes ?: 0
+            val briefingText = if (restCnt + workoutCnt == 0 || fgMinutes >= 60) {
+                tr("lumi_reply_briefing_fmt").format(
+                    if (batteryPct >= 0) "$batteryPct%" else tr("not_measured"),
+                    screenTime,
+                    restCnt,
+                    workoutCnt,
+                    tr("lumi_reply_briefing_zero_care")
+                )
+            } else {
+                tr("lumi_first_open_briefing_fmt").format(
+                    batteryPct,
+                    screenTime,
+                    restCnt,
+                    workoutCnt
+                )
+            }
             val briefingMsg = ChatMessage("coach", briefingText)
             messages.add(briefingMsg)
             saveHistory()
@@ -691,12 +718,11 @@ fun AiCoachBottomSheet(
 
     val quickActions = remember(lang) {
         listOf(
-            QuickActionChipSpec("lumi_act_rest", Icons.Rounded.SelfImprovement) { LumiAction.StartRest30s },
-            QuickActionChipSpec("lumi_act_briefing", Icons.Rounded.AutoAwesome) { LumiAction.ShowLiveBriefing },
+            QuickActionChipSpec("lumi_act_clarity", Icons.Rounded.Visibility) { LumiAction.OpenEyeClarityCheck },
             QuickActionChipSpec("lumi_act_focus", Icons.Rounded.CenterFocusStrong) { LumiAction.StartFocusShift(-1) },
             QuickActionChipSpec("lumi_act_pursuit", Icons.Rounded.AllInclusive) { LumiAction.StartSmoothPursuit(-1) },
-            QuickActionChipSpec("lumi_act_clarity", Icons.Rounded.Visibility) { LumiAction.OpenEyeClarityCheck },
-            QuickActionChipSpec("lumi_act_outing", Icons.Rounded.AutoAwesome) {
+            QuickActionChipSpec("lumi_act_briefing", Icons.Rounded.AutoAwesome) { LumiAction.ShowLiveBriefing },
+            QuickActionChipSpec("lumi_act_outing", Icons.Rounded.PictureInPictureAlt) {
                 val currentlyOn = IrisBuddyOverlayService.isRunning.value || prefs.isLumiOutingEnabled
                 LumiAction.ToggleOutingMode(!currentlyOn)
             },
@@ -726,8 +752,8 @@ fun AiCoachBottomSheet(
         ) {
             Surface(
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
-                    .widthIn(max = 640.dp)
                     .fillMaxHeight(0.90f)
                     .imePadding()
                     .graphicsLayer {
@@ -866,42 +892,45 @@ fun AiCoachBottomSheet(
                         }
                     }
 
-                    // On-Device Gemini Nano Status Banner
-                    val statusKey = when (aiModelState) {
-                        GeminiNanoCoachManager.ModelState.AVAILABLE -> "ai_status_gemini_nano_active"
-                        GeminiNanoCoachManager.ModelState.DOWNLOADABLE -> "ai_status_downloadable"
-                        GeminiNanoCoachManager.ModelState.DOWNLOADING -> "ai_status_downloading"
-                        else -> "ai_status_local_fallback"
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                            .padding(horizontal = 16.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    // Actionable Offline AI Model Download Banner (shown only when download needed/in progress)
+                    if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADABLE ||
+                        aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADING
                     ) {
-                        Text(
-                            text = tr(statusKey),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADABLE && !downloadingModel) {
-                            TextButton(
-                                onClick = {
-                                    downloadingModel = true
-                                    aiModelState = GeminiNanoCoachManager.ModelState.DOWNLOADING
-                                    scope.launch {
-                                        aiModelState = GeminiNanoCoachManager.downloadModel(context)
-                                        downloadingModel = false
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(tr("ai_download_btn"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        val statusKey = if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADING) {
+                            "ai_status_downloading"
+                        } else {
+                            "ai_status_downloadable"
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                .padding(horizontal = 16.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = tr(statusKey),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (aiModelState == GeminiNanoCoachManager.ModelState.DOWNLOADABLE && !downloadingModel) {
+                                TextButton(
+                                    onClick = {
+                                        downloadingModel = true
+                                        aiModelState = GeminiNanoCoachManager.ModelState.DOWNLOADING
+                                        scope.launch {
+                                            aiModelState = GeminiNanoCoachManager.downloadModel(context)
+                                            downloadingModel = false
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(tr("ai_download_btn"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -909,39 +938,106 @@ fun AiCoachBottomSheet(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     // 2. Chat Stream — Owns 100% of vertical scroll gestures (Zero jitter!)
-                    LazyColumn(
-                        state = listState,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(vertical = 14.dp)
                     ) {
-                        items(messages, key = { it.id }) { message ->
-                            val (_, cleanMsgText) = GeminiNanoCoachManager.parseActionTag(message.message)
-                            ChatBubbleItem(
-                                message = message.copy(message = cleanMsgText),
-                                lang = lang,
-                                partnerThemeId = activePartnerId,
-                                onActionClick = { action ->
-                                    executeDirectLaunch(action)
-                                },
-                                onExplainRequested = { action ->
-                                    postFeatureExplanation(action)
-                                }
-                            )
-                        }
-                        if (busy) {
-                            item {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            contentPadding = PaddingValues(vertical = 14.dp)
+                        ) {
+                            items(messages, key = { it.id }) { message ->
+                                val (_, cleanMsgText) = GeminiNanoCoachManager.parseActionTag(message.message)
+                                ChatBubbleItem(
+                                    message = message.copy(message = cleanMsgText),
+                                    lang = lang,
+                                    partnerThemeId = activePartnerId,
+                                    onActionClick = { action ->
+                                        executeDirectLaunch(action)
+                                    },
+                                    onExplainRequested = { action ->
+                                        postFeatureExplanation(action)
+                                    }
+                                )
+                            }
+                            if (busy) {
+                                item {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Start,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ZodiacFaceAvatar(themeId = activePartnerId, size = 30.dp)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(
+                                                    text = tr("coach_thinking_label"),
+                                                    fontSize = 12.5.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
+                        }
+
+                        IrisScrollMoreOverlay(
+                            listState = listState,
+                            fadeColor = MaterialTheme.colorScheme.surface,
+                            bottomPadding = 6.dp
+                        )
+                    }
+
+                    // 3. Zero-Scroll 1-Tap Quick Action Chips Bar
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(quickActions) { spec ->
+                            AssistChip(
+                                onClick = {
+                                    val action = spec.action()
+                                    executeAction(action, addUserEchoLabel = tr(spec.labelKey))
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = spec.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = tr(spec.labelKey),
+                                        fontSize = 12.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            )
                         }
                     }
 

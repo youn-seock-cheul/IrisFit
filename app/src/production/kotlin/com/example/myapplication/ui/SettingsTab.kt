@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
@@ -99,7 +100,7 @@ fun SettingsTab(
     sessionModel: GuidedSessionViewModel,
     modifier: Modifier,
     onOpenPaywall: () -> Unit = {},
-    onOpenCompanionGroup: () -> Unit = {}
+    onNavigateToHome: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -108,9 +109,11 @@ fun SettingsTab(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showHealthConnectDisclosure by remember { mutableStateOf(false) }
     var showHealthConnectDeniedDialog by remember { mutableStateOf(false) }
+    var tooltipKeyPrefix by remember { mutableStateOf<String?>(null) }
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showAdminPasswordDialog by remember { mutableStateOf(false) }
     var showAdminControlTowerDialog by remember { mutableStateOf(false) }
+    var showOnboardingSwipePreview by remember { mutableStateOf(false) }
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         HealthConnectManager.permissionRequestContract()
     ) { granted ->
@@ -138,14 +141,83 @@ fun SettingsTab(
     val hasUsageAccess = remember(sessionModel.screenTimeResult) {
         ScreenTimeManager.hasUsageStatsPermission(context)
     }
+    var showUsageDisclosureDialog by remember { mutableStateOf(false) }
 
     IrisAdaptiveScrollContainer(
-        modifier = modifier,
-        maxContentWidth = 680.dp
+        modifier = modifier
     ) { _ ->
         IrisScreenHeader(sessionModel.tr("settings_header"))
 
         val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
+        var googleEmail by remember { mutableStateOf(com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail()) }
+        var isGoogleLinked by remember { mutableStateOf(com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()) }
+
+        // Top Membership, Google Account & Renewal Notice Card (billing.md §2 & §4)
+        IrisSettingsGroup {
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_workspace_premium,
+                title = sessionModel.tr("pro_status_header"),
+                subtitle = when (subscriptionState.status) {
+                    com.example.myapplication.model.SubscriptionStatus.TRIAL ->
+                        sessionModel.tr("sub_status_trial_fmt").format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
+                    com.example.myapplication.model.SubscriptionStatus.ACTIVE ->
+                        if (subscriptionState.activeBasePlanId == com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY) {
+                            sessionModel.tr("sub_status_active_yearly")
+                        } else {
+                            sessionModel.tr("sub_status_active_monthly")
+                        }
+                    com.example.myapplication.model.SubscriptionStatus.CANCELED ->
+                        sessionModel.tr("sub_status_canceled_fmt").format(subscriptionState.trialDaysRemaining.coerceAtLeast(1))
+                    com.example.myapplication.model.SubscriptionStatus.BILLING_RETRY ->
+                        sessionModel.tr("sub_status_billing_retry")
+                    com.example.myapplication.model.SubscriptionStatus.REFUNDED ->
+                        sessionModel.tr("sub_status_refunded")
+                    com.example.myapplication.model.SubscriptionStatus.EXPIRED ->
+                        sessionModel.tr("sub_status_expired")
+                    com.example.myapplication.model.SubscriptionStatus.NONE ->
+                        sessionModel.tr("sub_status_none")
+                },
+                onClick = { onOpenPaywall() },
+                trailing = { PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall) }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_shield,
+                title = sessionModel.tr("settings_google_account_title"),
+                subtitle = if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
+                    sessionModel.tr("settings_google_connected_sub_fmt").format(googleEmail)
+                } else {
+                    sessionModel.tr("settings_google_disconnected_sub")
+                },
+                onClick = {
+                    val activity = context as? android.app.Activity ?: return@IrisSettingsRow
+                    com.example.myapplication.data.GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
+                        if (success && user != null) {
+                            googleEmail = com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail() ?: user.email
+                            isGoogleLinked = com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()
+                            com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
+                                context,
+                                sessionModel.entitlementManager
+                            )
+                            sessionModel.billingManager.queryPurchases()
+                        } else if (!err.isNullOrBlank()) {
+                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                trailing = { IrisChevron() }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
+                icon = R.drawable.ic_ms_notifications,
+                title = sessionModel.tr("settings_renewal_notice_title"),
+                subtitle = sessionModel.tr("settings_renewal_notice_sub"),
+                onClick = {
+                    com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)
+                },
+                trailing = { IrisChevron() }
+            )
+        }
 
         IrisSectionLabel(sessionModel.tr("settings_section_noti"))
         IrisSettingsGroup {
@@ -180,8 +252,29 @@ fun SettingsTab(
                 icon = R.drawable.ic_ms_visibility,
                 title = sessionModel.tr("usage_access_settings_row_title"),
                 subtitle = sessionModel.tr(if (hasUsageAccess) "usage_access_status_granted" else "usage_access_status_needed"),
-                onClick = { ScreenTimeManager.openUsageStatsSettings(context) },
-                trailing = { IrisChevron() }
+                onClick = {
+                    if (hasUsageAccess) {
+                        ScreenTimeManager.openUsageStatsSettings(context)
+                    } else {
+                        showUsageDisclosureDialog = true
+                    }
+                },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        androidx.compose.material3.IconButton(
+                            onClick = { tooltipKeyPrefix = "settings_usage_tooltip" },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = sessionModel.tr("settings_usage_tooltip_title"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IrisChevron()
+                    }
+                }
             )
             IrisRowDivider()
             val isHealthConnectUnlocked = sessionModel.entitlementManager.isHealthConnectUnlocked()
@@ -192,8 +285,19 @@ fun SettingsTab(
                 trailing = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        androidx.compose.material3.IconButton(
+                            onClick = { tooltipKeyPrefix = "settings_health_tooltip" },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = sessionModel.tr("settings_health_tooltip_title"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         if (!isHealthConnectUnlocked) {
                             IrisPill("PRO")
                         }
@@ -230,8 +334,23 @@ fun SettingsTab(
                 title = sessionModel.tr("lumi_outing_toggle_title"),
                 subtitle = sessionModel.tr("lumi_outing_toggle_desc"),
                 trailing = {
-                    Switch(
-                        checked = outingEnabled,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        androidx.compose.material3.IconButton(
+                            onClick = { tooltipKeyPrefix = "settings_outing_tooltip" },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = sessionModel.tr("settings_outing_tooltip_title"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Switch(
+                            checked = outingEnabled,
                         onCheckedChange = { enable ->
                             if (enable) {
                                 if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
@@ -250,6 +369,7 @@ fun SettingsTab(
                             }
                         }
                     )
+                    }
                 }
             )
             IrisRowDivider()
@@ -281,22 +401,11 @@ fun SettingsTab(
         IrisSectionLabel(sessionModel.tr("settings_section_support"))
         IrisSettingsGroup {
             IrisSettingsRow(
-                icon = R.drawable.ic_ms_workspace_premium,
-                title = sessionModel.tr("pro_status_header"),
-                subtitle = when (subscriptionState.planType) {
-                    com.example.myapplication.model.PlanType.FAMILY_HOST,
-                    com.example.myapplication.model.PlanType.FAMILY_MEMBER -> sessionModel.tr("pro_host_active")
-                    com.example.myapplication.model.PlanType.FREE_TRIAL -> sessionModel.tr("pro_tab_sub").format(subscriptionState.trialDaysRemaining)
-                    com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE -> sessionModel.tr("pro_pass_free_sub")
-                },
-                onClick = {
-                    if (subscriptionState.planType == com.example.myapplication.model.PlanType.FAMILY_HOST) {
-                        com.example.myapplication.billing.BillingManager.openPlaySubscriptionManagement(context)
-                    } else {
-                        onOpenPaywall()
-                    }
-                },
-                trailing = { PlanStatusBadge(sessionModel = sessionModel, onClick = onOpenPaywall) }
+                icon = R.drawable.ic_ms_star,
+                title = sessionModel.tr("settings_replay_guide_title"),
+                subtitle = sessionModel.tr("settings_replay_guide_sub"),
+                onClick = { showOnboardingSwipePreview = true },
+                trailing = { IrisChevron() }
             )
             IrisRowDivider()
             IrisSettingsRow(
@@ -324,7 +433,7 @@ fun SettingsTab(
             IrisSettingsRow(
                 icon = R.drawable.ic_ms_info,
                 title = sessionModel.tr("settings_version_row"),
-                subtitle = "IrisFit Official Production Release",
+                subtitle = sessionModel.tr("settings_version_release_sub"),
                 onClick = if (com.example.myapplication.BuildConfig.DEBUG) {
                     {
                         versionTapCount++
@@ -339,12 +448,27 @@ fun SettingsTab(
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IrisTrailingText("v${com.example.myapplication.BuildConfig.VERSION_NAME}")
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "(Build ${com.example.myapplication.BuildConfig.VERSION_CODE})",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
+                        if (com.example.myapplication.BuildConfig.DEBUG) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "(Build ${com.example.myapplication.BuildConfig.VERSION_CODE})",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                        }
+                    }
+                }
+            )
+        }
+
+        tooltipKeyPrefix?.let { prefix ->
+            AlertDialog(
+                onDismissRequest = { tooltipKeyPrefix = null },
+                title = { Text(sessionModel.tr("${prefix}_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                text = { Text(sessionModel.tr("${prefix}_body"), fontSize = 13.sp, lineHeight = 19.sp) },
+                confirmButton = {
+                    TextButton(onClick = { tooltipKeyPrefix = null }) {
+                        Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -428,6 +552,17 @@ fun SettingsTab(
         )
     }
 
+    if (showUsageDisclosureDialog) {
+        UsageAccessDisclosureDialog(
+            sessionModel = sessionModel,
+            onDismiss = { showUsageDisclosureDialog = false },
+            onOpenSettings = {
+                showUsageDisclosureDialog = false
+                ScreenTimeManager.openUsageStatsSettings(context)
+            }
+        )
+    }
+
     if (showHealthConnectDisclosure) {
         AlertDialog(
             onDismissRequest = { showHealthConnectDisclosure = false },
@@ -475,16 +610,24 @@ fun SettingsTab(
             icon = { Icon(painterResource(R.drawable.ic_ms_privacy_tip), contentDescription = null) },
             title = { Text(sessionModel.tr("privacy_policy_title")) },
             text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                val privacyScrollState = rememberScrollState()
+                IrisScrollMoreBox(
+                    scrollState = privacyScrollState,
+                    fadeColor = MaterialTheme.colorScheme.surface,
+                    bottomPadding = 4.dp,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)
                 ) {
-                    Text(sessionModel.tr("privacy_usage"), fontSize = 12.sp)
-                    Text(sessionModel.tr("health_connect_disclosure_body"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_sensor"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_storage"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_ai"), fontSize = 12.sp)
-                    Text(sessionModel.tr("privacy_contact"), fontSize = 12.sp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(privacyScrollState),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(sessionModel.tr("privacy_usage"), fontSize = 12.sp)
+                        Text(sessionModel.tr("health_connect_disclosure_body"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_sensor"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_storage"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_ai"), fontSize = 12.sp)
+                        Text(sessionModel.tr("privacy_contact"), fontSize = 12.sp)
+                    }
                 }
             },
             confirmButton = {
@@ -532,5 +675,36 @@ fun SettingsTab(
             sessionModel = sessionModel,
             onDismissRequest = { showAdminControlTowerDialog = false }
         )
+    }
+
+    if (showOnboardingSwipePreview) {
+        val state by sessionModel.entitlementManager.subscriptionState.collectAsState()
+        val hostActivity = context as? android.app.Activity
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showOnboardingSwipePreview = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            PaywallScreen(
+                sessionModel = sessionModel,
+                subscriptionState = state,
+                onSubscribeClicked = { planKey ->
+                    hostActivity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, planKey) }
+                },
+                onSwitchToAnnualClicked = {
+                    hostActivity?.let {
+                        sessionModel.billingManager.launchPlanChangeFlow(
+                            it,
+                            com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                        )
+                    }
+                },
+                onClose = {
+                    showOnboardingSwipePreview = false
+                    onNavigateToHome()
+                },
+                isHardGate = false,
+                initialPageOverride = 0
+            )
+        }
     }
 }

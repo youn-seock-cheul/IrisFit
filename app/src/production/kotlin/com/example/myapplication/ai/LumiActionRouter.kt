@@ -176,29 +176,56 @@ object LumiActionRouter {
                 "profile", "avatar", "change face", "プロフィール", "perfil", "头像", "profil"
             )) return LumiAction.OpenQuickProfile
 
-        // 8. 40cm Eye Clarity Self-Check
+        // 8. 6-Step Eye Care Checkup (clarity, line blur, grid, contrast, color, blink/dryness)
         if (containsAny(q,
-                "시력 검사", "눈 검사", "선명도", "40cm", "셀프 검사",
-                "eye check", "clarity test", "vision check", "eye exam",
-                "視力チェック", "目のチェック", "prueba visual", "examen visual",
-                "视力测试", "护眼检测", "test visuel", "examen visuel"
+                "시력 검사", "눈 검사", "자가점검", "자가 점검", "6단계", "선 번짐", "난시", "바둑판", "격자", "색감", "건조도", "선명도", "40cm", "셀프 검사",
+                "eye check", "eye checkup", "clarity test", "vision check", "eye exam", "6-step", "astigmatism", "grid check", "color check",
+                "視力チェック", "目のチェック", "6段階", "線のにじみ", "マス目", "色の見え方",
+                "prueba visual", "examen visual", "chequeo ocular", "6 pasos", "cuadrícula",
+                "视力测试", "护眼检测", "6步", "方格", "色彩辨识", "线条平衡",
+                "test visuel", "examen visuel", "bilan visuel", "6 étapes", "grille"
             )) return LumiAction.OpenEyeClarityCheck
 
-        // 9. Eye Training: Blink / Focus Shift / Smooth Pursuit
+        // 9. Eye Training: Specific Focus & Blink modes (0..7) and Smooth Pursuit modes (0..7)
+        if (containsAny(q, "두 눈 모으", "폭주", "eye teaming", "寄り目", "reunión", "聚散", "rapproche"))
+            return LumiAction.StartFocusShift(modeIndex = 4)
+        if (containsAny(q, "계단 초점", "3단", "focus ladder", "3段ピント", "escalera", "阶梯对焦", "escalier"))
+            return LumiAction.StartFocusShift(modeIndex = 5)
+        if (containsAny(q, "창밖", "6m", "먼 곳 휴식", "20-20", "window rest", "窓の外", "ventana", "窗外", "fenêtre"))
+            return LumiAction.StartFocusShift(modeIndex = 6)
+        if (containsAny(q, "따뜻한 눈", "눈 감기 휴식", "closed-eye", "閉眼", "descanso cálido", "闭眼休憩", "repos tiède"))
+            return LumiAction.StartFocusShift(modeIndex = 7)
+        if (containsAny(q, "좌우 번갈", "left-right", "左右交互", "izquierda-derecha", "左右交替", "gauche-droite"))
+            return LumiAction.StartFocusShift(modeIndex = 3)
+        if (containsAny(q, "물결 이완", "파동", "ripple", "波紋", "ondas", "波纹", "ondes"))
+            return LumiAction.StartFocusShift(modeIndex = 2)
         if (containsAny(q,
-                "깜빡임 훈련", "깜빡이기 훈련", "블링크 훈련", "blink training", "blink exercise",
-                "まばたきトレーニング", "entrenamiento de parpadeo", "眨眼训练", "exercice de clignement"
+                "깜빡임 훈련", "깜빡이기 훈련", "블링크 훈련", "완전 깜빡임", "blink training", "blink exercise", "full blink",
+                "まばたきトレーニング", "うるおいまばたき", "entrenamiento de parpadeo", "眨眼训练", "exercice de clignement"
             )) return LumiAction.StartFocusShift(modeIndex = 1)
-
         if (containsAny(q,
-                "원근", "초점 훈련", "초점 운동", "포커스", "근거리",
+                "원근", "초점 훈련", "초점 운동", "포커스", "근거리", "가까이 멀리",
                 "focus shift", "near far", "focus training", "遠近", "フォーカストレーニング",
                 "cambio de enfoque", "远近调焦", "变焦训练", "mise au point"
             )) return LumiAction.StartFocusShift(modeIndex = -1)
 
+        if (containsAny(q, "대각선", "x자", "diagonal", "斜めx", "estiramiento en x", "斜向x", "en x"))
+            return LumiAction.StartSmoothPursuit(modeIndex = 4)
+        if (containsAny(q, "달팽이", "나선", "spiral", "うずまき", "espiral", "螺旋", "spirale"))
+            return LumiAction.StartSmoothPursuit(modeIndex = 5)
+        if (containsAny(q, "포인트 점프", "4방향", "4-point", "ポイント移動", "4 puntos", "定点跳转", "4 points"))
+            return LumiAction.StartSmoothPursuit(modeIndex = 6)
+        if (containsAny(q, "마름모", "끝점 머물기", "diamond", "ひし形", "rombo", "菱形", "losange"))
+            return LumiAction.StartSmoothPursuit(modeIndex = 7)
+        if (containsAny(q, "s자", "s-wave", "s字", "ola s", "s形", "vague s"))
+            return LumiAction.StartSmoothPursuit(modeIndex = 3)
+        if (containsAny(q, "큰 원", "양방향 원", "big circle", "two-way circle", "大きな円", "círculo doble", "大圆", "grand cercle"))
+            return LumiAction.StartSmoothPursuit(modeIndex = 2)
+        if (containsAny(q, "세로 8", "8자 운동", "팔자 운동", "figure-8", "縦8", "ocho vertical", "8字", "huit vertical"))
+            return LumiAction.StartSmoothPursuit(modeIndex = 1)
         if (containsAny(q,
-                "시선 추적", "눈동자 추적", "눈 추적", "∞", "무한대", "8자 운동", "팔자 운동",
-                "smooth pursuit", "eye tracking", "pursuit", "視線追跡",
+                "시선 추적", "눈동자 추적", "눈 추적", "∞", "무한대", "스트레칭",
+                "smooth pursuit", "eye tracking", "pursuit", "eye stretch", "視線追跡",
                 "seguimiento visual", "视线追踪", "suivi visuel", "suivi oculaire"
             )) return LumiAction.StartSmoothPursuit(modeIndex = -1)
 

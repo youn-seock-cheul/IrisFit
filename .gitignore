@@ -25,3 +25,7 @@ app/keystore.properties
 *.pfx
 app.zip
 *.zip
+server/node_modules/
+server/dist/
+server/.env
+server/data/

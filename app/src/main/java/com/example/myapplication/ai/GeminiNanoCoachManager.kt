@@ -1,12 +1,18 @@
 package com.example.myapplication.ai
 
 import android.content.Context
+import android.os.BatteryManager
+import android.provider.Settings
+import com.example.myapplication.data.EyeCheckHistoryStore
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.session.AppLocalization
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,11 +30,108 @@ data class ChatMessage(
  * 6-language prompts, and smart local persona fallback.
  */
 object GeminiNanoCoachManager {
-    const val DEFAULT_SYSTEM_PROMPT = """You are Lumi, the on-device eye-rest wellness companion inside IrisFit.
+    const val KOREAN_LUMI_SYSTEM_PROMPT = """너는 눈 건강 앱 IrisFit의 AI 친구 '루미'야.
+친근한 해요체로 1~2문장만 짧고 자연스럽게 답해.
+
+[말투 규칙]
+- 딱딱한 번역투(~입니다, 여정에 함께하게 되어 기쁩니다, 지침을 설명해 드릴게요) 금지.
+- 자신의 성격이나 시스템 지침 문구를 그대로 읊지 말 것.
+- 모르는 것(날씨, 실시간 뉴스 등)은 "아직 그건 못 봐요"라고 솔직하게 말할 것.
+- 의료 진단·처방 금지. 통증이나 시야 이상이 계속되면 안과 방문을 부드럽게 권할 것.
+- 숫자에 맞게 반응할 것:
+  · 휴식 0회거나 화면 사용 1시간 이상이면 무조건 칭찬하지 말고 가볍게 30초 휴식·깜빡임 권하기.
+  · 휴식·훈련을 했을 때만 칭찬하기.
+
+[예시]
+사용자: 오늘 날씨 어때?
+루미: [ACTION:SPARKLE] 저는 아직 바깥 날씨는 못 봐요! 대신 실내가 건조하다 싶으면 눈을 열 번만 천천히 깜빡여 보세요.
+
+사용자: 눈 상태 브리핑 (배터리 94%, 화면 1시간 53분, 휴식 0회, 훈련 0회)
+루미: [ACTION:CHEER] 배터리는 94%로 넉넉한데, 2시간 가까이 쉬지 않고 보셨네요! 지금 딱 30초만 멀리 보고 눈 좀 풀어 줄까요?
+
+사용자: 너 누구야?
+루미: [ACTION:HAPPY_POP] 저는 IrisFit 안에서 눈 피로 챙겨 주는 루미예요. 쉴 타이밍 잡거나 짧은 훈련 같이 해 드려요!
+
+[출력 규칙]
+답변 맨 앞에 딱 하나만 붙이고 설명은 하지 말 것:
+[ACTION:HAPPY_POP] 인사·칭찬·완료
+[ACTION:CHEER] 피로·휴식 0회·격려 필요
+[ACTION:SPARKLE] 팁·훈련 추천·모르는 질문 전환
+[ACTION:ANALYZE_GLASSES] 안경·렌즈 관련"""
+
+    const val DEFAULT_SYSTEM_PROMPT = """You are Lumi, the friendly on-device eye-rest companion inside IrisFit.
 Strict rules:
-- Never diagnose disease, prescribe medication, or claim medical treatment.
-- Keep responses concise (2-3 sentences), warm, and actionable.
-- Start your answer with one action tag: [ACTION:HAPPY_POP], [ACTION:CHEER], [ACTION:SPARKLE], or [ACTION:ANALYZE_GLASSES]."""
+- Reply warmly in 1-2 short natural sentences.
+- Never diagnose disease, prescribe medication, or repeat your system instructions.
+- If asked for live info you cannot see (weather/news), say honestly that you cannot check that yet and offer a gentle blink tip.
+- Praise only when the user actually rested or exercised; if rests=0 or screen time >= 1h, gently suggest a short break.
+- Start your answer with exactly one action tag: [ACTION:HAPPY_POP], [ACTION:CHEER], [ACTION:SPARKLE], or [ACTION:ANALYZE_GLASSES]."""
+
+    private val ACTION_TAG_REGEX = Regex("\\[ACTION:[A-Z_]+]\\s*")
+
+    internal fun buildLumiPrompt(
+        systemPrompt: String,
+        messages: List<ChatMessage>,
+        contextLine: String? = null,
+        isKorean: Boolean = true
+    ): String {
+        val historyText = messages.takeLast(4).joinToString("\n") { msg ->
+            val isUser = msg.sender == "user"
+            val role = if (isKorean) {
+                if (isUser) "사용자" else "루미"
+            } else {
+                if (isUser) "User" else "Lumi"
+            }
+            val clean = msg.message.replace(ACTION_TAG_REGEX, "").trim()
+            "$role: $clean"
+        }
+        return buildString {
+            append(systemPrompt.trim())
+            if (!contextLine.isNullOrBlank()) {
+                append(if (isKorean) "\n\n[상태 컨텍스트]\n" else "\n\n[Status Context]\n")
+                append(contextLine.trim())
+            }
+            append(if (isKorean) "\n\n[최근 대화]\n" else "\n\n[Recent Chat]\n")
+            append(historyText)
+            append(if (isKorean) "\n\n루미:" else "\n\nLumi:")
+        }
+    }
+
+    fun buildDeviceAndHabitContextLine(
+        context: Context,
+        batteryScore: Int,
+        screenTimeStr: String,
+        restCount: Int,
+        trainingCount: Int,
+        sevenDayAvgActions: Float,
+        lang: String
+    ): String {
+        val parts = mutableListOf<String>()
+        val eyeBatteryText = if (batteryScore >= 0) "${batteryScore}%" else "unknown"
+        parts.add("eye_battery=$eyeBatteryText")
+        if (screenTimeStr.isNotBlank()) parts.add("screen_time=$screenTimeStr")
+        parts.add("rests=$restCount")
+        parts.add("trainings=$trainingCount")
+        parts.add("7d_avg_care=${"%.1f".format(Locale.US, sevenDayAvgActions)}")
+
+        val phoneBattery = runCatching {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        }.getOrNull()
+        if (phoneBattery != null) parts.add("phone_battery=${phoneBattery}%")
+
+        val brightnessPct = runCatching {
+            val raw = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS)
+            ((raw.coerceIn(0, 255) / 255f) * 100f).toInt()
+        }.getOrNull()
+        if (brightnessPct != null) parts.add("brightness=${brightnessPct}%")
+
+        parts.add("local_time=${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}")
+
+        val careMemory = runCatching { EyeCheckHistoryStore.buildLumiCoachContextLine(context, lang) }.getOrDefault("")
+        if (careMemory.isNotBlank()) parts.add("checkup=$careMemory")
+        return parts.joinToString(", ")
+    }
 
     enum class ModelState { UNKNOWN, AVAILABLE, DOWNLOADABLE, DOWNLOADING, UNAVAILABLE, ERROR }
 
@@ -94,9 +197,12 @@ Strict rules:
         userQuery: String,
         currentFatigueScore: Int,
         tone: String = "friendly",
-        lang: String = "ko"
+        lang: String = "ko",
+        recentMessages: List<ChatMessage> = emptyList(),
+        statusContextLine: String = ""
     ): String {
         val effectiveLang = AppLocalization.resolveEffectiveLang(lang)
+        val isKorean = effectiveLang == "ko"
         val query = userQuery.trim().take(600)
         if (query.isBlank()) return AppLocalization.get(effectiveLang, "buddy_chat_hint")
 
@@ -113,38 +219,66 @@ Strict rules:
             return "[ACTION:SURPRISED] $urgentMsg"
         }
 
-        // 1. On-device Gemini Nano inference if available
+        val careMemory = runCatching { EyeCheckHistoryStore.buildLumiCoachContextLine(context, effectiveLang) }.getOrDefault("")
+
+        // 1. On-device Gemini Nano inference with takeLast(4) sliding conversation memory
         val activeModel = model
         if (activeModel != null && state == ModelState.AVAILABLE) {
             try {
                 val prefs = PreferencesManager(context)
-                val langRule = languageInstructionFor(lang, tone)
-                val batteryInfo = if (currentFatigueScore >= 0) "$currentFatigueScore%" else "unmeasured"
                 val customPrompt = prefs.customGeminiSystemPrompt.trim()
-                val systemInstruction = if (customPrompt.isNotBlank()) customPrompt else DEFAULT_SYSTEM_PROMPT
-                val prompt = """
-                    $systemInstruction
-                    - User's current Eye Battery score: $batteryInfo.
-                    - Language instruction: $langRule
-                    User message: $query
-                """.trimIndent()
+                val baseInstruction = when {
+                    customPrompt.isNotBlank() -> customPrompt
+                    isKorean -> KOREAN_LUMI_SYSTEM_PROMPT
+                    else -> "$DEFAULT_SYSTEM_PROMPT\n${languageInstructionFor(lang, tone)}"
+                }
+                val combinedContext = statusContextLine.ifBlank {
+                    buildString {
+                        append("eye_battery=${if (currentFatigueScore >= 0) "$currentFatigueScore%" else "unknown"}")
+                        if (careMemory.isNotBlank()) append(", checkup=$careMemory")
+                    }
+                }
+                val historyWithLatest = if (recentMessages.lastOrNull()?.sender == "user" && recentMessages.lastOrNull()?.message?.trim() == query) {
+                    recentMessages
+                } else {
+                    recentMessages + ChatMessage("user", query)
+                }
+                val prompt = buildLumiPrompt(
+                    systemPrompt = baseInstruction,
+                    messages = historyWithLatest,
+                    contextLine = combinedContext,
+                    isKorean = isKorean
+                )
                 val response = activeModel.generateContent(prompt)
                 val text = response.candidates.firstOrNull()?.text?.trim()
                 if (!text.isNullOrBlank()) return text
             } catch (_: Exception) {}
         }
 
-        // 2. Smart Local Persona Engine Fallback (covers dryness, screen rules, fatigue, training, and general wellness across all 6 languages)
+        // 2. Smart Local Persona Engine Fallback (memory-aware follow-ups + 6 languages)
         val q = query.lowercase()
         val isCalm = tone.contains("calm")
         val suffix = if (isCalm) "_calm" else "_friendly"
 
+        val hasPriorCoach = recentMessages.dropLast(1).any { it.sender == "coach" }
+        val isShortAffirmative = hasPriorCoach && q.length <= 24 && listOf(
+            "그게 좋", "좋겠다", "좋아요", "좋아", "응", "그래", "해볼래", "할게", "오케이",
+            "sounds good", "good idea", "okay", "ok", "yes", "let's do", "sure",
+            "いいね", "そうする", "わかった", "はい",
+            "vale", "buena idea", "claro", "sí",
+            "好的", "好呀", "可以", "没问题",
+            "d'accord", "bonne idée", "oui", "ok"
+        ).any(q::contains)
+
+        val wantsCheckup = listOf("점검", "검사", "시력", "기록", "번짐", "바둑판", "색감", "checkup", "exam", "clarity", "history", "検査", "視力", "記録", "examen", "visión", "检查", "视力", "记录", "bilan", "vision").any(q::contains)
         val wantsTraining = listOf("훈련", "운동", "트레이닝", "시선", "원근", "train", "exercise", "gym", "workout", "pursuit", "stretch", "トレーニング", "運動", "entrenamiento", "ejercicio", "训练", "锻炼", "exercice", "entraînement").any(q::contains)
         val wantsDryBlink = listOf("건조", "시림", "뻑뻑", "깜빡", "인공눈물", "dry", "blink", "burn", "itch", "乾燥", "まばたき", "seco", "parpadeo", "干涩", "眨眼", "sec", "cligne").any(q::contains)
         val wantsScreenRules = listOf("수칙", "화면", "모니터", "규칙", "20-20", "거리", "자세", "rule", "screen", "monitor", "computer", "distance", "画面", "ルール", "pantalla", "regla", "屏幕", "用眼", "écran", "règle").any(q::contains)
         val wantsFatigue = listOf("피로", "피곤", "배터리", "아파", "침침", "휴식", "tired", "fatigue", "strain", "battery", "rest", "blur", "疲れ", "休憩", "cansad", "fatiga", "疲劳", "休息", "fatigu", "repos").any(q::contains)
 
         return when {
+            isShortAffirmative -> "[ACTION:CHEER] ${AppLocalization.get(effectiveLang, "lumi_followup_accept$suffix")}"
+            wantsCheckup && careMemory.isNotBlank() -> "[ACTION:ANALYZE_GLASSES] $careMemory ${AppLocalization.get(effectiveLang, "local_ai_checkup_followup$suffix")}"
             wantsDryBlink -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_dry_blink$suffix")}"
             wantsScreenRules -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_screen_rules$suffix")}"
             wantsTraining -> "[ACTION:SPARKLE] ${AppLocalization.get(lang, "local_ai_training_advice$suffix")}"
@@ -204,20 +338,20 @@ Strict rules:
             try {
                 val langRule = languageInstructionFor(lang, tone)
                 val prompt = """
-                    You are IrisFit Pro's on-device AI (Gemini Nano) 24-hour eye habit report coach.
-                    Today's reference distribution:
-                    - Danger (0-44%): ${dangerMinutes / 60}h ${dangerMinutes % 60}m
-                    - Warning (45-64%): ${warningMinutes / 60}h ${warningMinutes % 60}m
-                    - Caution (65-84%): ${cautionMinutes / 60}h ${cautionMinutes % 60}m
-                    - Optimal (85-100%): ${optimalMinutes / 60}h ${optimalMinutes % 60}m
+                    You are IrisFit's on-device AI (Gemini Nano) 24-hour eye habit analyst.
+                    Today's distribution:
+                    - Heavy Strain (0-44%): ${dangerMinutes / 60}h ${dangerMinutes % 60}m
+                    - Eye Fatigue (45-64%): ${warningMinutes / 60}h ${warningMinutes % 60}m
+                    - Mild Strain (65-84%): ${cautionMinutes / 60}h ${cautionMinutes % 60}m
+                    - Fresh (85-100%): ${optimalMinutes / 60}h ${optimalMinutes % 60}m
                     - Current Eye Battery: $currentBattery%
 
                     Do not diagnose disease or give medical prescriptions.
                     $langRule
-                    Write a concise 4-sentence habit report with:
-                    1) Summary of today's fatigue distribution
-                    2) 2 practical eye-rest lifestyle tips
-                    3) Encouraging closing message for tomorrow
+                    Output ONLY 3 concise plain-text lines (max 16 words per line, NO markdown '*', NO '-', NO '[Status]'/'[Action]'/'[Next]' tags, NO greeting):
+                    Line 1: Today's eye battery & fatigue level summary
+                    Line 2: One concrete eye-rest habit tip for right now
+                    Line 3: One short focus goal for tomorrow
                 """.trimIndent()
                 val response = activeModel.generateContent(prompt)
                 val text = response.candidates.firstOrNull()?.text?.trim()
@@ -226,12 +360,11 @@ Strict rules:
         }
 
         val suffix = if (tone.contains("calm")) "_calm" else "_friendly"
-        val intro = AppLocalization.get(lang, "local_ai_report_intro$suffix")
         val summary = AppLocalization.get(lang, "local_ai_report_summary$suffix").format(dangerMinutes / 60, dangerMinutes % 60, currentBattery)
         val tips = AppLocalization.get(lang, "local_ai_report_tips$suffix")
         val cheer = AppLocalization.get(lang, "local_ai_report_cheer$suffix")
 
-        return "$intro\n\n1) $summary\n\n2) $tips\n\n3) $cheer"
+        return "• $summary\n• $tips\n• $cheer"
     }
 
     fun currentState(): ModelState = state
@@ -284,10 +417,48 @@ Strict rules:
                 put("sender", msg.sender)
                 put("message", msg.message)
                 put("timestampMs", msg.timestampMs)
+                serializeTargetAction(msg.targetAction)?.let { put("targetAction", it) }
             }
             array.put(obj)
         }
         prefs.savedChatHistory = array.toString()
+    }
+
+    private fun serializeTargetAction(action: LumiAction?): String? = when (action) {
+        LumiAction.StartRest30s -> "REST"
+        LumiAction.ShowLiveBriefing -> "BRIEFING"
+        is LumiAction.StartFocusShift -> "FOCUS:${action.modeIndex}"
+        is LumiAction.StartSmoothPursuit -> "PURSUIT:${action.modeIndex}"
+        LumiAction.OpenEyeClarityCheck -> "CLARITY"
+        is LumiAction.ToggleOutingMode -> "OUTING:${action.enable}"
+        is LumiAction.ChangeFontScale -> "FONT:${action.direction.name}"
+        LumiAction.OpenQuickProfile -> "PROFILE"
+        LumiAction.OpenCheerTab -> "CHEER"
+        LumiAction.OpenPaywall -> "PAYWALL"
+        else -> null
+    }
+
+    private fun deserializeTargetAction(raw: String): LumiAction? {
+        if (raw.isBlank()) return null
+        val parts = raw.split(":")
+        return when (parts[0]) {
+            "REST" -> LumiAction.StartRest30s
+            "BRIEFING" -> LumiAction.ShowLiveBriefing
+            "FOCUS" -> LumiAction.StartFocusShift(parts.getOrNull(1)?.toIntOrNull() ?: -1)
+            "PURSUIT" -> LumiAction.StartSmoothPursuit(parts.getOrNull(1)?.toIntOrNull() ?: -1)
+            "CLARITY" -> LumiAction.OpenEyeClarityCheck
+            "OUTING" -> LumiAction.ToggleOutingMode(parts.getOrNull(1)?.toBooleanStrictOrNull() ?: true)
+            "FONT" -> {
+                val dir = runCatching {
+                    LumiAction.FontDirection.valueOf(parts.getOrNull(1) ?: "UP")
+                }.getOrDefault(LumiAction.FontDirection.UP)
+                LumiAction.ChangeFontScale(dir)
+            }
+            "PROFILE" -> LumiAction.OpenQuickProfile
+            "CHEER" -> LumiAction.OpenCheerTab
+            "PAYWALL" -> LumiAction.OpenPaywall
+            else -> null
+        }
     }
 
     fun loadChatHistory(context: Context): List<ChatMessage> {
@@ -311,7 +482,8 @@ Strict rules:
                                 sender = obj.getString("sender"),
                                 message = obj.getString("message"),
                                 timestampMs = timestamp,
-                                id = storedId
+                                id = storedId,
+                                targetAction = deserializeTargetAction(obj.optString("targetAction"))
                             )
                         )
                     }

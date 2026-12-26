@@ -36,7 +36,7 @@
   - **직접 유료 결제자 (Host)**: Google Play Billing (`BillingManager`)을 통해 결제 및 영수증 검증이 이뤄지므로 영향을 받지 않고 Pro 권한이 보존됨.
   - **1:4 초대 받은 동반자 (Companion)**: 결제 없이 Firestore 동기화로 Pro 혜택을 받던 사용자는 Firestore 연동 중단 시 동반자 Pro 혜택이 상실됨.
 * **단일 Free/Pro 구조 전환 시 필요 작업 및 위험**:
-  - **필요 작업**: `BillingManager` 및 `EntitlementManager` 기반 1회 결제 및 구매 복원('Restore Purchases') UI 유지, `FamilySubscriptionDialog` 비활성화.
+  - **필요 작업**: `BillingManager` 및 `EntitlementManager` 기반 Google Play 정기구독 및 구매 복원('Restore Purchases') UI 유지, `FamilySubscriptionDialog` 비활성화.
   - **위험 요소**: 1:4 동반자 공유 사용자의 반발 가능성 ➔ 사전 안내 유예 기간 부여 필요.
 * **[중요 PM 승인 지침 반영]**: **이번 단계에서는 FamilySubscriptionManager 제거 결정을 내리지 않고 미결정 검토 중 항목으로 보존함**.
 

@@ -12,10 +12,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +45,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -60,16 +64,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -83,14 +95,10 @@ import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.GuidedSessionViewModel
 import java.time.LocalDate
 
-// Text autosizing for tile labels with accessibility-compliant minimum font sizes (min 10.sp for readability).
-private val TileLabelAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
-private val TileValueAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 16.sp, stepSize = 0.5.sp)
-private val TileEffectAutoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)
-
 @Composable
 fun EyePedometerCard(
     sessionModel: GuidedSessionViewModel,
+    onNavigateToExam: () -> Unit = {},
     onNavigateToGym: () -> Unit = {},
     onNavigateToPursuit: () -> Unit = {},
     onOpenPaywall: () -> Unit = {}
@@ -106,43 +114,16 @@ fun EyePedometerCard(
     }
     val stats = sessionModel.eyeBatteryStats
 
-    // 4-Tier Container Colors (CPO Light Mode Pastel White Tint & Dark Mode Separation)
+    // Adaptive Obsidian-Emerald (Dark) & Frosted Alabaster-Mint (Light) Aurora palette
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val cardBgColor = if (isDark) {
-        when (stats.fatigueStatus) {
-            EyeFatigueStatus.OPTIMAL -> Color(0xFF1B3A2B)
-            EyeFatigueStatus.CAUTION -> Color(0xFF382B14)
-            EyeFatigueStatus.WARNING -> Color(0xFF3D2513)
-            EyeFatigueStatus.DANGER -> Color(0xFF3C1F1F)
-            EyeFatigueStatus.UNMEASURED -> Color(0xFF262626)
-        }
-    } else {
-        when (stats.fatigueStatus) {
-            EyeFatigueStatus.OPTIMAL -> Color(0xFFF4FBF7)
-            EyeFatigueStatus.CAUTION -> Color(0xFFFEFDF5)
-            EyeFatigueStatus.WARNING -> Color(0xFFFFF8F3)
-            EyeFatigueStatus.DANGER -> Color(0xFFFFF5F5)
-            EyeFatigueStatus.UNMEASURED -> Color(0xFFF8FAFC)
-        }
-    }
-
-    val cardBorderColor = if (isDark) null else {
-        when (stats.fatigueStatus) {
-            EyeFatigueStatus.OPTIMAL -> Color(0xFFA7F3D0)
-            EyeFatigueStatus.CAUTION -> Color(0xFFFDE68A)
-            EyeFatigueStatus.WARNING -> Color(0xFFFED7AA)
-            EyeFatigueStatus.DANGER -> Color(0xFFFECACA)
-            EyeFatigueStatus.UNMEASURED -> Color(0xFFE2E8F0)
-        }
-    }
 
     val statusColor = if (isDark) {
         when (stats.fatigueStatus) {
-            EyeFatigueStatus.OPTIMAL -> Color(0xFF00E676)
-            EyeFatigueStatus.CAUTION -> Color(0xFFFFC107)
-            EyeFatigueStatus.WARNING -> Color(0xFFFF9800)
-            EyeFatigueStatus.DANGER -> Color(0xFFFF5252)
-            EyeFatigueStatus.UNMEASURED -> Color(0xFFA0A0A0)
+            EyeFatigueStatus.OPTIMAL -> Color(0xFF7CEBC8)
+            EyeFatigueStatus.CAUTION -> Color(0xFFFBBF24)
+            EyeFatigueStatus.WARNING -> Color(0xFFFB923C)
+            EyeFatigueStatus.DANGER -> Color(0xFFF87171)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFF94A3B8)
         }
     } else {
         when (stats.fatigueStatus) {
@@ -153,18 +134,42 @@ fun EyePedometerCard(
             EyeFatigueStatus.UNMEASURED -> Color(0xFF64748B)
         }
     }
+    val statusGlowEnd = if (isDark) {
+        when (stats.fatigueStatus) {
+            EyeFatigueStatus.OPTIMAL -> Color(0xFF2CC89B)
+            EyeFatigueStatus.CAUTION -> Color(0xFFD97706)
+            EyeFatigueStatus.WARNING -> Color(0xFFEA580C)
+            EyeFatigueStatus.DANGER -> Color(0xFFEF4444)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFF64748B)
+        }
+    } else {
+        when (stats.fatigueStatus) {
+            EyeFatigueStatus.OPTIMAL -> Color(0xFF34D399)
+            EyeFatigueStatus.CAUTION -> Color(0xFFF59E0B)
+            EyeFatigueStatus.WARNING -> Color(0xFFF97316)
+            EyeFatigueStatus.DANGER -> Color(0xFFEF4444)
+            EyeFatigueStatus.UNMEASURED -> Color(0xFF94A3B8)
+        }
+    }
 
-    val textColor = if (isDark) Color.White else Color(0xFF0F172A)
-    val subtitleColor = if (isDark) Color.White.copy(alpha = 0.85f) else Color(0xFF475569)
-
+    val cardBgColor = if (isDark) Color(0xFF0A1413) else Color(0xFFF3FBF7)
+    val cardBorderColor = if (isDark) statusColor.copy(alpha = 0.24f) else statusColor.copy(alpha = 0.30f)
+    val textColor = if (isDark) Color(0xFFF3FAF7) else Color(0xFF0B221B)
+    val mutedTextColor = if (isDark) Color(0xFF99B8AE) else Color(0xFF47635A)
     val isUnmeasured = stats.fatigueStatus == EyeFatigueStatus.UNMEASURED
+    val isGaugeMeasured = !isUnmeasured && stats.eyeHealthScore >= 0
+    val animatedSweep by animateFloatAsState(
+        targetValue = if (isGaugeMeasured) (stats.eyeHealthScore.coerceIn(0, 100) / 100f) * 360f else 0f,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "eye_battery_sweep"
+    )
 
     val infiniteTransition = rememberInfiniteTransition(label = "mascot_pulse")
     val scale by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.15f,
+        targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
-            animation = tween(700, easing = FastOutSlowInEasing),
+            animation = tween(1400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "scale"
@@ -176,344 +181,512 @@ fun EyePedometerCard(
             containerColor = cardBgColor,
             contentColor = textColor
         ),
-        shape = RoundedCornerShape(20.dp),
-        border = if (cardBorderColor != null) BorderStroke(1.5.dp, cardBorderColor) else null,
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 4.dp else 1.dp)
+        shape = RoundedCornerShape(26.dp),
+        border = BorderStroke(1.2.dp, cardBorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 3.dp else 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // TOP HEADER ROW: Mascot + Title + TOP RIGHT POSE BADGE (Full-width subtitle below prevents vertical text crushing)
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .graphicsLayer(scaleX = scale, scaleY = scale)
-                                .clip(CircleShape)
-                                .background(statusColor.copy(alpha = 0.12f), CircleShape)
-                                .testTag("battery_card_launcher_icon"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // App launcher icon tinted dynamically to battery status color (Danger, Warning, Caution, Optimal)
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_launcher_irisfit_foreground),
-                                contentDescription = "IrisFit",
-                                tint = statusColor,
-                                modifier = Modifier.size(72.dp)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Rich silk aurora background waves (luminous in both Dark & Light modes)
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+
+                // Base vertical aurora wash (adds lush mint depth in Light mode)
+                if (!isDark) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                statusColor.copy(alpha = 0.14f),
+                                Color(0xFFF3FBF7),
+                                statusGlowEnd.copy(alpha = 0.12f)
                             )
-                        }
-                        Text(
-                            text = sessionModel.tr("battery_card_name"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
                         )
-                    }
-
-                    // TOP RIGHT POSE BADGE (Single-line, un-wrapped, localized)
-                    Surface(
-                        color = if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, if (isDark) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = sessionModel.poseDetector.currentPose.iconRes),
-                                contentDescription = null,
-                                tint = if (isDark) statusColor else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = sessionModel.tr(sessionModel.poseDetector.currentPose.labelKey),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                color = if (isDark) statusColor else MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
+                    )
                 }
 
-                // Full-width description prevents cramped narrow-column wrapping on Fold / large font sizes
-                val subtitleText = if (sessionModel.healthConnectEnabled) {
-                    sessionModel.tr("battery_card_sub")
-                } else {
-                    sessionModel.tr("battery_card_sub_no_health")
+                // Primary aurora halo bloom behind the circular battery ring
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            statusColor.copy(alpha = if (isDark) 0.16f else 0.24f),
+                            statusGlowEnd.copy(alpha = if (isDark) 0.05f else 0.10f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.50f, h * 0.27f),
+                        radius = w * 0.78f
+                    ),
+                    center = Offset(w * 0.50f, h * 0.27f),
+                    radius = w * 0.78f
+                )
+
+                // Secondary soft aqua-mint bloom at lower-right for depth
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF38BDF8).copy(alpha = if (isDark) 0.08f else 0.14f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.88f, h * 0.76f),
+                        radius = w * 0.62f
+                    ),
+                    center = Offset(w * 0.88f, h * 0.76f),
+                    radius = w * 0.62f
+                )
+
+                // Flowing silk ribbon 1
+                val silk1 = Path().apply {
+                    moveTo(-w * 0.1f, h * 0.32f)
+                    cubicTo(w * 0.26f, h * 0.16f, w * 0.68f, h * 0.42f, w * 1.12f, h * 0.22f)
+                    lineTo(w * 1.12f, h * 0.36f)
+                    cubicTo(w * 0.68f, h * 0.55f, w * 0.26f, h * 0.29f, -w * 0.1f, h * 0.45f)
+                    close()
                 }
-                Text(
-                    text = subtitleText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = subtitleColor,
-                    modifier = Modifier.fillMaxWidth()
+                drawPath(
+                    path = silk1,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            statusColor.copy(alpha = if (isDark) 0.10f else 0.20f),
+                            statusGlowEnd.copy(alpha = if (isDark) 0.07f else 0.15f),
+                            Color.Transparent
+                        )
+                    )
+                )
+
+                // Flowing silk ribbon 2 (counter-wave)
+                val silk2 = Path().apply {
+                    moveTo(-w * 0.12f, h * 0.44f)
+                    cubicTo(w * 0.32f, h * 0.56f, w * 0.70f, h * 0.24f, w * 1.12f, h * 0.38f)
+                    lineTo(w * 1.12f, h * 0.48f)
+                    cubicTo(w * 0.70f, h * 0.35f, w * 0.32f, h * 0.66f, -w * 0.12f, h * 0.54f)
+                    close()
+                }
+                drawPath(
+                    path = silk2,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0xFF38BDF8).copy(alpha = if (isDark) 0.06f else 0.12f),
+                            statusColor.copy(alpha = if (isDark) 0.08f else 0.16f),
+                            Color.Transparent
+                        )
+                    )
                 )
             }
-
-            // STATS ROW: Status Label + Percentage
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+            // TOP HEADER ROW: Icon + Title + Info Icon + Pose Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer(scaleX = scale, scaleY = scale)
+                            .clip(CircleShape)
+                            .background(statusColor.copy(alpha = 0.15f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_launcher_irisfit_foreground),
+                            contentDescription = "IrisFit",
+                            tint = statusColor,
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                    var showBatteryInfoDialog by remember { mutableStateOf(false) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.clickable { showBatteryInfoDialog = true }
+                    ) {
+                        Text(
+                            text = sessionModel.tr("battery_card_name"),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor
+                        )
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_ms_info),
+                            contentDescription = sessionModel.tr("battery_info_title"),
+                            tint = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    if (showBatteryInfoDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showBatteryInfoDialog = false },
+                            title = { Text(sessionModel.tr("battery_info_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                            text = { Text(sessionModel.tr("battery_info_body"), fontSize = 13.sp, lineHeight = 19.sp) },
+                            confirmButton = {
+                                TextButton(onClick = { showBatteryInfoDialog = false }) {
+                                    Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        )
+                    }
+                }
+
                 Surface(
-                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
-                    color = statusColor.copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(8.dp)
+                    color = if (isDark) Color(0xFF1E2836) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        IrisStatusDot(if (stats.fatigueStatus == EyeFatigueStatus.UNMEASURED) Color.Gray else statusColor, 8)
+                        Icon(
+                            painter = painterResource(id = sessionModel.poseDetector.currentPose.iconRes),
+                            contentDescription = null,
+                            tint = if (isDark) statusColor else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
                         Text(
-                            text = sessionModel.tr(if (isUnmeasured) "not_measured" else stats.fatigueStatus.labelKey),
-                            style = MaterialTheme.typography.labelLarge,
+                            text = sessionModel.tr(sessionModel.poseDetector.currentPose.labelKey),
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) statusColor else Color(0xFF0F172A)
+                            color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
-
-                Text(
-                    text = if (isUnmeasured || stats.eyeHealthScore < 0) "--%" else "${stats.eyeHealthScore}%",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = statusColor
-                )
             }
 
-            // GAUGE WITH 4-TIER LEGEND (Left 0% -> Right 100% Correct Order)
-            val isGaugeMeasured = stats.fatigueStatus != EyeFatigueStatus.UNMEASURED && stats.eyeHealthScore >= 0
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            // CENTERED AURORA CIRCULAR EYE BATTERY GAUGE + OVERLAPPING STATUS PILL
+            val innerDiscBg = if (isDark) Color(0xFF0A1413) else Color.White
+            val trackRingColor = if (isDark) Color(0xFF172926) else statusColor.copy(alpha = 0.14f)
+            val statusPillBg = if (isDark) Color(0xFF102420) else Color.White
+            val statusPillTextColor = if (isDark) Color(0xFFEBFDF7) else Color(0xFF0B221B)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 6.dp),
+                contentAlignment = Alignment.Center
             ) {
-                LinearProgressIndicator(
-                    progress = { if (isGaugeMeasured) (stats.eyeHealthScore.toFloat() / 100f).coerceIn(0f, 1.0f) else 0f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(6.dp)),
-                    color = statusColor,
-                    trackColor = statusColor.copy(alpha = 0.2f),
-                    strokeCap = StrokeCap.Round
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier.size(196.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(modifier = Modifier.weight(0.44f), contentAlignment = Alignment.Center) {
-                        GaugeLegend(sessionModel.tr("legend_danger"), Color(0xFFFF5252), stats.fatigueStatus == EyeFatigueStatus.DANGER)
-                    }
-                    Box(modifier = Modifier.weight(0.20f), contentAlignment = Alignment.Center) {
-                        GaugeLegend(sessionModel.tr("legend_warning"), Color(0xFFFF9800), stats.fatigueStatus == EyeFatigueStatus.WARNING)
-                    }
-                    Box(modifier = Modifier.weight(0.20f), contentAlignment = Alignment.Center) {
-                        GaugeLegend(sessionModel.tr("legend_caution"), Color(0xFFFFC107), stats.fatigueStatus == EyeFatigueStatus.CAUTION)
-                    }
-                    Box(modifier = Modifier.weight(0.16f), contentAlignment = Alignment.Center) {
-                        GaugeLegend(sessionModel.tr("legend_optimal"), Color(0xFF00E676), stats.fatigueStatus == EyeFatigueStatus.OPTIMAL)
-                    }
-                }
-            }
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = 15.dp.toPx()
+                        val pad = strokePx / 2f + 4.dp.toPx()
+                        val arcSize = Size(size.width - pad * 2f, size.height - pad * 2f)
 
-            val usageNotice = when (val usage = sessionModel.screenTimeResult) {
-                is com.example.myapplication.data.ScreenTimeQueryResult.Success ->
-                    if (usage.weightingAvailable) null else "screen_weights_unavailable"
-                is com.example.myapplication.data.ScreenTimeQueryResult.QueryError -> "screen_usage_query_error"
-                else -> null
-            }
-            // Static Fatigue Info Callout: Soft borderless tonal box (clearly read-only info, NOT a button)
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.72f else 0.78f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(painter = painterResource(id = R.drawable.ic_ms_lightbulb), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
-                    Column {
-                        Text(
-                            text = sessionModel.tr(stats.fatigueStatus.descKey),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
+                        // Subtle ambient halo behind the ring
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    statusColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = size.minDimension * 0.56f
+                            ),
+                            radius = size.minDimension * 0.56f
                         )
-                        listOfNotNull(usageNotice, sessionModel.healthDataStatusKey).forEach { key ->
-                            Text(sessionModel.tr(key), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Base track
+                        drawArc(
+                            color = trackRingColor,
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = Offset(pad, pad),
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                        // Glowing aurora progress arc
+                        if (animatedSweep > 0f) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    colors = listOf(statusGlowEnd, statusColor, statusGlowEnd)
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = animatedSweep,
+                                useCenter = false,
+                                topLeft = Offset(pad, pad),
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
                         }
                     }
-                }
-            }
 
-            val gainFormat = sessionModel.tr("home_battery_gain")
-            val restFmt = sessionModel.tr("fmt_rest_completed")
-            val actionTileBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White
-            val actionTileBorder = BorderStroke(1.35.dp, statusColor.copy(alpha = if (isDark) 0.62f else 0.48f))
-            val actionTileShadow = if (isDark) 3.dp else 2.5.dp
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // 1. REST ACTION BUTTON TILE (30s Rest)
-                Surface(
-                    onClick = { sessionModel.prepare() },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_rest_tile"),
-                    color = actionTileBg,
-                    shape = RoundedCornerShape(14.dp),
-                    border = actionTileBorder,
-                    shadowElevation = actionTileShadow
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    // Recessed inner circle with brand eye mark + bold percentage
+                    Surface(
+                        modifier = Modifier.size(150.dp),
+                        shape = CircleShape,
+                        color = innerDiscBg,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) Color.White.copy(alpha = 0.06f) else statusColor.copy(alpha = 0.16f)
+                        ),
+                        shadowElevation = if (isDark) 0.dp else 3.dp
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            IrisBrandEyeMark(
+                                tint = statusColor,
+                                pupilColor = innerDiscBg,
+                                modifier = Modifier.size(width = 30.dp, height = 18.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = 44.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = textColor
+                                        )
+                                    ) {
+                                        append(if (isGaugeMeasured) "${stats.eyeHealthScore}" else "--")
+                                    }
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = statusColor
+                                        )
+                                    ) {
+                                        append("%")
+                                    }
+                                },
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    // Overlapping bottom Status Pill
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .offset(y = 6.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        color = statusPillBg,
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = if (isDark) 0.55f else 0.45f)),
+                        shadowElevation = if (isDark) 2.dp else 3.dp
                     ) {
                         Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_self_improvement), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
-                        }
-                        Text(sessionModel.tr("rest_completed"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        val restTxt = String.format(java.util.Locale.getDefault(), restFmt, stats.restCount, stats.restCount * 30)
-                        Text(restTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Surface(
-                            color = statusColor.copy(alpha = if (isDark) 0.18f else 0.12f),
-                            shape = RoundedCornerShape(999.dp)
-                        ) {
+                            IrisStatusDot(statusColor, 8)
                             Text(
-                                gainFormat.format(EyeBatteryEngine.REST_RECOVERY_PERCENT),
-                                style = MaterialTheme.typography.labelSmall,
+                                text = sessionModel.tr(if (isUnmeasured) "not_measured" else stats.fatigueStatus.labelKey),
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = statusColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                autoSize = TileEffectAutoSize,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                color = statusPillTextColor,
+                                maxLines = 1
                             )
                         }
                     }
                 }
+            }
 
-                // 2. FOCUS GYM ACTION BUTTON TILE
+            // 2-ROW FROSTED GLASS SUMMARY CARD (Usage Time + Recommended Rest Status)
+            val usageFormatted = if (!stats.screenTimeMeasured) {
+                sessionModel.tr("not_measured")
+            } else {
+                val hrs = stats.screenTimeMinutes / 60
+                val mins = stats.screenTimeMinutes % 60
+                if (hrs > 0) {
+                    sessionModel.tr("duration_hours_minutes").format(hrs, mins)
+                } else {
+                    sessionModel.tr("duration_minutes").format(mins)
+                }
+            }
+            val summaryCardBg = if (isDark) Color(0xFF11211E).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.94f)
+            val summaryCardBorder = if (isDark) Color.White.copy(alpha = 0.08f) else statusColor.copy(alpha = 0.22f)
+            val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE2EDE8)
+
+            Surface(
+                color = summaryCardBg,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, summaryCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_analytics),
+                                contentDescription = null,
+                                tint = statusColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = sessionModel.tr("home_battery_usage_row_label"),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = mutedTextColor
+                            )
+                        }
+                        Text(
+                            text = usageFormatted,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        thickness = 0.8.dp,
+                        color = dividerColor
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_ms_lightbulb),
+                            contentDescription = null,
+                            tint = statusColor,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = sessionModel.tr("home_battery_rest_row_label"),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = mutedTextColor
+                            )
+                            Text(
+                                text = sessionModel.tr(stats.fatigueStatus.descKey),
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) Color(0xFFE3F5EE) else Color(0xFF0B221B)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3 ACTION MINI-CARDS ROW (Icon + Title Only)
+            val actionTileBg = if (isDark) Color(0xFF11211E) else Color.White
+            val actionTileBorder = BorderStroke(1.2.dp, if (isDark) statusColor.copy(alpha = 0.22f) else statusColor.copy(alpha = 0.36f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // 1. Eye Checkup Tile (replaces 30s Rest Tile)
+                Surface(
+                    onClick = { onNavigateToExam() },
+                    modifier = Modifier.weight(1f).testTag("home_exam_tile"),
+                    color = actionTileBg,
+                    shape = RoundedCornerShape(14.dp),
+                    border = actionTileBorder
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_ophthalmology), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
+                        }
+                        IrisAdaptiveButtonLabel(
+                            text = sessionModel.tr("home_exam_tile"),
+                            shortText = sessionModel.tr("home_exam_tile_short"),
+                            baseFontSize = 13.5.sp,
+                            color = if (isDark) Color.White else statusColor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                // 2. Focus Shift Tile
                 Surface(
                     onClick = { onNavigateToGym() },
                     modifier = Modifier.weight(1f),
                     color = actionTileBg,
                     shape = RoundedCornerShape(14.dp),
-                    border = actionTileBorder,
-                    shadowElevation = actionTileShadow
+                    border = actionTileBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_center_focus_strong), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(sessionModel.tr("home_card_focus"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        val focusTxt = String.format(java.util.Locale.getDefault(), restFmt, sessionModel.todayFocusCount, sessionModel.todayFocusCount * 20)
-                        Text(focusTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Surface(
-                            color = statusColor.copy(alpha = if (isDark) 0.18f else 0.12f),
-                            shape = RoundedCornerShape(999.dp)
-                        ) {
-                            Text(
-                                gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = statusColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                autoSize = TileEffectAutoSize,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
+                        IrisAdaptiveButtonLabel(
+                            text = sessionModel.tr("home_card_focus"),
+                            shortText = sessionModel.tr("home_card_focus_short"),
+                            baseFontSize = 13.5.sp,
+                            color = if (isDark) Color.White else statusColor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
-                // 3. PURSUIT GAME ACTION BUTTON TILE
+                // 3. Smooth Pursuit Tile
                 Surface(
                     onClick = { onNavigateToPursuit() },
                     modifier = Modifier.weight(1f),
                     color = actionTileBg,
                     shape = RoundedCornerShape(14.dp),
-                    border = actionTileBorder,
-                    shadowElevation = actionTileShadow
+                    border = actionTileBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(18.dp))
-                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_all_inclusive), contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
+                            Icon(painter = painterResource(id = R.drawable.ic_ms_play_arrow), contentDescription = null, tint = statusColor.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
                         }
-                        Text(sessionModel.tr("home_card_pursuit"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileLabelAutoSize)
-                        val pursuitTxt = String.format(java.util.Locale.getDefault(), restFmt, sessionModel.todayPursuitCount, sessionModel.todayPursuitCount * 20)
-                        Text(pursuitTxt, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (isDark) Color.White else statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, autoSize = TileValueAutoSize)
-                        Surface(
-                            color = statusColor.copy(alpha = if (isDark) 0.18f else 0.12f),
-                            shape = RoundedCornerShape(999.dp)
-                        ) {
-                            Text(
-                                gainFormat.format(EyeBatteryEngine.TRAINING_RECOVERY_PERCENT),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = statusColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                autoSize = TileEffectAutoSize,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
+                        IrisAdaptiveButtonLabel(
+                            text = sessionModel.tr("home_card_pursuit"),
+                            shortText = sessionModel.tr("home_card_pursuit_short"),
+                            baseFontSize = 13.5.sp,
+                            color = if (isDark) Color.White else statusColor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
 
-            // [v2.0] 수면 · 걸음 수 연동 및 빠른 수면 보정 (Static Tonal Info Box — NO outer button border!)
+            // HEALTH CONNECT / WELLNESS REFERENCE SECTION
             var showHealthDisclosureDialog by remember { mutableStateOf(false) }
             var showHealthDeniedDialog by remember { mutableStateOf(false) }
             val healthPermissionLauncher = rememberLauncherForActivityResult(
@@ -530,12 +703,13 @@ fun EyePedometerCard(
             val healthSummaries = sessionModel.healthBatterySummary
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.65f else 0.72f),
-                shape = RoundedCornerShape(12.dp)
+                color = if (isDark) Color(0xFF1B232E) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, if (isDark) Color(0xFF2A3646) else Color.Transparent)
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -550,154 +724,85 @@ fun EyePedometerCard(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_ms_favorite),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = statusColor,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 sessionModel.tr("wellness_reference_title"),
-                                fontSize = 12.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
                             )
                         }
 
-                        if (sessionModel.healthConnectEnabled) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    modifier = Modifier.clickable {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                modifier = Modifier.clickable {
+                                    if (!sessionModel.healthConnectEnabled) {
+                                        showHealthDisclosureDialog = true
+                                    } else {
                                         sessionModel.refreshBattery(refreshHealthData = true)
                                         Toast.makeText(context, sessionModel.tr("health_sync_refreshed"), Toast.LENGTH_SHORT).show()
-                                    },
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_ms_refresh),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = sessionModel.tr("health_sync_btn"),
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
                                     }
-                                }
-                                Surface(
-                                    modifier = Modifier.clickable {
-                                        HealthConnectManager.openHealthConnectSettings(context)
-                                    },
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = RoundedCornerShape(8.dp)
+                                },
+                                color = if (isDark) Color(0xFF2A3646) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_ms_refresh),
+                                        contentDescription = null,
+                                        tint = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
                                     Text(
-                                        text = sessionModel.tr("health_manage_btn"),
+                                        text = sessionModel.tr("health_sync_btn"),
                                         fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
-                        } else {
                             Surface(
                                 modifier = Modifier.clickable {
-                                    val unlocked = sessionModel.entitlementManager.isHealthConnectUnlocked()
-                                    if (!unlocked) {
-                                        Toast.makeText(context, sessionModel.tr("health_connect_pro_only_toast"), Toast.LENGTH_SHORT).show()
-                                        onOpenPaywall()
-                                    } else if (HealthConnectManager.isAvailable(context)) {
-                                        showHealthDisclosureDialog = true
-                                    } else {
-                                        Toast.makeText(context, sessionModel.tr("health_connect_unavailable"), Toast.LENGTH_LONG).show()
-                                    }
+                                    HealthConnectManager.openHealthConnectSettings(context)
                                 },
-                                color = MaterialTheme.colorScheme.primary,
+                                color = if (isDark) Color(0xFF2A3646) else MaterialTheme.colorScheme.surfaceVariant,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = sessionModel.tr("health_connect_link_btn"),
+                                    text = sessionModel.tr("health_manage_btn"),
                                     fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
                     }
 
-                    if (healthSummaries.isNotEmpty()) {
-                        healthSummaries.forEach { summaryText ->
-                            Text(
-                                summaryText,
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = sessionModel.tr("health_connect_home_hint"),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    if (!sessionModel.hasSleepDataFromHealthConnect) {
-                        if (sessionModel.healthConnectEnabled) {
-                            Text(
-                                text = sessionModel.tr("health_sleep_empty_hint"),
-                                fontSize = 10.5.sp,
-                                color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = sessionModel.tr("manual_sleep_label"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            listOf(6, 7, 8).forEach { hours ->
-                                val mins = hours * 60
-                                val isSelected = sessionModel.manualSleepMinutes == mins
-                                Surface(
-                                    modifier = Modifier.clickable {
-                                        sessionModel.updateManualSleepMinutes(if (isSelected) null else mins)
-                                        sessionModel.refreshBattery()
-                                    },
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                    )
-                                ) {
-                                    Text(
-                                        text = sessionModel.tr("manual_sleep_hours_fmt").format(hours),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
+                    // Combined Single Line formatted Sleep Record & Step Count Record
+                    val singleLineHealthSummary = remember(healthSummaries, sessionModel.currentLang) {
+                        when {
+                            healthSummaries.isEmpty() -> sessionModel.tr("health_empty_summary")
+                            healthSummaries.size == 1 -> sessionModel.tr("health_sleep_only_fmt").format(healthSummaries[0])
+                            else -> healthSummaries.joinToString("  ·  ")
                         }
                     }
+                    Text(
+                        text = singleLineHealthSummary,
+                        fontSize = 11.5.sp,
+                        color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -743,62 +848,7 @@ fun EyePedometerCard(
                 )
             }
 
-            // PERMISSION WARNING BANNER IF USAGE STATS NOT PERMITTED
-            var showUsageDisclosureDialog by remember { mutableStateOf(false) }
-            val hasUsagePermission = com.example.myapplication.data.ScreenTimeManager.hasUsageStatsPermission(context)
-            if (!hasUsagePermission) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        showUsageDisclosureDialog = true
-                    },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f).padding(end = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_ms_lock),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Column {
-                                Text(sessionModel.tr("usage_perm_title"), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onErrorContainer)
-                                Text(sessionModel.tr("usage_perm_desc"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f))
-                            }
-                        }
-                        Button(
-                            onClick = { showUsageDisclosureDialog = true },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Text(sessionModel.tr("usage_perm_btn"), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(painterResource(R.drawable.ic_ms_arrow_forward), contentDescription = null, modifier = Modifier.size(14.dp))
-                        }
-                    }
-                }
-            }
-
-            if (showUsageDisclosureDialog) UsageAccessDisclosureDialog(
-                sessionModel = sessionModel,
-                onDismiss = { showUsageDisclosureDialog = false },
-                onOpenSettings = {
-                    showUsageDisclosureDialog = false
-                    com.example.myapplication.data.ScreenTimeManager.openUsageStatsSettings(context)
-                }
-            )
-
-            // SHARE BUTTON
+            // SHARE BUTTON LINK
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -831,18 +881,6 @@ fun EyePedometerCard(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GaugeLegend(label: String, color: Color, active: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        IrisStatusDot(color, 6)
-        Text(
-            label,
-            fontSize = 11.sp,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-            color = if (active) color else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        }
     }
 }

@@ -1,440 +1,2129 @@
 package com.example.myapplication.ui
 
+import android.app.Activity
 import android.widget.Toast
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.CenterFocusWeak
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.myapplication.BuildConfig
 import com.example.myapplication.R
+import com.example.myapplication.ai.GeminiNanoCoachManager
 import com.example.myapplication.billing.BillingManager
-import com.example.myapplication.model.PlanType
+import com.example.myapplication.billing.EntitlementManager
+import com.example.myapplication.billing.FirebaseSubscriptionRepository
+import com.example.myapplication.data.GlobalCheerManager
+import com.example.myapplication.data.GoogleAuthManager
+import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.model.SubscriptionState
+import com.example.myapplication.model.SubscriptionStatus
 import com.example.myapplication.session.GuidedSessionViewModel
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+// High-Craftsmanship Dark Obsidian-Emerald Aurora Palette
+private val AuroraBg = Color(0xFF070E0D)
+private val AuroraBgMid = Color(0xFF0B1715)
+private val AuroraMint = Color(0xFF83ECCB)
+private val AuroraMintBright = Color(0xFF9AF3D6)
+private val AuroraMintDeep = Color(0xFF28B88E)
+private val AuroraMintOnBtn = Color(0xFF062118)
+private val AuroraGlass = Color(0xFF111D1B)
+private val AuroraGlassBorder = Color(0xFF233B34)
+private val AuroraTextPrimary = Color(0xFFF3FAF7)
+private val AuroraTextSecondary = Color(0xFF9EB3AC)
+private val AuroraTextMuted = Color(0xFF6B8079)
+
+/**
+ * 4-Step High-Craftsmanship Aurora Onboarding & 60-Day Free Trial Paywall (billing.md §2 & §6).
+ * - Brand-new users (`isHardGate && NONE`) start at Step 1 with smooth left/right HorizontalPager
+ *   swipe (Steps 1-3) and Skip -> Step 4 (Paywall).
+ * - Returning/expired users or existing subscribers opening from Settings/Pro Lounge jump straight to Step 4.
+ */
 @Composable
 fun PaywallScreen(
     sessionModel: GuidedSessionViewModel,
     subscriptionState: SubscriptionState,
     onSubscribeClicked: (String) -> Unit,
+    onSwitchToAnnualClicked: () -> Unit = {},
     onOpenCompanionGroupClicked: () -> Unit = {},
     onClose: () -> Unit,
+    isHardGate: Boolean = false,
+    initialPageOverride: Int? = null,
+    autoCloseCountdownSeconds: Int? = null,
+    onSkipToHome: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var selectedPlanIsAnnual by remember { mutableStateOf(true) }
+    val activity = context as? Activity
+    val scope = rememberCoroutineScope()
     val productDetails by sessionModel.billingManager.productDetailsList.collectAsState()
     val billingError by sessionModel.billingManager.billingErrorMessage.collectAsState()
 
-    val annualDynamicPrice = remember(productDetails) {
-        sessionModel.billingManager.getFormattedPrice(BillingManager.PRODUCT_ID_PRO_YEARLY)
-    }
-    val monthlyDynamicPrice = remember(productDetails) {
-        sessionModel.billingManager.getFormattedPrice(BillingManager.PRODUCT_ID_PRO_MONTHLY)
-    }
+    val showOnboardingIntro = isHardGate &&
+        subscriptionState.status == SubscriptionStatus.NONE &&
+        !subscriptionState.hasAccountMismatch
+    val pagerState = rememberPagerState(
+        initialPage = initialPageOverride ?: if (showOnboardingIntro) 0 else 4,
+        pageCount = { 6 }
+    )
+    var autoCloseCancelled by rememberSaveable { mutableStateOf(false) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(autoCloseCountdownSeconds ?: 0) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(sessionModel.tr("pro_tab_title"), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = sessionModel.tr("btn_close"))
-                    }
-                }
-            )
+    LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress) {
+        if (pagerState.currentPage > 0 || pagerState.isScrollInProgress) {
+            autoCloseCancelled = true
         }
-    ) { paddingValues ->
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 600.dp)
-                    .padding(horizontal = 20.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-            Spacer(modifier = Modifier.height(8.dp))
+    }
 
-            // 1. HEADER: Value Proposition
-            Text(
-                text = sessionModel.tr("paywall_headline_title"),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                lineHeight = 26.sp,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = sessionModel.tr("paywall_headline_sub"),
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Clear separation between 90-day no-card welcome trial & Play Store subscription
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                val noteText = if (subscriptionState.planType == PlanType.FREE_TRIAL) {
-                    sessionModel.tr("paywall_welcome_trial_notice_fmt").format(subscriptionState.trialDaysRemaining)
-                } else {
-                    sessionModel.tr("paywall_trial_separation_note")
-                }
-                Text(
-                    text = noteText,
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(12.dp)
-                )
+    LaunchedEffect(autoCloseCountdownSeconds, autoCloseCancelled) {
+        if (autoCloseCountdownSeconds != null && !autoCloseCancelled) {
+            while (secondsLeft > 0) {
+                kotlinx.coroutines.delay(1000L)
+                secondsLeft--
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 2. 3 KEY PERSONAL PRO HIGHLIGHTS
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PaywallBioImpactRow(
-                    icon = R.drawable.ic_ms_center_focus_strong,
-                    title = sessionModel.tr("paywall_effect_1_title"),
-                    description = sessionModel.tr("paywall_effect_1_sub")
-                )
-                PaywallBioImpactRow(
-                    icon = R.drawable.ic_ms_show_chart,
-                    title = sessionModel.tr("paywall_effect_2_title"),
-                    description = sessionModel.tr("paywall_effect_2_sub")
-                )
-                PaywallBioImpactRow(
-                    icon = R.drawable.ic_ms_smart_toy,
-                    title = sessionModel.tr("paywall_effect_3_title"),
-                    description = sessionModel.tr("paywall_effect_3_sub")
-                )
+            if (!autoCloseCancelled) {
+                (onSkipToHome ?: onClose).invoke()
             }
+        }
+    }
 
-            Spacer(modifier = Modifier.height(18.dp))
+    var googleEmail by remember { mutableStateOf(GoogleAuthManager.currentGoogleEmail()) }
+    var isGoogleLinked by remember { mutableStateOf(GoogleAuthManager.isGoogleSignedIn()) }
+    var isConnectingGoogle by remember { mutableStateOf(false) }
 
-            // 3. PRICING CARDS (100% dynamic Play Store localized prices)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = sessionModel.tr("paywall_select_plan_header"),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+    LaunchedEffect(Unit) {
+        val state = GeminiNanoCoachManager.checkAvailability(context)
+        FirebaseSubscriptionRepository.recordDeviceAiCompatibility(state)
+    }
+
+    val monthlyDynamicPrice = remember(productDetails) {
+        sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_MONTHLY)
+    }
+    val annualDynamicPrice = remember(productDetails) {
+        sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_YEARLY)
+    }
+    val hasFreeTrialOffer = remember(productDetails, subscriptionState.status) {
+        val playHasOffer = sessionModel.billingManager.hasFreeTrialOffer(BillingManager.BASE_PLAN_MONTHLY)
+        if (productDetails.isNotEmpty()) playHasOffer else subscriptionState.status == SubscriptionStatus.NONE
+    }
+    val trialDays = remember(productDetails) {
+        sessionModel.billingManager.getFreeTrialDays(BillingManager.BASE_PLAN_MONTHLY) ?: 60
+    }
+
+    val isActiveOrTrial = subscriptionState.isUnlocked
+    val isAlreadyYearly = isActiveOrTrial && subscriptionState.activeBasePlanId == BillingManager.BASE_PLAN_YEARLY
+
+    fun connectGoogleAccount(signOutFirst: Boolean = false, afterSuccess: (String?) -> Unit = {}) {
+        if (activity == null) return
+        if (signOutFirst) {
+            GoogleAuthManager.signOut()
+        }
+        isConnectingGoogle = true
+        GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
+            isConnectingGoogle = false
+            if (success && user != null) {
+                val resolvedEmail = GoogleAuthManager.currentGoogleEmail() ?: user.email
+                googleEmail = resolvedEmail
+                isGoogleLinked = GoogleAuthManager.isGoogleSignedIn()
+                FirebaseSubscriptionRepository.startObservingForCurrentUser(context, sessionModel.entitlementManager)
+                sessionModel.billingManager.queryPurchases()
+                afterSuccess(resolvedEmail)
+            } else if (!err.isNullOrBlank()) {
+                com.example.myapplication.data.ErrorReportManager.reportError(
+                    context = context,
+                    where = "PaywallScreen / Step 5 Profile Setup",
+                    what = "Google 계정 연결 실패",
+                    how = "온보딩 5단계에서 Google 계정 연결 버튼 클릭",
+                    why = err
                 )
-                if (productDetails.isEmpty()) {
-                    TextButton(
-                        onClick = { sessionModel.billingManager.startBillingConnection() },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(sessionModel.tr("paywall_retry_price_btn"), fontSize = 12.sp)
-                    }
-                }
+                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
             }
-            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
 
-            // Annual Pass
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { selectedPlanIsAnnual = true },
-                colors = CardDefaults.cardColors(
-                    containerColor = if (selectedPlanIsAnnual) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                ),
-                border = if (selectedPlanIsAnnual) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = sessionModel.tr("paywall_annual_badge"),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                        RadioButton(
-                            selected = selectedPlanIsAnnual,
-                            onClick = { selectedPlanIsAnnual = true }
-                        )
-                    }
+    val isExpiredOrRefunded = subscriptionState.status == SubscriptionStatus.EXPIRED ||
+        subscriptionState.status == SubscriptionStatus.REFUNDED ||
+        (!isActiveOrTrial && sessionModel.entitlementManager.hasUsedFreeTrial())
 
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = sessionModel.tr("paywall_annual_title"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = annualDynamicPrice?.let { "$it / ${sessionModel.tr("paywall_period_year")}" }
-                            ?: sessionModel.tr("paywall_annual_price"),
-                        fontSize = if (annualDynamicPrice != null) 22.sp else 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = sessionModel.tr("paywall_annual_sub"),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = sessionModel.tr("paywall_annual_benefit"),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+    fun handleCompleteProfileAndEnter() {
+        val currentEmail = googleEmail ?: GoogleAuthManager.currentGoogleEmail()
+        try {
+            if (isActiveOrTrial) {
+                // Already unlocked (e.g., Settings -> Replay Start Guide): just save profile & return to Home
+                onClose()
+                return
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Monthly Pass
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { selectedPlanIsAnnual = false },
-                colors = CardDefaults.cardColors(
-                    containerColor = if (!selectedPlanIsAnnual) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                ),
-                border = if (!selectedPlanIsAnnual) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = sessionModel.tr("paywall_monthly_title"),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            text = monthlyDynamicPrice?.let { "$it / ${sessionModel.tr("paywall_period_month")}" }
-                                ?: sessionModel.tr("paywall_monthly_price"),
-                            fontSize = if (monthlyDynamicPrice != null) 18.sp else 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = sessionModel.tr("paywall_monthly_sub"),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    RadioButton(
-                        selected = !selectedPlanIsAnnual,
-                        onClick = { selectedPlanIsAnnual = false }
-                    )
-                }
+            if (isExpiredOrRefunded) {
+                // Trial already consumed/expired: require real Google Play paid subscription
+                onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
+                return
             }
-
-            if (!billingError.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                val resolvedError = billingError?.let { code ->
-                    if (code.startsWith("billing_err_")) sessionModel.tr(code) else code
-                }.orEmpty()
-                Text(
-                    text = resolvedError,
-                    fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            val isAlreadyPaid = subscriptionState.planType == PlanType.FAMILY_HOST
-
-            // 4. CTA BUTTON & DISCLOSURE NOTE
-            if (isAlreadyPaid) {
-                Button(
-                    onClick = {
-                        if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                            Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.Star, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = sessionModel.tr("billing_manage_sub_btn"),
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+            // Brand-new user (NONE): grant 1-time 60-day free trial immediately & go to Home
+            val granted = sessionModel.entitlementManager.startFreeTrialRegistration(currentEmail)
+            if (granted) {
+                onClose()
             } else {
-                Button(
-                    onClick = {
-                        val sku = if (selectedPlanIsAnnual) {
-                            BillingManager.PRODUCT_ID_PRO_YEARLY
-                        } else {
-                            BillingManager.PRODUCT_ID_PRO_MONTHLY
-                        }
-                        onSubscribeClicked(sku)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.Star, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (selectedPlanIsAnnual) sessionModel.tr("paywall_cta_btn") else sessionModel.tr("paywall_cta_monthly_btn"),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY)
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = sessionModel.tr("paywall_reassurance"),
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp)
+        } catch (t: Throwable) {
+            com.example.myapplication.data.ErrorReportManager.reportError(
+                context = context,
+                where = "PaywallScreen / Step 5 Profile Setup",
+                what = "60일 무료체험 시작 및 홈 전환 실패",
+                how = "온보딩 5단계에서 '0원으로 60일 무료체험 시작하세요' 버튼 클릭",
+                why = t.message ?: t.javaClass.simpleName,
+                throwable = t
             )
+            Toast.makeText(context, t.message ?: "Error", Toast.LENGTH_SHORT).show()
+        }
+    }
 
-            Spacer(modifier = Modifier.height(12.dp))
+    val configuration = LocalConfiguration.current
+    val isCompactHeight = configuration.screenHeightDp < 540
 
-            // Restore Purchases Button
-            OutlinedButton(
-                onClick = {
-                    sessionModel.billingManager.restorePurchases { restored ->
-                        val msgKey = if (restored) "paywall_restore_found" else "paywall_restore_empty"
-                        Toast.makeText(context, sessionModel.tr(msgKey), Toast.LENGTH_SHORT).show()
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(
-                    text = sessionModel.tr("paywall_restore_btn"),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Subscription Management & Privacy Policy Links
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = {
-                        if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                            Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
+    val skipTargetPage = if (isExpiredOrRefunded) 4 else 5
+    val allowSkip = !isHardGate
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AuroraBg),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        // 6-step HorizontalPager: Hook -> Battery -> Care Showcase -> Lumi Coach -> Paywall -> Profile Setup
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .widthIn(max = if (isCompactHeight) 780.dp else 520.dp)
+                .fillMaxSize()
+        ) { page ->
+            when (page) {
+                0 -> OnboardingStep1Hook(
+                    sessionModel = sessionModel,
+                    showSkip = allowSkip,
+                    countdownLabel = if (autoCloseCountdownSeconds != null && !autoCloseCancelled && pagerState.currentPage == 0) {
+                        sessionModel.tr("onb_returning_auto_home_fmt").format(secondsLeft)
+                    } else {
+                        null
+                    },
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
                         }
+                    },
+                    onNext = {
+                        autoCloseCancelled = true
+                        scope.launch { pagerState.animateScrollToPage(1) }
                     }
-                ) {
-                    Text(
-                        text = sessionModel.tr("billing_manage_sub_short"),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Text("·", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(
-                    onClick = { openPrivacyPolicyUrl(context, sessionModel.tr("privacy_open_web_failed")) }
-                ) {
-                    Text(
-                        text = sessionModel.tr("privacy_open_web_btn"),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+                )
+                1 -> OnboardingStep2Battery(
+                    sessionModel = sessionModel,
+                    showSkip = allowSkip,
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
+                        }
+                    },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(2) } }
+                )
+                2 -> OnboardingStep3CareShowcase(
+                    sessionModel = sessionModel,
+                    showSkip = allowSkip,
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
+                        }
+                    },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
+                )
+                3 -> OnboardingStep3Coach(
+                    sessionModel = sessionModel,
+                    showSkip = allowSkip,
+                    onSkip = {
+                        if (onSkipToHome != null) {
+                            onSkipToHome()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(skipTargetPage) }
+                        }
+                    },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(4) } }
+                )
+                4 -> OnboardingStep4Paywall(
+                    sessionModel = sessionModel,
+                    subscriptionState = subscriptionState,
+                    isHardGate = isHardGate,
+                    isActiveOrTrial = isActiveOrTrial,
+                    isAlreadyYearly = isAlreadyYearly,
+                    isExpiredOrRefunded = isExpiredOrRefunded,
+                    hasFreeTrialOffer = hasFreeTrialOffer && !isExpiredOrRefunded,
+                    trialDays = trialDays,
+                    monthlyDynamicPrice = monthlyDynamicPrice,
+                    annualDynamicPrice = annualDynamicPrice,
+                    billingError = billingError,
+                    onGoToProfileStep = {
+                        scope.launch { pagerState.animateScrollToPage(5) }
+                    },
+                    onSubscribeClicked = onSubscribeClicked,
+                    onSwitchToAnnualClicked = onSwitchToAnnualClicked,
+                    onClose = onClose
+                )
+                else -> OnboardingStep5ProfileSetup(
+                    sessionModel = sessionModel,
+                    isHardGate = isHardGate,
+                    isGoogleLinked = isGoogleLinked,
+                    googleEmail = googleEmail,
+                    isConnectingGoogle = isConnectingGoogle,
+                    billingError = billingError,
+                    onConnectGoogle = { connectGoogleAccount(signOutFirst = isGoogleLinked) },
+                    onBackToStep4 = { scope.launch { pagerState.animateScrollToPage(4) } },
+                    onCompleteAndStart = { handleCompleteProfileAndEnter() },
+                    onClose = onClose
+                )
             }
         }
     }
 }
 
 @Composable
-private fun PaywallBioImpactRow(
-    icon: Int,
-    title: String,
-    description: String
+internal fun IrisBrandEyeMark(
+    tint: Color = AuroraMintBright,
+    pupilColor: Color = Color(0xFF071914),
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(26.dp, 18.dp)) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val eye = Path().apply {
+            moveTo(1.dp.toPx(), cy)
+            quadraticTo(cx, -1.dp.toPx(), w - 1.dp.toPx(), cy)
+            quadraticTo(cx, h + 1.dp.toPx(), 1.dp.toPx(), cy)
+            close()
+        }
+        drawPath(eye, color = tint)
+        drawCircle(color = pupilColor, radius = 4.2.dp.toPx(), center = Offset(cx, cy))
+        drawCircle(color = Color.White, radius = 1.4.dp.toPx(), center = Offset(cx - 1.5.dp.toPx(), cy - 1.5.dp.toPx()))
+    }
+}
+
+@Composable
+private fun AuroraOnboardingTopBar(
+    skipLabel: String,
+    showSkip: Boolean = true,
+    countdownLabel: String? = null,
+    onSkip: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
-            .padding(12.dp),
+            .statusBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                painter = painterResource(id = icon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+            IrisBrandEyeMark()
+            Text(
+                text = "IrisFit",
+                color = AuroraTextPrimary,
+                fontSize = 17.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.2.sp
+            )
+            if (!countdownLabel.isNullOrBlank()) {
+                Surface(
+                    color = AuroraMint.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = countdownLabel,
+                        color = AuroraMintBright,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+        if (showSkip) {
+            Text(
+                text = skipLabel,
+                color = AuroraTextSecondary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSkip)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(text = description, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AuroraOnboardingBottomBar(
+    activeIndex: Int,
+    ctaText: String,
+    onNext: () -> Unit
+) {
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 540
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                horizontal = 24.dp,
+                vertical = if (isCompactHeight) 10.dp else 18.dp
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 18.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            repeat(6) { idx ->
+                Box(
+                    modifier = Modifier
+                        .size(if (idx == activeIndex) 8.dp else 6.5.dp)
+                        .clip(CircleShape)
+                        .background(if (idx == activeIndex) AuroraMint else Color(0xFF2B3E38))
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isCompactHeight) 46.dp else 54.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF7BEAC6), Color(0xFF9DF4D8), Color(0xFF74E6C1))
+                    )
+                )
+                .clickable(onClick = onNext),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = ctaText,
+                    color = AuroraMintOnBtn,
+                    fontSize = if (isCompactHeight) 15.sp else 16.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    tint = AuroraMintOnBtn,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun AuroraSilkBackdrop(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(AuroraMintDeep.copy(alpha = 0.22f), Color.Transparent),
+                center = Offset(w * 0.5f, h * 0.44f),
+                radius = w * 0.85f
+            ),
+            radius = w * 0.85f,
+            center = Offset(w * 0.5f, h * 0.44f)
+        )
+        val ribbon1 = Path().apply {
+            moveTo(-w * 0.1f, h * 0.56f)
+            cubicTo(w * 0.25f, h * 0.42f, w * 0.72f, h * 0.58f, w * 1.15f, h * 0.40f)
+        }
+        drawPath(
+            path = ribbon1,
+            brush = Brush.horizontalGradient(
+                listOf(Color.Transparent, AuroraMint.copy(alpha = 0.14f), Color(0xFF38BDF8).copy(alpha = 0.08f), Color.Transparent)
+            ),
+            style = Stroke(width = 46.dp.toPx(), cap = StrokeCap.Round)
+        )
+        val ribbon2 = Path().apply {
+            moveTo(-w * 0.1f, h * 0.48f)
+            cubicTo(w * 0.35f, h * 0.62f, w * 0.68f, h * 0.44f, w * 1.15f, h * 0.56f)
+        }
+        drawPath(
+            path = ribbon2,
+            brush = Brush.horizontalGradient(
+                listOf(Color.Transparent, AuroraMintDeep.copy(alpha = 0.18f), AuroraMint.copy(alpha = 0.10f), Color.Transparent)
+            ),
+            style = Stroke(width = 24.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 1: Cinematic Hook
+// ---------------------------------------------------------------------------
+@Composable
+private fun OnboardingStep1Hook(
+    sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
+    countdownLabel: String? = null,
+    onSkip: () -> Unit,
+    onNext: () -> Unit
+) {
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 540
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AuroraBg)
+    ) {
+        if (!isCompactHeight) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.60f)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.onboarding_hero_eye),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                        .background(
+                            Brush.verticalGradient(listOf(AuroraBg.copy(alpha = 0.74f), Color.Transparent))
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.46f to Color(0xFF071312).copy(alpha = 0.14f),
+                                    0.76f to AuroraBg.copy(alpha = 0.84f),
+                                    0.95f to AuroraBg,
+                                    1.0f to AuroraBg
+                                )
+                            )
+                        )
+                )
+            }
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(AuroraMintDeep.copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(size.width * 0.85f, size.height * 0.76f),
+                    radius = size.width * 0.65f
+                ),
+                radius = size.width * 0.65f,
+                center = Offset(size.width * 0.85f, size.height * 0.76f)
+            )
+        }
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                AuroraOnboardingTopBar(
+                    skipLabel = sessionModel.tr("onb_skip"),
+                    showSkip = showSkip,
+                    countdownLabel = countdownLabel,
+                    onSkip = onSkip
+                )
+            },
+            bottomBar = { AuroraOnboardingBottomBar(activeIndex = 0, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
+        ) { padding ->
+            if (isCompactHeight) {
+                // Landscape / compact height: crisp side-by-side layout with zero squishing
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(horizontal = 24.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(0.45f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(22.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.onboarding_hero_eye),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, AuroraBg.copy(alpha = 0.55f))
+                                    )
+                                )
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(0.55f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                    append(sessionModel.tr("onb_s1_title_top"))
+                                    append("\n")
+                                }
+                                withStyle(SpanStyle(color = AuroraMint)) {
+                                    append(sessionModel.tr("onb_s1_title_accent"))
+                                }
+                            },
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = 29.sp
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = sessionModel.tr("onb_s1_sub"),
+                            color = Color(0xFFB5C7C1),
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 26.dp),
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Spacer(modifier = Modifier.weight(1f, fill = true))
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                append(sessionModel.tr("onb_s1_title_top"))
+                                append("\n")
+                            }
+                            withStyle(SpanStyle(color = AuroraMint)) {
+                                append(sessionModel.tr("onb_s1_title_accent"))
+                            }
+                        },
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 35.sp
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = sessionModel.tr("onb_s1_sub"),
+                        color = Color(0xFFB5C7C1),
+                        fontSize = 15.sp,
+                        lineHeight = 24.sp
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 2: Live Aurora Eye Battery Gauge (Animated 82% <-> 58% gentle pulse)
+// ---------------------------------------------------------------------------
+@Composable
+private fun OnboardingStep2Battery(
+    sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
+    onSkip: () -> Unit,
+    onNext: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "onb_battery_demo")
+    val demoScore by infiniteTransition.animateFloat(
+        initialValue = 82f,
+        targetValue = 62f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "demo_score"
+    )
+    val displayPct = demoScore.toInt()
+    val ringAccent = if (displayPct >= 70) AuroraMint else Color(0xFFFCD34D)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(AuroraBg, AuroraBgMid, AuroraBg)))
+    ) {
+        AuroraSilkBackdrop()
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), showSkip = showSkip, onSkip = onSkip) },
+            bottomBar = { AuroraOnboardingBottomBar(activeIndex = 1, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                append(sessionModel.tr("onb_s2_title_top"))
+                                append("\n")
+                            }
+                            withStyle(SpanStyle(color = AuroraMint)) {
+                                append(sessionModel.tr("onb_s2_title_accent"))
+                            }
+                        },
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 32.sp
+                    )
+                    Text(
+                        text = sessionModel.tr("onb_s2_sub"),
+                        color = AuroraTextSecondary,
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                Box(
+                    modifier = Modifier.size(226.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(204.dp)) {
+                        val strokePx = 15.dp.toPx()
+                        val inset = 18.dp.toPx()
+                        val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+                        val topLeft = Offset(inset, inset)
+                        val sweep = 360f * (demoScore / 100f)
+
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(ringAccent.copy(alpha = 0.20f), Color.Transparent),
+                                center = center,
+                                radius = size.width * 0.56f
+                            ),
+                            radius = size.width * 0.56f
+                        )
+                        drawCircle(
+                            color = Color(0xFF0A1413).copy(alpha = 0.82f),
+                            radius = arcSize.width / 2f
+                        )
+                        drawArc(
+                            color = ringAccent.copy(alpha = 0.16f),
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx + 14.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            color = Color(0xFF1A2D28),
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                colors = listOf(
+                                    ringAccent.copy(alpha = 0.85f),
+                                    AuroraMintBright,
+                                    ringAccent,
+                                    ringAccent.copy(alpha = 0.85f)
+                                )
+                            ),
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.offset(y = (-6).dp)
+                    ) {
+                        IrisBrandEyeMark(tint = ringAccent, modifier = Modifier.size(30.dp, 20.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)) {
+                                    append("$displayPct")
+                                }
+                                withStyle(SpanStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)) {
+                                    append("%")
+                                }
+                            },
+                            color = Color(0xFFD8FAF0)
+                        )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .offset(y = (-2).dp),
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF132622),
+                        border = BorderStroke(1.dp, ringAccent.copy(alpha = 0.45f)),
+                        shadowElevation = 6.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = ringAccent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = sessionModel.tr("onb_s2_healthy_pill"),
+                                color = Color(0xFFD5F9ED),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = AuroraGlass.copy(alpha = 0.84f),
+                    border = BorderStroke(1.dp, AuroraGlassBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Rounded.BarChart, null, tint = AuroraMint, modifier = Modifier.size(18.dp))
+                                Text(sessionModel.tr("onb_s2_usage_label"), color = AuroraTextSecondary, fontSize = 13.5.sp)
+                            }
+                            Text(
+                                text = sessionModel.tr("onb_s2_usage_sample"),
+                                color = AuroraTextPrimary,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        HorizontalDivider(color = AuroraGlassBorder.copy(alpha = 0.7f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Rounded.WbSunny, null, tint = Color(0xFFFCD34D), modifier = Modifier.size(18.dp))
+                                Text(sessionModel.tr("onb_s2_rest_label"), color = AuroraTextSecondary, fontSize = 13.5.sp)
+                            }
+                            Text(
+                                text = sessionModel.tr("onb_s2_rest_sample"),
+                                color = AuroraMint,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 3: 3D Lumi & 4 Floating Glass Training Badges
+// ---------------------------------------------------------------------------
+@Composable
+private fun FloatingTrainingGlassBadge(
+    icon: ImageVector,
+    label: String,
+    tiltDegrees: Float,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .width(88.dp)
+            .rotate(tiltDegrees),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF132220).copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.34f)),
+        shadowElevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(icon, null, tint = AuroraMintBright, modifier = Modifier.size(22.dp))
+            Text(
+                text = label,
+                color = Color(0xFFD9F3EA),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingStep3CareShowcase(
+    sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
+    onSkip: () -> Unit,
+    onNext: () -> Unit
+) {
+    val showcaseBg = Color(0xFF06110F)
+    val cards = listOf(
+        Triple(Icons.Outlined.Visibility, sessionModel.tr("onb_showcase_c1_title"), sessionModel.tr("onb_showcase_c1_sub")),
+        Triple(Icons.Outlined.CenterFocusWeak, sessionModel.tr("onb_showcase_c2_title"), sessionModel.tr("onb_showcase_c2_sub")),
+        Triple(Icons.Rounded.AllInclusive, sessionModel.tr("onb_showcase_c3_title"), sessionModel.tr("onb_showcase_c3_sub"))
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF091B17), showcaseBg, showcaseBg)))
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), showSkip = showSkip, onSkip = onSkip) },
+            bottomBar = { AuroraOnboardingBottomBar(activeIndex = 2, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                append(sessionModel.tr("onb_showcase_title_top"))
+                                append("\n")
+                            }
+                            withStyle(SpanStyle(color = AuroraMint)) {
+                                append(sessionModel.tr("onb_showcase_title_accent"))
+                            }
+                        },
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 32.sp
+                    )
+                    Text(
+                        text = sessionModel.tr("onb_showcase_sub"),
+                        color = AuroraTextSecondary,
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    cards.forEachIndexed { idx, (icon, title, sub) ->
+                        val accent = when (idx) {
+                            0 -> AuroraMint
+                            1 -> Color(0xFF7DD3FC)
+                            else -> Color(0xFFC4B5FD)
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = AuroraGlass,
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.34f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(accent.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(icon, null, tint = accent, modifier = Modifier.size(23.dp))
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        color = AuroraTextPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = sub,
+                                        color = AuroraTextSecondary,
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF132922),
+                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.40f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = AuroraMintBright, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = sessionModel.tr("onb_showcase_memory_pill"),
+                            color = Color(0xFFD5F9EC),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingStep3Coach(
+    sessionModel: GuidedSessionViewModel,
+    showSkip: Boolean = true,
+    onSkip: () -> Unit,
+    onNext: () -> Unit
+) {
+    val step3Bg = Color(0xFF06110F)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(step3Bg)
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { AuroraOnboardingTopBar(skipLabel = sessionModel.tr("onb_skip"), showSkip = showSkip, onSkip = onSkip) },
+            bottomBar = { AuroraOnboardingBottomBar(activeIndex = 3, ctaText = sessionModel.tr("onb_see_benefits"), onNext = onNext) }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = AuroraTextPrimary)) {
+                                append(sessionModel.tr("onb_s3_title_top"))
+                                append("\n")
+                            }
+                            withStyle(SpanStyle(color = AuroraMint)) {
+                                append(sessionModel.tr("onb_s3_title_accent"))
+                            }
+                        },
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 32.sp
+                    )
+                    Text(
+                        text = sessionModel.tr("onb_s3_sub"),
+                        color = AuroraTextSecondary,
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(290.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier.size(264.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                            contentDescription = "Lumi AI Coach",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                        )
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0.62f to Color.Transparent,
+                                        0.88f to step3Bg.copy(alpha = 0.72f),
+                                        1.0f to step3Bg
+                                    ),
+                                    center = center,
+                                    radius = size.minDimension / 2f
+                                )
+                            )
+                        }
+                    }
+
+                    FloatingTrainingGlassBadge(
+                        icon = Icons.Outlined.CenterFocusWeak,
+                        label = sessionModel.tr("onb_s3_badge_focus"),
+                        tiltDegrees = -7f,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = 4.dp, y = 16.dp)
+                    )
+                    FloatingTrainingGlassBadge(
+                        icon = Icons.Outlined.Visibility,
+                        label = sessionModel.tr("onb_s3_badge_pursuit"),
+                        tiltDegrees = 7f,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = (-4).dp, y = 16.dp)
+                    )
+                    FloatingTrainingGlassBadge(
+                        icon = Icons.Rounded.Sync,
+                        label = sessionModel.tr("onb_s3_badge_smooth"),
+                        tiltDegrees = 6f,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset(x = 4.dp, y = (-20).dp)
+                    )
+                    FloatingTrainingGlassBadge(
+                        icon = Icons.Rounded.AutoAwesome,
+                        label = sessionModel.tr("onb_s3_badge_intensive"),
+                        tiltDegrees = -6f,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-4).dp, y = (-20).dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFFD6FAF0), Color(0xFFADF0DA)))
+                        )
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.Favorite, null, tint = Color(0xFF1F4B3E), modifier = Modifier.size(20.dp))
+                        Text(
+                            text = sessionModel.tr("onb_s3_speech"),
+                            color = Color(0xFF0A241C),
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 19.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 4: High-Craftsmanship 3D Gift 60-Day Free Trial / Annual DEFERRED Paywall
+// ---------------------------------------------------------------------------
+@Composable
+private fun FourColorGoogleLogo(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(18.dp)) {
+        val stroke = 3.2.dp.toPx()
+        val inset = stroke / 2f
+        val arcSize = Size(size.width - stroke, size.height - stroke)
+        val topLeft = Offset(inset, inset)
+        drawArc(Color(0xFFEA4335), startAngle = 215f, sweepAngle = 105f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+        drawArc(Color(0xFFFBBC05), startAngle = 145f, sweepAngle = 70f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+        drawArc(Color(0xFF34A853), startAngle = 45f, sweepAngle = 100f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+        drawArc(Color(0xFF4285F4), startAngle = -15f, sweepAngle = 60f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+        drawLine(
+            color = Color(0xFF4285F4),
+            start = Offset(size.width * 0.52f, size.height * 0.50f),
+            end = Offset(size.width * 0.94f, size.height * 0.50f),
+            strokeWidth = stroke
+        )
+    }
+}
+
+@Composable
+private fun OnboardingStep4Paywall(
+    sessionModel: GuidedSessionViewModel,
+    subscriptionState: SubscriptionState,
+    isHardGate: Boolean,
+    isActiveOrTrial: Boolean,
+    isAlreadyYearly: Boolean,
+    isExpiredOrRefunded: Boolean,
+    hasFreeTrialOffer: Boolean,
+    trialDays: Int,
+    monthlyDynamicPrice: String?,
+    annualDynamicPrice: String?,
+    billingError: String?,
+    onGoToProfileStep: () -> Unit,
+    onSubscribeClicked: (String) -> Unit,
+    onSwitchToAnnualClicked: () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val giftCardBg = Color(0xFF141E1C)
+    val resolvedMonthly = monthlyDynamicPrice ?: "$3.99"
+    val resolvedAnnual = annualDynamicPrice ?: "$24.99"
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0A1614), AuroraBg, AuroraBg)))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(AuroraMintDeep.copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(size.width * 0.5f, size.height * 0.12f),
+                    radius = size.width * 0.72f
+                ),
+                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.5f, size.height * 0.12f)
+            )
+        }
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // 6-step page indicator matching Steps 1-6 (Paywall = index 4)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    ) {
+                        repeat(6) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .size(if (idx == 4) 8.dp else 6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (idx == 4) AuroraMint else Color.White.copy(alpha = 0.24f))
+                            )
+                        }
+                    }
+
+                    if (isExpiredOrRefunded) {
+                        // 60-day trial expired/consumed: require real Google Play paid subscription ($3.99/mo or $24.99/yr)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(27.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                                    )
+                                )
+                                .clickable { onSubscribeClicked(BillingManager.BASE_PLAN_MONTHLY) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = sessionModel.tr("paywall_cta_start_monthly"),
+                                color = AuroraMintOnBtn,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onSubscribeClicked(BillingManager.BASE_PLAN_YEARLY) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            shape = RoundedCornerShape(23.dp),
+                            border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = sessionModel.tr("paywall_cta_switch_annual"),
+                                color = AuroraMintBright,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else {
+                        // Fresh user (or replay guide): Go to Step 5 Profile Setup
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(27.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                                    )
+                                )
+                                .clickable(onClick = onGoToProfileStep),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("onb_s4_cta_go_profile"),
+                                    color = AuroraMintOnBtn,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = AuroraMintOnBtn,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                // Close button when opened from Settings/Pro Lounge (!isHardGate)
+                if (!isHardGate) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = sessionModel.tr("btn_close"), tint = AuroraTextSecondary)
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+
+                // Top Special Benefit Pill Badge
+                Surface(
+                    color = Color(0xFF152A22),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.42f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Rounded.Star, null, tint = Color(0xFFFDE047), modifier = Modifier.size(16.dp))
+                        Text(
+                            text = sessionModel.tr("onb_s4_badge"),
+                            color = Color(0xFFD5F9EC),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                // Headline
+                Text(
+                    text = sessionModel.tr("onb_s4_title"),
+                    color = AuroraTextPrimary,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 32.sp
+                )
+
+                // Conditional Account Mismatch Banner
+                if (subscriptionState.hasAccountMismatch) {
+                    Surface(
+                        color = Color(0xFF31161A),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0xFFFB7185).copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(Icons.Rounded.WarningAmber, null, tint = Color(0xFFFB7185), modifier = Modifier.size(18.dp))
+                            Text(
+                                text = sessionModel.tr("paywall_account_mismatch_body"),
+                                color = Color(0xFFFECDD3),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp
+                            )
+                        }
+                    }
+                }
+
+                // Airy 3-item Benefit Checklist
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    listOf(
+                        sessionModel.tr("onb_s4_check_1"),
+                        sessionModel.tr("onb_s4_check_2"),
+                        sessionModel.tr("onb_s4_check_3")
+                    ).forEach { benefit ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = AuroraMint, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = benefit,
+                                color = Color(0xFFE3F2ED),
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                // Luxury Glassmorphic Price Card with 3D Mint Gift Box
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = giftCardBg,
+                    border = BorderStroke(1.2.dp, AuroraMint.copy(alpha = 0.35f)),
+                    shadowElevation = 6.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(90.dp)
+                                .clip(RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.onboarding_gift_3d),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colorStops = arrayOf(
+                                            0.64f to Color.Transparent,
+                                            0.94f to giftCardBg.copy(alpha = 0.85f),
+                                            1.0f to giftCardBg
+                                        ),
+                                        center = center,
+                                        radius = size.minDimension / 2f
+                                    )
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                color = AuroraMint.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.38f))
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("onb_s4_monthly_badge"),
+                                    color = AuroraMintBright,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
+                            }
+                            Text(
+                                text = "$resolvedMonthly / ${sessionModel.tr("paywall_period_month")}",
+                                color = AuroraTextPrimary,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                lineHeight = 25.sp
+                            )
+                            Text(
+                                text = "$resolvedAnnual / ${sessionModel.tr("paywall_period_year")} ${sessionModel.tr("sub_save_48_suffix")}",
+                                color = AuroraMint,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 20.sp
+                            )
+                        }
+                    }
+                }
+
+                // Preserved Data reassurance for expired/returning users
+                if (subscriptionState.status == SubscriptionStatus.EXPIRED ||
+                    subscriptionState.status == SubscriptionStatus.REFUNDED
+                ) {
+                    Text(
+                        text = sessionModel.tr("paywall_data_preserved_note"),
+                        color = AuroraMint,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 17.sp
+                    )
+                }
+
+                // Clean Renewal Reminder & Cancel Anytime Notice
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = AuroraTextMuted,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(15.dp)
+                    )
+                    Text(
+                        text = sessionModel.tr("onb_s4_notice"),
+                        color = AuroraTextSecondary,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Start,
+                        lineHeight = 18.sp
+                    )
+                }
+
+                // Conditional Billing Error (hidden in normal state)
+                if (!billingError.isNullOrBlank()) {
+                    val resolvedError = if (billingError.startsWith("billing_err_")) {
+                        sessionModel.tr(billingError)
+                    } else {
+                        billingError
+                    }
+                    Text(
+                        text = resolvedError,
+                        color = Color(0xFFFB7185),
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: Profile Name Setup & Complete Onboarding
+// ---------------------------------------------------------------------------
+@Composable
+private fun OnboardingStep5ProfileSetup(
+    sessionModel: GuidedSessionViewModel,
+    isHardGate: Boolean,
+    isGoogleLinked: Boolean,
+    googleEmail: String?,
+    isConnectingGoogle: Boolean,
+    billingError: String?,
+    onConnectGoogle: () -> Unit,
+    onBackToStep4: () -> Unit,
+    onCompleteAndStart: () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { PreferencesManager(context) }
+    val suggestedName = remember(googleEmail) {
+        val saved = prefs.userNickname.trim()
+        when {
+            saved.isNotBlank() -> saved
+            !googleEmail.isNullOrBlank() -> googleEmail.substringBefore("@").take(12)
+            else -> ""
+        }
+    }
+    var nicknameInput by remember { mutableStateOf(suggestedName) }
+    LaunchedEffect(googleEmail) {
+        if (nicknameInput.isBlank() && !googleEmail.isNullOrBlank()) {
+            nicknameInput = googleEmail.substringBefore("@").take(12)
+        }
+    }
+    var isSaving by remember { mutableStateOf(false) }
+    val isReadyToStart = isGoogleLinked && nicknameInput.trim().isNotBlank() && !isSaving
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0A1614), AuroraBg, AuroraBg)))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(AuroraMintDeep.copy(alpha = 0.24f), Color.Transparent),
+                    center = Offset(size.width * 0.5f, size.height * 0.20f),
+                    radius = size.width * 0.72f
+                ),
+                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.5f, size.height * 0.20f)
+            )
+        }
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            modifier = Modifier.imePadding(),
+            bottomBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // 6-step indicator (Profile Setup = index 5)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(6) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .size(if (idx == 5) 8.dp else 6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (idx == 5) AuroraMint else Color.White.copy(alpha = 0.24f))
+                            )
+                        }
+                    }
+
+                    // Show billing error clearly if Play Store product is unavailable
+                    if (!billingError.isNullOrBlank()) {
+                        val resolvedError = if (billingError.startsWith("billing_err_")) {
+                            sessionModel.tr(billingError)
+                        } else {
+                            billingError
+                        }
+                        Text(
+                            text = resolvedError,
+                            color = Color(0xFFFB7185),
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    // Friendly inline guidance when Google account or profile name is still missing
+                    if (!isReadyToStart) {
+                        Surface(
+                            color = Color(0xFF132420),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (!isGoogleLinked) {
+                                    Text(
+                                        text = "• ${sessionModel.tr("onb_s5_need_google")}",
+                                        color = Color(0xFFFDE68A),
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                                if (nicknameInput.trim().isBlank()) {
+                                    Text(
+                                        text = "• ${sessionModel.tr("onb_s5_need_name")}",
+                                        color = AuroraMintBright,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Primary CTA: Enabled ONLY once Google account is linked AND profile name is entered
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(27.dp))
+                            .background(
+                                if (isReadyToStart) {
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF7AEAC6), Color(0xFF9AF4D7), Color(0xFF72E5C0))
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF192824), Color(0xFF192824))
+                                    )
+                                }
+                            )
+                            .clickable(enabled = !isSaving) {
+                                if (!isGoogleLinked) {
+                                    Toast.makeText(
+                                        context,
+                                        sessionModel.tr("onb_s5_need_google"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@clickable
+                                }
+                                val clean = nicknameInput.trim()
+                                if (clean.isBlank()) {
+                                    Toast.makeText(
+                                        context,
+                                        sessionModel.tr("onb_s5_need_name"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@clickable
+                                }
+                                // Save locally immediately and sync Firestore asynchronously so transition never hangs
+                                prefs.userNickname = clean
+                                GlobalCheerManager.updateMyProfile(context, clean, prefs.userTagCode)
+                                onCompleteAndStart()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.4.dp,
+                                color = AuroraMintOnBtn
+                            )
+                        } else {
+                            Text(
+                                text = sessionModel.tr("onb_s5_cta_start_trial_0"),
+                                color = if (isReadyToStart) AuroraMintOnBtn else AuroraTextMuted,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                // Top Back / Close bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBackToStep4, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_ms_arrow_back),
+                            contentDescription = null,
+                            tint = AuroraTextSecondary
+                        )
+                    }
+                    if (!isHardGate) {
+                        IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = sessionModel.tr("btn_close"), tint = AuroraTextSecondary)
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(34.dp))
+                    }
+                }
+
+                // Top Step 5 Pill Badge
+                Surface(
+                    color = Color(0xFF152A22),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.42f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Rounded.Person, null, tint = AuroraMintBright, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = sessionModel.tr("onb_s5_badge"),
+                            color = Color(0xFFD5F9EC),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                // Circular 3D Lumi Default Profile Avatar with Mint Halo Ring
+                Box(
+                    modifier = Modifier.size(116.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(AuroraMint.copy(alpha = 0.36f), Color.Transparent),
+                                center = center,
+                                radius = size.minDimension / 2f
+                            )
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier.size(96.dp),
+                        shape = CircleShape,
+                        color = Color(0xFF102420),
+                        border = BorderStroke(2.2.dp, AuroraMint),
+                        shadowElevation = 8.dp
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = BiasAlignment(0f, -0.06f),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = 1.24f
+                                    scaleY = 1.24f
+                                }
+                        )
+                    }
+                }
+
+                // Clickable Google Account Connection Pill directly below the 3D Lumi avatar
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(enabled = !isConnectingGoogle, onClick = onConnectGoogle),
+                    color = if (isGoogleLinked) Color(0xFF132922) else Color(0xFFF4FBF8),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(
+                        1.2.dp,
+                        if (isGoogleLinked) AuroraMint.copy(alpha = 0.55f) else AuroraMint
+                    ),
+                    shadowElevation = if (isGoogleLinked) 2.dp else 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        if (isConnectingGoogle) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(15.dp),
+                                strokeWidth = 2.dp,
+                                color = if (isGoogleLinked) AuroraMint else AuroraMintDeep
+                            )
+                        } else {
+                            FourColorGoogleLogo(modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
+                                googleEmail
+                            } else {
+                                sessionModel.tr("onb_s5_google_connect_cta")
+                            },
+                            color = if (isGoogleLinked) Color(0xFFD5F9EC) else AuroraMintOnBtn,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isGoogleLinked) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = AuroraMint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Surface(
+                                color = AuroraMint.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("onb_s5_change_account"),
+                                    color = AuroraMintBright,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Headline & Subcopy
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = sessionModel.tr("onb_s5_title"),
+                        color = AuroraTextPrimary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = sessionModel.tr("onb_s5_sub"),
+                        color = AuroraTextSecondary,
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                // Frosted Glass Profile Name Input Card
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = AuroraGlass,
+                    border = BorderStroke(1.2.dp, AuroraMint.copy(alpha = 0.35f)),
+                    shadowElevation = 6.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = sessionModel.tr("onb_s5_name_label"),
+                            color = AuroraMintBright,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedTextField(
+                            value = nicknameInput,
+                            onValueChange = { if (it.length <= 16) nicknameInput = it },
+                            placeholder = {
+                                Text(
+                                    text = sessionModel.tr("onb_s5_name_placeholder"),
+                                    color = AuroraTextMuted,
+                                    fontSize = 14.5.sp
+                                )
+                            },
+                            singleLine = true,
+                            trailingIcon = {
+                                if (nicknameInput.isNotEmpty()) {
+                                    IconButton(onClick = { nicknameInput = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = null,
+                                            tint = AuroraTextMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = AuroraTextPrimary,
+                                unfocusedTextColor = AuroraTextPrimary,
+                                focusedBorderColor = AuroraMint,
+                                unfocusedBorderColor = AuroraGlassBorder,
+                                focusedContainerColor = Color(0xFF0A1413),
+                                unfocusedContainerColor = Color(0xFF0A1413),
+                                cursorColor = AuroraMint
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = sessionModel.tr("onb_s5_name_hint"),
+                            color = AuroraTextMuted,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Returning-user Start Guide shown on app launch:
+ * - Hosts the full 6-page HorizontalPager starting at Step 1.
+ * - Auto-enters Home after 10 seconds if the user stays idle on Step 1; cancels the countdown
+ *   as soon as the user swipes or taps Next so they can browse all 6 steps freely.
+ */
+@Composable
+fun ReturningUserIntroScreen(
+    sessionModel: GuidedSessionViewModel,
+    subscriptionState: SubscriptionState,
+    onSubscribeClicked: (String) -> Unit = {},
+    onSwitchToAnnualClicked: () -> Unit = {},
+    onEnterHome: () -> Unit
+) {
+    PaywallScreen(
+        sessionModel = sessionModel,
+        subscriptionState = subscriptionState,
+        onSubscribeClicked = onSubscribeClicked,
+        onSwitchToAnnualClicked = onSwitchToAnnualClicked,
+        onClose = onEnterHome,
+        isHardGate = false,
+        initialPageOverride = 0,
+        autoCloseCountdownSeconds = 10,
+        onSkipToHome = onEnterHome
+    )
 }

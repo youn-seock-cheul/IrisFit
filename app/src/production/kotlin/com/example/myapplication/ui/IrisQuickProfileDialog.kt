@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -123,16 +124,18 @@ fun ZodiacFaceAvatar(
             .border(borderWidth, borderColor, CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        val isOriginLumi = themeId == ProfileAvatarManager.ORIGIN_LUMI_ID
         Image(
             painter = painterResource(id = spec.drawableRes),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            alignment = BiasAlignment(0f, -0.58f),
+            alignment = if (isOriginLumi) BiasAlignment(0f, -0.06f) else BiasAlignment(0f, -0.58f),
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = 1.48f
-                    scaleY = 1.48f
+                    val zoom = if (isOriginLumi) 1.24f else 1.48f
+                    scaleX = zoom
+                    scaleY = zoom
                 }
                 .alpha(if (locked) 0.32f else 1f)
         )
@@ -219,7 +222,7 @@ fun IrisQuickProfileDialog(
     val systemDark = isSystemInDarkTheme()
 
     val liveNick by GlobalCheerManager.myNicknameState.collectAsState()
-    val currentNickname = liveNick.ifBlank { prefs.userNickname.trim().ifBlank { "IrisUser" } }
+    val currentNickname = liveNick.ifBlank { prefs.userNickname.trim().ifBlank { sessionModel.tr("cheer_default_user") } }
     var isEditingName by remember { mutableStateOf(false) }
     var nameInput by remember(currentNickname) { mutableStateOf(currentNickname) }
     var isSavingName by remember { mutableStateOf(false) }
@@ -240,13 +243,19 @@ fun IrisQuickProfileDialog(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             tonalElevation = 6.dp
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            val profileScrollState = rememberScrollState()
+            IrisScrollMoreBox(
+                scrollState = profileScrollState,
+                fadeColor = MaterialTheme.colorScheme.surface,
+                bottomPadding = 6.dp
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(profileScrollState)
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 // 1. Header: Active Zodiac Portrait + Pure Nickname + Inline Name Editor + Close
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -289,12 +298,17 @@ fun IrisQuickProfileDialog(
                                         isEditingName = true
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 1.dp),
-                                    modifier = Modifier.height(26.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.heightIn(min = 28.dp)
                                 ) {
                                     Icon(imageVector = Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(11.dp))
                                     Spacer(modifier = Modifier.width(3.dp))
-                                    Text(sessionModel.tr("btn_change_name"), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    IrisAdaptiveButtonLabel(
+                                        text = sessionModel.tr("btn_change_name"),
+                                        baseFontSize = 11.sp,
+                                        minFontSizeSp = 10f,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
                         }
@@ -340,17 +354,8 @@ fun IrisQuickProfileDialog(
                                     val clean = nameInput.trim()
                                     if (clean.isNotBlank()) {
                                         isSavingName = true
-                                        prefs.userNickname = clean
-                                        GlobalCheerManager.setMyNicknameInMemory(clean)
-                                        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
                                         val toastMsg = sessionModel.tr("profile_saved_toast_fmt").format(clean)
-                                        if (uid.isNotBlank()) {
-                                            FirebaseCheerRepository.registerProfileForUid(uid, clean, "") { _, _ ->
-                                                isSavingName = false
-                                                isEditingName = false
-                                                Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
-                                            }
-                                        } else {
+                                        GlobalCheerManager.updateMyProfile(context, clean, prefs.userTagCode) { _, _ ->
                                             isSavingName = false
                                             isEditingName = false
                                             Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
@@ -672,6 +677,11 @@ fun IrisQuickProfileDialog(
                                         if (isUnlocked) {
                                             sessionModel.selectColorTone(tone)
                                         } else {
+                                            Toast.makeText(
+                                                context,
+                                                sessionModel.tr("quick_profile_color_locked_toast"),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                             onDismiss()
                                             onOpenPaywall()
                                         }
@@ -781,6 +791,7 @@ fun IrisQuickProfileDialog(
                 }
 
                 Spacer(modifier = Modifier.height(2.dp))
+                }
             }
         }
     }

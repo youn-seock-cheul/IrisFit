@@ -1,53 +1,48 @@
 package com.example.myapplication.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,30 +52,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.myapplication.R
+import com.example.myapplication.data.CareTrend
+import com.example.myapplication.data.EyeCareSnapshot
 import com.example.myapplication.data.EyeCheckHistoryStore
+import com.example.myapplication.data.EyeCheckRecord
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.RingDirection
-import com.example.myapplication.vision.CameraXLiveView
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.random.Random
 
 /**
- * IrisFit Vision 2.0 Premium Assessment Screen with 3D Canvas, Dynamic Animations & Smart Camera Distance Calibration
+ * IrisFit 6-Step Everyday-Language Eye Care Suite with Lumi Speech-Bubble Guides,
+ * Lumi Care Memory (history & trend badges), and Option A Release-Safe Hybrid Blink Check.
  */
 @Composable
 fun EyeExamScreen(
@@ -90,27 +93,58 @@ fun EyeExamScreen(
     onBack: () -> Unit
 ) {
     val tr: (String) -> String = sessionModel::tr
-    var currentPhase by rememberSaveable { mutableIntStateOf(0) } // 0: Intro, 1: Assessment, 2: Report
-    var currentAssessmentIndex by rememberSaveable { mutableIntStateOf(0) } // 0: Acuity, 1: Astigmatism, 2: 3D Grid Cube, 3: Contrast
-
-    // Results state
-    var leftAcuity by rememberSaveable { mutableStateOf<String?>(null) }
-    var rightAcuity by rememberSaveable { mutableStateOf<String?>(null) }
-    var astigmatismResult by rememberSaveable { mutableStateOf<String?>(null) }
-    var centralVisionResult by rememberSaveable { mutableStateOf<String?>(null) }
-    var contrastResult by rememberSaveable { mutableStateOf<String?>(null) }
-
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        EyeCheckHistoryStore.init(context)
+    }
+    val historyRecords by EyeCheckHistoryStore.records.collectAsState()
+    var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
+
+    var currentPhase by rememberSaveable { mutableIntStateOf(0) } // 0: Intro, 1: 6-Step Care Flow, 2: Report
+    var currentAssessmentIndex by rememberSaveable { mutableIntStateOf(0) } // 0..5
+
+    // Session state
+    var rightClarityShort by rememberSaveable { mutableStateOf("1.0") }
+    var leftClarityShort by rememberSaveable { mutableStateOf("1.0") }
+    var clarityDetail by rememberSaveable { mutableStateOf("") }
+    var lineStatus by rememberSaveable { mutableStateOf("good") }
+    var lineDetail by rememberSaveable { mutableStateOf("") }
+    var gridStatus by rememberSaveable { mutableStateOf("good") }
+    var gridDetail by rememberSaveable { mutableStateOf("") }
+    var contrastStatus by rememberSaveable { mutableStateOf("good") }
+    var contrastDetail by rememberSaveable { mutableStateOf("") }
+    var colorStatus by rememberSaveable { mutableStateOf("good") }
+    var colorDetail by rememberSaveable { mutableStateOf("") }
+    var blinkStatus by rememberSaveable { mutableStateOf("skipped") }
+    var blinkDetail by rememberSaveable { mutableStateOf("") }
+    var hasRecordedSession by rememberSaveable { mutableStateOf(false) }
+    var previousSnapshotRecord by remember { mutableStateOf<EyeCheckRecord?>(null) }
+
+    val latestSnapRecord = remember(historyRecords) {
+        historyRecords.firstOrNull { it.snapshot != null }
+    }
 
     LaunchedEffect(currentPhase) {
-        if (currentPhase == 2 && leftAcuity != null) {
-            EyeCheckHistoryStore.recordClarityCheck(
-                context = context,
-                score = 4,
-                maxScore = 4,
-                type = "vision_2.0_3d_smart_assessment",
-                note = "L:${leftAcuity} R:${rightAcuity} Astig:${astigmatismResult} Central:${centralVisionResult} Contrast:${contrastResult}"
+        if (currentPhase == 2 && !hasRecordedSession) {
+            val snapshot = EyeCareSnapshot(
+                rightClarity = rightClarityShort,
+                leftClarity = leftClarityShort,
+                clarityDetail = clarityDetail.ifBlank { "${tr("exam_right_eye")} $rightClarityShort · ${tr("exam_left_eye")} $leftClarityShort" },
+                lineStatus = lineStatus,
+                lineDetail = lineDetail.ifBlank { tr("care_status_good_short") },
+                gridStatus = gridStatus,
+                gridDetail = gridDetail.ifBlank { tr("care_status_good_short") },
+                contrastStatus = contrastStatus,
+                contrastDetail = contrastDetail.ifBlank { tr("care_status_good_short") },
+                colorStatus = colorStatus,
+                colorDetail = colorDetail.ifBlank { tr("care_status_good_short") },
+                blinkStatus = blinkStatus,
+                blinkDetail = blinkDetail.ifBlank { tr("blink_res_skipped") }
             )
+            EyeCheckHistoryStore.recordComprehensiveCareCheck(context = context, snapshot = snapshot)
+            sessionModel.recordCareRestCredit(20)
+            previousSnapshotRecord = EyeCheckHistoryStore.previousComprehensiveRecord(context, skipLatest = true)
+            hasRecordedSession = true
         }
     }
 
@@ -122,197 +156,469 @@ fun EyeExamScreen(
         topBar = { IrisTopBar(tr("gym_exam_title"), tr("gym_back"), onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        IrisAdaptiveScrollContainer(
-            modifier = Modifier.padding(padding),
-            maxContentWidth = 720.dp,
-            bottomExtraPadding = 24.dp
-        ) { _ ->
-            when (currentPhase) {
-                0 -> VisionIntroScreen(tr = tr, onStart = { currentPhase = 1 })
-                1 -> VisionAssessmentFlow(
-                    tr = tr,
-                    assessmentIndex = currentAssessmentIndex,
-                    onAssessmentSelected = { currentAssessmentIndex = it },
-                    onCompleted = { lAcuity, rAcuity, astig, central, contrast ->
-                        leftAcuity = lAcuity
-                        rightAcuity = rAcuity
-                        astigmatismResult = astig
-                        centralVisionResult = central
-                        contrastResult = contrast
-                        currentPhase = 2
-                    },
-                    onBackToIntro = { currentPhase = 0 }
-                )
-                2 -> VisionReportScreen(
-                    tr = tr,
-                    leftAcuity = leftAcuity,
-                    rightAcuity = rightAcuity,
-                    astigmatismResult = astigmatismResult,
-                    centralVisionResult = centralVisionResult,
-                    contrastResult = contrastResult,
-                    onRestart = {
-                        currentAssessmentIndex = 0
-                        currentPhase = 0
-                    },
-                    onNavigateToGym = onNavigateToGym,
-                    onNavigateToPursuit = onNavigateToPursuit
-                )
+        if (currentPhase == 1) {
+            val palette = rememberCareAuroraPalette()
+            val accentColor = palette.accent
+            val accentEnd = palette.accentBright
+            val trackColor = palette.border
+            val mutedColor = palette.mutedText
+
+            val stepHeaders = listOf(
+                tr("care_step1_header"),
+                tr("care_step2_header"),
+                tr("care_step3_header"),
+                tr("care_step4_header"),
+                tr("care_step5_header"),
+                tr("care_step6_header")
+            )
+            val prevHint = EyeCheckHistoryStore.stepPreviousHint(currentAssessmentIndex, latestSnapRecord, tr)
+
+            CareAuroraBackgroundBox(
+                modifier = Modifier.padding(padding)
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val isLandscape = maxHeight < 500.dp
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = if (isLandscape) 820.dp else 520.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // 6-step header + clickable mini jump pills
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stepHeaders.getOrElse(currentAssessmentIndex) { stepHeaders[0] },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    (0..5).forEach { idx ->
+                                        val selected = idx == currentAssessmentIndex
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(if (selected) accentColor else trackColor)
+                                                .clickable { currentAssessmentIndex = idx },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (selected) palette.onAccent else mutedColor
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(trackColor)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((currentAssessmentIndex + 1) / 6f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Brush.horizontalGradient(listOf(accentColor, accentEnd)))
+                                )
+                            }
+                        }
+
+                    val stepModifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+
+                    when (currentAssessmentIndex) {
+                        0 -> VisualAcuity3DAssessmentScreen(
+                            tr = tr,
+                            prevHint = prevHint,
+                            modifier = stepModifier,
+                            onNext = { lDetail, rDetail ->
+                                leftClarityShort = EyeCheckHistoryStore.parseLeadingAcuityValue(lDetail)?.toString() ?: "0.2"
+                                rightClarityShort = EyeCheckHistoryStore.parseLeadingAcuityValue(rDetail)?.toString() ?: "0.2"
+                                clarityDetail = "$rDetail · $lDetail"
+                                currentAssessmentIndex = 1
+                            }
+                        )
+                        1 -> LineBalanceCareStepScreen(
+                            tr = tr,
+                            prevHint = prevHint,
+                            modifier = stepModifier,
+                            onNext = { status, detail ->
+                                lineStatus = status
+                                lineDetail = detail
+                                currentAssessmentIndex = 2
+                            }
+                        )
+                        2 -> AmslerGridCareStepScreen(
+                            tr = tr,
+                            prevHint = prevHint,
+                            modifier = stepModifier,
+                            onNext = { status, detail ->
+                                gridStatus = status
+                                gridDetail = detail
+                                currentAssessmentIndex = 3
+                            }
+                        )
+                        3 -> ContrastFocusCareStepScreen(
+                            tr = tr,
+                            prevHint = prevHint,
+                            modifier = stepModifier,
+                            onNext = { status, detail ->
+                                contrastStatus = status
+                                contrastDetail = detail
+                                currentAssessmentIndex = 4
+                            }
+                        )
+                        4 -> ColorPlateCareStepScreen(
+                            tr = tr,
+                            prevHint = prevHint,
+                            modifier = stepModifier,
+                            onNext = { status, detail ->
+                                colorStatus = status
+                                colorDetail = detail
+                                currentAssessmentIndex = 5
+                            }
+                        )
+                        else -> BlinkDrynessCareStepScreen(
+                            tr = tr,
+                            prevHint = prevHint,
+                            modifier = stepModifier,
+                            onComplete = { status, detail ->
+                                blinkStatus = status
+                                blinkDetail = detail
+                                currentPhase = 2
+                            }
+                        )
+                    }
+                }
+                }
+            }
+        } else {
+            IrisAdaptiveScrollContainer(
+                modifier = Modifier.padding(padding),
+                bottomExtraPadding = 24.dp
+            ) { _ ->
+                when (currentPhase) {
+                    0 -> {
+                        IrisTrainingModeSwitcher(
+                            currentRoute = "exam",
+                            sessionModel = sessionModel,
+                            onSelectExam = {},
+                            onSelectGym = onNavigateToGym,
+                            onSelectPursuit = onNavigateToPursuit
+                        )
+                        VisionIntroScreen(
+                            tr = tr,
+                            latestRecord = latestSnapRecord,
+                            hasHistory = historyRecords.isNotEmpty(),
+                            onOpenHistory = { showHistoryDialog = true },
+                            onStart = {
+                                hasRecordedSession = false
+                                currentAssessmentIndex = 0
+                                currentPhase = 1
+                            },
+                            onJumpStep = { idx ->
+                                hasRecordedSession = false
+                                currentAssessmentIndex = idx
+                                currentPhase = 1
+                            }
+                        )
+                    }
+                    else -> VisionReportScreen(
+                        tr = tr,
+                        snapshot = EyeCareSnapshot(
+                            rightClarity = rightClarityShort,
+                            leftClarity = leftClarityShort,
+                            clarityDetail = clarityDetail.ifBlank { "${tr("exam_right_eye")} $rightClarityShort · ${tr("exam_left_eye")} $leftClarityShort" },
+                            lineStatus = lineStatus,
+                            lineDetail = lineDetail.ifBlank { tr("care_status_good_short") },
+                            gridStatus = gridStatus,
+                            gridDetail = gridDetail.ifBlank { tr("care_status_good_short") },
+                            contrastStatus = contrastStatus,
+                            contrastDetail = contrastDetail.ifBlank { tr("care_status_good_short") },
+                            colorStatus = colorStatus,
+                            colorDetail = colorDetail.ifBlank { tr("care_status_good_short") },
+                            blinkStatus = blinkStatus,
+                            blinkDetail = blinkDetail.ifBlank { tr("blink_res_skipped") }
+                        ),
+                        previousSnapshot = previousSnapshotRecord?.snapshot,
+                        onOpenHistory = { showHistoryDialog = true },
+                        onRestart = {
+                            hasRecordedSession = false
+                            currentAssessmentIndex = 0
+                            currentPhase = 0
+                        },
+                        onNavigateToGym = onNavigateToGym,
+                        onNavigateToPursuit = onNavigateToPursuit
+                    )
+                }
             }
         }
+    }
+
+    if (showHistoryDialog) {
+        LumiCareHistoryDialog(
+            records = historyRecords,
+            tr = tr,
+            onDismiss = { showHistoryDialog = false }
+        )
     }
 }
 
 @Composable
-private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
-    val context = LocalContext.current
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasCameraPermission = granted
-    }
-
+private fun VisionIntroScreen(
+    tr: (String) -> String,
+    latestRecord: EyeCheckRecord?,
+    hasHistory: Boolean,
+    onOpenHistory: () -> Unit,
+    onStart: () -> Unit,
+    onJumpStep: (Int) -> Unit
+) {
+    val palette = rememberCareAuroraPalette()
     var isFaceDetected by rememberSaveable { mutableStateOf(false) }
     var realCameraDistanceCm by rememberSaveable { mutableIntStateOf(0) }
     val isDistanceOptimal = isFaceDetected && realCameraDistanceCm in 35..45
+    val lumiBriefing = remember(latestRecord, tr) {
+        EyeCheckHistoryStore.buildPreExamLumiBriefing(latestRecord, tr)
+    }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        IrisInfoBanner(
-            icon = R.drawable.ic_ms_info,
-            title = tr("exam_intro_banner_title"),
-            text = tr("exam_intro_banner_text")
-        )
-
-        // Smart Camera Distance Calibration Card with Permission Check
-        IrisCard {
-            IrisCardHeader(R.drawable.ic_ms_visibility, tr("exam_sensor_title"))
-            IrisBodyText(tr("exam_sensor_sub"))
-
-            if (!hasCameraPermission) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Lumi Care Memory Greeting Card
+        Surface(
+            color = palette.glassCard,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.40f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CameraAlt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(36.dp)
+                    Image(
+                        painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, palette.accent.copy(alpha = 0.55f), CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = tr("care_lumi_card_title"),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.accent
                         )
                         Text(
-                            text = "스마트 40cm 거리 측정과 AR 마스크 기능을 위해 카메라 권한이 필요합니다.",
+                            text = lumiBriefing,
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            textAlign = TextAlign.Center
+                            lineHeight = 18.sp,
+                            color = palette.primaryText
                         )
-                        Button(
-                            onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    }
+                }
+                if (hasHistory) {
+                    Surface(
+                        onClick = onOpenHistory,
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.iconBoxBg,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(imageVector = Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("📷 카메라 권한 허용 및 연결하기", fontWeight = FontWeight.Bold)
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = tr("care_history_btn"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (palette.isDark) palette.accentBright else palette.accent
+                            )
                         }
                     }
                 }
-            } else {
-                Surface(
-                    color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(360.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(
-                                    2.dp,
-                                    if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error,
-                                    RoundedCornerShape(14.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CameraXLiveView(
-                                lifecycleOwner = lifecycleOwner,
-                                onFaceResult = { detected, distanceCm ->
-                                    isFaceDetected = detected
-                                    realCameraDistanceCm = distanceCm
-                                }
-                            )
+            }
+        }
 
-                            // AR Face Mask Overlay
-                            if (isFaceDetected) {
-                                Box(
+        if (isLiveCameraDistanceSupported) {
+            val distanceAccentColor = when {
+                !isFaceDetected -> MaterialTheme.colorScheme.outlineVariant
+                isDistanceOptimal -> Color(0xFF00E676) // ~40cm (35..45cm): bright green
+                realCameraDistanceCm < 35 -> Color(0xFFFF5252) // too close: coral red
+                else -> Color(0xFFFFB300) // too far: amber
+            }
+            val lumOverlayTint = when {
+                isDistanceOptimal -> Color(0xFF052E1C)
+                realCameraDistanceCm < 35 -> Color(0xFF3B1117)
+                else -> Color(0xFF362609)
+            }
+            Surface(
+                color = if (isDistanceOptimal) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.5.dp, if (isFaceDetected) distanceAccentColor.copy(alpha = 0.75f) else MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                2.dp,
+                                distanceAccentColor,
+                                RoundedCornerShape(14.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SmartCameraDistancePreview(
+                            permissionBtnLabel = tr("exam_camera_permission_btn"),
+                            onFaceDistance = { detected, distanceCm ->
+                                isFaceDetected = detected
+                                realCameraDistanceCm = distanceCm
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (isFaceDetected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(92.dp)
+                                    .background(lumOverlayTint.copy(alpha = 0.60f), CircleShape)
+                                    .border(3.dp, distanceAccentColor, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.lumi_origin_00),
+                                    contentDescription = null,
                                     modifier = Modifier
-                                        .size(130.dp)
-                                        .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                                        .border(2.5.dp, Color(0xFF00E676), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.lumi_origin_00),
-                                        contentDescription = "AR Profile Character Mask",
-                                        modifier = Modifier
-                                            .size(110.dp)
-                                            .clip(CircleShape),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
+                                        .size(76.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
                             }
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isFaceDetected) tr("exam_face_detected_fmt").format(realCameraDistanceCm) else tr("exam_face_not_detected"),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isFaceDetected) distanceAccentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            color = if (isFaceDetected) distanceAccentColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = if (isFaceDetected) tr("exam_face_detected_fmt").format(realCameraDistanceCm) else tr("exam_face_not_detected"),
-                                fontSize = 13.sp,
+                                text = when {
+                                    !isFaceDetected -> tr("exam_status_not_detected")
+                                    realCameraDistanceCm < 35 -> tr("exam_status_too_close_fmt").format(realCameraDistanceCm)
+                                    realCameraDistanceCm > 45 -> tr("exam_status_too_far_fmt").format(realCameraDistanceCm)
+                                    else -> tr("exam_status_optimal")
+                                },
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.error
+                                color = if (isFaceDetected) distanceAccentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
+                        }
+                    }
+                }
+            }
+        } else {
+            IrisInfoBanner(
+                icon = R.drawable.ic_ms_visibility,
+                title = tr("care_distance_40cm_title"),
+                text = tr("care_distance_40cm_body")
+            )
+        }
 
-                            Surface(
-                                color = if (isDistanceOptimal) Color(0xFF00E676).copy(alpha = 0.2f) else MaterialTheme.colorScheme.errorContainer,
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
+        IrisPrimaryButton(
+            text = tr("care_start_6step_btn"),
+            icon = R.drawable.ic_ms_arrow_forward,
+            enabled = true,
+            onClick = onStart
+        )
+
+        // Direct 3x2 quick jump grid across all 6 care checks
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = tr("care_quick_jump_label"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.mutedText
+            )
+            val shortNames = listOf(
+                "01 · ${tr("care_step1_short")}",
+                "02 · ${tr("care_step2_short")}",
+                "03 · ${tr("care_step3_short")}",
+                "04 · ${tr("care_step4_short")}",
+                "05 · ${tr("care_step5_short")}",
+                "06 · ${tr("care_step6_short")}"
+            )
+            shortNames.chunked(2).forEachIndexed { rowIdx, rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowItems.forEachIndexed { colIdx, label ->
+                        val stepIdx = rowIdx * 2 + colIdx
+                        Surface(
+                            onClick = { onJumpStep(stepIdx) },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.tileBg,
+                            border = BorderStroke(1.dp, palette.tileBorder)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                                 Text(
-                                    text = when {
-                                        !isFaceDetected -> tr("exam_status_not_detected")
-                                        realCameraDistanceCm < 35 -> tr("exam_status_too_close_fmt").format(realCameraDistanceCm)
-                                        realCameraDistanceCm > 45 -> tr("exam_status_too_far_fmt").format(realCameraDistanceCm)
-                                        else -> tr("exam_status_optimal")
-                                    },
-                                    fontSize = 11.sp,
+                                    text = label,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDistanceOptimal) Color(0xFF00E676) else MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    textAlign = TextAlign.Center
+                                    color = palette.primaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -320,458 +626,1147 @@ private fun VisionIntroScreen(tr: (String) -> String, onStart: () -> Unit) {
                 }
             }
         }
+    }
+}
 
-        IrisCard {
-            IrisCardHeader(R.drawable.ic_ms_analytics, tr("exam_suite_title"))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("exam_suite_1"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("exam_suite_2"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("exam_suite_3"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("exam_suite_4"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+private enum class AcuityOptotype { LANDOLT, NUMBER, ANIMAL }
+
+private val AcuityNumbers = listOf(2, 3, 5, 6, 8, 9)
+private val AcuityAnimalKeys = listOf(
+    "acuity_animal_fish",
+    "acuity_animal_butterfly",
+    "acuity_animal_rabbit",
+    "acuity_animal_bird",
+    "acuity_animal_cat",
+    "acuity_animal_turtle"
+)
+internal val AcuityStageSizesDp = listOf(102, 56, 32, 21, 15)
+internal val AcuityStageTargets = listOf("0.4", "0.7", "1.0", "1.5", "2.0")
+
+private fun acuityChoiceCount(type: AcuityOptotype): Int =
+    if (type == AcuityOptotype.LANDOLT) RingDirection.entries.size else 6
+
+internal fun acuityScoreFromMask(mask: Int): String {
+    return when (Integer.bitCount(mask and 0b11111)) {
+        5 -> "2.0"
+        4 -> "1.5"
+        3 -> "1.0"
+        2 -> "0.7"
+        1 -> "0.4"
+        else -> "0.2"
+    }
+}
+
+private fun DrawScope.drawAcuityAnimal(kind: Int, fgColor: Color, cutoutColor: Color) {
+    val w = size.width
+    val h = size.height
+    when (kind) {
+        0 -> { // fish
+            val body = Path().apply {
+                moveTo(w * 0.12f, h * 0.50f)
+                cubicTo(w * 0.28f, h * 0.20f, w * 0.62f, h * 0.20f, w * 0.74f, h * 0.48f)
+                lineTo(w * 0.92f, h * 0.28f)
+                lineTo(w * 0.86f, h * 0.50f)
+                lineTo(w * 0.92f, h * 0.72f)
+                lineTo(w * 0.74f, h * 0.52f)
+                cubicTo(w * 0.62f, h * 0.80f, w * 0.28f, h * 0.80f, w * 0.12f, h * 0.50f)
+                close()
             }
+            drawPath(body, fgColor)
+            drawCircle(cutoutColor, w * 0.048f, Offset(w * 0.30f, h * 0.46f))
         }
-
-        IrisPrimaryButton(
-            text = if (isDistanceOptimal || !hasCameraPermission) {
-                if (hasCameraPermission) tr("exam_start_active") else "카메라 연결 후 검사 시작"
-            } else {
-                tr("exam_start_inactive")
-            },
-            icon = R.drawable.ic_ms_arrow_forward,
-            enabled = isDistanceOptimal || !hasCameraPermission,
-            onClick = onStart
-        )
+        1 -> { // butterfly
+            drawOval(fgColor, Offset(w * 0.10f, h * 0.18f), Size(w * 0.36f, h * 0.34f))
+            drawOval(fgColor, Offset(w * 0.16f, h * 0.48f), Size(w * 0.30f, h * 0.30f))
+            drawOval(fgColor, Offset(w * 0.54f, h * 0.18f), Size(w * 0.36f, h * 0.34f))
+            drawOval(fgColor, Offset(w * 0.54f, h * 0.48f), Size(w * 0.30f, h * 0.30f))
+            drawRoundRect(fgColor, Offset(w * 0.45f, h * 0.24f), Size(w * 0.10f, h * 0.52f), CornerRadius(w * 0.05f))
+            drawLine(fgColor, Offset(w * 0.48f, h * 0.26f), Offset(w * 0.38f, h * 0.10f), w * 0.035f, StrokeCap.Round)
+            drawLine(fgColor, Offset(w * 0.52f, h * 0.26f), Offset(w * 0.62f, h * 0.10f), w * 0.035f, StrokeCap.Round)
+        }
+        2 -> { // rabbit
+            drawOval(fgColor, Offset(w * 0.28f, h * 0.06f), Size(w * 0.16f, h * 0.42f))
+            drawOval(fgColor, Offset(w * 0.56f, h * 0.06f), Size(w * 0.16f, h * 0.42f))
+            drawCircle(fgColor, w * 0.27f, Offset(w * 0.50f, h * 0.64f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.40f, h * 0.60f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.60f, h * 0.60f))
+        }
+        3 -> { // bird
+            drawCircle(fgColor, w * 0.16f, Offset(w * 0.36f, h * 0.34f))
+            drawOval(fgColor, Offset(w * 0.26f, h * 0.42f), Size(w * 0.46f, h * 0.34f))
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.22f, h * 0.32f)
+                    lineTo(w * 0.08f, h * 0.38f)
+                    lineTo(w * 0.24f, h * 0.43f)
+                    close()
+                },
+                fgColor
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.66f, h * 0.52f)
+                    lineTo(w * 0.90f, h * 0.40f)
+                    lineTo(w * 0.84f, h * 0.64f)
+                    close()
+                },
+                fgColor
+            )
+            drawCircle(cutoutColor, w * 0.038f, Offset(w * 0.33f, h * 0.32f))
+        }
+        4 -> { // cat
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.20f, h * 0.44f)
+                    lineTo(w * 0.22f, h * 0.12f)
+                    lineTo(w * 0.42f, h * 0.30f)
+                    close()
+                },
+                fgColor
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.80f, h * 0.44f)
+                    lineTo(w * 0.78f, h * 0.12f)
+                    lineTo(w * 0.58f, h * 0.30f)
+                    close()
+                },
+                fgColor
+            )
+            drawCircle(fgColor, w * 0.31f, Offset(w * 0.50f, h * 0.60f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.39f, h * 0.56f))
+            drawCircle(cutoutColor, w * 0.044f, Offset(w * 0.61f, h * 0.56f))
+        }
+        else -> { // turtle
+            drawArc(fgColor, 180f, 180f, true, Offset(w * 0.16f, h * 0.22f), Size(w * 0.60f, h * 0.60f))
+            drawRoundRect(fgColor, Offset(w * 0.16f, h * 0.50f), Size(w * 0.60f, h * 0.14f), CornerRadius(w * 0.04f))
+            drawCircle(fgColor, w * 0.10f, Offset(w * 0.84f, h * 0.46f))
+            drawRoundRect(fgColor, Offset(w * 0.24f, h * 0.62f), Size(w * 0.12f, h * 0.18f), CornerRadius(w * 0.04f))
+            drawRoundRect(fgColor, Offset(w * 0.56f, h * 0.62f), Size(w * 0.12f, h * 0.18f), CornerRadius(w * 0.04f))
+        }
     }
 }
 
 @Composable
-private fun VisionAssessmentFlow(
-    tr: (String) -> String,
-    assessmentIndex: Int,
-    onAssessmentSelected: (Int) -> Unit,
-    onCompleted: (String, String, String, String, String) -> Unit,
-    onBackToIntro: () -> Unit
+private fun RowScope.AcuityAuroraChoiceTile(
+    height: Dp,
+    bgColor: Color,
+    borderColor: Color,
+    borderWidth: Dp = 1.dp,
+    onClick: () -> Unit,
+    content: @Composable BoxScope.() -> Unit
 ) {
-    val defaultRight = tr("exam_right_eye")
-    val defaultLeft = tr("exam_left_eye")
-    var leftAcuity by rememberSaveable { mutableStateOf("1.2 ($defaultRight)") }
-    var rightAcuity by rememberSaveable { mutableStateOf("1.0 ($defaultLeft)") }
-    var astigmatism by rememberSaveable { mutableStateOf(tr("exam_no_astigmatism")) }
-    var centralVision by rememberSaveable { mutableStateOf(tr("exam_no_distortion")) }
-    var contrast by rememberSaveable { mutableStateOf(tr("exam_contrast_good")) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val titles = listOf("01. Acuity", "02. Astigmatism", "03. Clinical Grid", "04. Contrast")
-            titles.forEachIndexed { idx, title ->
-                FilterChip(
-                    selected = assessmentIndex == idx,
-                    onClick = { onAssessmentSelected(idx) },
-                    label = { Text(title, fontSize = 11.sp) }
-                )
-            }
-        }
-
-        when (assessmentIndex) {
-            0 -> VisualAcuity3DAssessmentScreen(
-                tr = tr,
-                onNext = { l, r ->
-                    leftAcuity = l
-                    rightAcuity = r
-                    onAssessmentSelected(1)
-                }
-            )
-            1 -> Astigmatism3DAssessmentScreen(
-                tr = tr,
-                onNext = { res ->
-                    astigmatism = res
-                    onAssessmentSelected(2)
-                }
-            )
-            2 -> CentralVisionClinicalGridCubeAssessmentScreen(
-                tr = tr,
-                onNext = { res ->
-                    centralVision = res
-                    onAssessmentSelected(3)
-                }
-            )
-            3 -> Contrast3DAssessmentScreen(
-                tr = tr,
-                onNext = { res ->
-                    contrast = res
-                    onCompleted(leftAcuity, rightAcuity, astigmatism, centralVision, res)
-                }
-            )
-        }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.weight(1f).height(height),
+        shape = RoundedCornerShape(15.dp),
+        color = bgColor,
+        border = BorderStroke(borderWidth, borderColor)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
     }
 }
 
 @Composable
-private fun VisualAcuity3DAssessmentScreen(tr: (String) -> String, onNext: (String, String) -> Unit) {
+private fun VisualAcuity3DAssessmentScreen(
+    tr: (String) -> String,
+    prevHint: String,
+    modifier: Modifier = Modifier,
+    onNext: (String, String) -> Unit
+) {
+    val palette = rememberCareAuroraPalette()
+    val isDark = palette.isDark
+    val glassCardColor = palette.glassCard
+    val borderColor = palette.border
+    val accentColor = palette.accent
+    val accentBright = palette.accentBright
+    val onAccentColor = palette.onAccent
+    val primaryText = palette.primaryText
+    val mutedText = palette.mutedText
+    val chipInactiveBg = palette.chipInactiveBg
+    val guideBannerBg = palette.guideBg
+    val tileBg = palette.tileBg
+    val tileBorder = palette.tileBorder
+    val iconBoxBg = palette.iconBoxBg
+    val dpadBg = palette.iconBoxBg
+    val dpadBorder = palette.accent.copy(alpha = 0.45f)
+    val activeChipBrush = palette.activeBrush
+
+    var optotype by rememberSaveable { mutableStateOf(AcuityOptotype.LANDOLT) }
     var eyeStep by rememberSaveable { mutableIntStateOf(0) } // 0: Right Eye, 1: Left Eye
-    var level by rememberSaveable { mutableIntStateOf(0) }
-    var trial by rememberSaveable { mutableIntStateOf(0) }
-    var direction by rememberSaveable { mutableStateOf(RingDirection.UP) }
-    val sizes = listOf(130, 90, 60, 40, 26, 18)
+    var stage by rememberSaveable { mutableIntStateOf(0) } // 0..4 (0.4, 0.7, 1.0, 1.5, 2.0)
+    var stageCorrectMask by rememberSaveable { mutableIntStateOf(0) }
+    var rightPartial by rememberSaveable { mutableStateOf<String?>(null) }
+    var target by rememberSaveable { mutableIntStateOf(0) }
+    var runDone by rememberSaveable { mutableStateOf(false) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    var pendingSelectedIdx by remember { mutableIntStateOf(-1) }
+    var pendingIsWrong by remember { mutableStateOf(false) }
+
+    // Packed "right|left" per optotype ("" = unmeasured)
+    var resLandolt by rememberSaveable { mutableStateOf("") }
+    var resNumber by rememberSaveable { mutableStateOf("") }
+    var resAnimal by rememberSaveable { mutableStateOf("") }
 
     val rightStr = tr("exam_right_eye")
     val leftStr = tr("exam_left_eye")
+    val currentTargetAcuity = AcuityStageTargets[stage.coerceIn(0, AcuityStageTargets.lastIndex)]
+    val cLabel = tr("acuity_type_c")
+    val numLabel = tr("acuity_type_num")
+    val animalLabel = tr("acuity_type_animal")
 
-    val infiniteTransition = rememberInfiniteTransition(label = "acuity3d")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-
-    val handleAnswer = { answer: RingDirection ->
-        if (trial < 2) {
-            trial++
-        } else {
-            if (level < sizes.lastIndex) {
-                level++
-            } else if (eyeStep == 0) {
-                eyeStep = 1
-                level = 0
-            } else {
-                onNext("1.3 ($rightStr)", "1.1 ($leftStr)")
-            }
-            trial = 0
+    fun targetAnswerLabel(): String = when (optotype) {
+        AcuityOptotype.LANDOLT -> when (RingDirection.entries[target.coerceIn(0, RingDirection.entries.lastIndex)]) {
+            RingDirection.UP -> "↑ ${tr("dir_up")}"
+            RingDirection.DOWN -> "↓ ${tr("dir_down")}"
+            RingDirection.LEFT -> "← ${tr("dir_left")}"
+            RingDirection.RIGHT -> "→ ${tr("dir_right")}"
         }
-        direction = RingDirection.entries.random()
+        AcuityOptotype.NUMBER -> AcuityNumbers[target.coerceIn(0, AcuityNumbers.lastIndex)].toString()
+        AcuityOptotype.ANIMAL -> tr(AcuityAnimalKeys[target.coerceIn(0, AcuityAnimalKeys.lastIndex)])
     }
 
-    IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "01. Visual Acuity — ${rightStr}/${leftStr} (${if (eyeStep == 0) rightStr else leftStr})")
-        IrisBodyText(tr("acuity_prompt"))
+    fun packedFor(type: AcuityOptotype): String = when (type) {
+        AcuityOptotype.LANDOLT -> resLandolt
+        AcuityOptotype.NUMBER -> resNumber
+        AcuityOptotype.ANIMAL -> resAnimal
+    }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .background(Color.White, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
+    fun labelFor(type: AcuityOptotype): String = when (type) {
+        AcuityOptotype.LANDOLT -> cLabel
+        AcuityOptotype.NUMBER -> numLabel
+        AcuityOptotype.ANIMAL -> animalLabel
+    }
+
+    fun measuredEntries(): List<Pair<String, String>> = listOf(
+        cLabel to resLandolt,
+        numLabel to resNumber,
+        animalLabel to resAnimal
+    ).filter { it.second.isNotEmpty() }
+
+    val hasAnyMeasured = resLandolt.isNotEmpty() || resNumber.isNotEmpty() || resAnimal.isNotEmpty()
+
+    fun startRun(type: AcuityOptotype) {
+        pendingSelectedIdx = -1
+        pendingIsWrong = false
+        optotype = type
+        eyeStep = 0
+        stage = 0
+        stageCorrectMask = 0
+        rightPartial = null
+        runDone = false
+        target = Random.nextInt(acuityChoiceCount(type))
+    }
+
+    fun handleChipClick(type: AcuityOptotype) {
+        pendingSelectedIdx = -1
+        pendingIsWrong = false
+        val isCompleted = packedFor(type).isNotEmpty()
+        if (type == optotype) {
+            if (runDone) startRun(type)
+            return
+        }
+        if (isCompleted) {
+            optotype = type
+            runDone = true
+        } else {
+            startRun(type)
+        }
+    }
+
+    fun buildFinalAcuityPair(): Pair<String, String> {
+        val entries = measuredEntries()
+        return if (entries.isEmpty()) {
+            "0.2 ($leftStr)" to "0.2 ($rightStr)"
+        } else if (entries.size == 1) {
+            val (name, packed) = entries[0]
+            val parts = packed.split("|")
+            val rScore = parts.getOrElse(0) { "0.2" }
+            val lScore = parts.getOrElse(1) { "0.2" }
+            "$lScore ($leftStr · $name)" to "$rScore ($rightStr · $name)"
+        } else {
+            val rightText = "$rightStr(${entries.joinToString("/") { "${it.first} ${it.second.split("|").getOrElse(0) { "0.2" }}" }})"
+            val leftText = "$leftStr(${entries.joinToString("/") { "${it.first} ${it.second.split("|").getOrElse(1) { "0.2" }}" }})"
+            leftText to rightText
+        }
+    }
+
+    fun commitAdvance(answer: Int) {
+        val updatedMask = if (answer == target) (stageCorrectMask or (1 shl stage)) else stageCorrectMask
+        if (stage < AcuityStageTargets.lastIndex) {
+            stageCorrectMask = updatedMask
+            stage += 1
+        } else {
+            val measured = acuityScoreFromMask(updatedMask)
+            if (eyeStep == 0) {
+                rightPartial = measured
+                eyeStep = 1
+                stage = 0
+                stageCorrectMask = 0
+            } else {
+                val packed = "${rightPartial ?: "0.2"}|$measured"
+                when (optotype) {
+                    AcuityOptotype.LANDOLT -> resLandolt = packed
+                    AcuityOptotype.NUMBER -> resNumber = packed
+                    AcuityOptotype.ANIMAL -> resAnimal = packed
+                }
+                runDone = true
+            }
+        }
+        val count = acuityChoiceCount(optotype)
+        var next = Random.nextInt(count)
+        if (next == target) next = (next + 1) % count
+        target = next
+        pendingSelectedIdx = -1
+        pendingIsWrong = false
+    }
+
+    LaunchedEffect(pendingSelectedIdx) {
+        if (pendingSelectedIdx >= 0) {
+            kotlinx.coroutines.delay(if (pendingIsWrong) 680L else 230L)
+            commitAdvance(pendingSelectedIdx)
+        }
+    }
+
+    val handleAnswer = { answer: Int ->
+        if (pendingSelectedIdx < 0) {
+            pendingSelectedIdx = answer
+            pendingIsWrong = (answer != target)
+        }
+    }
+
+    @Composable
+    fun HeaderRow() {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Canvas(Modifier.size((sizes[level] * pulseScale).dp)) {
-                val stroke = size.width * 0.22f
-                drawArc(
-                    color = Color.Black,
-                    startAngle = direction.startAngle,
-                    sweepAngle = 270f,
-                    useCenter = false,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    style = Stroke(stroke)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(iconBoxBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = tr("care_step1_title_fmt").format(if (eyeStep == 0) rightStr else leftStr),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (!runDone) {
+                    Surface(
+                        color = iconBoxBg,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = "${tr("acuity_stage_badge_fmt").format(stage + 1)} · $currentTargetAcuity",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) accentBright else accentColor,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                LumiInfoChipButton(
+                    label = tr("care_info_btn"),
+                    palette = palette,
+                    onClick = { showInfo = true }
                 )
             }
         }
+    }
 
-        Text(tr("acuity_step_fmt").format(level + 1), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    @Composable
+    fun OptotypeChipsRow() {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AcuityOptotype.entries.forEach { type ->
+                val selected = optotype == type
+                val done = packedFor(type).isNotEmpty()
+                val text = (if (done) "✓ " else "") + labelFor(type)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .then(
+                            if (selected) {
+                                Modifier.background(activeChipBrush)
+                            } else {
+                                Modifier
+                                    .background(chipInactiveBg)
+                                    .border(1.dp, if (done) accentColor.copy(alpha = 0.55f) else borderColor, RoundedCornerShape(18.dp))
+                            }
+                        )
+                        .clickable { handleChipClick(type) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = text,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (selected) onAccentColor else if (done) (if (isDark) accentBright else accentColor) else mutedText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun GuideBanner() {
+        Surface(
+            color = guideBannerBg,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            val cover = if (eyeStep == 0) tr("acuity_cover_left") else tr("acuity_cover_right")
+            val task = when (optotype) {
+                AcuityOptotype.LANDOLT -> tr("acuity_task_c")
+                AcuityOptotype.NUMBER -> tr("acuity_task_num")
+                AcuityOptotype.ANIMAL -> tr("acuity_task_animal")
+            }
+            Text(
+                text = "$cover $task",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 16.sp,
+                color = mutedText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            )
+        }
+    }
+
+    @Composable
+    fun OptotypeDisplayBox(boxModifier: Modifier) {
+        val density = LocalDensity.current
+        Surface(
+            modifier = boxModifier,
+            shape = RoundedCornerShape(18.dp),
+            color = Color.White,
+            border = when {
+                pendingSelectedIdx < 0 -> BorderStroke(1.4.dp, accentColor.copy(alpha = 0.35f))
+                pendingIsWrong -> BorderStroke(2.4.dp, Color(0xFFEF4444))
+                else -> BorderStroke(2.2.dp, Color(0xFF10B981))
+            },
+            shadowElevation = 3.dp
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                val rawDp = AcuityStageSizesDp[stage.coerceIn(0, AcuityStageSizesDp.lastIndex)].dp
+                val clampedDp = minOf(rawDp, (maxHeight - 44.dp).coerceAtLeast(15.dp) * 0.82f, maxWidth * 0.72f)
+
+                // Top HUD row: live target acuity pill + 5-step scale (0.4 · 0.7 · 1.0 · 1.5 · 2.0)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = Color(0xFFE6F7F0),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.35f)),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Text(
+                            text = tr("acuity_measuring_target_fmt").format(currentTargetAcuity),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF064E3B),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AcuityStageTargets.forEachIndexed { idx, label ->
+                            if (idx == stage) {
+                                Surface(
+                                    color = Color(0xFF059669),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = label,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF94A3B8),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (optotype) {
+                        AcuityOptotype.LANDOLT -> {
+                            val direction = RingDirection.entries[target.coerceIn(0, RingDirection.entries.lastIndex)]
+                            Canvas(Modifier.size(clampedDp)) {
+                                val stroke = size.width * 0.22f
+                                drawArc(
+                                    color = Color(0xFF0A0F0E),
+                                    startAngle = direction.startAngle,
+                                    sweepAngle = 270f,
+                                    useCenter = false,
+                                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                                    size = Size(size.width - stroke, size.height - stroke),
+                                    style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                                )
+                            }
+                        }
+                        AcuityOptotype.NUMBER -> {
+                            val fontSp = with(density) { (clampedDp * 0.86f).toSp() }
+                            Text(
+                                text = AcuityNumbers[target.coerceIn(0, AcuityNumbers.lastIndex)].toString(),
+                                fontSize = fontSp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF0A0F0E),
+                                maxLines = 1
+                            )
+                        }
+                        AcuityOptotype.ANIMAL -> {
+                            Canvas(Modifier.size(clampedDp * 0.94f)) {
+                                drawAcuityAnimal(
+                                    kind = target.coerceIn(0, 5),
+                                    fgColor = Color(0xFF0A0F0E),
+                                    cutoutColor = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (pendingSelectedIdx >= 0) {
+                    Surface(
+                        color = if (pendingIsWrong) Color(0xFFDC2626) else Color(0xFF059669),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 8.dp)
+                    ) {
+                        Text(
+                            text = if (pendingIsWrong) {
+                                tr("acuity_feedback_wrong_fmt").format(targetAnswerLabel())
+                            } else {
+                                tr("acuity_feedback_correct")
+                            },
+                            color = Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun AnswerControlsBlock() {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            when (optotype) {
+                AcuityOptotype.LANDOLT -> {
+                    @Composable
+                    fun DirBtn(dir: RingDirection, icon: ImageVector, desc: String) {
+                        val idx = dir.ordinal
+                        val isWrongTap = pendingSelectedIdx == idx && pendingIsWrong
+                        val isCorrectTap = pendingSelectedIdx == idx && !pendingIsWrong
+                        val isRevealCorrect = pendingSelectedIdx >= 0 && pendingIsWrong && idx == target
+                        val btnBg = when {
+                            isWrongTap -> Color(0xFFEF4444).copy(alpha = 0.24f)
+                            isCorrectTap -> Color(0xFF10B981).copy(alpha = 0.22f)
+                            isRevealCorrect -> Color(0xFF10B981).copy(alpha = 0.14f)
+                            else -> dpadBg
+                        }
+                        val btnBorder = when {
+                            isWrongTap -> BorderStroke(2.dp, Color(0xFFEF4444))
+                            isCorrectTap || isRevealCorrect -> BorderStroke(2.dp, Color(0xFF10B981))
+                            else -> BorderStroke(1.2.dp, dpadBorder)
+                        }
+                        Surface(
+                            onClick = { handleAnswer(idx) },
+                            shape = CircleShape,
+                            color = btnBg,
+                            border = btnBorder,
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = desc,
+                                    tint = primaryText,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        DirBtn(RingDirection.UP, Icons.Rounded.KeyboardArrowUp, tr("dir_up"))
+                        Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                            DirBtn(RingDirection.LEFT, Icons.Rounded.KeyboardArrowLeft, tr("dir_left"))
+                            DirBtn(RingDirection.RIGHT, Icons.Rounded.KeyboardArrowRight, tr("dir_right"))
+                        }
+                        DirBtn(RingDirection.DOWN, Icons.Rounded.KeyboardArrowDown, tr("dir_down"))
+                    }
+                }
+                AcuityOptotype.NUMBER -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AcuityNumbers.chunked(3).forEachIndexed { rowIdx, rowNums ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowNums.forEachIndexed { colIdx, num ->
+                                    val idx = rowIdx * 3 + colIdx
+                                    val isWrongTap = pendingSelectedIdx == idx && pendingIsWrong
+                                    val isCorrectTap = pendingSelectedIdx == idx && !pendingIsWrong
+                                    val isRevealCorrect = pendingSelectedIdx >= 0 && pendingIsWrong && idx == target
+                                    val cBg = when {
+                                        isWrongTap -> Color(0xFFEF4444).copy(alpha = 0.24f)
+                                        isCorrectTap -> Color(0xFF10B981).copy(alpha = 0.22f)
+                                        isRevealCorrect -> Color(0xFF10B981).copy(alpha = 0.14f)
+                                        else -> tileBg
+                                    }
+                                    val cBorder = when {
+                                        isWrongTap -> Color(0xFFEF4444)
+                                        isCorrectTap || isRevealCorrect -> Color(0xFF10B981)
+                                        else -> tileBorder
+                                    }
+                                    val cWidth = if (isWrongTap || isCorrectTap || isRevealCorrect) 2.dp else 1.dp
+                                    AcuityAuroraChoiceTile(
+                                        height = 52.dp,
+                                        bgColor = cBg,
+                                        borderColor = cBorder,
+                                        borderWidth = cWidth,
+                                        onClick = { handleAnswer(idx) }
+                                    ) {
+                                        Text(
+                                            text = num.toString(),
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = primaryText
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                AcuityOptotype.ANIMAL -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AcuityAnimalKeys.chunked(3).forEachIndexed { rowIdx, rowKeys ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowKeys.forEachIndexed { colIdx, key ->
+                                    val idx = rowIdx * 3 + colIdx
+                                    val isWrongTap = pendingSelectedIdx == idx && pendingIsWrong
+                                    val isCorrectTap = pendingSelectedIdx == idx && !pendingIsWrong
+                                    val isRevealCorrect = pendingSelectedIdx >= 0 && pendingIsWrong && idx == target
+                                    val cBg = when {
+                                        isWrongTap -> Color(0xFFEF4444).copy(alpha = 0.24f)
+                                        isCorrectTap -> Color(0xFF10B981).copy(alpha = 0.22f)
+                                        isRevealCorrect -> Color(0xFF10B981).copy(alpha = 0.14f)
+                                        else -> tileBg
+                                    }
+                                    val cBorder = when {
+                                        isWrongTap -> Color(0xFFEF4444)
+                                        isCorrectTap || isRevealCorrect -> Color(0xFF10B981)
+                                        else -> tileBorder
+                                    }
+                                    val cWidth = if (isWrongTap || isCorrectTap || isRevealCorrect) 2.dp else 1.dp
+                                    AcuityAuroraChoiceTile(
+                                        height = 68.dp,
+                                        bgColor = cBg,
+                                        borderColor = cBorder,
+                                        borderWidth = cWidth,
+                                        onClick = { handleAnswer(idx) }
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Canvas(Modifier.size(28.dp)) {
+                                                drawAcuityAnimal(
+                                                    kind = idx,
+                                                    fgColor = primaryText,
+                                                    cutoutColor = cBg
+                                                )
+                                            }
+                                            Text(
+                                                text = tr(key),
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (hasAnyMeasured) {
+                TextButton(
+                    onClick = {
+                        val (l, r) = buildFinalAcuityPair()
+                        onNext(l, r)
+                    },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp)
+                ) {
+                    Text(
+                        text = "${tr("acuity_skip_to_next")} →",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun CompletedSummaryBlock(summaryModifier: Modifier) {
+        val entries = measuredEntries()
+        val unmeasured = AcuityOptotype.entries.filter { packedFor(it).isEmpty() }
 
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = summaryModifier,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(
-                onClick = { handleAnswer(RingDirection.UP) },
-                modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
             ) {
-                Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = tr("dir_up"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                IconButton(
-                    onClick = { handleAnswer(RingDirection.LEFT) },
-                    modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(42.dp)
+                )
+                Text(
+                    text = tr("acuity_done_title"),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = primaryText,
+                    textAlign = TextAlign.Center
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = tr("dir_left"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+                    entries.forEach { (name, packed) ->
+                        val parts = packed.split("|")
+                        val rScore = parts.getOrElse(0) { "0.2" }
+                        val lScore = parts.getOrElse(1) { "0.2" }
+                        Surface(
+                            color = iconBoxBg,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "✓ $name",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) accentBright else accentColor
+                                )
+                                Text(
+                                    text = "$rightStr $rScore · $leftStr $lScore",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = primaryText
+                                )
+                            }
+                        }
+                    }
                 }
-                IconButton(
-                    onClick = { handleAnswer(RingDirection.RIGHT) },
-                    modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
-                ) {
-                    Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = tr("dir_right"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+                Text(
+                    text = tr("acuity_done_more"),
+                    fontSize = 11.5.sp,
+                    color = mutedText,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 16.sp
+                )
+                if (unmeasured.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        unmeasured.forEach { other ->
+                            Surface(
+                                onClick = { startRun(other) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp),
+                                shape = RoundedCornerShape(19.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f))
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                                    Text(
+                                        text = tr("acuity_measure_also_fmt").format(labelFor(other)),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) accentBright else accentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            IconButton(
-                onClick = { handleAnswer(RingDirection.DOWN) },
-                modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(activeChipBrush)
+                    .clickable {
+                        val (l, r) = buildFinalAcuityPair()
+                        onNext(l, r)
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = tr("dir_down"), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+                Text(
+                    text = "${tr("next_exam")} →",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = onAccentColor,
+                    maxLines = 1
+                )
             }
         }
     }
-}
 
-@Composable
-private fun Astigmatism3DAssessmentScreen(tr: (String) -> String, onNext: (String) -> Unit) {
-    var response by rememberSaveable { mutableStateOf("") }
-    val defaultChoice = tr("astig_choice_1")
-    if (response.isEmpty()) response = defaultChoice
-
-    val infiniteTransition = rememberInfiniteTransition(label = "astig3d")
-    val rotationAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(20000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
-
-    IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "02. Dynamic Astigmatism")
-        IrisBodyText(tr("astig_prompt"))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .background(Color.White, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isCompactHeight = maxHeight < 460.dp
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(24.dp),
+            color = glassCardColor,
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = if (isDark) 2.dp else 1.5.dp
         ) {
-            Canvas(Modifier.size(170.dp)) {
-                val center = Offset(size.width / 2, size.height / 2)
-                repeat(16) { index ->
-                    val angle = Math.toRadians(index * 22.5 + rotationAngle)
-                    drawLine(
-                        color = Color.Black,
-                        start = center,
-                        end = Offset(
-                            center.x + (size.width * 0.45f * cos(angle)).toFloat(),
-                            center.y + (size.height * 0.45f * sin(angle)).toFloat()
-                        ),
-                        strokeWidth = if (index % 4 == 0) 3.5f else 1.5f
-                    )
+            if (isCompactHeight) {
+                // Landscape 2-column layout (zero scrolling, crisp aspect ratio)
+                if (runDone) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HeaderRow()
+                        OptotypeChipsRow()
+                        CompletedSummaryBlock(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.46f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HeaderRow()
+                            OptotypeChipsRow()
+                            OptotypeDisplayBox(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(0.54f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            GuideBanner()
+                            AnswerControlsBlock()
+                        }
+                    }
                 }
-                drawCircle(Color.Black, radius = 7f, center = center)
+            } else {
+                // Portrait non-scrolling single screen (white optotype canvas flexes with weight(1f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HeaderRow()
+                    OptotypeChipsRow()
+                    if (runDone) {
+                        CompletedSummaryBlock(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    } else {
+                        GuideBanner()
+                        OptotypeDisplayBox(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                        AnswerControlsBlock()
+                    }
+                }
             }
         }
-
-        listOf(
-            tr("astig_choice_1"),
-            tr("astig_choice_2"),
-            tr("astig_choice_3")
-        ).forEach { choice ->
-            OutlinedButton(
-                onClick = { response = choice },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                )
-            ) { Text(choice, fontSize = 12.sp) }
-        }
-        IrisPrimaryButton(text = tr("next_exam"), icon = R.drawable.ic_ms_arrow_forward, onClick = { onNext(response) })
     }
-}
 
-@Composable
-private fun CentralVisionClinicalGridCubeAssessmentScreen(tr: (String) -> String, onNext: (String) -> Unit) {
-    var response by rememberSaveable { mutableStateOf("") }
-    val defaultGridChoice = tr("grid_choice_1")
-    if (response.isEmpty()) response = defaultGridChoice
-
-    val infiniteTransition = rememberInfiniteTransition(label = "gridcubeclinical")
-    val rotX by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(54000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotX"
-    )
-    val rotY by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(72000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotY"
-    )
-
-    IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "03. Clinical Grid Cube")
-        IrisBodyText(tr("grid_prompt"))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(260.dp)
-                .background(Color.White, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(Modifier.size(240.dp)) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val scale = 210f
-
-                val radX = Math.toRadians(rotX.toDouble())
-                val radY = Math.toRadians(rotY.toDouble())
-                val cosX = cos(radX).toFloat()
-                val sinX = sin(radX).toFloat()
-                val cosY = cos(radY).toFloat()
-                val sinY = sin(radY).toFloat()
-
-                fun project(x: Float, y: Float, z: Float): Offset {
-                    val x1 = x * cosY + z * sinY
-                    val z1 = -x * sinY + z * cosY
-                    val y1 = y
-                    val y2 = y1 * cosX - z1 * sinX
-                    val z2 = y1 * sinX + z1 * cosX
-                    val x2 = x1
-                    val distance = 3.8f
-                    val fov = scale * 2.2f
-                    val factor = fov / (distance + z2)
-                    return Offset(cx + x2 * factor, cy + y2 * factor)
-                }
-
-                val divisions = 5
-                val step = 2f / divisions
-                val gridLines = mutableListOf<Pair<Offset, Offset>>()
-
-                // Z faces (Front z=1, Back z=-1)
-                for (zVal in listOf(-1f, 1f)) {
-                    for (i in 0..divisions) {
-                        val t = -1f + i * step
-                        gridLines.add(Pair(project(-1f, t, zVal), project(1f, t, zVal)))
-                        gridLines.add(Pair(project(t, -1f, zVal), project(t, 1f, zVal)))
-                    }
-                }
-                // X faces (Left x=-1, Right x=1)
-                for (xVal in listOf(-1f, 1f)) {
-                    for (i in 0..divisions) {
-                        val t = -1f + i * step
-                        gridLines.add(Pair(project(xVal, -1f, t), project(xVal, 1f, t)))
-                        gridLines.add(Pair(project(xVal, t, -1f), project(xVal, t, 1f)))
-                    }
-                }
-                // Y faces (Top y=-1, Bottom y=1)
-                for (yVal in listOf(-1f, 1f)) {
-                    for (i in 0..divisions) {
-                        val t = -1f + i * step
-                        gridLines.add(Pair(project(-1f, yVal, t), project(1f, yVal, t)))
-                        gridLines.add(Pair(project(t, yVal, -1f), project(t, yVal, 1f)))
-                    }
-                }
-
-                gridLines.forEach { (start, end) ->
-                    drawLine(
-                        color = Color.Black.copy(alpha = 0.85f),
-                        start = start,
-                        end = end,
-                        strokeWidth = 1.8f
-                    )
-                }
-
-                // Central fixation point (Ruby red dot)
-                drawCircle(Color(0xFFDC3545), radius = 7f, center = Offset(cx, cy))
-                drawCircle(Color.White, radius = 2.5f, center = Offset(cx, cy))
-            }
+    if (showInfo) {
+        val whatKey = when (optotype) {
+            AcuityOptotype.LANDOLT -> "care_info_s1_c_what"
+            AcuityOptotype.NUMBER -> "care_info_s1_num_what"
+            AcuityOptotype.ANIMAL -> "care_info_s1_animal_what"
         }
-
-        listOf(
-            tr("grid_choice_1"),
-            tr("grid_choice_2"),
-            tr("grid_choice_3")
-        ).forEach { choice ->
-            OutlinedButton(
-                onClick = { response = choice },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                )
-            ) { Text(choice, fontSize = 12.sp) }
+        val howKey = when (optotype) {
+            AcuityOptotype.LANDOLT -> "care_info_s1_c_how"
+            AcuityOptotype.NUMBER -> "care_info_s1_num_how"
+            AcuityOptotype.ANIMAL -> "care_info_s1_animal_how"
         }
-        IrisInfoBanner(
-            icon = R.drawable.ic_ms_lightbulb,
-            title = tr("safety_notice"),
-            text = tr("grid_safety_text")
+        LumiEasyInfoDialog(
+            title = labelFor(optotype),
+            whatText = tr(whatKey),
+            howText = tr(howKey),
+            prevText = prevHint,
+            tr = tr,
+            onDismiss = { showInfo = false }
         )
-        IrisPrimaryButton(text = tr("next_exam"), icon = R.drawable.ic_ms_arrow_forward, onClick = { onNext(response) })
-    }
-}
-
-@Composable
-private fun Contrast3DAssessmentScreen(tr: (String) -> String, onNext: (String) -> Unit) {
-    var response by rememberSaveable { mutableStateOf("") }
-    val defaultContrast = tr("contrast_choice_1")
-    if (response.isEmpty()) response = defaultContrast
-
-    IrisCard {
-        IrisCardHeader(R.drawable.ic_ms_visibility, "04. Clinical Contrast Sensitivity")
-        IrisBodyText(tr("contrast_prompt"))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(170.dp)
-                .background(Color.White, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("E S D N", color = Color.Black.copy(alpha = 0.35f), fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        }
-
-        listOf(
-            tr("contrast_choice_1"),
-            tr("contrast_choice_2"),
-            tr("contrast_choice_3")
-        ).forEach { choice ->
-            OutlinedButton(
-                onClick = { response = choice },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (response == choice) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                )
-            ) { Text(choice, fontSize = 12.sp) }
-        }
-        IrisPrimaryButton(text = tr("report_btn"), icon = R.drawable.ic_ms_analytics, onClick = { onNext(response) })
     }
 }
 
 @Composable
 private fun VisionReportScreen(
     tr: (String) -> String,
-    leftAcuity: String?,
-    rightAcuity: String?,
-    astigmatismResult: String?,
-    centralVisionResult: String?,
-    contrastResult: String?,
+    snapshot: EyeCareSnapshot,
+    previousSnapshot: EyeCareSnapshot?,
+    onOpenHistory: () -> Unit,
     onRestart: () -> Unit,
     onNavigateToGym: () -> Unit,
     onNavigateToPursuit: () -> Unit
 ) {
-    val unmeasuredStr = tr("unmeasured")
-    val normalStr = tr("normal")
-    val goodStr = tr("good")
+    val palette = rememberCareAuroraPalette()
+    val rightVal = EyeCheckHistoryStore.parseLeadingAcuityValue(snapshot.rightClarity) ?: 0f
+    val leftVal = EyeCheckHistoryStore.parseLeadingAcuityValue(snapshot.leftClarity) ?: 0f
+    val needsAttention = rightVal < 0.7f || leftVal < 0.7f ||
+        snapshot.lineStatus == "care" ||
+        snapshot.gridStatus == "care" ||
+        snapshot.contrastStatus == "care" ||
+        snapshot.colorStatus == "care" ||
+        snapshot.blinkStatus == "care"
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Lumi Care Summary Header
+        Surface(
+            color = if (needsAttention) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.42f) else Color(0xFF10B981).copy(alpha = 0.14f),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, if (needsAttention) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else Color(0xFF10B981).copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .border(1.5.dp, palette.accent.copy(alpha = 0.55f), CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = if (needsAttention) tr("care_report_care_title") else tr("care_report_good_title"),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (needsAttention) MaterialTheme.colorScheme.error else Color(0xFF059669)
+                    )
+                    Text(
+                        text = if (needsAttention) tr("care_report_care_sub") else tr("care_report_good_sub"),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         IrisCard {
-            IrisCardHeader(R.drawable.ic_ms_analytics, tr("report_title"))
-            IrisBodyText(tr("report_sub"))
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Text(tr("report_acuity_right").format(rightAcuity ?: unmeasuredStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_acuity_left").format(leftAcuity ?: unmeasuredStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_astigmatism").format(astigmatismResult ?: unmeasuredStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_central_vision").format(centralVisionResult ?: normalStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr("report_contrast").format(contrastResult ?: goodStr), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            IrisCardHeader(
+                icon = R.drawable.ic_ms_analytics,
+                title = tr("report_title"),
+                trailing = {
+                    Surface(
+                        onClick = onOpenHistory,
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.iconBoxBg,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = tr("care_history_btn"),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (palette.isDark) palette.accentBright else palette.accent,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CareTrendReportRow(
+                    label = "01 · ${tr("care_step1_short")}",
+                    detail = snapshot.clarityDetail,
+                    trend = EyeCheckHistoryStore.compareClarityTrend(snapshot.rightClarity, snapshot.leftClarity, previousSnapshot),
+                    isSkipped = false,
+                    tr = tr
+                )
+                CareTrendReportRow(
+                    label = "02 · ${tr("care_step2_short")}",
+                    detail = snapshot.lineDetail,
+                    trend = EyeCheckHistoryStore.compareStatusTrend(snapshot.lineStatus, previousSnapshot?.lineStatus),
+                    isSkipped = false,
+                    tr = tr
+                )
+                CareTrendReportRow(
+                    label = "03 · ${tr("care_step3_short")}",
+                    detail = snapshot.gridDetail,
+                    trend = EyeCheckHistoryStore.compareStatusTrend(snapshot.gridStatus, previousSnapshot?.gridStatus),
+                    isSkipped = false,
+                    tr = tr
+                )
+                CareTrendReportRow(
+                    label = "04 · ${tr("care_step4_short")}",
+                    detail = snapshot.contrastDetail,
+                    trend = EyeCheckHistoryStore.compareStatusTrend(snapshot.contrastStatus, previousSnapshot?.contrastStatus),
+                    isSkipped = false,
+                    tr = tr
+                )
+                CareTrendReportRow(
+                    label = "05 · ${tr("care_step5_short")}",
+                    detail = snapshot.colorDetail,
+                    trend = EyeCheckHistoryStore.compareStatusTrend(snapshot.colorStatus, previousSnapshot?.colorStatus),
+                    isSkipped = false,
+                    tr = tr
+                )
+                CareTrendReportRow(
+                    label = "06 · ${tr("care_step6_short")}",
+                    detail = snapshot.blinkDetail,
+                    trend = EyeCheckHistoryStore.compareStatusTrend(snapshot.blinkStatus, previousSnapshot?.blinkStatus),
+                    isSkipped = snapshot.blinkStatus == "skipped",
+                    tr = tr
+                )
             }
         }
 
         IrisInfoBanner(
             icon = R.drawable.ic_ms_lightbulb,
             title = tr("report_reliability_title"),
-            text = tr("report_reliability_text")
+            text = tr("care_report_safety_easy")
         )
 
         IrisCard {
@@ -779,10 +1774,74 @@ private fun VisionReportScreen(
             IrisBodyText(tr("report_coaching_sub"))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 IrisPrimaryButton(text = tr("report_train_1"), icon = R.drawable.ic_ms_center_focus_strong, onClick = onNavigateToGym)
-                IrisPrimaryButton(text = "시선 추적 훈련 시작", icon = R.drawable.ic_ms_all_inclusive, onClick = onNavigateToPursuit)
+                IrisPrimaryButton(text = tr("care_report_pursuit_btn"), icon = R.drawable.ic_ms_all_inclusive, onClick = onNavigateToPursuit)
             }
         }
 
         IrisTonalButton(tr("restart_exam"), R.drawable.ic_ms_replay, onClick = onRestart)
+    }
+}
+
+@Composable
+private fun CareTrendReportRow(
+    label: String,
+    detail: String,
+    trend: CareTrend,
+    isSkipped: Boolean,
+    tr: (String) -> String
+) {
+    val badgeText = when {
+        isSkipped -> tr("care_trend_skipped")
+        trend == CareTrend.IMPROVED -> tr("care_trend_improved")
+        trend == CareTrend.NEEDS_REST -> tr("care_trend_rest")
+        trend == CareTrend.FIRST -> tr("care_trend_first")
+        else -> tr("care_trend_steady")
+    }
+    val badgeColor = when {
+        isSkipped -> MaterialTheme.colorScheme.onSurfaceVariant
+        trend == CareTrend.IMPROVED -> Color(0xFF059669)
+        trend == CareTrend.NEEDS_REST -> Color(0xFFD97706)
+        trend == CareTrend.FIRST -> MaterialTheme.colorScheme.primary
+        else -> Color(0xFF0D9488)
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    color = badgeColor.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Text(
+                        text = badgeText,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeColor,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Text(
+                text = detail,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

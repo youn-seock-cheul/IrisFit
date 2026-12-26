@@ -123,4 +123,55 @@ object GoogleAuthManager {
             }
         }
     }
+
+    fun currentUser(): FirebaseUser? = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+
+    fun isGoogleSignedIn(): Boolean {
+        val user = currentUser() ?: return false
+        return !user.isAnonymous && user.providerData.any { it.providerId == GoogleAuthProvider.PROVIDER_ID }
+    }
+
+    fun currentGoogleEmail(): String? {
+        val user = currentUser() ?: return null
+        return user.email?.takeIf { it.isNotBlank() }
+            ?: user.providerData.firstOrNull { it.providerId == GoogleAuthProvider.PROVIDER_ID }?.email
+    }
+
+    fun currentUid(): String? = currentUser()?.uid?.takeIf { it.isNotBlank() }
+
+    /**
+     * Returns a stable SHA-256 hex digest of the current Firebase UID for Play Billing
+     * obfuscatedExternalAccountId binding (billing.md §4-1).
+     */
+    fun obfuscatedAccountIdForCurrentUser(): String? {
+        val uid = currentUid() ?: return null
+        val digest = MessageDigest.getInstance("SHA-256").digest(uid.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun signOut() {
+        runCatching { FirebaseAuth.getInstance().signOut() }
+    }
+
+    /**
+     * Deletes the signed-in Firebase Auth account (Play Account Deletion Policy compliance).
+     * If re-authentication is required by Firebase, signs out cleanly and notifies the caller.
+     */
+    fun deleteAccount(onResult: (Boolean, String?) -> Unit) {
+        val user = currentUser()
+        if (user == null) {
+            onResult(true, null)
+            return
+        }
+        user.delete()
+            .addOnSuccessListener {
+                Log.i(TAG, "Firebase account deleted cleanly")
+                onResult(true, null)
+            }
+            .addOnFailureListener { error ->
+                Log.w(TAG, "Firebase account deletion failed; signing out local session", error)
+                runCatching { FirebaseAuth.getInstance().signOut() }
+                onResult(false, error.message ?: "account_delete_reauth_required")
+            }
+    }
 }

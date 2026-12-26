@@ -24,12 +24,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
+import com.example.myapplication.data.AnalyticsManager
 import com.example.myapplication.data.AppFontScaleManager
 import com.example.myapplication.reminder.ProcessStartReminderRecovery
 import com.example.myapplication.session.EndSignalPlayer
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.ui.EyeExamScreen
 import com.example.myapplication.ui.EyeGymGameScreen
+import com.example.myapplication.ui.InAppUpdateManager
 import com.example.myapplication.ui.MainScreen
 import com.example.myapplication.ui.PaywallScreen
 import com.example.myapplication.ui.PursuitOrbitSelectScreen
@@ -61,6 +63,12 @@ class MainActivity : ComponentActivity() {
         // activityResumed() already refreshes battery & health data cleanly once
         sessionModel.activityResumed()
         sessionModel.billingManager.queryPurchases()
+        InAppUpdateManager.getInstance(this).resumeUpdate(this)
+    }
+
+    override fun onDestroy() {
+        InAppUpdateManager.getInstance(this).unregisterListener()
+        super.onDestroy()
     }
 
     override fun onPause() {
@@ -124,10 +132,9 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
-        val clearMsgId = intent.getStringExtra("clear_message_id")
-        if (!clearMsgId.isNullOrBlank()) {
+        // Consume clear_message_id without pre-acknowledging so the user can read and send a thanks reaction in Cheer Inbox.
+        if (intent.hasExtra("clear_message_id")) {
             intent.removeExtra("clear_message_id")
-            com.example.myapplication.data.FirebaseCheerRepository.deleteCheerMessage(this, clearMsgId)
         }
 
         val targetScreen = intent.getStringExtra("target_screen")
@@ -147,9 +154,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         ProcessStartReminderRecovery.observe(this)
         AppFontScaleManager.init(this)
         com.example.myapplication.data.FirebaseCheerRepository.initialize(this)
+        AnalyticsManager.setCustomKey("app_version", BuildConfig.VERSION_NAME)
+        InAppUpdateManager.getInstance(this).checkForUpdate(this) {
+            InAppUpdateManager.getInstance(this).completeUpdate()
+        }
 
         // Note: POST_NOTIFICATIONS is requested contextually when enabling reminders instead of cold start
         val openedFromDeepLink = if (savedInstanceState == null) {
@@ -181,9 +193,19 @@ class MainActivity : ComponentActivity() {
                     var pursuitModeIdx by rememberSaveable { mutableIntStateOf(-1) }
                     var eyeGymModeIdx by rememberSaveable { mutableIntStateOf(-1) }
                     var showRootPaywall by rememberSaveable { mutableStateOf(false) }
+                    var showReturningIntroSplash by rememberSaveable {
+                        mutableStateOf(
+                            isProUnlocked &&
+                                !openedFromDeepLink &&
+                                pendingScreenRoute == null &&
+                                !pendingCheerTabRequest &&
+                                !pendingRestLaunch
+                        )
+                    }
 
                     LaunchedEffect(pendingCheerTabRequest) {
                         if (pendingCheerTabRequest) {
+                            showReturningIntroSplash = false
                             currentScreen = "home"
                             selectedTab = 2
                             pendingCheerTabRequest = false
@@ -192,6 +214,7 @@ class MainActivity : ComponentActivity() {
 
                     LaunchedEffect(pendingScreenRoute) {
                         val route = pendingScreenRoute ?: return@LaunchedEffect
+                        showReturningIntroSplash = false
                         pendingScreenRoute = null
                         when (route) {
                             "cheer" -> {
@@ -216,11 +239,51 @@ class MainActivity : ComponentActivity() {
 
                     LaunchedEffect(pendingRestLaunch, sessionModel.recordsReady) {
                         if (pendingRestLaunch && sessionModel.recordsReady && !sessionModel.busy) {
+                            showReturningIntroSplash = false
                             pendingRestLaunch = false
                             sessionModel.prepare()
                         }
                     }
 
+                    if (!isProUnlocked) {
+                        // Full-Access Subscription Hard Gate (billing.md §2-3):
+                        // New installs start with 60-day Google Play Free Trial; expired/unsubscribed users
+                        // see the gate while preserving all existing data and Play-mandatory controls.
+                        PaywallScreen(
+                            sessionModel = sessionModel,
+                            subscriptionState = subscriptionState,
+                            onSubscribeClicked = { planKey ->
+                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, planKey)
+                            },
+                            onSwitchToAnnualClicked = {
+                                sessionModel.billingManager.launchPlanChangeFlow(
+                                    this@MainActivity,
+                                    com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                                )
+                            },
+                            onClose = {},
+                            isHardGate = true
+                        )
+                    } else if (showReturningIntroSplash) {
+                        com.example.myapplication.ui.ReturningUserIntroScreen(
+                            sessionModel = sessionModel,
+                            subscriptionState = subscriptionState,
+                            onSubscribeClicked = { planKey ->
+                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, planKey)
+                            },
+                            onSwitchToAnnualClicked = {
+                                sessionModel.billingManager.launchPlanChangeFlow(
+                                    this@MainActivity,
+                                    com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                                )
+                            },
+                            onEnterHome = {
+                                showReturningIntroSplash = false
+                                currentScreen = "home"
+                                selectedTab = 0
+                            }
+                        )
+                    } else {
                     when (currentScreen) {
                         "exam" -> EyeExamScreen(
                             sessionModel = sessionModel,
@@ -242,6 +305,11 @@ class MainActivity : ComponentActivity() {
                                 selectedTab = 0
                                 currentScreen = "home"
                             },
+                            onNavigateToExam = { currentScreen = "exam" },
+                            onNavigateToPursuit = {
+                                pursuitModeIdx = -1
+                                currentScreen = "pursuit"
+                            },
                             onGameCompleted = { id ->
                                 sessionModel.completeWorkout(id, "eye_gym") {
                                     Toast.makeText(this, sessionModel.tr("workout_saved"), Toast.LENGTH_SHORT).show()
@@ -257,6 +325,11 @@ class MainActivity : ComponentActivity() {
                             onGoHome = {
                                 selectedTab = 0
                                 currentScreen = "home"
+                            },
+                            onNavigateToExam = { currentScreen = "exam" },
+                            onNavigateToGym = {
+                                eyeGymModeIdx = -1
+                                currentScreen = "gym"
                             },
                             onGameCompleted = { id ->
                                 sessionModel.completeWorkout(id, "smooth_pursuit") {
@@ -319,11 +392,19 @@ class MainActivity : ComponentActivity() {
                         PaywallScreen(
                             sessionModel = sessionModel,
                             subscriptionState = subscriptionState,
-                            onSubscribeClicked = { sku ->
-                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, sku)
+                            onSubscribeClicked = { planKey ->
+                                sessionModel.billingManager.launchSubscriptionFlow(this@MainActivity, planKey)
                             },
-                            onClose = { showRootPaywall = false }
+                            onSwitchToAnnualClicked = {
+                                sessionModel.billingManager.launchPlanChangeFlow(
+                                    this@MainActivity,
+                                    com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                                )
+                            },
+                            onClose = { showRootPaywall = false },
+                            isHardGate = false
                         )
+                    }
                     }
                 }
             }

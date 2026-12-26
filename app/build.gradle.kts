@@ -202,9 +202,7 @@ abstract class VerifyReleaseBoundary : DefaultTask() {
         }
         val forbiddenModuleTokens = listOf(
             "firebase-analytics",
-            "firebase-crashlytics",
-            "firebase-database",
-            "firebase-iid",
+            "com.google.firebase:firebase-database:",
             "firebase-core",
             "face-detection",
             "androidx.camera"
@@ -232,12 +230,16 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
 }
 
 dependencies {
-    // Firebase Authentication, Firestore, FCM/FID, and callable infrastructure.
+    // Firebase Authentication, Firestore, FCM/FID, Crashlytics and callable infrastructure.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.functions)
+    implementation(libs.firebase.crashlytics)
+
+    // Google Play In-App Updates
+    implementation(libs.play.app.update.ktx)
 
     // AndroidX Credential Manager & Google ID for Social Authentication
     implementation(libs.cred.core)

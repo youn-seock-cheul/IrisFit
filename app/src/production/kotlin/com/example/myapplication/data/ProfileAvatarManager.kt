@@ -6,15 +6,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Manages the user's selected 3D Lumi / Lumi Friends partner avatar (Option B: Collection-Unlocked).
- * - No.00 Original 3D Lumi + Starter 3 Lumi Friends (No.01..03) are unlocked from Day 1.
- * - Remaining 9 Lumi Friends (No.04..12) unlock automatically as they are collected in SnowmanGalleryManager.
+ * Manages the user's selected 3D Lumi / Lumi Friends partner avatar (Collection-Unlocked).
+ * - No.00 Original 3D Lumi is the ONLY default unlocked profile from Day 1.
+ * - All 12 Lumi Friends (No.01..12) start LOCKED and unlock automatically as they are collected in SnowmanGalleryManager.
  * - The selected partner powers BOTH the top-right profile avatar AND the living floating AI Coach!
  */
 object ProfileAvatarManager {
 
     const val ORIGIN_LUMI_ID: Int = 0
-    val STARTER_UNLOCKED_IDS: Set<Int> = setOf(ORIGIN_LUMI_ID, 1, 2, 3)
+    val STARTER_UNLOCKED_IDS: Set<Int> = setOf(ORIGIN_LUMI_ID)
 
     private val _selectedZodiacId = MutableStateFlow(ORIGIN_LUMI_ID)
     val selectedZodiacId: StateFlow<Int> = _selectedZodiacId.asStateFlow()

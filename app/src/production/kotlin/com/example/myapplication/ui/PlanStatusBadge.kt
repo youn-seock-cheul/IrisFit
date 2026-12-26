@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.myapplication.billing.BillingManager
+import com.example.myapplication.model.SubscriptionStatus
 import com.example.myapplication.session.GuidedSessionViewModel
 
 @Composable
@@ -32,20 +34,44 @@ fun PlanStatusBadge(
     modifier: Modifier = Modifier
 ) {
     val state by sessionModel.entitlementManager.subscriptionState.collectAsState()
-    val (label, containerColor, contentColor, icon) = when (state.planType) {
-        com.example.myapplication.model.PlanType.FAMILY_HOST ->
-            BadgeInfo(sessionModel.tr("badge_plan_host"), Color(0xFFFBC02D), Color(0xFF212121), Icons.Default.Star)
-        com.example.myapplication.model.PlanType.FAMILY_MEMBER ->
-            BadgeInfo(sessionModel.tr("badge_plan_member"), Color(0xFF0288D1), Color.White, Icons.Default.Group)
-        com.example.myapplication.model.PlanType.FREE_TRIAL ->
-            BadgeInfo(sessionModel.tr("badge_plan_trial").format(state.trialDaysRemaining), Color(0xFF2E7D32), Color.White, Icons.Default.Schedule)
-        com.example.myapplication.model.PlanType.EXPIRED, com.example.myapplication.model.PlanType.FREE ->
-            BadgeInfo(sessionModel.tr("badge_plan_free"), Color(0xFF616161), Color.White, Icons.Default.Lock)
+    val info = when (state.status) {
+        SubscriptionStatus.TRIAL -> BadgeInfo(
+            sessionModel.tr("badge_plan_trial").format(state.trialDaysRemaining.coerceAtLeast(1)),
+            Color(0xFF2E7D32),
+            Color.White,
+            Icons.Default.Schedule
+        )
+        SubscriptionStatus.ACTIVE -> BadgeInfo(
+            if (state.activeBasePlanId == BillingManager.BASE_PLAN_YEARLY) "PRO · 1Y" else "PRO",
+            Color(0xFFFBC02D),
+            Color(0xFF212121),
+            Icons.Default.Star
+        )
+        SubscriptionStatus.CANCELED -> BadgeInfo(
+            sessionModel.tr("badge_plan_trial").format(state.trialDaysRemaining.coerceAtLeast(1)),
+            Color(0xFF0288D1),
+            Color.White,
+            Icons.Default.Schedule
+        )
+        SubscriptionStatus.BILLING_RETRY -> BadgeInfo(
+            "RETRY",
+            Color(0xFFEF6C00),
+            Color.White,
+            Icons.Rounded.WarningAmber
+        )
+        SubscriptionStatus.EXPIRED,
+        SubscriptionStatus.REFUNDED,
+        SubscriptionStatus.NONE -> BadgeInfo(
+            sessionModel.tr("pro_free_badge"),
+            Color(0xFF616161),
+            Color.White,
+            Icons.Default.Lock
+        )
     }
 
     Surface(
-        color = containerColor,
-        contentColor = contentColor,
+        color = info.containerColor,
+        contentColor = info.contentColor,
         shape = RoundedCornerShape(12.dp),
         modifier = modifier.clickable(onClick = onClick)
     ) {
@@ -54,8 +80,8 @@ fun PlanStatusBadge(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(14.dp))
-            Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Icon(imageVector = info.icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            Text(text = info.label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

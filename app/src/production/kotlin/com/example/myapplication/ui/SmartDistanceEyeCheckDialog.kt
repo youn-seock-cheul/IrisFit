@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
@@ -59,6 +60,7 @@ fun SmartDistanceEyeCheckDialog(
     var isFaceDetected by remember { mutableStateOf(false) }
     var liveDistanceCm by remember { mutableIntStateOf(0) }
     var manualDistanceConfirmed by rememberSaveable { mutableStateOf(false) }
+    var showTooltip by rememberSaveable { mutableStateOf(false) }
 
     val currentPose = sessionModel.poseDetector.currentPose
     val isHandheldGood = currentPose == DevicePose.HAND_HELD_ACTIVE
@@ -101,17 +103,15 @@ fun SmartDistanceEyeCheckDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)
+                .heightIn(max = 680.dp)
                 .wrapContentHeight(),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp
         ) {
             Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Header
                 Row(
@@ -136,10 +136,30 @@ fun SmartDistanceEyeCheckDialog(
                             fontSize = 16.sp
                         )
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(imageVector = Icons.Rounded.Close, contentDescription = sessionModel.tr("btn_close"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { showTooltip = true }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                contentDescription = sessionModel.tr("clarity_tooltip_title"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(imageVector = Icons.Rounded.Close, contentDescription = sessionModel.tr("btn_close"))
+                        }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
 
                 when (testStage) {
                     0 -> {
@@ -167,7 +187,7 @@ fun SmartDistanceEyeCheckDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(340.dp)
+                                    .height(240.dp)
                                     .clip(RoundedCornerShape(18.dp))
                                     .border(
                                         width = 2.dp,
@@ -284,20 +304,6 @@ fun SmartDistanceEyeCheckDialog(
                                     )
                                 }
                             }
-                        }
-
-                        Button(
-                            onClick = {
-                                currentLevelIndex = 0
-                                correctCount = 0
-                                targetDirectionName = RingDirection.entries.random().name
-                                testStage = 1
-                            },
-                            enabled = isDistanceOptimal || (isHandheldGood && manualDistanceConfirmed),
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(sessionModel.tr("camera_exam_btn_test_start"), fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -447,7 +453,60 @@ fun SmartDistanceEyeCheckDialog(
                         }
                     }
                 }
+                }
+
+                if (testStage == 0) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            testStage = 1
+                            currentLevelIndex = 0
+                            targetDirectionName = RingDirection.entries.random().name
+                            correctCount = 0
+                        },
+                        enabled = isDistanceOptimal || (isHandheldGood && manualDistanceConfirmed),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        IrisAdaptiveButtonLabel(
+                            text = sessionModel.tr("camera_exam_btn_test_start"),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
+    }
+
+    if (showTooltip) {
+        AlertDialog(
+            onDismissRequest = { showTooltip = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = sessionModel.tr("clarity_tooltip_title"),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = sessionModel.tr("clarity_tooltip_body"),
+                    lineHeight = 20.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showTooltip = false }) {
+                    Text(sessionModel.tr("btn_close"))
+                }
+            }
+        )
     }
 }
