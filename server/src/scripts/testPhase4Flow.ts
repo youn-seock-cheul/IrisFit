@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { AgentOrchestrator } from "../orchestrator/AgentOrchestrator.js";
+
+async function runTests() {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "irisfit-ops-test-"));
+
+  try {
+    // 1. Clean path: Intake -> Fix Approved -> PR Ready -> Release Approved -> 48h Sweep (0 recurrences) -> COMPLETED
+    const orch = new AgentOrchestrator(undefined, undefined, tempDir, undefined, 48);
+    const { ticket } = await orch.processIncomingFeedback(
+      "GMAIL",
+      "결제 화면에서 구독 버튼이 동작하지 않습니다.",
+      "tester@example.com"
+    );
+    assert.equal(ticket.status, "TRIAGED");
+
+    await orch.handleApproveFix(ticket.id);
+    assert.equal(orch.getTicket(ticket.id)?.status, "FIX_APPROVED");
+
+    const prRes = orch.handlePrReady({
+      ticketId: ticket.id,
+      prNumber: 42,
+      prUrl: "https://github.com/youn-seock-cheul/IrisFit/pull/42",
+      testSummary: "157 unit tests passed",
+      verificationGuide: "구독 버튼 탭 동작 확인"
+    });
+    assert.equal(prRes.ticket?.status, "PR_CREATED");
+
+    await orch.handleApproveRelease(ticket.id, 26112921);
+    const deployed = orch.getTicket(ticket.id)!;
+    assert.equal(deployed.status, "DEPLOYED");
+    assert.equal(deployed.deployedVersionCode, 26112921);
+
+    // Before 48h elapsed -> nothing swept
+    const earlySweep = await orch.runMonitoringSweep(Date.now() + 10 * 60 * 60 * 1000);
+    assert.equal(earlySweep.length, 0);
+
+    // After 48h elapsed with 0 recurrences -> COMPLETED
+    const finalSweep = await orch.runMonitoringSweep(Date.now() + 49 * 60 * 60 * 1000);
+    assert.equal(finalSweep.length, 1);
+    assert.equal(finalSweep[0].outcome, "COMPLETED");
+    assert.equal(orch.getTicket(ticket.id)?.status, "COMPLETED");
+
+    // 2. Recurrence path: Crashlytics recurrence blocks auto-completion
+    const { ticket: t2 } = await orch.processIncomingFeedback(
+      "PLAY_STORE",
+      "결제 후 크래시가 발생합니다.",
+      "play-user",
+      undefined,
+      "rev-999"
+    );
+    await orch.handleApproveFix(t2.id);
+    orch.handlePrReady({
+      ticketId: t2.id,
+      prNumber: 43,
+      prUrl: "https://github.com/youn-seock-cheul/IrisFit/pull/43",
+      testSummary: "OK",
+      verificationGuide: "Check billing"
+    });
+    await orch.handleApproveRelease(t2.id, 26112922);
+
+    const matched = orch.recordCrashRecurrence({
+      appVersion: "1.0.1",
+      versionCode: 26112922,
+      issueTitle: "BillingManager IllegalStateException",
+      stackTrace: "at com.example.myapplication.billing.BillingManager"
+    });
+    assert.equal(matched.length, 1);
+    assert.equal(orch.getTicket(t2.id)?.recurrenceCount, 1);
+
+    const blockedSweep = await orch.runMonitoringSweep(Date.now() + 49 * 60 * 60 * 1000);
+    assert.equal(blockedSweep.length, 1);
+    assert.equal(blockedSweep[0].outcome, "RECURRENCE_BLOCKED");
+    assert.equal(orch.getTicket(t2.id)?.status, "DEPLOYED");
+
+    console.log("ALL PHASE 4 FLOW TESTS PASSED (2/2 scenarios)");
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+runTests().catch((err) => {
+  console.error("Phase 4 flow test failed:", err);
+  process.exit(1);
+});

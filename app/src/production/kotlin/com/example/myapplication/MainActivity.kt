@@ -24,12 +24,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
+import com.example.myapplication.data.AnalyticsManager
 import com.example.myapplication.data.AppFontScaleManager
 import com.example.myapplication.reminder.ProcessStartReminderRecovery
 import com.example.myapplication.session.EndSignalPlayer
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.ui.EyeExamScreen
 import com.example.myapplication.ui.EyeGymGameScreen
+import com.example.myapplication.ui.InAppUpdateManager
 import com.example.myapplication.ui.MainScreen
 import com.example.myapplication.ui.PaywallScreen
 import com.example.myapplication.ui.PursuitOrbitSelectScreen
@@ -61,6 +63,12 @@ class MainActivity : ComponentActivity() {
         // activityResumed() already refreshes battery & health data cleanly once
         sessionModel.activityResumed()
         sessionModel.billingManager.queryPurchases()
+        InAppUpdateManager.getInstance(this).resumeUpdate(this)
+    }
+
+    override fun onDestroy() {
+        InAppUpdateManager.getInstance(this).unregisterListener()
+        super.onDestroy()
     }
 
     override fun onPause() {
@@ -150,6 +158,10 @@ class MainActivity : ComponentActivity() {
         ProcessStartReminderRecovery.observe(this)
         AppFontScaleManager.init(this)
         com.example.myapplication.data.FirebaseCheerRepository.initialize(this)
+        AnalyticsManager.setCustomKey("app_version", BuildConfig.VERSION_NAME)
+        InAppUpdateManager.getInstance(this).checkForUpdate(this) {
+            InAppUpdateManager.getInstance(this).completeUpdate()
+        }
 
         // Note: POST_NOTIFICATIONS is requested contextually when enabling reminders instead of cold start
         val openedFromDeepLink = if (savedInstanceState == null) {
