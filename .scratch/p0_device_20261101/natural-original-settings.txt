@@ -1,3 +1,0 @@
-stay_on_while_plugged_in=0
-accelerometer_rotation=0
-user_rotation=0
