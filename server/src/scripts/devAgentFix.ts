@@ -56,7 +56,7 @@ async function main() {
   const proposedFix = process.env.PROPOSED_FIX || "";
   const rawFeedback = process.env.RAW_FEEDBACK || "";
   const apiKey = process.env.GEMINI_API_KEY || "";
-  const modelName = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const modelName = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
   const candidateFiles = findCandidateFiles(repoRoot, affectedComponent);
   console.log(`[DevAgent] Ticket #${ticketId} | Candidates:`, candidateFiles.map((f) => path.relative(repoRoot, f)));
