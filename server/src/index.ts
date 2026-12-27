@@ -4,6 +4,7 @@ import * as bolt from "@slack/bolt";
 const { App, ExpressReceiver } = bolt;
 import { AgentOrchestrator } from "./orchestrator/AgentOrchestrator.js";
 import { GitHubClient } from "./github/GitHubClient.js";
+import { IntakePoller } from "./services/IntakePoller.js";
 
 dotenv.config();
 
@@ -264,6 +265,31 @@ app.post("/webhook/pr-ready", async (req: Request, res: Response) => {
   res.json({ success: true, ticketId: ticket.id, status: ticket.status, prUrl: ticket.prUrl });
 });
 
+const poller = new IntakePoller(async (item) => {
+  const { ticket, slackPayload } = await orchestrator.processIncomingFeedback(
+    item.source,
+    item.rawFeedback,
+    item.userContact,
+    undefined,
+    item.reviewId
+  );
+  if (slackApp) {
+    const channelId = process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
+    await slackApp.client.chat.postMessage({ channel: channelId, ...slackPayload });
+  } else {
+    console.log(`[Poller] Ticket #${ticket.id} (${item.source}) created.`);
+  }
+});
+
+app.post("/ops/poll", async (req: Request, res: Response) => {
+  if (opsCallbackSecret && req.header("x-ops-secret") !== opsCallbackSecret) {
+    res.status(401).json({ error: "Unauthorized poll request" });
+    return;
+  }
+  const counts = await poller.pollOnce();
+  res.json({ success: true, ...counts });
+});
+
 const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 setInterval(async () => {
   try {
@@ -278,6 +304,8 @@ setInterval(async () => {
     console.warn("[Monitoring Sweep] Periodic sweep failed:", err);
   }
 }, SWEEP_INTERVAL_MS);
+
+poller.start();
 
 (async () => {
   if (isRealSlackToken && slackApp) {

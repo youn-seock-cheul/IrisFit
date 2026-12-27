@@ -227,11 +227,11 @@ export class AgentOrchestrator {
         const merged = await this.githubClient.mergePullRequest(ticket.prNumber, ticketId);
         mergeNote = merged ? `PR #${ticket.prNumber} 머지 완료. ` : `PR #${ticket.prNumber} 자동 머지 실패(수동 확인 필요). `;
       }
-      await this.githubClient.triggerReleaseWorkflow("internal");
+      await this.githubClient.triggerReleaseWorkflow("production");
     }
 
     this.saveTickets();
-    return `🚀 티켓 #${ticketId} 배포가 승인되었습니다. ${mergeNote}Play Console 배포를 시작하며 48시간 동안(versionCode=${deployedCode}) 재발을 감시합니다.`;
+    return `🚀 티켓 #${ticketId} 프로덕션 배포가 승인되었습니다. ${mergeNote}Play Console Production 트랙 배포를 시작하며 48시간 동안(versionCode=${deployedCode}) 재발을 감시합니다.`;
   }
 
   recordCrashRecurrence(input: CrashRecurrenceInput): OpsTicket[] {

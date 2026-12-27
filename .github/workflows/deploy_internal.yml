@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_track:
-        description: 'Google Play Release Track (internal, alpha, beta)'
+        description: 'Google Play Release Track (internal, alpha, beta, production)'
         required: true
         default: 'internal'
 
