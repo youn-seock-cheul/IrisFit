@@ -148,7 +148,7 @@ async function runTests() {
       groupedBreakdown: "Gmail 1건 · Play 리뷰 1건"
     });
     assert.equal(tgCard.reply_markup?.inline_keyboard.flat().some((b) => b.callback_data === "reply_only:TK-TG-1"), true);
-    assert.equal(tgCard.text.includes("동일 요청 묶음"), true);
+    assert.equal(tgCard.text.includes("묶음:"), true);
 
     console.log("ALL PHASE 4 FLOW TESTS PASSED (5/5 scenarios)");
   } finally {

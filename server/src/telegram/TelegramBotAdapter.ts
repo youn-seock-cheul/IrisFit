@@ -35,65 +35,55 @@ export class TelegramBotAdapter {
 
   static formatTriageMessage(params: TriageCardParams): TelegramMessagePayload {
     const isDev = params.category === "DEV";
-    const header = params.isReopenedFromHold
-      ? `🔓 <b>[보류 해제 · 재분석 요청] 티켓 #${escapeHtml(params.ticketId)}</b>`
+    const badge = params.isReopenedFromHold
+      ? "보류 해제"
       : isDev
-        ? `🛠️ <b>[개발 요청 · 1차 승인] 티켓 #${escapeHtml(params.ticketId)}</b>`
-        : `💬 <b>[비개발 문의 · 답변 승인 요청] 티켓 #${escapeHtml(params.ticketId)}</b>`;
+        ? "개발 승인"
+        : "답변 승인";
 
+    const crashLabel = params.matchedCrashLog ? "로그 매칭됨" : "로그 없음";
     const lines = [
-      header,
-      "",
-      `• <b>분류</b>: ${isDev ? "🛠️ 개발 (DEV)" : "💬 비개발 (NON_DEV)"}`,
-      `• <b>채널 / 신고자</b>: ${escapeHtml(params.source)} · ${escapeHtml(params.userContact || "익명")}`,
-      `• <b>컴포넌트</b>: <code>${escapeHtml(params.affectedComponent)}</code>`,
-      `• <b>Crashlytics</b>: ${params.matchedCrashLog ? "✅ 매칭 로그 있음" : "ℹ️ 로그 없음"}`
+      `<b>[${badge}] ${escapeHtml(params.ticketId)}</b>`,
+      `${escapeHtml(params.source)} · ${escapeHtml(params.userContact || "익명")}`,
+      `대상: ${escapeHtml(params.affectedComponent)} · Crashlytics: ${crashLabel}`
     ];
 
     if (params.groupedCount && params.groupedCount > 1) {
       lines.push(
-        `• <b>📦 동일 요청 묶음</b>: 총 <b>${params.groupedCount}건</b> (${escapeHtml(params.groupedBreakdown || "다중 채널")})`
+        `묶음: <b>총 ${params.groupedCount}건</b> (${escapeHtml(params.groupedBreakdown || "다중 채널")})`
       );
     }
 
     lines.push(
-      "",
-      `<b>📩 접수 내용:</b>`,
-      `<blockquote>${escapeHtml(params.rawFeedback)}</blockquote>`,
-      `<b>📋 요구사항 분석 및 개선 방향:</b>`,
-      escapeHtml(params.requirementAnalysis)
+      `────────────────────`,
+      `<b>접수 내용</b>`,
+      `<blockquote>${escapeHtml(params.rawFeedback)}</blockquote>`
     );
 
     if (isDev) {
       lines.push(
-        "",
-        `<b>🔍 원인 분석 / 🛠️ 조치 방안:</b>`,
-        escapeHtml(params.rootCauseAnalysis),
+        `<b>분석 및 개선 방향</b>`,
+        `• ${escapeHtml(params.requirementAnalysis)}`,
         `• 조치: ${escapeHtml(params.proposedFix)}`
       );
     } else {
       lines.push(
-        "",
-        `<b>✉️ AI 작성 답변 초안:</b>`,
+        `<b>AI 답변 초안</b>`,
         `<blockquote>${escapeHtml(params.suggestedUserReply || "안녕하세요, IrisFit 팀입니다. 문의해 주셔서 감사합니다.")}</blockquote>`
       );
     }
 
-    const buttons: TelegramInlineButton[][] = isDev
-      ? [
-          [{ text: "✅ 승인 (개발 착수)", callback_data: `approve_fix:${params.ticketId}` }],
-          [
-            { text: "⏸️ 보류", callback_data: `hold_ticket:${params.ticketId}` },
-            { text: "❌ 반려 (개발 안 함)", callback_data: `reject_ticket:${params.ticketId}` }
-          ]
-        ]
-      : [
-          [{ text: "✅ 승인 (답변 자동 발송)", callback_data: `reply_only:${params.ticketId}` }],
-          [
-            { text: "⏸️ 보류", callback_data: `hold_ticket:${params.ticketId}` },
-            { text: "❌ 반려 (발송 안 함)", callback_data: `reject_ticket:${params.ticketId}` }
-          ]
-        ];
+    const approveAction = isDev
+      ? `approve_fix:${params.ticketId}`
+      : `reply_only:${params.ticketId}`;
+
+    const buttons: TelegramInlineButton[][] = [
+      [
+        { text: "✅ 승인", callback_data: approveAction },
+        { text: "⏸️ 보류", callback_data: `hold_ticket:${params.ticketId}` },
+        { text: "✖️ 반려", callback_data: `reject_ticket:${params.ticketId}` }
+      ]
+    ];
 
     return {
       text: lines.join("\n"),
@@ -104,13 +94,16 @@ export class TelegramBotAdapter {
   static formatHoldMessage(ticketId: string, summary: string): TelegramMessagePayload {
     return {
       text:
-        `⏸️ <b>티켓 #${escapeHtml(ticketId)}가 보류(ON_HOLD) 상태로 저장되었습니다.</b>\n` +
-        `개발/발송을 진행하지 않고 대기하며, 보류 해제 시 재분석 후 승인을 다시 요청합니다.\n\n` +
-        `<blockquote>${escapeHtml(summary)}</blockquote>`,
+        `<b>[보류됨] ${escapeHtml(ticketId)}</b>\n` +
+        `────────────────────\n` +
+        `<blockquote>${escapeHtml(summary)}</blockquote>\n` +
+        `보류 해제 시 재분석 후 승인을 다시 요청합니다.`,
       reply_markup: {
         inline_keyboard: [
-          [{ text: "🔓 보류 해제 (재분석·승인 요청)", callback_data: `release_hold:${ticketId}` }],
-          [{ text: "❌ 반려 처리", callback_data: `reject_ticket:${ticketId}` }]
+          [
+            { text: "🔓 보류 해제", callback_data: `release_hold:${ticketId}` },
+            { text: "✖️ 반려", callback_data: `reject_ticket:${ticketId}` }
+          ]
         ]
       }
     };
@@ -119,16 +112,18 @@ export class TelegramBotAdapter {
   static formatReleaseMessage(params: ReleaseCardParams): TelegramMessagePayload {
     return {
       text:
-        `🚀 <b>[내부 테스트 완료 & 2차 배포 승인] v${escapeHtml(params.versionName)} (${params.versionCode})</b>\n\n` +
-        `• <b>관련 티켓</b>: #${escapeHtml(params.ticketId)}\n` +
-        `• <b>Pull Request</b>: <a href="${escapeHtml(params.prUrl)}">#${params.prNumber}</a>\n` +
-        `• <b>자체 검수</b>: ${escapeHtml(params.testSummary)}\n` +
-        `• <b>내부 테스트</b>: <a href="${escapeHtml(params.internalTestUrl)}">Play Console 열기</a>\n\n` +
-        `<b>📱 검수 가이드:</b>\n${escapeHtml(params.verificationGuide)}`,
+        `<b>[배포 승인] v${escapeHtml(params.versionName)} (${params.versionCode})</b>\n` +
+        `티켓: ${escapeHtml(params.ticketId)} · <a href="${escapeHtml(params.prUrl)}">PR #${params.prNumber}</a>\n` +
+        `────────────────────\n` +
+        `• 검수: ${escapeHtml(params.testSummary)}\n` +
+        `• 확인: ${escapeHtml(params.verificationGuide)}\n` +
+        `• <a href="${escapeHtml(params.internalTestUrl)}">Play 내부 테스트 열기</a>`,
       reply_markup: {
         inline_keyboard: [
-          [{ text: "🚀 프로덕션 배포 승인", callback_data: `approve_release:${params.ticketId}` }],
-          [{ text: "🔄 재수정 요청", callback_data: `request_rework:${params.ticketId}` }]
+          [
+            { text: "🚀 프로덕션 배포", callback_data: `approve_release:${params.ticketId}` },
+            { text: "🔄 재수정", callback_data: `request_rework:${params.ticketId}` }
+          ]
         ]
       }
     };
@@ -256,6 +251,7 @@ export class TelegramBotAdapter {
         {
           text:
             `🤖 <b>IrisFit Ops AI 봇</b>\n` +
+            `• 내 Chat ID: <code>${escapeHtml(chatId)}</code>\n` +
             `• <code>/status</code> — 전체 티켓 현황 보기\n` +
             `• <code>/held</code> — 보류(ON_HOLD) 티켓 목록 및 보류 해제 버튼 보기`
         },
