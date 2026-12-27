@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload Fix Build to Play Internal Track
         if: env.HAS_PLAY_DEPLOY_SECRETS == 'true'
-        uses: r0adkll/upload-google-play@v2
+        uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
           packageName: com.irisfit.app
