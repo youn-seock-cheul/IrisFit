@@ -127,6 +127,7 @@ export class AgentOrchestrator {
       rootCauseAnalysis: ticket.rootCauseAnalysis || '분석 진행 중',
       proposedFix: ticket.proposedFix || '조치 방안 수립 중',
       affectedComponent: ticket.affectedComponent || '기타',
+      suggestedUserReply: ticket.suggestedUserReply,
       isReopenedFromHold
     };
     return SlackBlockKit.buildTriageApprovalCard(cardParams);

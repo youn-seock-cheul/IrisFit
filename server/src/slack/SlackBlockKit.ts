@@ -9,6 +9,7 @@ export interface TriageCardParams {
   rootCauseAnalysis: string;
   proposedFix: string;
   affectedComponent: string;
+  suggestedUserReply?: string;
   isReopenedFromHold?: boolean;
 }
 
@@ -31,7 +32,7 @@ export class SlackBlockKit {
       ? `🔓 [보류 해제 · 재분석 요청] 티켓 #${params.ticketId}`
       : isDev
         ? `🛠️ [개발 요청 · 1차 승인] 티켓 #${params.ticketId}`
-        : `💬 [비개발 문의 · 확인] 티켓 #${params.ticketId}`;
+        : `💬 [비개발 문의 · 답변 승인 요청] 티켓 #${params.ticketId}`;
 
     const actionElements: any[] = isDev
       ? [
@@ -59,7 +60,7 @@ export class SlackBlockKit {
       : [
           {
             type: "button",
-            text: { type: "plain_text", text: "✉️ 답변 발송하고 종료", emoji: true },
+            text: { type: "plain_text", text: "✅ 승인 (답변 자동 발송)", emoji: true },
             style: "primary",
             value: params.ticketId,
             action_id: "reply_only"
@@ -72,12 +73,28 @@ export class SlackBlockKit {
           },
           {
             type: "button",
-            text: { type: "plain_text", text: "❌ 반려", emoji: true },
+            text: { type: "plain_text", text: "❌ 반려 (발송 안 함)", emoji: true },
             style: "danger",
             value: params.ticketId,
             action_id: "reject_ticket"
           }
         ];
+
+    const detailSection = isDev
+      ? {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*🔍 원인 분석 / 🛠️ 조치 방안:*\n${params.rootCauseAnalysis}\n• *조치:* ${params.proposedFix}`
+          }
+        }
+      : {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*✉️ AI 작성 답변 초안:*\n> ${(params.suggestedUserReply || '안녕하세요, IrisFit 팀입니다. 문의해 주셔서 감사합니다.').replace(/\n/g, '\n> ')}`
+          }
+        };
 
     return {
       blocks: [
@@ -127,13 +144,7 @@ export class SlackBlockKit {
             text: `*📋 요구사항 분석 및 개선 방향:*\n${params.requirementAnalysis}`
           }
         },
-        {
-          type: "section",
-          text: {
-            type: "mrkdwn",
-            text: `*🔍 원인 분석 / 🛠️ 조치 방안:*\n${params.rootCauseAnalysis}\n• *조치:* ${params.proposedFix}`
-          }
-        },
+        detailSection,
         {
           type: "divider"
         },
