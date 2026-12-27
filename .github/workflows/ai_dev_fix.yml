@@ -113,6 +113,45 @@ jobs:
           echo "pr_url=$PR_URL" >> $GITHUB_OUTPUT
           echo "pr_number=$PR_NUMBER" >> $GITHUB_OUTPUT
 
+      - name: Check Play Deploy Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SERVICE_ACCOUNT_JSON" ]; then
+            echo "HAS_PLAY_DEPLOY_SECRETS=true" >> $GITHUB_ENV
+          else
+            echo "HAS_PLAY_DEPLOY_SECRETS=false" >> $GITHUB_ENV
+          fi
+
+      - name: Build & Upload Internal Test AAB (Optional if Secrets Configured)
+        if: env.HAS_PLAY_DEPLOY_SECRETS == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+          cat <<EOF > keystore.properties
+          storeFile=release.keystore
+          storePassword=${STORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+          ./gradlew :app:bundleRelease
+
+      - name: Upload Fix Build to Play Internal Track
+        if: env.HAS_PLAY_DEPLOY_SECRETS == 'true'
+        uses: r0adkll/upload-google-play@v2
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+          packageName: com.irisfit.app
+          releaseFiles: app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+
       - name: Notify Ops Server PR Ready
         if: inputs.callback_url != ''
         env:

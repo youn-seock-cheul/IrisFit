@@ -448,14 +448,12 @@ fun SettingsTab(
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IrisTrailingText("v${com.example.myapplication.BuildConfig.VERSION_NAME}")
-                        if (com.example.myapplication.BuildConfig.DEBUG) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "(Build ${com.example.myapplication.BuildConfig.VERSION_CODE})",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "(${com.example.myapplication.BuildConfig.VERSION_CODE})",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
                     }
                 }
             )

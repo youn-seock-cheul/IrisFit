@@ -23,15 +23,15 @@ class EntitlementManagerTest {
     }
 
     @Test
-    fun trialState_60Days_isUnlocked_andEligibleForDeferredAnnualUpgrade() {
-        val futureExpiry = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(60)
+    fun trialState_30Days_isUnlocked_andEligibleForDeferredAnnualUpgrade() {
+        val futureExpiry = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(30)
         val state = SubscriptionState(
             planType = PlanType.FREE_TRIAL,
             status = SubscriptionStatus.TRIAL,
             activeBasePlanId = BillingManager.BASE_PLAN_MONTHLY,
             activePurchaseToken = "token_trial_123",
             isAutoRenewing = true,
-            trialDaysRemaining = 60,
+            trialDaysRemaining = 30,
             expiresAtTimestamp = futureExpiry
         )
         assertTrue(state.isUnlocked)

@@ -64,7 +64,7 @@ export class GitHubClient {
     }
   }
 
-  async triggerReleaseWorkflow(track: "internal" | "alpha" | "beta" = "internal"): Promise<boolean> {
+  async triggerReleaseWorkflow(track: "internal" | "alpha" | "beta" | "production" = "production"): Promise<boolean> {
     try {
       await this.octokit.actions.createWorkflowDispatch({
         owner: this.owner,

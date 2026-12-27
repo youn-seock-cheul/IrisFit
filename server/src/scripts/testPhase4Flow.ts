@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { AgentOrchestrator } from "../orchestrator/AgentOrchestrator.js";
+import { TelegramBotAdapter } from "../telegram/TelegramBotAdapter.js";
 
 async function runTests() {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "irisfit-ops-test-"));
@@ -76,7 +77,80 @@ async function runTests() {
     assert.equal(blockedSweep[0].outcome, "RECURRENCE_BLOCKED");
     assert.equal(orch.getTicket(t2.id)?.status, "DEPLOYED");
 
-    console.log("ALL PHASE 4 FLOW TESTS PASSED (2/2 scenarios)");
+    // 3. Classification + Hold -> Release Hold -> Reject flow
+    const { ticket: t3 } = await orch.processIncomingFeedback(
+      "PLAY_STORE",
+      "사용법이 너무 좋아요 감사합니다",
+      "happy-user"
+    );
+    assert.equal(t3.category, "NON_DEV");
+    await orch.handleReplyOnly(t3.id);
+    assert.equal(orch.getTicket(t3.id)?.status, "COMPLETED");
+
+    const { ticket: t4 } = await orch.processIncomingFeedback(
+      "GMAIL",
+      "눈 운동 화면에 새로운 모드 개선 요청합니다.",
+      "feature-user@example.com"
+    );
+    assert.equal(t4.category, "DEV");
+    orch.handleHoldTicket(t4.id);
+    assert.equal(orch.getTicket(t4.id)?.status, "ON_HOLD");
+    assert.equal(orch.listHeldTickets().length, 1);
+
+    await orch.handleReleaseHold(t4.id);
+    assert.equal(orch.getTicket(t4.id)?.status, "TRIAGED");
+
+    orch.handleRejectTicket(t4.id);
+    assert.equal(orch.getTicket(t4.id)?.status, "REJECTED");
+
+    // 4. Grouping + batch reply (Gmail + Play Store) for both NON_DEV and DEV
+    const g1 = await orch.processIncomingFeedback("GMAIL", "앱 사용법 문의드립니다.", "q1@example.com");
+    const g2 = await orch.processIncomingFeedback("PLAY_STORE", "어떻게 쓰는지 궁금해요", "play-q2", undefined, "rev-q2");
+    assert.equal(g1.ticket.category, "NON_DEV");
+    assert.equal(g2.groupedIntoLeaderId, g1.ticket.id);
+    assert.equal(orch.getGroupMembers(g1.ticket.id).length, 2);
+
+    await orch.handleReplyOnly(g1.ticket.id);
+    assert.equal(orch.getTicket(g1.ticket.id)?.status, "COMPLETED");
+    assert.equal(orch.getTicket(g2.ticket.id)?.status, "COMPLETED");
+
+    const d1 = await orch.processIncomingFeedback("GMAIL", "Google 로그인 연결이 안 됩니다.", "dev1@example.com");
+    const d2 = await orch.processIncomingFeedback("PLAY_STORE", "구글 로그인 오류가 나요", "play-dev2", undefined, "rev-dev2");
+    assert.equal(d1.ticket.category, "DEV");
+    assert.equal(d2.groupedIntoLeaderId, d1.ticket.id);
+    await orch.handleApproveFix(d1.ticket.id);
+    orch.handlePrReady({
+      ticketId: d1.ticket.id,
+      prNumber: 99,
+      prUrl: "https://github.com/youn-seock-cheul/IrisFit/pull/99",
+      testSummary: "OK",
+      verificationGuide: "Check login"
+    });
+    await orch.handleApproveRelease(d1.ticket.id, 26112924);
+    const groupSweep = await orch.runMonitoringSweep(Date.now() + 49 * 60 * 60 * 1000);
+    assert.equal(groupSweep.some((s) => s.ticketId === d1.ticket.id && s.outcome === "COMPLETED"), true);
+    assert.equal(orch.getTicket(d1.ticket.id)?.status, "COMPLETED");
+    assert.equal(orch.getTicket(d2.ticket.id)?.status, "COMPLETED");
+
+    // 5. TelegramBotAdapter card formatting + inline callback handling
+    const tgCard = TelegramBotAdapter.formatTriageMessage({
+      ticketId: "TK-TG-1",
+      category: "NON_DEV",
+      source: "GMAIL",
+      userContact: "tg@example.com",
+      rawFeedback: "사용법 문의",
+      requirementAnalysis: "일반 문의",
+      rootCauseAnalysis: "일반 문의",
+      proposedFix: "답변 발송",
+      affectedComponent: "CS",
+      suggestedUserReply: "안녕하세요!",
+      groupedCount: 2,
+      groupedBreakdown: "Gmail 1건 · Play 리뷰 1건"
+    });
+    assert.equal(tgCard.reply_markup?.inline_keyboard.flat().some((b) => b.callback_data === "reply_only:TK-TG-1"), true);
+    assert.equal(tgCard.text.includes("묶음:"), true);
+
+    console.log("ALL PHASE 4 FLOW TESTS PASSED (5/5 scenarios)");
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

@@ -398,7 +398,7 @@ class EntitlementManager(private val context: Context) {
     fun isColorToneUnlocked(toneIndex: Int): Boolean = _subscriptionState.value.isUnlocked
 
     /**
-     * One-time 60-day free trial registration for fresh users (NONE) without Play Billing popup.
+     * One-time 30-day free trial registration for fresh users (NONE) without Play Billing popup.
      * Strictly refuses to re-grant a free trial once expired/used (applies equally to all accounts,
      * including admins — admins have no subscription bypass).
      */
@@ -465,7 +465,7 @@ class EntitlementManager(private val context: Context) {
         private const val KEY_DEBUG_TRIAL_DAYS = "debug_trial_days"
         private const val KEY_FREE_TRIAL_REGISTERED = "free_trial_registered"
         private const val KEY_FREE_TRIAL_USED = "free_trial_used"
-        const val TRIAL_DURATION_DAYS = 60
+        const val TRIAL_DURATION_DAYS = 30
 
         /** Admin accounts used strictly for server error-alert emails & admin mode (no subscription bypass). */
         val ADMIN_WHITELIST_EMAILS: Set<String> = setOf(

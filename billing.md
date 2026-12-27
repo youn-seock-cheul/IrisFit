@@ -9,7 +9,7 @@
 ## 1. Why — 개발 목적 및 핵심 운영 원칙
 
 IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구독(Full-Access Trial → Subscription)** 웰니스 앱으로 운영한다.  
-신규 회원은 최초 설치·가입 시 **60일간 앱의 모든 기능을 무료로 체험**하며, 60일 이후에는 유효한 구독을 유지하는 동안 **모든 기능을 제한 없이 사용**한다.
+신규 회원은 최초 설치·가입 시 **30일간 앱의 모든 기능을 무료로 체험**하며, 30일 이후에는 유효한 구독을 유지하는 동안 **모든 기능을 제한 없이 사용**한다.
 
 운영 구조는 단순성과 비용 안정성을 최우선으로 유지한다.
 
@@ -31,17 +31,17 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 | 결제 플랫폼 | Google Play Billing Library `9.2.1` |
 | Play Console 상품 구조 | 단일 Subscription ID (`irisfit_pro`) 하위 2개 Base Plan (`monthly`, `yearly`) |
 | 최초 가입 상품 | 월간 구독 (`monthly`, **USD $3.99 / 월**, 현지 통화 자동 환산) |
-| 무료 체험 | **60일** (`monthly` Base Plan 하위 신규 고객 전용 Free Trial Offer, `P60D`) |
+| 무료 체험 | **30일** (`monthly` Base Plan 하위 신규 고객 전용 Free Trial Offer, `P30D`) |
 | 체험 종료 후 | 월 **$3.99** 자동 결제 및 매월 자동 갱신 |
 | 연장 결제 사전 알림 | 만료일 기준 **30일, 15일, 7일, 6일, 5일, 4일, 3일, 2일, 1일 전** 사전 알림 발송 |
 | 연간 구독 | 연간 구독 (`yearly`, **USD $24.99 / 년**, 월간 대비 약 **48%** 절약) — 기존 회원이 원할 때 선택적 변경 |
-| 월간 → 연간 교체 방식 | `SubscriptionUpdateParams` + **`ReplacementMode.DEFERRED`** (기존 60일 체험·월간 잔여 기간 종료 후 자동으로 연 $24.99 전환, 이중 결제 없음) |
+| 월간 → 연간 교체 방식 | `SubscriptionUpdateParams` + **`ReplacementMode.DEFERRED`** (기존 30일 체험·월간 잔여 기간 종료 후 자동으로 연 $24.99 전환, 이중 결제 없음) |
 | 동반자 공유 | 초기 유료화 범위에서 제외 (개인 구독 전용) |
 
 - 최초 가입은 **6단계 시작 안내(`문제 공감 → 눈 배터리 → 6단계·16종 케어 소개 → 루미 코치 → 구독 안내 → 프로필 설정`)** 흐름으로 진행한다. (`건너뛰기`는 신규/유효 사용자 기준 **프로필 설정(6단계)**으로, 만료/환불 사용자는 **구독 안내(5단계)**로 이동)
 - 구독 안내(5단계) 카드에는 **월간 $3.99 플랜만 단독 강조**하고, 연간 $24.99 옵션은 카드 하단 우측 보조 문구로 절제되게 안내한다.
 - 무료 체험 신청 시 결제수단 등록과 자동 갱신 조건에 동의해야 하며, 체험 기간 중 취소하면 체험 종료 시 요금이 청구되지 않는다(취소하더라도 남은 체험 기간까지 전체 기능 이용 가능).
-- 기존 회원이 연간 구독($24.99)으로 변경하면 **`ReplacementMode.DEFERRED`**가 적용되어, 남은 60일 체험 기간 또는 현재 월간 결제 주기가 끝난 시점에 자동으로 연간 구독이 시작된다.
+- 기존 회원이 연간 구독($24.99)으로 변경하면 **`ReplacementMode.DEFERRED`**가 적용되어, 남은 30일 체험 기간 또는 현재 월간 결제 주기가 끝난 시점에 자동으로 연간 구독이 시작된다.
 
 ### 2-2. 무료 체험 중복 방지
 
@@ -98,8 +98,8 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 
 | 상태 | 의미 | 앱 기능 접근 권한 |
 |---|---|---|
-| `NONE` | 최초 설치 후 미가입 | 구독 게이트 (월간 $3.99 · 60일 무료 체험 시작) |
-| `TRIAL` | 60일 무료 체험 중 | **전체 기능 100% 허용** |
+| `NONE` | 최초 설치 후 미가입 | 구독 게이트 (월간 $3.99 · 30일 무료 체험 시작) |
+| `TRIAL` | 30일 무료 체험 중 | **전체 기능 100% 허용** |
 | `ACTIVE` | 유료 구독(월간/연간) 정상 이용 중 | **전체 기능 100% 허용** |
 | `CANCELED` | 구독 취소했으나 유효 기간(`expiryTimeMillis`) 잔존 | **만료 시각까지 전체 기능 100% 허용** |
 | `BILLING_RETRY` | 결제 실패 후 Play 유예 기간(Grace Period) 중 | 유예 기간 내 허용 / Account Hold 전환 시 제한 |
@@ -119,7 +119,7 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 
 ## 5. 예외 처리
 
-- **체험 중 취소**: 60일 종료 시 청구 없음, 종료일까지 전 기능 이용 가능, 연장 결제 예정 알림 자동 해제.
+- **체험 중 취소**: 30일 종료 시 청구 없음, 종료일까지 전 기능 이용 가능, 연장 결제 예정 알림 자동 해제.
 - **유료 구독 취소**: 기결제 기간 종료일까지 전 기능 이용 가능.
 - **결제 실패 / 유예 / 보류 / 환불**: RTDN + `subscriptionsv2.get` 상태에 따라 정확히 반영.
 - **네트워크 오류**: 캐시된 유효 만료 시각(`expiryTimeMillis`) 내에서는 권한을 임의로 변경하지 않음.
@@ -132,8 +132,8 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 ## 6. Google Play 정책 준수
 
 - Google Play Billing(`9.2.1`) 필수 사용 및 `acknowledgePurchase` 처리.
-- 가입 화면에 **60일 무료 체험 기간, 체험 종료 후 실제 청구 금액(Play 현지 통화 실시간 조회) 및 월간/연간 갱신 주기, 자동 갱신 사실, 언제든 Google Play에서 해지 가능함**을 명확히 고지.
-- 신규 고객 전용 60일 Offer 자격 조건(`Never had any subscription in this app`) 준수.
+- 가입 화면에 **30일 무료 체험 기간, 체험 종료 후 실제 청구 금액(Play 현지 통화 실시간 조회) 및 월간/연간 갱신 주기, 자동 갱신 사실, 언제든 Google Play에서 해지 가능함**을 명확히 고지.
+- 신규 고객 전용 30일 Offer 자격 조건(`Never had any subscription in this app`) 준수.
 - 월간 → 연간 변경 시 `SubscriptionUpdateParams` + `ReplacementMode.DEFERRED` 적용 및 변경 시점 안내.
 - 개인정보처리방침 및 **회원 계정/데이터 삭제 경로** 상시 제공.
 
@@ -147,10 +147,10 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
    - `GoogleAuthManager.kt`를 가입/설정/게이트 UI에 연결 (`linkWithCredential` + 계정 전환/삭제 경로).
    - `SnowmanGalleryManager.kt` 7일 후 `clearCollection()` 삭제 로직 제거 → 만료 시 영구 보존(선택적 Firestore 소장 메타 백업).
    - 앱 내부 개별 기능의 Pro 잠금 분기(`isFocusShiftUnlocked`, `isSmoothPursuitUnlocked`, `isHealthConnectUnlocked`, `isColorToneUnlocked`, `RestHistoryCard`, `ProLoungeTab`, `CheerTab`)를 **전 기능 통합 구독 정책**에 맞게 정리.
-2. **Phase 2 — Google Play Billing 60일 Offer · 월→연 `DEFERRED` · 전면 구독 게이트**
+2. **Phase 2 — Google Play Billing 30일 Offer · 월→연 `DEFERRED` · 전면 구독 게이트**
    - `EntitlementManager.kt`에서 로컬 90일 무료 체험 제거 및 7상태(`NONE/TRIAL/ACTIVE/CANCELED/BILLING_RETRY/EXPIRED/REFUNDED`) + `expiryTimeMillis` 모델 전환.
-   - `BillingManager.kt`를 단일 Subscription ID(`irisfit_pro`) + `monthly`/`yearly` Base Plan 구조로 업데이트: 60일 무료 체험 Offer 우선 선택, `setObfuscatedAccountId(sha256(uid))`, `launchPlanChangeFlow(..., ReplacementMode.DEFERRED)` 구현.
-   - `PaywallScreen.kt` 개편: 신규 가입(월간 $3.99 + 60일 무료 체험 중심 + Gemini Nano 기기 지원 상태 사전 고지) / 기존 구독자(연간 $24.99 전환 + `DEFERRED` 안내) / 만료자(재가입·복원·데이터 보존·계정 삭제) 분기 및 루트 구독 게이트 연동.
+   - `BillingManager.kt`를 단일 Subscription ID(`irisfit_pro`) + `monthly`/`yearly` Base Plan 구조로 업데이트: 30일 무료 체험 Offer 우선 선택, `setObfuscatedAccountId(sha256(uid))`, `launchPlanChangeFlow(..., ReplacementMode.DEFERRED)` 구현.
+   - `PaywallScreen.kt` 개편: 신규 가입(월간 $3.99 + 30일 무료 체험 중심 + Gemini Nano 기기 지원 상태 사전 고지) / 기존 구독자(연간 $24.99 전환 + `DEFERRED` 안내) / 만료자(재가입·복원·데이터 보존·계정 삭제) 분기 및 루트 구독 게이트 연동.
 3. **Phase 3 — Firebase Cloud Functions (Play RTDN + `subscriptionsv2.get`) & 연장 결제 사전 알림**
    - `functions/`에 Play RTDN(Pub/Sub) 수신 + `purchases.subscriptionsv2.get` 검증 + `purchaseToken`↔`uid` 소유권 바인딩 함수 추가 및 `firestore.rules` 업데이트.
    - `expiryTimeMillis` 기반 **D-30, D-15, D-7, D-6, D-5, D-4, D-3, D-2, D-1** 연장 결제 사전 알림 스케줄러(6개 국어, 부팅 복구, 취소 시 자동 해제) 구현.
@@ -163,9 +163,9 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 
 ## 8. 완료 조건 (Acceptance Criteria)
 
-1. Google Play Console에 단일 구독(`irisfit_pro`) 하위 `monthly`($3.99 + 60일 신규 고객 무료 체험) / `yearly`($24.99) 설정 확인
-2. 신규 고객 자격 제한(재가입 시 60일 체험 미제공) 실기기 테스트 확인
-3. 최초 Google 로그인 + 월간 구독 및 60일 무료 체험 신청 정상 작동
+1. Google Play Console에 단일 구독(`irisfit_pro`) 하위 `monthly`($3.99 + 30일 신규 고객 무료 체험) / `yearly`($24.99) 설정 확인
+2. 신규 고객 자격 제한(재가입 시 30일 체험 미제공) 실기기 테스트 확인
+3. 최초 Google 로그인 + 월간 구독 및 30일 무료 체험 신청 정상 작동
 4. 체험 중 취소 시 만료일까지 전 기능 이용 가능 & 연장 결제 알림 자동 해제 확인
 5. 만료일 기준 D-30, 15, 7, 6, 5, 4, 3, 2, 1 연장 결제 사전 알림 스케줄링 검증
 6. 월간(또는 체험 중) → 연간($24.99) 변경 시 `ReplacementMode.DEFERRED` 적용 및 이중 결제 없음 확인
@@ -196,7 +196,7 @@ IrisFit은 **무료/유료 기능 경계를 두지 않는 전 기능 단일 구�
 |---|---|---|
 | **1. 회원 인증 & Firebase** | `google-services.json` Web Client ID 및 `GoogleAuthManager.kt` 존재(UI 미연결). `SnowmanGalleryManager.kt` 7일 후 삭제 로직 충돌 발견. | `GoogleAuthManager` 연결 + 7일 삭제 로직 제거 및 데이터 영구 보존 |
 | **2. Play Billing 구현** | PBL `9.2.1` 구축됨. 로컬 90일 체험 제거, `selectPreferredOffer()` 수정, 개별 Pro 경계 제거, 6상태 모델 전환 필요. | 전 기능 통합 구독(무료/유료 경계 폐지) + 7상태 모델 적용 |
-| **3. 60일 체험 & 신규 제한** | Play Console `P60D` Offer + "이 앱의 구독 이력 없음"으로 중복 체험 자동 차단 가능. | Google Play 신규 고객 60일 Offer 전용 사용 |
+| **3. 30일 체험 & 신규 제한** | Play Console `P30D` Offer + "이 앱의 구독 이력 없음"으로 중복 체험 자동 차단 가능. | Google Play 신규 고객 30일 Offer 전용 사용 |
 | **4. 월간 → 연간 변경** | `SubscriptionUpdateParams` + `oldPurchaseToken` + `ReplacementMode.DEFERRED` 적용 시 이중 결제 없음. | 단일 구독(`irisfit_pro`) 하위 `monthly`/`yearly` + `DEFERRED` 확정 |
 | **5. Gemini Nano 호환성** | 클라우드 호출 0건 + 로컬 폴백 구현됨. 최신 플래그십(Pixel 8+, S24+ 등) 한정 지원. | 페이월/채팅에 기기별 지원 여부 사전 고지 + 로컬 폴백 유지 |
 | **6. 리포트 이메일 발송** | 개인 Gmail 서버 발송은 일 500건/7일 토큰 만료/스팸 정지 위험. 현행 `mailto:`는 비용 $0·리스크 0. | 현행 `mailto:` 유지 확정 |

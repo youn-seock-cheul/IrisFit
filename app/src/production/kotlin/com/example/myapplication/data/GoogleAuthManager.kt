@@ -7,7 +7,9 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -26,6 +28,11 @@ object GoogleAuthManager {
      * or falls back to custom override.
      */
     fun getWebClientId(context: Context): String {
+        val direct = runCatching {
+            context.getString(com.example.myapplication.R.string.default_web_client_id)
+        }.getOrNull()
+        if (!direct.isNullOrBlank()) return direct
+
         val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
         if (resId != 0) {
             val resClientId = context.getString(resId)
@@ -74,7 +81,18 @@ object GoogleAuthManager {
 
         CoroutineScope(Dispatchers.Main).launch {
             try {
-                val result = credentialManager.getCredential(request = request, context = activity)
+                val result = try {
+                    credentialManager.getCredential(request = request, context = activity)
+                } catch (e: NoCredentialException) {
+                    Log.w(TAG, "GetGoogleIdOption returned NoCredentialException, falling back to GetSignInWithGoogleOption", e)
+                    val fallbackOption = GetSignInWithGoogleOption.Builder(resolvedWebClientId)
+                        .setNonce(hashedNonce)
+                        .build()
+                    val fallbackRequest = GetCredentialRequest.Builder()
+                        .addCredentialOption(fallbackOption)
+                        .build()
+                    credentialManager.getCredential(request = fallbackRequest, context = activity)
+                }
                 val credential = result.credential
                 if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)

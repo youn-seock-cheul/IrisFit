@@ -26,7 +26,7 @@ fun AdminDebugPanel(
     val state by entitlementManager.subscriptionState.collectAsState()
 
     var trialDaysSlider by remember {
-        mutableStateOf(state.trialDaysRemaining.toFloat().coerceIn(1f, 60f))
+        mutableStateOf(state.trialDaysRemaining.toFloat().coerceIn(1f, 30f))
     }
 
     Card(
@@ -41,7 +41,7 @@ fun AdminDebugPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "QA 7상태 구독 시뮬레이터 (60일 체험 / $3.99 / $24.99)",
+                text = "QA 7상태 구독 시뮬레이터 (30일 체험 / $3.99 / $24.99)",
                 color = Color.White,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold
@@ -54,7 +54,7 @@ fun AdminDebugPanel(
 
             val options = listOf(
                 Triple("NONE (미가입 게이트)", SubscriptionStatus.NONE, BillingManager.BASE_PLAN_MONTHLY),
-                Triple("TRIAL (60일 무료 체험)", SubscriptionStatus.TRIAL, BillingManager.BASE_PLAN_MONTHLY),
+                Triple("TRIAL (30일 무료 체험)", SubscriptionStatus.TRIAL, BillingManager.BASE_PLAN_MONTHLY),
                 Triple("ACTIVE (월간 $3.99)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_MONTHLY),
                 Triple("ACTIVE (연간 $24.99)", SubscriptionStatus.ACTIVE, BillingManager.BASE_PLAN_YEARLY),
                 Triple("CANCELED (만료일까지 이용)", SubscriptionStatus.CANCELED, BillingManager.BASE_PLAN_MONTHLY),
@@ -94,14 +94,14 @@ fun AdminDebugPanel(
 
             if (state.status == SubscriptionStatus.TRIAL) {
                 Column(modifier = Modifier.padding(start = 32.dp, end = 8.dp)) {
-                    Text("체험 잔여일: ${trialDaysSlider.toInt()}일 / 60일", color = Color(0xFF38BDF8), fontSize = 12.sp)
+                    Text("체험 잔여일: ${trialDaysSlider.toInt()}일 / 30일", color = Color(0xFF38BDF8), fontSize = 12.sp)
                     Slider(
                         value = trialDaysSlider,
                         onValueChange = {
                             trialDaysSlider = it
                             entitlementManager.setDebugTrialDaysRemaining(it.toInt())
                         },
-                        valueRange = 1f..60f
+                        valueRange = 1f..30f
                     )
                 }
             }

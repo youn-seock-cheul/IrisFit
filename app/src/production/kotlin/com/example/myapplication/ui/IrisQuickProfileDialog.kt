@@ -790,7 +790,13 @@ fun IrisQuickProfileDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "IrisFit v${com.example.myapplication.BuildConfig.VERSION_NAME} (${com.example.myapplication.BuildConfig.VERSION_CODE})",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
                 }
             }
         }

@@ -2,14 +2,18 @@ import express, { Request, Response } from "express";
 import dotenv from "dotenv";
 import * as bolt from "@slack/bolt";
 const { App, ExpressReceiver } = bolt;
-import { AgentOrchestrator } from "./orchestrator/AgentOrchestrator.js";
+import { AgentOrchestrator, OpsTicket } from "./orchestrator/AgentOrchestrator.js";
 import { GitHubClient } from "./github/GitHubClient.js";
+import { IntakePoller } from "./services/IntakePoller.js";
+import { TelegramBotAdapter } from "./telegram/TelegramBotAdapter.js";
 
 dotenv.config();
 
 const port = process.env.PORT || 3000;
 const slackBotToken = process.env.SLACK_BOT_TOKEN || "xoxb-dummy-token";
 const slackSigningSecret = process.env.SLACK_SIGNING_SECRET || "dummy-secret";
+const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN || "";
+const telegramChatId = process.env.TELEGRAM_CHAT_ID || "";
 const githubToken = process.env.GITHUB_TOKEN || "";
 const githubOwner = process.env.GITHUB_OWNER || "youn-seock-cheul";
 const githubRepo = process.env.GITHUB_REPO || "IrisFit";
@@ -38,6 +42,40 @@ const githubClient = githubToken
   ? new GitHubClient(githubToken, githubOwner, githubRepo, githubBaseBranch)
   : undefined;
 const orchestrator = new AgentOrchestrator(githubClient);
+const telegramBot = telegramBotToken
+  ? new TelegramBotAdapter(telegramBotToken, telegramChatId, orchestrator)
+  : undefined;
+
+async function dispatchTriageNotification(ticket: OpsTicket, leaderId: string | undefined, slackPayload: any) {
+  const leader = (leaderId ? orchestrator.getTicket(leaderId) : undefined) || ticket;
+  const members = orchestrator.getGroupMembers(leader.id);
+
+  if (slackApp) {
+    const channelId = process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
+    try {
+      await slackApp.client.chat.postMessage({ channel: channelId, ...slackPayload });
+    } catch (err: any) {
+      console.warn("[Slack Warning] Could not post triage card:", err?.message || err);
+    }
+  }
+  if (telegramBot && telegramChatId) {
+    const tgPayload = TelegramBotAdapter.formatTriageMessage({
+      ticketId: leader.id,
+      category: leader.category || "DEV",
+      source: leader.source,
+      userContact: leader.userContact,
+      rawFeedback: leader.rawFeedback,
+      matchedCrashLog: leader.matchedCrashLog,
+      requirementAnalysis: leader.requirementAnalysis || leader.proposedFix || "",
+      rootCauseAnalysis: leader.rootCauseAnalysis || "",
+      proposedFix: leader.proposedFix || "",
+      affectedComponent: leader.affectedComponent || "기타",
+      suggestedUserReply: leader.suggestedUserReply,
+      groupedCount: members.length
+    });
+    await telegramBot.sendMessage(tgPayload);
+  }
+}
 
 if (slackApp) {
   slackApp.action("approve_fix", async ({ body, ack, say }: any) => {
@@ -76,11 +114,44 @@ if (slackApp) {
   slackApp.action("hold_ticket", async ({ body, ack, say }: any) => {
     await ack();
     const ticketId = body.actions?.[0]?.value;
+    const res = orchestrator.handleHoldTicket(ticketId);
     if (say) {
-      await say({
-        text: `⏸️ 티켓 #${ticketId}가 보류 처리되었습니다. 추가 입력 대기 중.`,
-        thread_ts: body.message?.ts
-      });
+      if (res.slackPayload) {
+        await say({ ...res.slackPayload, thread_ts: body.message?.ts });
+      } else {
+        await say({ text: res.message, thread_ts: body.message?.ts });
+      }
+    }
+  });
+
+  slackApp.action("release_hold", async ({ body, ack, say }: any) => {
+    await ack();
+    const ticketId = body.actions?.[0]?.value;
+    const res = await orchestrator.handleReleaseHold(ticketId);
+    if (say) {
+      if (res.slackPayload) {
+        await say({ ...res.slackPayload, thread_ts: body.message?.ts });
+      } else {
+        await say({ text: res.message, thread_ts: body.message?.ts });
+      }
+    }
+  });
+
+  slackApp.action("reject_ticket", async ({ body, ack, say }: any) => {
+    await ack();
+    const ticketId = body.actions?.[0]?.value;
+    const msg = orchestrator.handleRejectTicket(ticketId);
+    if (say) {
+      await say({ text: msg, thread_ts: body.message?.ts });
+    }
+  });
+
+  slackApp.action("reply_only", async ({ body, ack, say }: any) => {
+    await ack();
+    const ticketId = body.actions?.[0]?.value;
+    const msg = await orchestrator.handleReplyOnly(ticketId);
+    if (say) {
+      await say({ text: msg, thread_ts: body.message?.ts });
     }
   });
 }
@@ -103,18 +174,12 @@ app.post("/webhook/gmail", async (req: Request, res: Response) => {
   }
 
   console.log(`[Ingest] Received Gmail feedback from ${userContact || 'anonymous'}`);
-  const { ticket, slackPayload } = await orchestrator.processIncomingFeedback('GMAIL', feedback, userContact);
-
-  if (slackApp) {
-    const channelId = process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
-    try {
-      await slackApp.client.chat.postMessage({ channel: channelId, ...slackPayload });
-    } catch (err: any) {
-      console.warn("[Slack Warning] Could not post to Slack channel:", err?.message || err);
-    }
-  } else {
-    console.log(`[Standalone Mode] Ticket #${ticket.id} generated. Root cause: ${ticket.rootCauseAnalysis}`);
-  }
+  const { ticket, slackPayload, groupedIntoLeaderId } = await orchestrator.processIncomingFeedback(
+    'GMAIL',
+    feedback,
+    userContact
+  );
+  await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
 
   res.json({ success: true, ticketId: ticket.id, status: ticket.status, triage: ticket.rootCauseAnalysis });
 });
@@ -127,24 +192,14 @@ app.post("/webhook/play-reviews", async (req: Request, res: Response) => {
   }
 
   console.log(`[Ingest] Received Play Store Review (${rating} stars)`);
-  const { ticket, slackPayload } = await orchestrator.processIncomingFeedback(
+  const { ticket, slackPayload, groupedIntoLeaderId } = await orchestrator.processIncomingFeedback(
     'PLAY_STORE',
     `[별점: ${rating}점] ${reviewText}`,
     user,
     undefined,
     reviewId
   );
-
-  if (slackApp) {
-    const channelId = process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
-    try {
-      await slackApp.client.chat.postMessage({ channel: channelId, ...slackPayload });
-    } catch (err: any) {
-      console.warn("[Slack Warning] Could not post to Slack channel:", err?.message || err);
-    }
-  } else {
-    console.log(`[Standalone Mode] Ticket #${ticket.id} generated. Root cause: ${ticket.rootCauseAnalysis}`);
-  }
+  await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
 
   res.json({ success: true, ticketId: ticket.id, status: ticket.status, triage: ticket.rootCauseAnalysis });
 });
@@ -160,37 +215,30 @@ app.post("/webhook/crashlytics", async (req: Request, res: Response) => {
     stackTrace
   });
 
-  if (recurredTickets.length > 0 && slackApp) {
-    const releaseChannel = process.env.SLACK_CHANNEL_RELEASES || process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
+  if (recurredTickets.length > 0) {
     for (const t of recurredTickets) {
-      try {
-        await slackApp.client.chat.postMessage({
-          channel: releaseChannel,
-          text: `🚨 *[재발 감지]* 배포된 티켓 #${t.id} (versionCode=${t.deployedVersionCode})에서 동일 영역 오류 감지: ${issueTitle}`
-        });
-      } catch (err: any) {
-        console.warn("[Slack Warning] Could not post recurrence alert:", err?.message || err);
+      const alertText = `🚨 [재발 감지] 배포된 티켓 #${t.id} (versionCode=${t.deployedVersionCode})에서 동일 영역 오류 감지: ${issueTitle}`;
+      if (slackApp) {
+        const releaseChannel = process.env.SLACK_CHANNEL_RELEASES || process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
+        try {
+          await slackApp.client.chat.postMessage({ channel: releaseChannel, text: alertText });
+        } catch (err: any) {
+          console.warn("[Slack Warning] Could not post recurrence alert:", err?.message || err);
+        }
+      }
+      if (telegramBot && telegramChatId) {
+        await telegramBot.sendMessage({ text: alertText });
       }
     }
   }
 
-  const { ticket, slackPayload } = await orchestrator.processIncomingFeedback(
+  const { ticket, slackPayload, groupedIntoLeaderId } = await orchestrator.processIncomingFeedback(
     'CRASHLYTICS',
     `[Crashlytics Alert v${appVersion}] ${issueTitle}`,
     'System Alert',
     stackTrace
   );
-
-  if (slackApp) {
-    const channelId = process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
-    try {
-      await slackApp.client.chat.postMessage({ channel: channelId, ...slackPayload });
-    } catch (err: any) {
-      console.warn("[Slack Warning] Could not post to Slack channel:", err?.message || err);
-    }
-  } else {
-    console.log(`[Standalone Mode] Ticket #${ticket.id} generated. Root cause: ${ticket.rootCauseAnalysis}`);
-  }
+  await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
 
   res.json({
     success: true,
@@ -199,6 +247,13 @@ app.post("/webhook/crashlytics", async (req: Request, res: Response) => {
     triage: ticket.rootCauseAnalysis,
     recurredTickets: recurredTickets.map((t) => t.id)
   });
+});
+
+app.post("/webhook/telegram", async (req: Request, res: Response) => {
+  if (telegramBot) {
+    await telegramBot.handleUpdate(req.body);
+  }
+  res.json({ ok: true });
 });
 
 app.get("/ops/tickets", (req: Request, res: Response) => {
@@ -212,14 +267,18 @@ app.post("/ops/monitoring/sweep", async (req: Request, res: Response) => {
   }
 
   const results = await orchestrator.runMonitoringSweep();
-  if (slackApp && results.length > 0) {
-    const releaseChannel = process.env.SLACK_CHANNEL_RELEASES || process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
-    for (const item of results) {
+  for (const item of results) {
+    if (slackApp) {
+      const releaseChannel = process.env.SLACK_CHANNEL_RELEASES || process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
       try {
         await slackApp.client.chat.postMessage({ channel: releaseChannel, ...item.slackPayload });
       } catch (err: any) {
         console.warn("[Slack Warning] Could not post monitoring sweep result:", err?.message || err);
       }
+    }
+    if (telegramBot && telegramChatId) {
+      const prefix = item.outcome === "COMPLETED" ? "🎉 [운영 완료]" : "⚠️ [재발 감지]";
+      await telegramBot.sendMessage({ text: `${prefix} 티켓 #${item.ticketId} 감시 결과 처리 완료` });
     }
   }
 
@@ -260,24 +319,68 @@ app.post("/webhook/pr-ready", async (req: Request, res: Response) => {
       console.warn("[Slack Warning] Could not post release card:", err?.message || err);
     }
   }
+  if (telegramBot && telegramChatId) {
+    await telegramBot.sendMessage(
+      TelegramBotAdapter.formatReleaseMessage({
+        ticketId: ticket.id,
+        prNumber: Number(prNumber || 0),
+        prUrl,
+        versionName: process.env.APP_VERSION_NAME || "1.0.0",
+        versionCode: Number(process.env.APP_VERSION_CODE || 26112923),
+        testSummary: testSummary || "단위 테스트 및 릴리스 경계 검증 통과",
+        internalTestUrl: process.env.PLAY_INTERNAL_TEST_URL || "https://play.google.com/console",
+        verificationGuide: verificationGuide || "내부 테스트 앱에서 수정 사항을 확인해 주세요."
+      })
+    );
+  }
 
   res.json({ success: true, ticketId: ticket.id, status: ticket.status, prUrl: ticket.prUrl });
+});
+
+const poller = new IntakePoller(async (item) => {
+  const { ticket, slackPayload, groupedIntoLeaderId } = await orchestrator.processIncomingFeedback(
+    item.source,
+    item.rawFeedback,
+    item.userContact,
+    undefined,
+    item.reviewId
+  );
+  await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
+  console.log(`[Poller] Ticket #${ticket.id} (${item.source}) processed.`);
+});
+
+app.post("/ops/poll", async (req: Request, res: Response) => {
+  if (opsCallbackSecret && req.header("x-ops-secret") !== opsCallbackSecret) {
+    res.status(401).json({ error: "Unauthorized poll request" });
+    return;
+  }
+  const counts = await poller.pollOnce();
+  res.json({ success: true, ...counts });
 });
 
 const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 setInterval(async () => {
   try {
     const results = await orchestrator.runMonitoringSweep();
-    if (slackApp && results.length > 0) {
-      const releaseChannel = process.env.SLACK_CHANNEL_RELEASES || process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
-      for (const item of results) {
+    for (const item of results) {
+      if (slackApp) {
+        const releaseChannel = process.env.SLACK_CHANNEL_RELEASES || process.env.SLACK_CHANNEL_INTAKE || "C0123456789";
         await slackApp.client.chat.postMessage({ channel: releaseChannel, ...item.slackPayload });
+      }
+      if (telegramBot && telegramChatId) {
+        const prefix = item.outcome === "COMPLETED" ? "🎉 [운영 완료]" : "⚠️ [재발 감지]";
+        await telegramBot.sendMessage({ text: `${prefix} 티켓 #${item.ticketId} 감시 결과 처리 완료` });
       }
     }
   } catch (err) {
     console.warn("[Monitoring Sweep] Periodic sweep failed:", err);
   }
 }, SWEEP_INTERVAL_MS);
+
+poller.start();
+if (telegramBot && process.env.TELEGRAM_WEBHOOK_ENABLED !== "true") {
+  telegramBot.startPolling();
+}
 
 (async () => {
   if (isRealSlackToken && slackApp) {
