@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.gms.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -53,7 +54,7 @@ android {
         applicationId = "com.irisfit.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 26112921
+        versionCode = 26112922
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
