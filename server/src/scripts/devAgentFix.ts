@@ -56,7 +56,7 @@ async function main() {
   const proposedFix = process.env.PROPOSED_FIX || "";
   const rawFeedback = process.env.RAW_FEEDBACK || "";
   const apiKey = process.env.GEMINI_API_KEY || "";
-  const modelName = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const modelName = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 
   const candidateFiles = findCandidateFiles(repoRoot, affectedComponent);
   console.log(`[DevAgent] Ticket #${ticketId} | Candidates:`, candidateFiles.map((f) => path.relative(repoRoot, f)));
@@ -125,7 +125,21 @@ Return valid JSON matching:
 If no safe edit can be determined, return "edits": [].
 `;
 
-  const result = await model.generateContent(prompt);
+  let result;
+  try {
+    result = await model.generateContent(prompt);
+  } catch (err: any) {
+    if (String(err?.message || err).includes("404") && modelName !== "gemini-3.5-flash-lite") {
+      console.warn(`[DevAgent] Model ${modelName} unavailable (404), falling back to gemini-3.5-flash-lite.`);
+      const fallbackModel = genAI.getGenerativeModel({
+        model: "gemini-3.5-flash-lite",
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+      });
+      result = await fallbackModel.generateContent(prompt);
+    } else {
+      throw err;
+    }
+  }
   const plan = JSON.parse(result.response.text()) as DevFixPlan;
 
   for (const edit of plan.edits || []) {
