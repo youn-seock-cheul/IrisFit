@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { AgentOrchestrator } from "../orchestrator/AgentOrchestrator.js";
+import { TelegramBotAdapter } from "../telegram/TelegramBotAdapter.js";
 
 async function runTests() {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "irisfit-ops-test-"));
@@ -131,7 +132,25 @@ async function runTests() {
     assert.equal(orch.getTicket(d1.ticket.id)?.status, "COMPLETED");
     assert.equal(orch.getTicket(d2.ticket.id)?.status, "COMPLETED");
 
-    console.log("ALL PHASE 4 FLOW TESTS PASSED (4/4 scenarios)");
+    // 5. TelegramBotAdapter card formatting + inline callback handling
+    const tgCard = TelegramBotAdapter.formatTriageMessage({
+      ticketId: "TK-TG-1",
+      category: "NON_DEV",
+      source: "GMAIL",
+      userContact: "tg@example.com",
+      rawFeedback: "사용법 문의",
+      requirementAnalysis: "일반 문의",
+      rootCauseAnalysis: "일반 문의",
+      proposedFix: "답변 발송",
+      affectedComponent: "CS",
+      suggestedUserReply: "안녕하세요!",
+      groupedCount: 2,
+      groupedBreakdown: "Gmail 1건 · Play 리뷰 1건"
+    });
+    assert.equal(tgCard.reply_markup?.inline_keyboard.flat().some((b) => b.callback_data === "reply_only:TK-TG-1"), true);
+    assert.equal(tgCard.text.includes("동일 요청 묶음"), true);
+
+    console.log("ALL PHASE 4 FLOW TESTS PASSED (5/5 scenarios)");
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
