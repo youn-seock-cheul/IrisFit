@@ -52,7 +52,7 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | tr -d ' \n\r\t' | base64 -d > release.keystore
           cat <<EOF > keystore.properties
-          storeFile=release.keystore
+          storeFile=${{ github.workspace }}/release.keystore
           storePassword=${STORE_PASSWORD}
           keyAlias=${KEY_ALIAS}
           keyPassword=${KEY_PASSWORD}
