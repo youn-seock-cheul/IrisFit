@@ -21,6 +21,8 @@ export interface OpsTicket {
   id: string;
   source: 'GMAIL' | 'PLAY_STORE' | 'CRASHLYTICS';
   category?: TriageCategory;
+  topicKey?: string;
+  groupLeaderId?: string;
   rawFeedback: string;
   userContact?: string;
   reviewId?: string;
@@ -74,6 +76,7 @@ export class AgentOrchestrator {
   private replyService: ReplyService;
   private storeFilePath: string;
   private monitoringWindowMs: number;
+  private ticketSeq: number = 0;
 
   constructor(
     githubClient?: GitHubClient,
@@ -115,20 +118,58 @@ export class AgentOrchestrator {
     }
   }
 
-  private buildTriageCard(ticket: OpsTicket, isReopenedFromHold: boolean = false) {
+  getGroupMembers(ticketId: string): OpsTicket[] {
+    const target = this.tickets.get(ticketId);
+    if (!target) return [];
+    const leaderId = target.groupLeaderId || target.id;
+    return Array.from(this.tickets.values()).filter(
+      (t) => t.id === leaderId || t.groupLeaderId === leaderId
+    );
+  }
+
+  private findExistingGroupLeader(category: TriageCategory, topicKey: string): OpsTicket | undefined {
+    const activeStatuses: Set<TicketStatus> = new Set([
+      'TRIAGED',
+      'ON_HOLD',
+      'FIX_APPROVED',
+      'PR_CREATED',
+      'TESTED_INTERNAL',
+      'RELEASE_APPROVED',
+      'DEPLOYED'
+    ]);
+    for (const t of this.tickets.values()) {
+      if (!t.groupLeaderId && t.category === category && t.topicKey === topicKey && activeStatuses.has(t.status)) {
+        return t;
+      }
+    }
+    return undefined;
+  }
+
+  private buildTriageCard(leaderTicket: OpsTicket, isReopenedFromHold: boolean = false) {
+    const members = this.getGroupMembers(leaderTicket.id);
+    const gmailCount = members.filter((m) => m.source === 'GMAIL').length;
+    const playCount = members.filter((m) => m.source === 'PLAY_STORE').length;
+    const crashCount = members.filter((m) => m.source === 'CRASHLYTICS').length;
+    const parts: string[] = [];
+    if (gmailCount > 0) parts.push(`Gmail ${gmailCount}건`);
+    if (playCount > 0) parts.push(`Play 리뷰 ${playCount}건`);
+    if (crashCount > 0) parts.push(`Crashlytics ${crashCount}건`);
+
     const cardParams: TriageCardParams = {
-      ticketId: ticket.id,
-      category: ticket.category || 'DEV',
-      source: ticket.source,
-      userContact: ticket.userContact,
-      rawFeedback: ticket.rawFeedback,
-      matchedCrashLog: ticket.matchedCrashLog,
-      requirementAnalysis: ticket.requirementAnalysis || ticket.proposedFix || '요구사항 분석 진행 중',
-      rootCauseAnalysis: ticket.rootCauseAnalysis || '분석 진행 중',
-      proposedFix: ticket.proposedFix || '조치 방안 수립 중',
-      affectedComponent: ticket.affectedComponent || '기타',
-      suggestedUserReply: ticket.suggestedUserReply,
-      isReopenedFromHold
+      ticketId: leaderTicket.id,
+      category: leaderTicket.category || 'DEV',
+      source: leaderTicket.source,
+      userContact: leaderTicket.userContact,
+      rawFeedback: leaderTicket.rawFeedback,
+      matchedCrashLog: leaderTicket.matchedCrashLog,
+      requirementAnalysis: leaderTicket.requirementAnalysis || leaderTicket.proposedFix || '요구사항 분석 진행 중',
+      rootCauseAnalysis: leaderTicket.rootCauseAnalysis || '분석 진행 중',
+      proposedFix: leaderTicket.proposedFix || '조치 방안 수립 중',
+      affectedComponent: leaderTicket.affectedComponent || '기타',
+      suggestedUserReply: leaderTicket.suggestedUserReply,
+      isReopenedFromHold,
+      groupedCount: members.length,
+      groupedBreakdown: parts.join(' · ')
     };
     return SlackBlockKit.buildTriageApprovalCard(cardParams);
   }
@@ -139,16 +180,21 @@ export class AgentOrchestrator {
     userContact?: string,
     crashLog?: string,
     reviewId?: string
-  ): Promise<{ ticket: OpsTicket; slackPayload: any }> {
-    const ticketId = `TK-${Date.now().toString().slice(-6)}`;
+  ): Promise<{ ticket: OpsTicket; slackPayload: any; groupedIntoLeaderId?: string }> {
+    this.ticketSeq += 1;
+    const ticketId = `TK-${Date.now().toString().slice(-6)}-${this.ticketSeq}`;
 
     const triageResult: TriageResult = await this.triageAgent.analyzeFeedback(source, rawFeedback, crashLog);
     const now = new Date().toISOString();
+
+    const existingLeader = this.findExistingGroupLeader(triageResult.category, triageResult.topicKey);
 
     const ticket: OpsTicket = {
       id: ticketId,
       source,
       category: triageResult.category,
+      topicKey: triageResult.topicKey,
+      groupLeaderId: existingLeader?.id,
       rawFeedback,
       userContact,
       reviewId,
@@ -159,7 +205,7 @@ export class AgentOrchestrator {
       proposedFix: triageResult.proposedFix,
       affectedComponent: triageResult.affectedComponent,
       suggestedUserReply: triageResult.suggestedUserReply,
-      status: 'TRIAGED',
+      status: existingLeader ? existingLeader.status : 'TRIAGED',
       createdAt: now,
       updatedAt: now
     };
@@ -167,7 +213,12 @@ export class AgentOrchestrator {
     this.tickets.set(ticketId, ticket);
     this.saveTickets();
 
-    return { ticket, slackPayload: this.buildTriageCard(ticket, false) };
+    const leader = existingLeader || ticket;
+    return {
+      ticket,
+      slackPayload: this.buildTriageCard(leader, false),
+      groupedIntoLeaderId: existingLeader?.id
+    };
   }
 
   async handleApproveFix(ticketId: string, callbackUrl?: string): Promise<string> {
@@ -177,13 +228,17 @@ export class AgentOrchestrator {
       return `❌ 티켓 #${ticketId}는 이미 반려되어 개발을 진행할 수 없습니다.`;
     }
 
-    ticket.status = 'FIX_APPROVED';
-    ticket.updatedAt = new Date().toISOString();
+    const members = this.getGroupMembers(ticketId);
+    const now = new Date().toISOString();
+    for (const m of members) {
+      m.status = 'FIX_APPROVED';
+      m.updatedAt = now;
+    }
 
     if (this.githubClient) {
       ticket.issueNumber = await this.githubClient.createIssue(
         `[AI Ops][${ticket.severity || 'P1'}] ${ticket.id}: ${ticket.affectedComponent || 'Android Issue'}`,
-        `### Category\n${ticket.category || 'DEV'}\n\n### Source\n${ticket.source}\n\n### Feedback\n${ticket.rawFeedback}\n\n### Requirement Analysis\n${ticket.requirementAnalysis}\n\n### Root Cause\n${ticket.rootCauseAnalysis}\n\n### Proposed Fix\n${ticket.proposedFix}`
+        `### Category\n${ticket.category || 'DEV'} (Grouped: ${members.length})\n\n### Source\n${ticket.source}\n\n### Feedback\n${ticket.rawFeedback}\n\n### Requirement Analysis\n${ticket.requirementAnalysis}\n\n### Root Cause\n${ticket.rootCauseAnalysis}\n\n### Proposed Fix\n${ticket.proposedFix}`
       );
       await this.githubClient.triggerFixWorkflow({
         ticketId,
@@ -196,15 +251,19 @@ export class AgentOrchestrator {
     }
 
     this.saveTickets();
-    return `✅ 티켓 #${ticketId} (${ticket.severity || 'P1'}) 수정 착수가 승인되었습니다. Dev Agent가 수정·검수 후 내부 테스트(Internal) 트랙으로 올립니다.`;
+    return `✅ 티켓 #${ticketId} (${ticket.severity || 'P1'}, 묶음 ${members.length}건) 수정 착수가 승인되었습니다. Dev Agent가 수정·검수 후 내부 테스트(Internal) 트랙으로 올립니다.`;
   }
 
   handleHoldTicket(ticketId: string): { ticket?: OpsTicket; slackPayload?: any; message: string } {
     const ticket = this.tickets.get(ticketId);
     if (!ticket) return { message: `티켓 #${ticketId}를 찾을 수 없습니다.` };
 
-    ticket.status = 'ON_HOLD';
-    ticket.updatedAt = new Date().toISOString();
+    const members = this.getGroupMembers(ticketId);
+    const now = new Date().toISOString();
+    for (const m of members) {
+      m.status = 'ON_HOLD';
+      m.updatedAt = now;
+    }
     this.saveTickets();
 
     const slackPayload = SlackBlockKit.buildHoldNoticeCard(
@@ -214,7 +273,7 @@ export class AgentOrchestrator {
     return {
       ticket,
       slackPayload,
-      message: `⏸️ 티켓 #${ticketId}가 보류(ON_HOLD) 처리되었습니다.`
+      message: `⏸️ 티켓 #${ticketId} (${members.length}건)가 보류(ON_HOLD) 처리되었습니다.`
     };
   }
 
@@ -228,15 +287,20 @@ export class AgentOrchestrator {
       ticket.matchedCrashLog
     );
 
-    ticket.category = refreshed.category;
-    ticket.severity = refreshed.severity;
-    ticket.requirementAnalysis = refreshed.requirementAnalysis;
-    ticket.rootCauseAnalysis = refreshed.rootCauseAnalysis;
-    ticket.proposedFix = refreshed.proposedFix;
-    ticket.affectedComponent = refreshed.affectedComponent;
-    ticket.suggestedUserReply = refreshed.suggestedUserReply;
-    ticket.status = 'TRIAGED';
-    ticket.updatedAt = new Date().toISOString();
+    const members = this.getGroupMembers(ticketId);
+    const now = new Date().toISOString();
+    for (const m of members) {
+      m.category = refreshed.category;
+      m.topicKey = refreshed.topicKey;
+      m.severity = refreshed.severity;
+      m.requirementAnalysis = refreshed.requirementAnalysis;
+      m.rootCauseAnalysis = refreshed.rootCauseAnalysis;
+      m.proposedFix = refreshed.proposedFix;
+      m.affectedComponent = refreshed.affectedComponent;
+      m.suggestedUserReply = refreshed.suggestedUserReply;
+      m.status = 'TRIAGED';
+      m.updatedAt = now;
+    }
     this.saveTickets();
 
     return {
@@ -250,39 +314,55 @@ export class AgentOrchestrator {
     const ticket = this.tickets.get(ticketId);
     if (!ticket) return `티켓 #${ticketId}를 찾을 수 없습니다.`;
 
-    ticket.status = 'REJECTED';
-    ticket.updatedAt = new Date().toISOString();
+    const members = this.getGroupMembers(ticketId);
+    const now = new Date().toISOString();
+    for (const m of members) {
+      m.status = 'REJECTED';
+      m.updatedAt = now;
+    }
     this.saveTickets();
-    return `❌ 티켓 #${ticketId}가 반려(REJECTED) 처리되었습니다. 개발을 진행하지 않고 종료합니다.`;
+    return `❌ 티켓 #${ticketId} (${members.length}건)가 반려(REJECTED) 처리되었습니다. 개발/발송을 진행하지 않고 종료합니다.`;
   }
 
   async handleReplyOnly(ticketId: string): Promise<string> {
     const ticket = this.tickets.get(ticketId);
     if (!ticket) return `티켓 #${ticketId}를 찾을 수 없습니다.`;
 
-    const replyResult = await this.replyService.sendCompletionReply({
-      ticketId: ticket.id,
-      source: ticket.source,
-      userContact: ticket.userContact,
-      reviewId: ticket.reviewId,
-      replyText: ticket.suggestedUserReply || "안녕하세요, IrisFit 팀입니다. 문의해 주셔서 감사합니다."
-    });
+    const members = this.getGroupMembers(ticketId);
+    const replyText = ticket.suggestedUserReply || "안녕하세요, IrisFit 팀입니다. 문의해 주셔서 감사합니다.";
+    const now = new Date().toISOString();
+    const channelSummary: string[] = [];
 
-    ticket.status = 'COMPLETED';
-    ticket.replyResult = replyResult;
-    ticket.updatedAt = new Date().toISOString();
+    for (const member of members) {
+      const replyResult = await this.replyService.sendCompletionReply({
+        ticketId: member.id,
+        source: member.source,
+        userContact: member.userContact,
+        reviewId: member.reviewId,
+        replyText
+      });
+      member.status = 'COMPLETED';
+      member.replyResult = replyResult;
+      member.updatedAt = now;
+      channelSummary.push(`${member.source}:${replyResult.channel}`);
+    }
+
     this.saveTickets();
-    return `✉️ 티켓 #${ticketId} 비개발 문의 답변 처리 완료 ([${replyResult.channel}] ${replyResult.detail}).`;
+    return `✉️ 티켓 #${ticketId} 묶음 ${members.length}건 일괄 답변 처리 완료 (${channelSummary.join(', ')}).`;
   }
 
   handlePrReady(params: PrReadyParams): { ticket?: OpsTicket; slackPayload?: any } {
     const ticket = this.tickets.get(params.ticketId);
     if (!ticket) return {};
 
-    ticket.status = 'PR_CREATED';
-    ticket.prNumber = params.prNumber;
-    ticket.prUrl = params.prUrl;
-    ticket.updatedAt = new Date().toISOString();
+    const members = this.getGroupMembers(params.ticketId);
+    const now = new Date().toISOString();
+    for (const m of members) {
+      m.status = 'PR_CREATED';
+      m.prNumber = params.prNumber;
+      m.prUrl = params.prUrl;
+      m.updatedAt = now;
+    }
     this.saveTickets();
 
     const slackPayload = SlackBlockKit.buildReleaseApprovalCard({
@@ -291,7 +371,7 @@ export class AgentOrchestrator {
       prUrl: params.prUrl,
       versionName: process.env.APP_VERSION_NAME || "1.0.0",
       versionCode: Number(process.env.APP_VERSION_CODE || 26112923),
-      testSummary: params.testSummary,
+      testSummary: `${params.testSummary} (연관 요청 ${members.length}건 묶음)`,
       internalTestUrl: process.env.PLAY_INTERNAL_TEST_URL || "https://play.google.com/console",
       verificationGuide: params.verificationGuide
     });
@@ -305,12 +385,15 @@ export class AgentOrchestrator {
 
     const nowMs = Date.now();
     const deployedCode = versionCode ?? Number(process.env.APP_VERSION_CODE || 26112923);
-    ticket.status = 'DEPLOYED';
-    ticket.deployedVersionCode = deployedCode;
-    ticket.monitoringStartedAt = new Date(nowMs).toISOString();
-    ticket.monitoringEndsAt = new Date(nowMs + this.monitoringWindowMs).toISOString();
-    ticket.recurrenceCount = 0;
-    ticket.updatedAt = new Date(nowMs).toISOString();
+    const members = this.getGroupMembers(ticketId);
+    for (const m of members) {
+      m.status = 'DEPLOYED';
+      m.deployedVersionCode = deployedCode;
+      m.monitoringStartedAt = new Date(nowMs).toISOString();
+      m.monitoringEndsAt = new Date(nowMs + this.monitoringWindowMs).toISOString();
+      m.recurrenceCount = 0;
+      m.updatedAt = new Date(nowMs).toISOString();
+    }
 
     let mergeNote = "";
     if (this.githubClient) {
@@ -322,7 +405,7 @@ export class AgentOrchestrator {
     }
 
     this.saveTickets();
-    return `🚀 티켓 #${ticketId} 프로덕션 배포가 승인되었습니다. ${mergeNote}Play Console Production 트랙 배포를 시작하며 48시간 동안(versionCode=${deployedCode}) 재발을 감시합니다.`;
+    return `🚀 티켓 #${ticketId} (묶음 ${members.length}건) 프로덕션 배포가 승인되었습니다. ${mergeNote}Play Console Production 트랙 배포를 시작하며 48시간 동안(versionCode=${deployedCode}) 재발을 감시합니다.`;
   }
 
   recordCrashRecurrence(input: CrashRecurrenceInput): OpsTicket[] {
@@ -330,7 +413,7 @@ export class AgentOrchestrator {
     const haystack = `${input.issueTitle} ${input.stackTrace || ""}`.toLowerCase();
 
     for (const ticket of this.tickets.values()) {
-      if (ticket.status !== 'DEPLOYED') continue;
+      if (ticket.status !== 'DEPLOYED' || ticket.groupLeaderId) continue;
 
       const versionMatches =
         input.versionCode !== undefined &&
@@ -345,9 +428,12 @@ export class AgentOrchestrator {
       const componentMatches = tokens.some((tok) => haystack.includes(tok));
 
       if (versionMatches || componentMatches) {
-        ticket.recurrenceCount = (ticket.recurrenceCount || 0) + 1;
-        ticket.lastRecurrenceNote = `[v${input.appVersion || input.versionCode || '?'}] ${input.issueTitle}`;
-        ticket.updatedAt = new Date().toISOString();
+        const members = this.getGroupMembers(ticket.id);
+        for (const m of members) {
+          m.recurrenceCount = (m.recurrenceCount || 0) + 1;
+          m.lastRecurrenceNote = `[v${input.appVersion || input.versionCode || '?'}] ${input.issueTitle}`;
+          m.updatedAt = new Date().toISOString();
+        }
         matched.push(ticket);
       }
     }
@@ -362,37 +448,42 @@ export class AgentOrchestrator {
     const notifications: SweepNotification[] = [];
 
     for (const ticket of this.tickets.values()) {
-      if (ticket.status !== 'DEPLOYED' || !ticket.monitoringEndsAt) continue;
+      if (ticket.status !== 'DEPLOYED' || ticket.groupLeaderId || !ticket.monitoringEndsAt) continue;
       if (Date.parse(ticket.monitoringEndsAt) > nowMs) continue;
 
+      const members = this.getGroupMembers(ticket.id);
       const recurrences = ticket.recurrenceCount || 0;
+
       if (recurrences === 0) {
         const replyText =
           ticket.suggestedUserReply ||
           "안녕하세요, IrisFit 팀입니다. 제보해 주신 문제가 최신 업데이트에서 해결되어 정상화되었습니다. 이용해 주셔서 감사합니다.";
 
-        const replyResult = await this.replyService.sendCompletionReply({
-          ticketId: ticket.id,
-          source: ticket.source,
-          userContact: ticket.userContact,
-          reviewId: ticket.reviewId,
-          replyText
-        });
-
-        ticket.status = 'COMPLETED';
-        ticket.replyResult = replyResult;
-        ticket.updatedAt = new Date(nowMs).toISOString();
+        const replyLogs: string[] = [];
+        for (const member of members) {
+          const replyResult = await this.replyService.sendCompletionReply({
+            ticketId: member.id,
+            source: member.source,
+            userContact: member.userContact,
+            reviewId: member.reviewId,
+            replyText
+          });
+          member.status = 'COMPLETED';
+          member.replyResult = replyResult;
+          member.updatedAt = new Date(nowMs).toISOString();
+          replyLogs.push(`${member.source}:${replyResult.channel}`);
+        }
 
         const summary =
           `• *감시 기간*: 48시간 경과 (재발 0건)\n` +
           `• *배포 버전*: versionCode ${ticket.deployedVersionCode}\n` +
-          `• *사용자 회신*: [${replyResult.channel}] ${replyResult.detail}`;
+          `• *일괄 회신(${members.length}건)*: ${replyLogs.join(', ')}`;
 
         notifications.push({
           ticketId: ticket.id,
           outcome: 'COMPLETED',
           slackPayload: SlackBlockKit.buildCompletionReportCard(ticket.id, summary),
-          replyResult
+          replyResult: ticket.replyResult
         });
       } else {
         const summary =

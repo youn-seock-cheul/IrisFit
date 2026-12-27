@@ -4,6 +4,7 @@ export type TriageCategory = 'DEV' | 'NON_DEV';
 
 export interface TriageResult {
   category: TriageCategory;
+  topicKey: string;
   severity: 'P0' | 'P1' | 'P2';
   isRealIssue: boolean;
   affectedComponent: string;
@@ -61,6 +62,7 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
 [Output JSON Schema]
 {
   "category": "DEV" | "NON_DEV",
+  "topicKey": "short_lowercase_slug (e.g. bug_google_signin, bug_billing_trial, feat_eye_gym, inquiry_how_to_use, inquiry_praise)",
   "severity": "P0" | "P1" | "P2",
   "isRealIssue": boolean,
   "affectedComponent": "string (e.g. BillingManager, GoogleAuthManager, EyeExamScreen, or CS/Inquiry)",
@@ -75,9 +77,11 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
       const response = await model.generateContent(prompt);
       const responseText = response.response.text();
       const parsed = JSON.parse(responseText) as TriageResult;
+      const category = parsed.category || (parsed.requiresCodeChange ? 'DEV' : 'NON_DEV');
       return {
         ...parsed,
-        category: parsed.category || (parsed.requiresCodeChange ? 'DEV' : 'NON_DEV'),
+        category,
+        topicKey: (parsed.topicKey || `${category.toLowerCase()}_general`).toLowerCase().replace(/[^a-z0-9_]+/g, "_"),
         requirementAnalysis: parsed.requirementAnalysis || parsed.proposedFix
       };
 
@@ -112,8 +116,14 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
         lower.includes("thank"));
 
     if (isNonDevInquiry) {
+      const topicKey = lower.includes("환불")
+        ? "inquiry_refund"
+        : (lower.includes("사용법") || lower.includes("어떻게"))
+          ? "inquiry_how_to_use"
+          : "inquiry_praise";
       return {
         category: 'NON_DEV',
+        topicKey,
         severity: 'P2',
         isRealIssue: false,
         affectedComponent: "CS / 사용자 안내 (비개발)",
@@ -125,6 +135,7 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
       };
     }
 
+    let topicKey = "dev_general_improvement";
     let affectedComponent = "Analytics / UI Component";
     let requirementAnalysis = "사용자 요청 사항에 대한 UI/기능 개선 및 예외 방어 로직 보강 필요.";
     let rootCauseAnalysis = "피드백 맥락 및 관련 모듈 동작 점검 필요.";
@@ -132,21 +143,26 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
     let severity: 'P0' | 'P1' | 'P2' = 'P2';
 
     if (lower.includes("결제") || lower.includes("구독") || lower.includes("billing") || lower.includes("로그인")) {
+      topicKey = lower.includes("로그인") ? "bug_google_signin" : "bug_billing_subscription";
       affectedComponent = lower.includes("로그인") ? "GoogleAuthManager / PaywallScreen" : "BillingManager";
       requirementAnalysis = "구독 결제 또는 Google 계정 인증 흐름에서 사용자가 정상 진행할 수 있도록 예외 처리 및 UX 개선.";
       rootCauseAnalysis = "결제/인증 토큰 또는 상태 동기화 경로 점검 필요.";
       proposedFix = `${affectedComponent} 예외 폴백 및 사용자 안내 상태 반영.`;
       severity = 'P0';
     } else if (lower.includes("크래시") || lower.includes("튕김") || lower.includes("오류") || crashLog) {
+      topicKey = "bug_crash_stability";
       affectedComponent = "AnalyticsManager & Exception Handler";
       requirementAnalysis = "비정상 종료 재발 방지를 위한 방어 코드 추가 및 안정성 개선.";
       rootCauseAnalysis = `Crashlytics/오류 패턴 확인. (${crashLog ? crashLog.slice(0, 100) : 'Exception reported'})`;
       proposedFix = "예외 처리 Guard Clause 추가 및 단위 테스트 보강.";
       severity = 'P1';
+    } else if (lower.includes("운동") || lower.includes("자가점검") || lower.includes("루미")) {
+      topicKey = "feat_training_lumi";
     }
 
     return {
       category: 'DEV',
+      topicKey,
       severity,
       isRealIssue: true,
       affectedComponent,

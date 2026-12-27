@@ -11,6 +11,8 @@ export interface TriageCardParams {
   affectedComponent: string;
   suggestedUserReply?: string;
   isReopenedFromHold?: boolean;
+  groupedCount?: number;
+  groupedBreakdown?: string;
 }
 
 export interface ReleaseCardParams {
@@ -137,6 +139,17 @@ export class SlackBlockKit {
             text: `*📩 접수 내용 요약:*\n> ${params.rawFeedback.replace(/\n/g, '\n> ')}`
           }
         },
+        ...(params.groupedCount && params.groupedCount > 1
+          ? [
+              {
+                type: "section",
+                text: {
+                  type: "mrkdwn",
+                  text: `*📦 동일 요청 묶음:* 총 *${params.groupedCount}건* (${params.groupedBreakdown || '다중 채널'}) — 승인/완료 시 Gmail·Play 리뷰에 동일 답변이 일괄 발송됩니다.`
+                }
+              }
+            ]
+          : []),
         {
           type: "section",
           text: {
