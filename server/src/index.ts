@@ -174,14 +174,16 @@ app.post("/webhook/gmail", async (req: Request, res: Response) => {
   }
 
   console.log(`[Ingest] Received Gmail feedback from ${userContact || 'anonymous'}`);
-  const { ticket, slackPayload, groupedIntoLeaderId } = await orchestrator.processIncomingFeedback(
+  const { ticket, slackPayload, groupedIntoLeaderId, ignored } = await orchestrator.processIncomingFeedback(
     'GMAIL',
     feedback,
     userContact
   );
-  await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
+  if (!ignored) {
+    await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
+  }
 
-  res.json({ success: true, ticketId: ticket.id, status: ticket.status, triage: ticket.rootCauseAnalysis });
+  res.json({ success: true, ignored: Boolean(ignored), ticketId: ticket.id, status: ticket.status, triage: ticket.rootCauseAnalysis });
 });
 
 app.post("/webhook/play-reviews", async (req: Request, res: Response) => {
@@ -192,16 +194,18 @@ app.post("/webhook/play-reviews", async (req: Request, res: Response) => {
   }
 
   console.log(`[Ingest] Received Play Store Review (${rating} stars)`);
-  const { ticket, slackPayload, groupedIntoLeaderId } = await orchestrator.processIncomingFeedback(
+  const { ticket, slackPayload, groupedIntoLeaderId, ignored } = await orchestrator.processIncomingFeedback(
     'PLAY_STORE',
     `[별점: ${rating}점] ${reviewText}`,
     user,
     undefined,
     reviewId
   );
-  await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
+  if (!ignored) {
+    await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
+  }
 
-  res.json({ success: true, ticketId: ticket.id, status: ticket.status, triage: ticket.rootCauseAnalysis });
+  res.json({ success: true, ignored: Boolean(ignored), ticketId: ticket.id, status: ticket.status, triage: ticket.rootCauseAnalysis });
 });
 
 app.post("/webhook/crashlytics", async (req: Request, res: Response) => {
@@ -338,13 +342,14 @@ app.post("/webhook/pr-ready", async (req: Request, res: Response) => {
 });
 
 const poller = new IntakePoller(async (item) => {
-  const { ticket, slackPayload, groupedIntoLeaderId } = await orchestrator.processIncomingFeedback(
+  const { ticket, slackPayload, groupedIntoLeaderId, ignored } = await orchestrator.processIncomingFeedback(
     item.source,
     item.rawFeedback,
     item.userContact,
     undefined,
     item.reviewId
   );
+  if (ignored) return;
   await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
   console.log(`[Poller] Ticket #${ticket.id} (${item.source}) processed.`);
 });

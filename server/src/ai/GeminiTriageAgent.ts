@@ -4,6 +4,7 @@ export type TriageCategory = 'DEV' | 'NON_DEV';
 
 export interface TriageResult {
   category: TriageCategory;
+  isIrrelevant?: boolean;
   topicKey: string;
   severity: 'P0' | 'P1' | 'P2';
   isRealIssue: boolean;
@@ -48,7 +49,11 @@ export class GeminiTriageAgent {
 
       const prompt = `
 You are an expert Android Triage AI Agent for IrisFit (com.irisfit.app).
-Classify the incoming user feedback or crash report into "DEV" (requires code/config change, bug fix, or feature improvement) or "NON_DEV" (general inquiry, praise, how-to question, policy/refund guidance without code change).
+Classify the incoming user feedback or crash report into:
+- "DEV": requires IrisFit app code/config change, bug fix, or feature improvement.
+- "NON_DEV": IrisFit user inquiry, praise, how-to question, policy/refund guidance without code change.
+- "IGNORE": spam, advertisement/promotion (e.g. "[광고]", newsletter, Airbnb, shopping, bank/card alerts), automated system mail, or anything completely unrelated to the IrisFit Android app.
+
 If "DEV", provide clear requirement analysis and improvement direction in Korean.
 
 [Input Context]
@@ -61,7 +66,7 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
 
 [Output JSON Schema]
 {
-  "category": "DEV" | "NON_DEV",
+  "category": "DEV" | "NON_DEV" | "IGNORE",
   "topicKey": "short_lowercase_slug (e.g. bug_google_signin, bug_billing_trial, feat_eye_gym, inquiry_how_to_use, inquiry_praise)",
   "severity": "P0" | "P1" | "P2",
   "isRealIssue": boolean,
@@ -76,11 +81,14 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
 
       const response = await model.generateContent(prompt);
       const responseText = response.response.text();
-      const parsed = JSON.parse(responseText) as TriageResult;
-      const category = parsed.category || (parsed.requiresCodeChange ? 'DEV' : 'NON_DEV');
+      const parsed = JSON.parse(responseText) as Omit<TriageResult, 'category'> & { category?: string };
+      const rawCategory = (parsed.category || '').toUpperCase();
+      const isIrrelevant = rawCategory === 'IGNORE';
+      const category: TriageCategory = rawCategory === 'NON_DEV' || (!parsed.requiresCodeChange && !isIrrelevant) ? 'NON_DEV' : 'DEV';
       return {
         ...parsed,
         category,
+        isIrrelevant,
         topicKey: (parsed.topicKey || `${category.toLowerCase()}_general`).toLowerCase().replace(/[^a-z0-9_]+/g, "_"),
         requirementAnalysis: parsed.requirementAnalysis || parsed.proposedFix
       };
@@ -105,6 +113,29 @@ ${crashLog ? `Crash StackTrace:\n<crash_log>\n${crashLog}\n</crash_log>` : ''}
     crashLog?: string
   ): TriageResult {
     const lower = feedback.toLowerCase();
+
+    const isPromoOrUnrelated =
+      !crashLog &&
+      source === 'GMAIL' &&
+      (/(\[광고\]|\(광고\)|광고:|수신거부|unsubscribe|airbnb|쿠폰|특가|숙소)/i.test(feedback) ||
+        lower.includes("결제는 나중에"));
+
+    if (isPromoOrUnrelated) {
+      return {
+        category: 'NON_DEV',
+        isIrrelevant: true,
+        topicKey: 'ignored_spam_ad',
+        severity: 'P2',
+        isRealIssue: false,
+        affectedComponent: 'IGNORE',
+        requirementAnalysis: '광고 또는 IrisFit과 무관한 메일로 무시 처리되었습니다.',
+        rootCauseAnalysis: '프로모션/자동 발송 메일',
+        proposedFix: '조치 불필요',
+        requiresCodeChange: false,
+        suggestedUserReply: ''
+      };
+    }
+
     const isNonDevInquiry =
       !crashLog &&
       source !== 'CRASHLYTICS' &&
