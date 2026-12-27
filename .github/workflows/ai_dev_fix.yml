@@ -133,7 +133,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \n\r\t' | base64 -d > release.keystore
           cat <<EOF > keystore.properties
           storeFile=release.keystore
           storePassword=${STORE_PASSWORD}
