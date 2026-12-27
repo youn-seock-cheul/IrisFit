@@ -44,7 +44,7 @@ export class TelegramBotAdapter {
     const crashLabel = params.matchedCrashLog ? "로그 매칭됨" : "로그 없음";
     const lines = [
       `<b>[${badge}] ${escapeHtml(params.ticketId)}</b>`,
-      `${escapeHtml(params.source)} · ${escapeHtml(params.userContact || "익명")}`,
+      `분류: ${isDev ? "개발 (DEV)" : "비개발 (NON_DEV)"} · ${escapeHtml(params.source)} · ${escapeHtml(params.userContact || "익명")}`,
       `대상: ${escapeHtml(params.affectedComponent)} · Crashlytics: ${crashLabel}`
     ];
 

@@ -93,9 +93,13 @@ export class IntakePoller {
       oauth2Client.setCredentials({ refresh_token: refreshToken });
       const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
+      const gmailQuery =
+        process.env.GMAIL_POLL_QUERY ||
+        "is:unread newer_than:7d category:primary -from:noreply -from:no-reply";
+
       const listRes = await gmail.users.messages.list({
         userId: "me",
-        q: "is:unread newer_than:7d",
+        q: gmailQuery,
         maxResults: 10
       });
 
@@ -106,8 +110,30 @@ export class IntakePoller {
 
         const detail = await gmail.users.messages.get({ userId: "me", id: msgId, format: "full" });
         const headers = detail.data.payload?.headers || [];
-        const subject = headers.find((h) => h.name?.toLowerCase() === "subject")?.value || "(제목 없음)";
-        const from = headers.find((h) => h.name?.toLowerCase() === "from")?.value || "";
+        const getHeader = (name: string) =>
+          headers.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value || "";
+
+        const subject = getHeader("subject") || "(제목 없음)";
+        const from = getHeader("from");
+        const listUnsubscribe = getHeader("list-unsubscribe");
+        const precedence = getHeader("precedence").toLowerCase();
+        const autoSubmitted = getHeader("auto-submitted").toLowerCase();
+
+        const isAutomatedOrPromo =
+          Boolean(listUnsubscribe) ||
+          precedence === "bulk" ||
+          precedence === "list" ||
+          (Boolean(autoSubmitted) && autoSubmitted !== "no") ||
+          /noreply|no-reply|newsletter|marketing|mailer-daemon|discover@/i.test(from) ||
+          /^\s*(\[광고\]|\(광고\)|광고:|AD:)/i.test(subject);
+
+        if (isAutomatedOrPromo) {
+          console.log(`[IntakePoller] Skipped promotional/automated email: ${subject} (${from})`);
+          this.state.seenGmailIds.push(msgId);
+          this.saveState();
+          continue;
+        }
+
         const emailMatch = from.match(/<([^>]+)>/);
         const userContact = emailMatch ? emailMatch[1] : from;
         const snippet = detail.data.snippet || "";

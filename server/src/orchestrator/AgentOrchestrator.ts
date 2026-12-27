@@ -180,12 +180,35 @@ export class AgentOrchestrator {
     userContact?: string,
     crashLog?: string,
     reviewId?: string
-  ): Promise<{ ticket: OpsTicket; slackPayload: any; groupedIntoLeaderId?: string }> {
+  ): Promise<{ ticket: OpsTicket; slackPayload: any; groupedIntoLeaderId?: string; ignored?: boolean }> {
     this.ticketSeq += 1;
     const ticketId = `TK-${Date.now().toString().slice(-6)}-${this.ticketSeq}`;
 
     const triageResult: TriageResult = await this.triageAgent.analyzeFeedback(source, rawFeedback, crashLog);
     const now = new Date().toISOString();
+
+    if (triageResult.isIrrelevant) {
+      console.log(`[AgentOrchestrator] Ignored irrelevant/promotional feedback (${source}): ${rawFeedback.slice(0, 80)}`);
+      const ignoredTicket: OpsTicket = {
+        id: ticketId,
+        source,
+        category: 'NON_DEV',
+        topicKey: triageResult.topicKey,
+        rawFeedback,
+        userContact,
+        reviewId,
+        severity: 'P2',
+        requirementAnalysis: triageResult.requirementAnalysis,
+        rootCauseAnalysis: triageResult.rootCauseAnalysis,
+        proposedFix: triageResult.proposedFix,
+        affectedComponent: triageResult.affectedComponent,
+        suggestedUserReply: '',
+        status: 'REJECTED',
+        createdAt: now,
+        updatedAt: now
+      };
+      return { ticket: ignoredTicket, slackPayload: null, ignored: true };
+    }
 
     const existingLeader = this.findExistingGroupLeader(triageResult.category, triageResult.topicKey);
 
