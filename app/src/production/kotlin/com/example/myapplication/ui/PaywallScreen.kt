@@ -604,6 +604,18 @@ private fun OnboardingStep1Hook(
             },
             bottomBar = { AuroraOnboardingBottomBar(activeIndex = 0, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
         ) { padding ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = "v${com.example.myapplication.BuildConfig.VERSION_NAME} (${com.example.myapplication.BuildConfig.VERSION_CODE})",
+                    color = Color.White.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 22.dp, top = 14.dp)
+                        .statusBarsPadding()
+                )
+            }
             if (isCompactHeight) {
                 // Landscape / compact height: crisp side-by-side layout with zero squishing
                 Row(
