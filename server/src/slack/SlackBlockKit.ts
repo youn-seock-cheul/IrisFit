@@ -1,12 +1,15 @@
 export interface TriageCardParams {
   ticketId: string;
+  category: 'DEV' | 'NON_DEV';
   source: 'GMAIL' | 'PLAY_STORE' | 'CRASHLYTICS';
   userContact?: string;
   rawFeedback: string;
   matchedCrashLog?: string;
+  requirementAnalysis: string;
   rootCauseAnalysis: string;
   proposedFix: string;
   affectedComponent: string;
+  isReopenedFromHold?: boolean;
 }
 
 export interface ReleaseCardParams {
@@ -23,13 +26,66 @@ export interface ReleaseCardParams {
 export class SlackBlockKit {
 
   static buildTriageApprovalCard(params: TriageCardParams) {
+    const isDev = params.category === 'DEV';
+    const headerTitle = params.isReopenedFromHold
+      ? `🔓 [보류 해제 · 재분석 요청] 티켓 #${params.ticketId}`
+      : isDev
+        ? `🛠️ [개발 요청 · 1차 승인] 티켓 #${params.ticketId}`
+        : `💬 [비개발 문의 · 확인] 티켓 #${params.ticketId}`;
+
+    const actionElements: any[] = isDev
+      ? [
+          {
+            type: "button",
+            text: { type: "plain_text", text: "✅ 승인 (개발 착수)", emoji: true },
+            style: "primary",
+            value: params.ticketId,
+            action_id: "approve_fix"
+          },
+          {
+            type: "button",
+            text: { type: "plain_text", text: "⏸️ 보류", emoji: true },
+            value: params.ticketId,
+            action_id: "hold_ticket"
+          },
+          {
+            type: "button",
+            text: { type: "plain_text", text: "❌ 반려 (개발 안 함)", emoji: true },
+            style: "danger",
+            value: params.ticketId,
+            action_id: "reject_ticket"
+          }
+        ]
+      : [
+          {
+            type: "button",
+            text: { type: "plain_text", text: "✉️ 답변 발송하고 종료", emoji: true },
+            style: "primary",
+            value: params.ticketId,
+            action_id: "reply_only"
+          },
+          {
+            type: "button",
+            text: { type: "plain_text", text: "⏸️ 보류", emoji: true },
+            value: params.ticketId,
+            action_id: "hold_ticket"
+          },
+          {
+            type: "button",
+            text: { type: "plain_text", text: "❌ 반려", emoji: true },
+            style: "danger",
+            value: params.ticketId,
+            action_id: "reject_ticket"
+          }
+        ];
+
     return {
       blocks: [
         {
           type: "header",
           text: {
             type: "plain_text",
-            text: `🚨 [피드백 접수 & 1차 분석] 티켓 #${params.ticketId}`,
+            text: headerTitle,
             emoji: true
           }
         },
@@ -38,11 +94,11 @@ export class SlackBlockKit {
           fields: [
             {
               type: "mrkdwn",
-              text: `*접수 채널:*\n${params.source}`
+              text: `*분류:*\n${isDev ? '🛠️ 개발 (DEV)' : '💬 비개발 (NON_DEV)'}`
             },
             {
               type: "mrkdwn",
-              text: `*사용자/신고자:*\n${params.userContact || '익명/신고자 미상'}`
+              text: `*접수 채널 / 신고자:*\n${params.source} · ${params.userContact || '익명'}`
             },
             {
               type: "mrkdwn",
@@ -50,7 +106,7 @@ export class SlackBlockKit {
             },
             {
               type: "mrkdwn",
-              text: `*Crashlytics 매칭:*\n${params.matchedCrashLog ? '✅ 매칭 로그 있음' : 'ℹ️ 로그 없음 (기능 개선/문의)'}`
+              text: `*Crashlytics 매칭:*\n${params.matchedCrashLog ? '✅ 매칭 로그 있음' : 'ℹ️ 로그 없음 (개선/문의)'}`
             }
           ]
         },
@@ -68,14 +124,14 @@ export class SlackBlockKit {
           type: "section",
           text: {
             type: "mrkdwn",
-            text: `*🔍 AI 원인 분석 (Triage Agent):*\n${params.rootCauseAnalysis}`
+            text: `*📋 요구사항 분석 및 개선 방향:*\n${params.requirementAnalysis}`
           }
         },
         {
           type: "section",
           text: {
             type: "mrkdwn",
-            text: `*🛠️ 권장 조치 방안:*\n${params.proposedFix}`
+            text: `*🔍 원인 분석 / 🛠️ 조치 방안:*\n${params.rootCauseAnalysis}\n• *조치:* ${params.proposedFix}`
           }
         },
         {
@@ -84,37 +140,39 @@ export class SlackBlockKit {
         {
           type: "actions",
           block_id: `triage_actions_${params.ticketId}`,
+          elements: actionElements
+        }
+      ]
+    };
+  }
+
+  static buildHoldNoticeCard(ticketId: string, summary: string) {
+    return {
+      blocks: [
+        {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `⏸️ *티켓 #${ticketId}가 보류(ON_HOLD) 상태로 저장되었습니다.*\n개발을 진행하지 않고 대기하며, 아래 버튼으로 보류 해제 시 재분석 후 승인을 다시 요청합니다.\n> ${summary}`
+          }
+        },
+        {
+          type: "actions",
+          block_id: `hold_actions_${ticketId}`,
           elements: [
             {
               type: "button",
-              text: {
-                type: "plain_text",
-                text: "✅ 수정 착수 승인",
-                emoji: true
-              },
+              text: { type: "plain_text", text: "🔓 보류 해제 (재분석·승인 요청)", emoji: true },
               style: "primary",
-              value: params.ticketId,
-              action_id: "approve_fix"
+              value: ticketId,
+              action_id: "release_hold"
             },
             {
               type: "button",
-              text: {
-                type: "plain_text",
-                text: "⏸️ 보류",
-                emoji: true
-              },
-              value: params.ticketId,
-              action_id: "hold_ticket"
-            },
-            {
-              type: "button",
-              text: {
-                type: "plain_text",
-                text: "✉️ 답변만 발송하고 종료",
-                emoji: true
-              },
-              value: params.ticketId,
-              action_id: "reply_only"
+              text: { type: "plain_text", text: "❌ 반려 처리", emoji: true },
+              style: "danger",
+              value: ticketId,
+              action_id: "reject_ticket"
             }
           ]
         }

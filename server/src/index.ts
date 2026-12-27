@@ -77,11 +77,44 @@ if (slackApp) {
   slackApp.action("hold_ticket", async ({ body, ack, say }: any) => {
     await ack();
     const ticketId = body.actions?.[0]?.value;
+    const res = orchestrator.handleHoldTicket(ticketId);
     if (say) {
-      await say({
-        text: `⏸️ 티켓 #${ticketId}가 보류 처리되었습니다. 추가 입력 대기 중.`,
-        thread_ts: body.message?.ts
-      });
+      if (res.slackPayload) {
+        await say({ ...res.slackPayload, thread_ts: body.message?.ts });
+      } else {
+        await say({ text: res.message, thread_ts: body.message?.ts });
+      }
+    }
+  });
+
+  slackApp.action("release_hold", async ({ body, ack, say }: any) => {
+    await ack();
+    const ticketId = body.actions?.[0]?.value;
+    const res = await orchestrator.handleReleaseHold(ticketId);
+    if (say) {
+      if (res.slackPayload) {
+        await say({ ...res.slackPayload, thread_ts: body.message?.ts });
+      } else {
+        await say({ text: res.message, thread_ts: body.message?.ts });
+      }
+    }
+  });
+
+  slackApp.action("reject_ticket", async ({ body, ack, say }: any) => {
+    await ack();
+    const ticketId = body.actions?.[0]?.value;
+    const msg = orchestrator.handleRejectTicket(ticketId);
+    if (say) {
+      await say({ text: msg, thread_ts: body.message?.ts });
+    }
+  });
+
+  slackApp.action("reply_only", async ({ body, ack, say }: any) => {
+    await ack();
+    const ticketId = body.actions?.[0]?.value;
+    const msg = await orchestrator.handleReplyOnly(ticketId);
+    if (say) {
+      await say({ text: msg, thread_ts: body.message?.ts });
     }
   });
 }

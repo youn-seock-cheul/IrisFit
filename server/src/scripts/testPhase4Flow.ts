@@ -76,7 +76,31 @@ async function runTests() {
     assert.equal(blockedSweep[0].outcome, "RECURRENCE_BLOCKED");
     assert.equal(orch.getTicket(t2.id)?.status, "DEPLOYED");
 
-    console.log("ALL PHASE 4 FLOW TESTS PASSED (2/2 scenarios)");
+    // 3. Classification + Hold -> Release Hold -> Reject flow
+    const { ticket: t3 } = await orch.processIncomingFeedback(
+      "PLAY_STORE",
+      "사용법이 너무 좋아요 감사합니다",
+      "happy-user"
+    );
+    assert.equal(t3.category, "NON_DEV");
+
+    const { ticket: t4 } = await orch.processIncomingFeedback(
+      "GMAIL",
+      "눈 운동 화면에 새로운 모드 개선 요청합니다.",
+      "feature-user@example.com"
+    );
+    assert.equal(t4.category, "DEV");
+    orch.handleHoldTicket(t4.id);
+    assert.equal(orch.getTicket(t4.id)?.status, "ON_HOLD");
+    assert.equal(orch.listHeldTickets().length, 1);
+
+    await orch.handleReleaseHold(t4.id);
+    assert.equal(orch.getTicket(t4.id)?.status, "TRIAGED");
+
+    orch.handleRejectTicket(t4.id);
+    assert.equal(orch.getTicket(t4.id)?.status, "REJECTED");
+
+    console.log("ALL PHASE 4 FLOW TESTS PASSED (3/3 scenarios)");
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

@@ -2,12 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { SlackBlockKit, TriageCardParams } from "../slack/SlackBlockKit.js";
 import { GitHubClient } from "../github/GitHubClient.js";
-import { GeminiTriageAgent, TriageResult } from "../ai/GeminiTriageAgent.js";
+import { GeminiTriageAgent, TriageCategory, TriageResult } from "../ai/GeminiTriageAgent.js";
 import { ReplyService, UserReplyResult } from "../services/ReplyService.js";
 
 export type TicketStatus =
   | 'RECEIVED'
   | 'TRIAGED'
+  | 'ON_HOLD'
+  | 'REJECTED'
   | 'FIX_APPROVED'
   | 'PR_CREATED'
   | 'TESTED_INTERNAL'
@@ -18,11 +20,13 @@ export type TicketStatus =
 export interface OpsTicket {
   id: string;
   source: 'GMAIL' | 'PLAY_STORE' | 'CRASHLYTICS';
+  category?: TriageCategory;
   rawFeedback: string;
   userContact?: string;
   reviewId?: string;
   matchedCrashLog?: string;
   severity?: 'P0' | 'P1' | 'P2';
+  requirementAnalysis?: string;
   rootCauseAnalysis?: string;
   proposedFix?: string;
   affectedComponent?: string;
@@ -111,6 +115,23 @@ export class AgentOrchestrator {
     }
   }
 
+  private buildTriageCard(ticket: OpsTicket, isReopenedFromHold: boolean = false) {
+    const cardParams: TriageCardParams = {
+      ticketId: ticket.id,
+      category: ticket.category || 'DEV',
+      source: ticket.source,
+      userContact: ticket.userContact,
+      rawFeedback: ticket.rawFeedback,
+      matchedCrashLog: ticket.matchedCrashLog,
+      requirementAnalysis: ticket.requirementAnalysis || ticket.proposedFix || '요구사항 분석 진행 중',
+      rootCauseAnalysis: ticket.rootCauseAnalysis || '분석 진행 중',
+      proposedFix: ticket.proposedFix || '조치 방안 수립 중',
+      affectedComponent: ticket.affectedComponent || '기타',
+      isReopenedFromHold
+    };
+    return SlackBlockKit.buildTriageApprovalCard(cardParams);
+  }
+
   async processIncomingFeedback(
     source: 'GMAIL' | 'PLAY_STORE' | 'CRASHLYTICS',
     rawFeedback: string,
@@ -126,11 +147,13 @@ export class AgentOrchestrator {
     const ticket: OpsTicket = {
       id: ticketId,
       source,
+      category: triageResult.category,
       rawFeedback,
       userContact,
       reviewId,
       matchedCrashLog: crashLog,
       severity: triageResult.severity,
+      requirementAnalysis: triageResult.requirementAnalysis,
       rootCauseAnalysis: triageResult.rootCauseAnalysis,
       proposedFix: triageResult.proposedFix,
       affectedComponent: triageResult.affectedComponent,
@@ -143,24 +166,15 @@ export class AgentOrchestrator {
     this.tickets.set(ticketId, ticket);
     this.saveTickets();
 
-    const cardParams: TriageCardParams = {
-      ticketId: ticket.id,
-      source: ticket.source,
-      userContact: ticket.userContact,
-      rawFeedback: ticket.rawFeedback,
-      matchedCrashLog: ticket.matchedCrashLog,
-      rootCauseAnalysis: ticket.rootCauseAnalysis || '분석 진행 중',
-      proposedFix: ticket.proposedFix || '조치 방안 수립 중',
-      affectedComponent: ticket.affectedComponent || '기타'
-    };
-
-    const slackPayload = SlackBlockKit.buildTriageApprovalCard(cardParams);
-    return { ticket, slackPayload };
+    return { ticket, slackPayload: this.buildTriageCard(ticket, false) };
   }
 
   async handleApproveFix(ticketId: string, callbackUrl?: string): Promise<string> {
     const ticket = this.tickets.get(ticketId);
     if (!ticket) return `티켓 #${ticketId}를 찾을 수 없습니다.`;
+    if (ticket.status === 'REJECTED') {
+      return `❌ 티켓 #${ticketId}는 이미 반려되어 개발을 진행할 수 없습니다.`;
+    }
 
     ticket.status = 'FIX_APPROVED';
     ticket.updatedAt = new Date().toISOString();
@@ -168,7 +182,7 @@ export class AgentOrchestrator {
     if (this.githubClient) {
       ticket.issueNumber = await this.githubClient.createIssue(
         `[AI Ops][${ticket.severity || 'P1'}] ${ticket.id}: ${ticket.affectedComponent || 'Android Issue'}`,
-        `### Source\n${ticket.source}\n\n### Feedback\n${ticket.rawFeedback}\n\n### Root Cause\n${ticket.rootCauseAnalysis}\n\n### Proposed Fix\n${ticket.proposedFix}`
+        `### Category\n${ticket.category || 'DEV'}\n\n### Source\n${ticket.source}\n\n### Feedback\n${ticket.rawFeedback}\n\n### Requirement Analysis\n${ticket.requirementAnalysis}\n\n### Root Cause\n${ticket.rootCauseAnalysis}\n\n### Proposed Fix\n${ticket.proposedFix}`
       );
       await this.githubClient.triggerFixWorkflow({
         ticketId,
@@ -181,7 +195,83 @@ export class AgentOrchestrator {
     }
 
     this.saveTickets();
-    return `✅ 티켓 #${ticketId} (${ticket.severity || 'P1'}) 수정 착수가 승인되었습니다. Dev Agent가 브랜치를 생성해 수정 및 단위/경계 테스트를 진행합니다.`;
+    return `✅ 티켓 #${ticketId} (${ticket.severity || 'P1'}) 수정 착수가 승인되었습니다. Dev Agent가 수정·검수 후 내부 테스트(Internal) 트랙으로 올립니다.`;
+  }
+
+  handleHoldTicket(ticketId: string): { ticket?: OpsTicket; slackPayload?: any; message: string } {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket) return { message: `티켓 #${ticketId}를 찾을 수 없습니다.` };
+
+    ticket.status = 'ON_HOLD';
+    ticket.updatedAt = new Date().toISOString();
+    this.saveTickets();
+
+    const slackPayload = SlackBlockKit.buildHoldNoticeCard(
+      ticket.id,
+      ticket.requirementAnalysis || ticket.rawFeedback
+    );
+    return {
+      ticket,
+      slackPayload,
+      message: `⏸️ 티켓 #${ticketId}가 보류(ON_HOLD) 처리되었습니다.`
+    };
+  }
+
+  async handleReleaseHold(ticketId: string): Promise<{ ticket?: OpsTicket; slackPayload?: any; message: string }> {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket) return { message: `티켓 #${ticketId}를 찾을 수 없습니다.` };
+
+    const refreshed: TriageResult = await this.triageAgent.analyzeFeedback(
+      ticket.source,
+      ticket.rawFeedback,
+      ticket.matchedCrashLog
+    );
+
+    ticket.category = refreshed.category;
+    ticket.severity = refreshed.severity;
+    ticket.requirementAnalysis = refreshed.requirementAnalysis;
+    ticket.rootCauseAnalysis = refreshed.rootCauseAnalysis;
+    ticket.proposedFix = refreshed.proposedFix;
+    ticket.affectedComponent = refreshed.affectedComponent;
+    ticket.suggestedUserReply = refreshed.suggestedUserReply;
+    ticket.status = 'TRIAGED';
+    ticket.updatedAt = new Date().toISOString();
+    this.saveTickets();
+
+    return {
+      ticket,
+      slackPayload: this.buildTriageCard(ticket, true),
+      message: `🔓 티켓 #${ticketId} 보류가 해제되어 요구사항을 재분석하고 승인을 다시 요청했습니다.`
+    };
+  }
+
+  handleRejectTicket(ticketId: string): string {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket) return `티켓 #${ticketId}를 찾을 수 없습니다.`;
+
+    ticket.status = 'REJECTED';
+    ticket.updatedAt = new Date().toISOString();
+    this.saveTickets();
+    return `❌ 티켓 #${ticketId}가 반려(REJECTED) 처리되었습니다. 개발을 진행하지 않고 종료합니다.`;
+  }
+
+  async handleReplyOnly(ticketId: string): Promise<string> {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket) return `티켓 #${ticketId}를 찾을 수 없습니다.`;
+
+    const replyResult = await this.replyService.sendCompletionReply({
+      ticketId: ticket.id,
+      source: ticket.source,
+      userContact: ticket.userContact,
+      reviewId: ticket.reviewId,
+      replyText: ticket.suggestedUserReply || "안녕하세요, IrisFit 팀입니다. 문의해 주셔서 감사합니다."
+    });
+
+    ticket.status = 'COMPLETED';
+    ticket.replyResult = replyResult;
+    ticket.updatedAt = new Date().toISOString();
+    this.saveTickets();
+    return `✉️ 티켓 #${ticketId} 비개발 문의 답변 처리 완료 ([${replyResult.channel}] ${replyResult.detail}).`;
   }
 
   handlePrReady(params: PrReadyParams): { ticket?: OpsTicket; slackPayload?: any } {
@@ -199,7 +289,7 @@ export class AgentOrchestrator {
       prNumber: params.prNumber,
       prUrl: params.prUrl,
       versionName: process.env.APP_VERSION_NAME || "1.0.0",
-      versionCode: Number(process.env.APP_VERSION_CODE || 26112920),
+      versionCode: Number(process.env.APP_VERSION_CODE || 26112923),
       testSummary: params.testSummary,
       internalTestUrl: process.env.PLAY_INTERNAL_TEST_URL || "https://play.google.com/console",
       verificationGuide: params.verificationGuide
@@ -213,7 +303,7 @@ export class AgentOrchestrator {
     if (!ticket) return `티켓 #${ticketId}를 찾을 수 없습니다.`;
 
     const nowMs = Date.now();
-    const deployedCode = versionCode ?? Number(process.env.APP_VERSION_CODE || 26112920);
+    const deployedCode = versionCode ?? Number(process.env.APP_VERSION_CODE || 26112923);
     ticket.status = 'DEPLOYED';
     ticket.deployedVersionCode = deployedCode;
     ticket.monitoringStartedAt = new Date(nowMs).toISOString();
@@ -329,5 +419,9 @@ export class AgentOrchestrator {
 
   listTickets(): OpsTicket[] {
     return Array.from(this.tickets.values());
+  }
+
+  listHeldTickets(): OpsTicket[] {
+    return Array.from(this.tickets.values()).filter((t) => t.status === 'ON_HOLD');
   }
 }
