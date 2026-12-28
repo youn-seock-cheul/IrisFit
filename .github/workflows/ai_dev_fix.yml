@@ -143,7 +143,7 @@ jobs:
           keyAlias=${KEY_ALIAS}
           keyPassword=${KEY_PASSWORD}
           EOF
-          ./gradlew :app:bundleRelease
+          ./gradlew :app:bundleRelease -PversionCode=$((26112923 + ${{ github.run_number }}))
 
       - name: Upload Fix Build to Play Internal Track
         if: env.HAS_PLAY_DEPLOY_SECRETS == 'true'

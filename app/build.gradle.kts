@@ -54,7 +54,7 @@ android {
         applicationId = "com.irisfit.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 26112923
+        versionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 26112923
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

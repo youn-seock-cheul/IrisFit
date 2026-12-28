@@ -250,6 +250,9 @@ export class AgentOrchestrator {
     if (ticket.status === 'REJECTED') {
       return `❌ 티켓 #${ticketId}는 이미 반려되어 개발을 진행할 수 없습니다.`;
     }
+    if (ticket.status !== 'TRIAGED' && ticket.status !== 'ON_HOLD' && ticket.status !== 'RECEIVED') {
+      return `ℹ️ 티켓 #${ticketId}는 이미 승인되어 처리 중이거나 완료된 상태(${ticket.status})입니다. 중복 실행하지 않습니다.`;
+    }
 
     const members = this.getGroupMembers(ticketId);
     const now = new Date().toISOString();
@@ -375,11 +378,25 @@ export class AgentOrchestrator {
   }
 
   handlePrReady(params: PrReadyParams): { ticket?: OpsTicket; slackPayload?: any } {
-    const ticket = this.tickets.get(params.ticketId);
-    if (!ticket) return {};
+    let ticket = this.tickets.get(params.ticketId);
+    const now = new Date().toISOString();
+    if (!ticket) {
+      ticket = {
+        id: params.ticketId,
+        source: 'GMAIL',
+        category: 'DEV',
+        rawFeedback: params.testSummary || `PR #${params.prNumber}`,
+        severity: 'P1',
+        status: 'PR_CREATED',
+        prNumber: params.prNumber,
+        prUrl: params.prUrl,
+        createdAt: now,
+        updatedAt: now
+      };
+      this.tickets.set(ticket.id, ticket);
+    }
 
     const members = this.getGroupMembers(params.ticketId);
-    const now = new Date().toISOString();
     for (const m of members) {
       m.status = 'PR_CREATED';
       m.prNumber = params.prNumber;
