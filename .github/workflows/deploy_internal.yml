@@ -63,7 +63,9 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest :app:verifyReleaseBoundary
 
       - name: Build Release Bundle (.aab)
-        run: ./gradlew :app:bundleRelease :app:verifyReleaseBundleNativeAlignment -PversionCode=$((26112923 + ${{ github.run_number }})) -PversionName=0.9.${{ github.run_number }}
+        run: |
+          VC=$((26113000 + ($(date +%s) - 1798400000) / 10))
+          ./gradlew :app:bundleRelease :app:verifyReleaseBundleNativeAlignment -PversionCode=$VC -PversionName=0.9.${{ github.run_number }}
 
       - name: Check Service Account Secret
         id: check_sa
