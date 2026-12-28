@@ -38,12 +38,13 @@ export class TelegramBotAdapter {
     const badge = params.isReopenedFromHold
       ? "보류 해제"
       : isDev
-        ? "개발 승인"
-        : "답변 승인";
+        ? "1단계 · 개발 수정 승인"
+        : "1단계 · 답변 발송 승인";
+    const icon = isDev ? "🛠️" : "💬";
 
     const crashLabel = params.matchedCrashLog ? "로그 매칭됨" : "로그 없음";
     const lines = [
-      `<b>[${badge}] ${escapeHtml(params.ticketId)}</b>`,
+      `${icon} <b>[${badge}] ${escapeHtml(params.ticketId)}</b>`,
       `분류: ${isDev ? "개발 (DEV)" : "비개발 (NON_DEV)"} · ${escapeHtml(params.source)} · ${escapeHtml(params.userContact || "익명")}`,
       `대상: ${escapeHtml(params.affectedComponent)} · Crashlytics: ${crashLabel}`
     ];
@@ -112,8 +113,9 @@ export class TelegramBotAdapter {
   static formatReleaseMessage(params: ReleaseCardParams): TelegramMessagePayload {
     return {
       text:
-        `<b>[배포 승인] v${escapeHtml(params.versionName)} (${params.versionCode})</b>\n` +
-        `티켓: ${escapeHtml(params.ticketId)} · <a href="${escapeHtml(params.prUrl)}">PR #${params.prNumber}</a>\n` +
+        `🚀 <b>[2단계 · 운영(Production) 최종 배포 승인]</b>\n` +
+        `버전: v${escapeHtml(params.versionName)} (${params.versionCode}) · 티켓: ${escapeHtml(params.ticketId)}\n` +
+        `🧪 Internal 트랙 업로드 완료 · <a href="${escapeHtml(params.prUrl)}">PR #${params.prNumber}</a>\n` +
         `────────────────────\n` +
         `• 검수: ${escapeHtml(params.testSummary)}\n` +
         `• 확인: ${escapeHtml(params.verificationGuide)}\n` +
@@ -121,8 +123,8 @@ export class TelegramBotAdapter {
       reply_markup: {
         inline_keyboard: [
           [
-            { text: "🚀 프로덕션 배포", callback_data: `approve_release:${params.ticketId}` },
-            { text: "🔄 재수정", callback_data: `request_rework:${params.ticketId}` }
+            { text: "🚀 운영(Production) 최종 배포", callback_data: `approve_release:${params.ticketId}` },
+            { text: "🔄 재수정 요청", callback_data: `request_rework:${params.ticketId}` }
           ]
         ]
       }
