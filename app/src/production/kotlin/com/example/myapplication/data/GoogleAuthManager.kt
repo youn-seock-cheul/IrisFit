@@ -3,11 +3,12 @@ package com.example.myapplication.data
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
-import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -83,15 +84,28 @@ object GoogleAuthManager {
             try {
                 val result = try {
                     credentialManager.getCredential(request = request, context = activity)
-                } catch (e: NoCredentialException) {
-                    Log.w(TAG, "GetGoogleIdOption returned NoCredentialException, falling back to GetSignInWithGoogleOption", e)
+                } catch (e: GetCredentialException) {
+                    if (e is GetCredentialCancellationException) throw e
+                    Log.w(TAG, "GetGoogleIdOption failed (${e.message}), falling back to GetSignInWithGoogleOption", e)
                     val fallbackOption = GetSignInWithGoogleOption.Builder(resolvedWebClientId)
                         .setNonce(hashedNonce)
                         .build()
                     val fallbackRequest = GetCredentialRequest.Builder()
                         .addCredentialOption(fallbackOption)
                         .build()
-                    credentialManager.getCredential(request = fallbackRequest, context = activity)
+                    try {
+                        credentialManager.getCredential(request = fallbackRequest, context = activity)
+                    } catch (fallbackErr: GetCredentialException) {
+                        if (fallbackErr is GetCredentialCancellationException) throw fallbackErr
+                        val msg = fallbackErr.message.orEmpty()
+                        if (msg.contains("16") || msg.contains("reauth", ignoreCase = true)) {
+                            Log.w(TAG, "SignInWithGoogleOption hit reauth error, clearing credential state and retrying once", fallbackErr)
+                            runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+                            credentialManager.getCredential(request = fallbackRequest, context = activity)
+                        } else {
+                            throw fallbackErr
+                        }
+                    }
                 }
                 val credential = result.credential
                 if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
