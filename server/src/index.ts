@@ -6,6 +6,7 @@ import { AgentOrchestrator, OpsTicket } from "./orchestrator/AgentOrchestrator.j
 import { GitHubClient } from "./github/GitHubClient.js";
 import { IntakePoller } from "./services/IntakePoller.js";
 import { TelegramBotAdapter } from "./telegram/TelegramBotAdapter.js";
+import { renderDashboardHtml } from "./ui/DashboardHtml.js";
 
 dotenv.config();
 
@@ -264,6 +265,41 @@ app.get("/ops/tickets", (req: Request, res: Response) => {
   res.json({ tickets: orchestrator.listTickets() });
 });
 
+app.get("/dashboard", (_req: Request, res: Response) => {
+  res.type("html").send(renderDashboardHtml());
+});
+
+app.get("/api/dashboard", (_req: Request, res: Response) => {
+  const all = orchestrator.listTickets();
+  const leaders = all.filter((t) => !t.groupLeaderId);
+  const enriched = leaders
+    .slice()
+    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
+    .map((t) => ({
+      ...t,
+      groupedCount: orchestrator.getGroupMembers(t.id).length
+    }));
+  const counts = {
+    total: leaders.length,
+    triaged: leaders.filter((t) => t.status === "TRIAGED").length,
+    onHold: leaders.filter((t) => t.status === "ON_HOLD").length,
+    inProgress: leaders.filter((t) =>
+      ["FIX_APPROVED", "PR_CREATED", "TESTED_INTERNAL"].includes(t.status)
+    ).length,
+    deployed: leaders.filter((t) => ["RELEASE_APPROVED", "DEPLOYED"].includes(t.status)).length,
+    completed: leaders.filter((t) => t.status === "COMPLETED").length
+  };
+  res.json({
+    server: {
+      uptimeSec: Math.floor(process.uptime()),
+      geminiModel: process.env.GEMINI_MODEL || "gemini-3.6-flash",
+      baseBranch: githubBaseBranch
+    },
+    counts,
+    tickets: enriched
+  });
+});
+
 app.post("/ops/monitoring/sweep", async (req: Request, res: Response) => {
   if (opsCallbackSecret && req.header("x-ops-secret") !== opsCallbackSecret) {
     res.status(401).json({ error: "Unauthorized sweep request" });
@@ -296,7 +332,7 @@ app.post("/webhook/pr-ready", async (req: Request, res: Response) => {
     return;
   }
 
-  const { ticketId, prNumber, prUrl, testSummary, verificationGuide } = req.body;
+  const { ticketId, prNumber, prUrl, testSummary, verificationGuide, agentReport } = req.body;
   if (!ticketId || !prUrl) {
     res.status(400).json({ error: "Missing 'ticketId' or 'prUrl'" });
     return;
@@ -307,7 +343,8 @@ app.post("/webhook/pr-ready", async (req: Request, res: Response) => {
     prNumber: Number(prNumber || 0),
     prUrl,
     testSummary: testSummary || "단위 테스트 및 릴리스 경계 검증 통과",
-    verificationGuide: verificationGuide || "내부 테스트 앱에서 수정 사항을 확인해 주세요."
+    verificationGuide: verificationGuide || "내부 테스트 앱에서 수정 사항을 확인해 주세요.",
+    agentReport
   });
 
   if (!ticket) {

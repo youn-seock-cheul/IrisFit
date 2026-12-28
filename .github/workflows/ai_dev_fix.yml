@@ -165,6 +165,7 @@ jobs:
         run: |
           SUMMARY=$(node -e "const r=require('./ai_fix_report.json'); console.log(JSON.stringify(r.summary));")
           GUIDE=$(node -e "const r=require('./ai_fix_report.json'); console.log(JSON.stringify(r.verificationGuide));")
+          REPORT=$(node -e "const r=require('./ai_fix_report.json'); console.log(JSON.stringify({ planSummary: r.planSummary, designNotes: r.designNotes, securitySummary: r.securitySummary, modifiedFiles: r.modifiedFiles || [], docsUpdated: r.docsUpdated || [] }));")
           curl -sS -X POST "${{ inputs.callback_url }}/webhook/pr-ready" \
             -H "Content-Type: application/json" \
             -H "x-ops-secret: ${OPS_CALLBACK_SECRET}" \
@@ -173,5 +174,6 @@ jobs:
               \"prNumber\": ${{ steps.create_pr.outputs.pr_number || 0 }},
               \"prUrl\": \"${{ steps.create_pr.outputs.pr_url }}\",
               \"testSummary\": $SUMMARY,
-              \"verificationGuide\": $GUIDE
+              \"verificationGuide\": $GUIDE,
+              \"agentReport\": $REPORT
             }"
