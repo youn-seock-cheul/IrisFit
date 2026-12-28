@@ -7,41 +7,28 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:730414529581:android:64b3d9c3092de3b9ba0ca4",
-        "android_client_info": {
-          "package_name": "com.eyeoverlay.app"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "730414529581-lohqk3d7ue5ge5k6ihai4tfb6mkioasl.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCvwQmXVfpVKsFY7Wx7XndyT2veETJIv-g"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "730414529581-lohqk3d7ue5ge5k6ihai4tfb6mkioasl.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
         "mobilesdk_app_id": "1:730414529581:android:a4706a704c9b188bba0ca4",
         "android_client_info": {
           "package_name": "com.irisfit.app"
         }
       },
       "oauth_client": [
+        {
+          "client_id": "730414529581-de2igsru0d03n7l3fhihmt2n31vir445.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.irisfit.app",
+            "certificate_hash": "ba79102ce2a6373c276bd64e3e90d03bb112f150"
+          }
+        },
+        {
+          "client_id": "730414529581-eai23ch4n4epspdjammirp9222islcaf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.irisfit.app",
+            "certificate_hash": "a8fa718ff34e7b4ea7c95637a03a2a406ecef420"
+          }
+        },
         {
           "client_id": "730414529581-lohqk3d7ue5ge5k6ihai4tfb6mkioasl.apps.googleusercontent.com",
           "client_type": 3
