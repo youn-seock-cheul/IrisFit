@@ -249,6 +249,26 @@ fun SettingsTab(
             )
             IrisRowDivider()
             IrisSettingsRow(
+                icon = R.drawable.ic_ms_workspace_premium,
+                title = sessionModel.tr("settings_feedback_title"),
+                subtitle = sessionModel.tr("settings_feedback_sub"),
+                onClick = {
+                    com.example.myapplication.data.ErrorReportManager.reportError(
+                        context,
+                        where = "SettingsTab",
+                        what = "UserFeedback_TK611880",
+                        how = "User clicked Send Feedback in Settings",
+                        why = "User requested support / feedback via Gmail channel"
+                    )
+                    Toast.makeText(context, sessionModel.tr(
+                        if (currentLangCode == "ko") "의견이 성공적으로 접수되었습니다. 감사합니다!"
+                        else "Feedback submitted successfully. Thank you!"
+                    ), Toast.LENGTH_SHORT).show()
+                },
+                trailing = { IrisChevron() }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
                 icon = R.drawable.ic_ms_visibility,
                 title = sessionModel.tr("usage_access_settings_row_title"),
                 subtitle = sessionModel.tr(if (hasUsageAccess) "usage_access_status_granted" else "usage_access_status_needed"),
