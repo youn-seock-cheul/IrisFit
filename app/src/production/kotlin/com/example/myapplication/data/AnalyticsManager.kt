@@ -10,7 +10,8 @@ object AnalyticsManager {
         Log.d(TAG, "Analytics Event: $eventName | Params: $params")
     }
 
-    fun recordException(throwable: Throwable) {
+    fun recordException(throwable: Throwable?) {
+        if (throwable == null) return
         Log.e(TAG, "Crashlytics Exception Captured: ${throwable.localizedMessage}", throwable)
         try {
             FirebaseCrashlytics.getInstance().recordException(throwable)
