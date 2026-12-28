@@ -111,14 +111,20 @@ export class GeminiRunner {
         generationConfig: { temperature: 0.1 }
       });
 
-      const chat = model.startChat();
-      let response = await chat.sendMessage(prompt);
+      const contents: Array<{ role: "user" | "model"; parts: any[] }> = [
+        { role: "user", parts: [{ text: prompt }] }
+      ];
+
+      let response = await model.generateContent({ contents });
 
       for (let round = 0; round < maxToolRounds; round++) {
+        const candidateParts = response.response.candidates?.[0]?.content?.parts || [];
         const calls = response.response.functionCalls();
         if (!calls || calls.length === 0) {
           return response.response.text();
         }
+
+        contents.push({ role: "model", parts: candidateParts });
 
         const functionResponses = calls.map((call) => {
           const args = (call.args || {}) as Record<string, any>;
@@ -144,7 +150,8 @@ export class GeminiRunner {
           };
         });
 
-        response = await chat.sendMessage(functionResponses);
+        contents.push({ role: "user", parts: functionResponses });
+        response = await model.generateContent({ contents });
       }
 
       return response.response.text();
