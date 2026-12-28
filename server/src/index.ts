@@ -7,6 +7,7 @@ import { GitHubClient } from "./github/GitHubClient.js";
 import { IntakePoller } from "./services/IntakePoller.js";
 import { TelegramBotAdapter } from "./telegram/TelegramBotAdapter.js";
 import { renderDashboardHtml } from "./ui/DashboardHtml.js";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 dotenv.config();
 
@@ -298,6 +299,40 @@ app.get("/api/dashboard", (_req: Request, res: Response) => {
     counts,
     tickets: enriched
   });
+});
+
+app.post("/api/lumi/chat", async (req: Request, res: Response) => {
+  const rawPrompt = String(req.body?.prompt || "").trim();
+  if (!rawPrompt) {
+    res.status(400).json({ error: "Missing 'prompt'" });
+    return;
+  }
+  const apiKey = process.env.GEMINI_API_KEY || "";
+  if (!apiKey) {
+    res.status(503).json({ error: "GEMINI_API_KEY not configured" });
+    return;
+  }
+
+  const clippedPrompt = rawPrompt.slice(0, 6000);
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const tryModels = [process.env.LUMI_CHAT_MODEL || "gemini-3.5-flash-lite", "gemini-3.6-flash"];
+  for (const modelId of tryModels) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelId,
+        generationConfig: { temperature: 0.65, maxOutputTokens: 220 }
+      });
+      const result = await model.generateContent(clippedPrompt);
+      const reply = result.response.text().trim();
+      if (reply) {
+        res.json({ reply, model: modelId });
+        return;
+      }
+    } catch (err: any) {
+      console.warn(`[LumiRelay] ${modelId} failed:`, err?.message || err);
+    }
+  }
+  res.status(502).json({ error: "All Lumi relay models unavailable" });
 });
 
 app.post("/ops/monitoring/sweep", async (req: Request, res: Response) => {
