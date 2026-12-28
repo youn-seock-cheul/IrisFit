@@ -45,6 +45,13 @@ export interface OpsTicket {
   recurrenceCount?: number;
   lastRecurrenceNote?: string;
   replyResult?: UserReplyResult;
+  agentReport?: {
+    planSummary?: string;
+    designNotes?: string;
+    securitySummary?: string;
+    modifiedFiles?: string[];
+    docsUpdated?: string[];
+  };
 }
 
 export interface PrReadyParams {
@@ -53,6 +60,7 @@ export interface PrReadyParams {
   prUrl: string;
   testSummary: string;
   verificationGuide: string;
+  agentReport?: OpsTicket['agentReport'];
 }
 
 export interface CrashRecurrenceInput {
@@ -401,6 +409,9 @@ export class AgentOrchestrator {
       m.status = 'PR_CREATED';
       m.prNumber = params.prNumber;
       m.prUrl = params.prUrl;
+      if (params.agentReport) {
+        m.agentReport = params.agentReport;
+      }
       m.updatedAt = now;
     }
     this.saveTickets();
