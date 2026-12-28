@@ -83,8 +83,8 @@ object GoogleAuthManager {
             try {
                 val result = try {
                     credentialManager.getCredential(request = request, context = activity)
-                } catch (e: NoCredentialException) {
-                    Log.w(TAG, "GetGoogleIdOption returned NoCredentialException, falling back to GetSignInWithGoogleOption", e)
+                } catch (e: GetCredentialException) {
+                    Log.w(TAG, "GetGoogleIdOption failed (${e.javaClass.simpleName}), falling back to GetSignInWithGoogleOption", e)
                     val fallbackOption = GetSignInWithGoogleOption.Builder(resolvedWebClientId)
                         .setNonce(hashedNonce)
                         .build()
