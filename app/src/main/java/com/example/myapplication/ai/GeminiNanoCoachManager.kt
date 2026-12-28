@@ -10,10 +10,14 @@ import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -232,41 +236,46 @@ Strict rules:
 
         val careMemory = runCatching { EyeCheckHistoryStore.buildLumiCoachContextLine(context, effectiveLang) }.getOrDefault("")
 
+        val prefs = PreferencesManager(context)
+        val customPrompt = prefs.customGeminiSystemPrompt.trim()
+        val baseInstruction = when {
+            customPrompt.isNotBlank() -> customPrompt
+            isKorean -> KOREAN_LUMI_SYSTEM_PROMPT
+            else -> "$DEFAULT_SYSTEM_PROMPT\n${languageInstructionFor(lang, tone)}"
+        }
+        val combinedContext = statusContextLine.ifBlank {
+            buildString {
+                append("eye_battery=${if (currentFatigueScore >= 0) "$currentFatigueScore%" else "unknown"}")
+                if (careMemory.isNotBlank()) append(", checkup=$careMemory")
+            }
+        }
+        val historyWithLatest = if (recentMessages.lastOrNull()?.sender == "user" && recentMessages.lastOrNull()?.message?.trim() == query) {
+            recentMessages
+        } else {
+            recentMessages + ChatMessage("user", query)
+        }
+        val prompt = buildLumiPrompt(
+            systemPrompt = baseInstruction,
+            messages = historyWithLatest,
+            contextLine = combinedContext,
+            isKorean = isKorean
+        )
+
         // 1. On-device Gemini Nano inference with takeLast(4) sliding conversation memory
         val activeModel = model
         if (activeModel != null && state == ModelState.AVAILABLE) {
             try {
-                val prefs = PreferencesManager(context)
-                val customPrompt = prefs.customGeminiSystemPrompt.trim()
-                val baseInstruction = when {
-                    customPrompt.isNotBlank() -> customPrompt
-                    isKorean -> KOREAN_LUMI_SYSTEM_PROMPT
-                    else -> "$DEFAULT_SYSTEM_PROMPT\n${languageInstructionFor(lang, tone)}"
-                }
-                val combinedContext = statusContextLine.ifBlank {
-                    buildString {
-                        append("eye_battery=${if (currentFatigueScore >= 0) "$currentFatigueScore%" else "unknown"}")
-                        if (careMemory.isNotBlank()) append(", checkup=$careMemory")
-                    }
-                }
-                val historyWithLatest = if (recentMessages.lastOrNull()?.sender == "user" && recentMessages.lastOrNull()?.message?.trim() == query) {
-                    recentMessages
-                } else {
-                    recentMessages + ChatMessage("user", query)
-                }
-                val prompt = buildLumiPrompt(
-                    systemPrompt = baseInstruction,
-                    messages = historyWithLatest,
-                    contextLine = combinedContext,
-                    isKorean = isKorean
-                )
                 val response = activeModel.generateContent(prompt)
                 val text = response.candidates.firstOrNull()?.text?.trim()
                 if (!text.isNullOrBlank()) return text
             } catch (_: Exception) {}
         }
 
-        // 2. Smart Local Persona Engine Fallback (memory-aware follow-ups + 6 languages)
+        // 2. Hybrid Cloud Lumi Relay (for devices without AICore, while keeping API keys off-device)
+        val cloudReply = requestCloudLumiReply(prompt)
+        if (!cloudReply.isNullOrBlank()) return cloudReply
+
+        // 3. Offline Smart Local Persona Engine Fallback (memory-aware follow-ups + 6 languages)
         val q = query.lowercase()
         val isCalm = tone.contains("calm")
         val suffix = if (isCalm) "_calm" else "_friendly"
@@ -288,11 +297,15 @@ Strict rules:
         val wantsFatigue = listOf("피로", "피곤", "배터리", "아파", "침침", "휴식", "tired", "fatigue", "strain", "battery", "rest", "blur", "疲れ", "休憩", "cansad", "fatiga", "疲劳", "休息", "fatigu", "repos").any(q::contains)
         val isPlayfulSpell = isKorean && listOf("주문", "수리수리", "마법", "얍").any(q::contains)
         val isPlayfulConfession = isKorean && listOf("혼날", "눈감아", "많이 봐서", "농담", "장난", "ㅋㅋ").any(q::contains)
+        val asksIdentity = isKorean && listOf("누구", "자기소개", "이름이 뭐").any(q::contains)
+        val asksWeather = isKorean && listOf("날씨", "비 와", "눈 와", "추워", "더워").any(q::contains)
 
         return when {
             isShortAffirmative -> "[ACTION:CHEER] ${AppLocalization.get(effectiveLang, "lumi_followup_accept$suffix")}"
             isPlayfulSpell -> "[ACTION:SPARKLE] 수리수리 마수리~ 눈 피로 싹 사라져라 얍! 효과 두 배로 보시려면 지금 10초만 먼 곳 쳐다보실까요?"
             isPlayfulConfession -> "[ACTION:CHEER] 제가 오늘만 특별히 눈감아 드릴게요 ㅋㅋ 대신 잠깐 눈 감고 휴식 타이머 한 번만 눌러 주세요!"
+            asksIdentity -> "[ACTION:HAPPY_POP] 저는 IrisFit 안에서 눈 피로 챙겨 주는 루미예요. 쉴 타이밍 잡거나 짧은 훈련 같이 해 드려요!"
+            asksWeather -> "[ACTION:SPARKLE] 저는 아직 바깥 날씨는 못 봐요! 대신 실내가 건조하다 싶으면 눈을 열 번만 천천히 깜빡여 보세요."
             wantsCheckup && careMemory.isNotBlank() -> "[ACTION:ANALYZE_GLASSES] $careMemory ${AppLocalization.get(effectiveLang, "local_ai_checkup_followup$suffix")}"
             wantsDryBlink -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_dry_blink$suffix")}"
             wantsScreenRules -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_screen_rules$suffix")}"
@@ -303,6 +316,25 @@ Strict rules:
             }
             else -> "[ACTION:HAPPY_POP] ${AppLocalization.get(lang, "local_ai_default_advice$suffix")}"
         }
+    }
+
+    private const val CLOUD_LUMI_ENDPOINT = "https://irisfit-ops-308582077951.asia-northeast3.run.app/api/lumi/chat"
+
+    private suspend fun requestCloudLumiReply(prompt: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val conn = (URL(CLOUD_LUMI_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 7000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
+            val payload = JSONObject().put("prompt", prompt).toString()
+            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            if (conn.responseCode !in 200..299) return@runCatching null
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            JSONObject(body).optString("reply").trim().takeIf { it.isNotBlank() }
+        }.getOrNull()
     }
 
     fun parseActionTag(response: String): Pair<com.example.myapplication.ui.LumiState, String> {
