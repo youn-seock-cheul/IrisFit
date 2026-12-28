@@ -43,6 +43,9 @@ class LumiPromptBuilderTest {
         val p = GeminiNanoCoachManager.KOREAN_LUMI_SYSTEM_PROMPT
         assertTrue(p.contains("아직 그건 못 봐요"))
         assertTrue(p.contains("휴식 0회거나 화면 사용 1시간 이상이면"))
+        assertTrue(p.contains("[유머/장난 대응 규칙]"))
+        assertTrue(p.contains("수리수리 마수리~"))
+        assertTrue(p.contains("눈감아 드릴게요"))
         assertTrue(p.contains("[ACTION:HAPPY_POP]"))
         assertTrue(p.contains("[ACTION:CHEER]"))
         assertTrue(p.contains("[ACTION:SPARKLE]"))
