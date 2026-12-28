@@ -18,15 +18,28 @@ export class GeminiRunner {
   }
 
   private async callWithFallback<T>(fn: (modelId: string) => Promise<T>): Promise<T> {
-    try {
-      return await fn(this.primaryModel);
-    } catch (err) {
-      if (isTransientOrMissingModelError(err) && this.primaryModel !== FALLBACK_MODEL) {
-        console.warn(`[GeminiRunner] ${this.primaryModel} unavailable, falling back to ${FALLBACK_MODEL}.`);
-        return await fn(FALLBACK_MODEL);
+    const models = this.primaryModel === FALLBACK_MODEL
+      ? [this.primaryModel]
+      : [this.primaryModel, FALLBACK_MODEL];
+    const delaysMs = [0, 3000, 6000, 12000];
+    let lastErr: unknown;
+
+    for (let attempt = 0; attempt < delaysMs.length; attempt++) {
+      if (delaysMs[attempt] > 0) {
+        console.warn(`[GeminiRunner] Waiting ${delaysMs[attempt]}ms before retry ${attempt + 1}/${delaysMs.length}...`);
+        await new Promise((r) => setTimeout(r, delaysMs[attempt]));
       }
-      throw err;
+      for (const modelId of models) {
+        try {
+          return await fn(modelId);
+        } catch (err) {
+          lastErr = err;
+          if (!isTransientOrMissingModelError(err)) throw err;
+          console.warn(`[GeminiRunner] ${modelId} transient/404 error on attempt ${attempt + 1}: ${String((err as any)?.message || err).slice(0, 120)}`);
+        }
+      }
     }
+    throw lastErr;
   }
 
   async generateJson<T>(systemPersona: string, prompt: string, temperature: number = 0.15): Promise<T> {
