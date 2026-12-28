@@ -129,8 +129,9 @@ If no safe edit can be determined, return "edits": [].
   try {
     result = await model.generateContent(prompt);
   } catch (err: any) {
-    if (String(err?.message || err).includes("404") && modelName !== "gemini-3.5-flash-lite") {
-      console.warn(`[DevAgent] Model ${modelName} unavailable (404), falling back to gemini-3.5-flash-lite.`);
+    const msg = String(err?.message || err);
+    if (/(404|429|503|Service Unavailable|high demand)/i.test(msg) && modelName !== "gemini-3.5-flash-lite") {
+      console.warn(`[DevAgent] Model ${modelName} unavailable (${msg.slice(0, 80)}), falling back to gemini-3.5-flash-lite.`);
       const fallbackModel = genAI.getGenerativeModel({
         model: "gemini-3.5-flash-lite",
         generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
