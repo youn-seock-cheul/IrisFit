@@ -30,6 +30,14 @@
           }
         },
         {
+          "client_id": "730414529581-heh4vm5jbackhbqpf713udf0v9atqnrg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.irisfit.app",
+            "certificate_hash": "504ae8e0c311af0c6dd77113342b5ccb11b7afdf"
+          }
+        },
+        {
           "client_id": "730414529581-lohqk3d7ue5ge5k6ihai4tfb6mkioasl.apps.googleusercontent.com",
           "client_type": 3
         }
