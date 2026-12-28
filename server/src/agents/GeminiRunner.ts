@@ -1,0 +1,140 @@
+import { GoogleGenerativeAI, SchemaType, FunctionDeclaration } from "@google/generative-ai";
+import { RepoTools } from "./RepoTools.js";
+
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+
+function isTransientOrMissingModelError(err: unknown): boolean {
+  const msg = String((err as any)?.message || err);
+  return /(404|429|503|Service Unavailable|high demand)/i.test(msg);
+}
+
+export class GeminiRunner {
+  private genAI: GoogleGenerativeAI;
+  private primaryModel: string;
+
+  constructor(apiKey: string, modelName: string = process.env.GEMINI_MODEL || "gemini-3.6-flash") {
+    this.genAI = new GoogleGenerativeAI(apiKey);
+    this.primaryModel = modelName;
+  }
+
+  private async callWithFallback<T>(fn: (modelId: string) => Promise<T>): Promise<T> {
+    try {
+      return await fn(this.primaryModel);
+    } catch (err) {
+      if (isTransientOrMissingModelError(err) && this.primaryModel !== FALLBACK_MODEL) {
+        console.warn(`[GeminiRunner] ${this.primaryModel} unavailable, falling back to ${FALLBACK_MODEL}.`);
+        return await fn(FALLBACK_MODEL);
+      }
+      throw err;
+    }
+  }
+
+  async generateJson<T>(systemPersona: string, prompt: string, temperature: number = 0.15): Promise<T> {
+    return this.callWithFallback(async (modelId) => {
+      const model = this.genAI.getGenerativeModel({
+        model: modelId,
+        systemInstruction: systemPersona,
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature
+        }
+      });
+      const res = await model.generateContent(prompt);
+      return JSON.parse(res.response.text()) as T;
+    });
+  }
+
+  async exploreWithTools(
+    systemPersona: string,
+    prompt: string,
+    tools: RepoTools,
+    maxToolRounds: number = 4
+  ): Promise<string> {
+    const declarations: FunctionDeclaration[] = [
+      {
+        name: "find_files",
+        description: "Find files in the repository matching a path substring.",
+        parameters: {
+          type: SchemaType.OBJECT,
+          properties: {
+            query: { type: SchemaType.STRING, description: "Substring to match in file paths" },
+            subDir: { type: SchemaType.STRING, description: "Subdirectory such as app/src or docs" }
+          },
+          required: ["query"]
+        }
+      },
+      {
+        name: "grep_code",
+        description: "Search for a regex/symbol across Kotlin, Gradle, XML, or Markdown files.",
+        parameters: {
+          type: SchemaType.OBJECT,
+          properties: {
+            pattern: { type: SchemaType.STRING, description: "Regex or symbol name to search" },
+            subDir: { type: SchemaType.STRING, description: "Subdirectory such as app/src or docs" }
+          },
+          required: ["pattern"]
+        }
+      },
+      {
+        name: "read_file",
+        description: "Read a range of lines from a repository file.",
+        parameters: {
+          type: SchemaType.OBJECT,
+          properties: {
+            filePath: { type: SchemaType.STRING, description: "Relative path from repo root" },
+            startLine: { type: SchemaType.INTEGER, description: "1-based start line" },
+            endLine: { type: SchemaType.INTEGER, description: "1-based end line (max ~200 lines)" }
+          },
+          required: ["filePath"]
+        }
+      }
+    ];
+
+    return this.callWithFallback(async (modelId) => {
+      const model = this.genAI.getGenerativeModel({
+        model: modelId,
+        systemInstruction: systemPersona,
+        tools: [{ functionDeclarations: declarations }],
+        generationConfig: { temperature: 0.1 }
+      });
+
+      const chat = model.startChat();
+      let response = await chat.sendMessage(prompt);
+
+      for (let round = 0; round < maxToolRounds; round++) {
+        const calls = response.response.functionCalls();
+        if (!calls || calls.length === 0) {
+          return response.response.text();
+        }
+
+        const functionResponses = calls.map((call) => {
+          const args = (call.args || {}) as Record<string, any>;
+          let result: unknown;
+          if (call.name === "find_files") {
+            result = tools.findFiles(String(args.query || ""), String(args.subDir || "app/src"));
+          } else if (call.name === "grep_code") {
+            result = tools.grepCode(String(args.pattern || ""), String(args.subDir || "app/src"));
+          } else if (call.name === "read_file") {
+            result = tools.readFileRange(
+              String(args.filePath || ""),
+              Number(args.startLine || 1),
+              Number(args.endLine || 180)
+            );
+          } else {
+            result = { error: `Unknown tool: ${call.name}` };
+          }
+          return {
+            functionResponse: {
+              name: call.name,
+              response: { result }
+            }
+          };
+        });
+
+        response = await chat.sendMessage(functionResponses);
+      }
+
+      return response.response.text();
+    });
+  }
+}

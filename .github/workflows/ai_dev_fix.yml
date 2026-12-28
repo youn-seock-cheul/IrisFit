@@ -78,7 +78,10 @@ jobs:
           PROPOSED_FIX: ${{ inputs.proposed_fix }}
           RAW_FEEDBACK: ${{ inputs.summary }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: node server/dist/scripts/devAgentFix.js
+          DEV_AGENT_GRADLE_SELF_CHECK: "true"
+        run: |
+          chmod +x gradlew
+          node server/dist/scripts/devAgentFix.js
 
       - name: Run Unit Tests, Release Boundary & Kotlin Compile
         run: |
@@ -93,12 +96,12 @@ jobs:
           git config user.name "irisfit-dev-agent[bot]"
           git config user.email "irisfit-dev-agent[bot]@users.noreply.github.com"
 
-          if [ -z "$(git status --porcelain -- app/)" ]; then
+          if [ -z "$(git status --porcelain -- app/ docs/)" ]; then
             mkdir -p .ops-reports
             cp ai_fix_report.json ".ops-reports/${{ inputs.ticket_id }}.json"
             git add ".ops-reports/${{ inputs.ticket_id }}.json"
           else
-            git add app/
+            git add app/ docs/
           fi
 
           git commit -m "fix(ops): resolve ticket #${{ inputs.ticket_id }}"
