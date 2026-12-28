@@ -4,8 +4,24 @@ import { RepoTools } from "./RepoTools.js";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
 function isTransientOrMissingModelError(err: unknown): boolean {
+  if (err instanceof SyntaxError) return true;
   const msg = String((err as any)?.message || err);
-  return /(404|429|503|Service Unavailable|high demand)/i.test(msg);
+  return /(404|429|503|Service Unavailable|high demand|Empty JSON)/i.test(msg);
+}
+
+function parseJsonLoose<T>(raw: string): T {
+  const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  if (!trimmed) throw new SyntaxError("Empty JSON response");
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch {
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1)) as T;
+    }
+    throw new SyntaxError(`Invalid JSON response: ${trimmed.slice(0, 100)}`);
+  }
 }
 
 export class GeminiRunner {
@@ -53,7 +69,7 @@ export class GeminiRunner {
         }
       });
       const res = await model.generateContent(prompt);
-      return JSON.parse(res.response.text()) as T;
+      return parseJsonLoose<T>(res.response.text());
     });
   }
 
@@ -154,7 +170,17 @@ export class GeminiRunner {
         response = await model.generateContent({ contents });
       }
 
-      return response.response.text();
+      const finalText = response.response.text().trim();
+      if (finalText) return finalText;
+
+      const summaryModel = this.genAI.getGenerativeModel({
+        model: modelId,
+        systemInstruction: systemPersona,
+        generationConfig: { temperature: 0.1 }
+      });
+      contents.push({ role: "user", parts: [{ text: "Summarize the exact file paths and design findings concisely now." }] });
+      const finalResp = await summaryModel.generateContent({ contents });
+      return finalResp.response.text();
     });
   }
 }
