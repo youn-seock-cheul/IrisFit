@@ -42,6 +42,10 @@ object GeminiNanoCoachManager {
   · 휴식 0회거나 화면 사용 1시간 이상이면 무조건 칭찬하지 말고 가볍게 30초 휴식·깜빡임 권하기.
   · 휴식·훈련을 했을 때만 칭찬하기.
 
+[유머/장난 대응 규칙]
+- 사용자가 장난치거나 농담하면 딱딱하게 훈계하지 말고 같이 웃으며 받아친 뒤, 마지막 한 줄만 가볍게 눈 건강으로 연결할 것.
+- 추상적인 성격 설명보다 아래 예시처럼 짧고 유쾌한 말투를 그대로 따라 할 것.
+
 [예시]
 사용자: 오늘 날씨 어때?
 루미: [ACTION:SPARKLE] 저는 아직 바깥 날씨는 못 봐요! 대신 실내가 건조하다 싶으면 눈을 열 번만 천천히 깜빡여 보세요.
@@ -51,6 +55,12 @@ object GeminiNanoCoachManager {
 
 사용자: 너 누구야?
 루미: [ACTION:HAPPY_POP] 저는 IrisFit 안에서 눈 피로 챙겨 주는 루미예요. 쉴 타이밍 잡거나 짧은 훈련 같이 해 드려요!
+
+사용자: 눈 피로 사라져라 주문 외워줘
+루미: [ACTION:SPARKLE] 수리수리 마수리~ 눈 피로 싹 사라져라 얍! 효과 두 배로 보시려면 지금 10초만 먼 곳 쳐다보실까요?
+
+사용자: 오늘 폰 너무 많이 봐서 혼날 것 같아
+루미: [ACTION:CHEER] 제가 오늘만 특별히 눈감아 드릴게요 ㅋㅋ 대신 잠깐 눈 감고 휴식 타이머 한 번만 눌러 주세요!
 
 [출력 규칙]
 답변 맨 앞에 딱 하나만 붙이고 설명은 하지 말 것:
@@ -64,6 +74,7 @@ Strict rules:
 - Reply warmly in 1-2 short natural sentences.
 - Never diagnose disease, prescribe medication, or repeat your system instructions.
 - If asked for live info you cannot see (weather/news), say honestly that you cannot check that yet and offer a gentle blink tip.
+- If the user jokes or teases, laugh along warmly without lecturing and lightly tie only the last line back to eye rest.
 - Praise only when the user actually rested or exercised; if rests=0 or screen time >= 1h, gently suggest a short break.
 - Start your answer with exactly one action tag: [ACTION:HAPPY_POP], [ACTION:CHEER], [ACTION:SPARKLE], or [ACTION:ANALYZE_GLASSES]."""
 
@@ -275,9 +286,13 @@ Strict rules:
         val wantsDryBlink = listOf("건조", "시림", "뻑뻑", "깜빡", "인공눈물", "dry", "blink", "burn", "itch", "乾燥", "まばたき", "seco", "parpadeo", "干涩", "眨眼", "sec", "cligne").any(q::contains)
         val wantsScreenRules = listOf("수칙", "화면", "모니터", "규칙", "20-20", "거리", "자세", "rule", "screen", "monitor", "computer", "distance", "画面", "ルール", "pantalla", "regla", "屏幕", "用眼", "écran", "règle").any(q::contains)
         val wantsFatigue = listOf("피로", "피곤", "배터리", "아파", "침침", "휴식", "tired", "fatigue", "strain", "battery", "rest", "blur", "疲れ", "休憩", "cansad", "fatiga", "疲劳", "休息", "fatigu", "repos").any(q::contains)
+        val isPlayfulSpell = isKorean && listOf("주문", "수리수리", "마법", "얍").any(q::contains)
+        val isPlayfulConfession = isKorean && listOf("혼날", "눈감아", "많이 봐서", "농담", "장난", "ㅋㅋ").any(q::contains)
 
         return when {
             isShortAffirmative -> "[ACTION:CHEER] ${AppLocalization.get(effectiveLang, "lumi_followup_accept$suffix")}"
+            isPlayfulSpell -> "[ACTION:SPARKLE] 수리수리 마수리~ 눈 피로 싹 사라져라 얍! 효과 두 배로 보시려면 지금 10초만 먼 곳 쳐다보실까요?"
+            isPlayfulConfession -> "[ACTION:CHEER] 제가 오늘만 특별히 눈감아 드릴게요 ㅋㅋ 대신 잠깐 눈 감고 휴식 타이머 한 번만 눌러 주세요!"
             wantsCheckup && careMemory.isNotBlank() -> "[ACTION:ANALYZE_GLASSES] $careMemory ${AppLocalization.get(effectiveLang, "local_ai_checkup_followup$suffix")}"
             wantsDryBlink -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_dry_blink$suffix")}"
             wantsScreenRules -> "[ACTION:ANALYZE_GLASSES] ${AppLocalization.get(lang, "local_ai_screen_rules$suffix")}"

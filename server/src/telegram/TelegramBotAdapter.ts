@@ -3,7 +3,8 @@ import { AgentOrchestrator } from "../orchestrator/AgentOrchestrator.js";
 
 export interface TelegramInlineButton {
   text: string;
-  callback_data: string;
+  callback_data?: string;
+  url?: string;
 }
 
 export interface TelegramMessagePayload {
@@ -111,6 +112,9 @@ export class TelegramBotAdapter {
   }
 
   static formatReleaseMessage(params: ReleaseCardParams): TelegramMessagePayload {
+    const internalUrlRow = /^https?:\/\//i.test(params.internalTestUrl)
+      ? [[{ text: "📱 내부 테스트 앱 열기 / 업데이트", url: params.internalTestUrl }]]
+      : [];
     return {
       text:
         `🚀 <b>[2단계 · 운영(Production) 최종 배포 승인]</b>\n` +
@@ -122,6 +126,7 @@ export class TelegramBotAdapter {
         `• <a href="${escapeHtml(params.internalTestUrl)}">Play 내부 테스트 열기</a>`,
       reply_markup: {
         inline_keyboard: [
+          ...internalUrlRow,
           [
             { text: "🚀 운영(Production) 최종 배포", callback_data: `approve_release:${params.ticketId}` },
             { text: "🔄 재수정 요청", callback_data: `request_rework:${params.ticketId}` }
