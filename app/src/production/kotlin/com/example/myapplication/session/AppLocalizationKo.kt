@@ -756,7 +756,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "sanctuary_icon_locked_fmt" to "휴식·훈련 누적 %d회 달성 시 해금됩니다.",
     "sanctuary_icon_applied_fmt" to "'%s' 아이콘으로 변경 적용되었습니다!",
     "sanctuary_icon_active" to "현재 적용 중",
-    "sanctuary_icon_req_fmt" to "누적 %d회 필요",
+    "sanctuary_icon_req_fmt" to "휴식·훈련 누적 %d회 필요",
     "lumi_dock_low_battery_fmt" to "배터리 %d%%! 20초 케어로 눈을 쉬어줄까요?",
     "lumi_dock_warn_battery_fmt" to "배터리 %d%% · 루미와 가볍게 눈 깜빡여요",
     "lumi_dock_good_battery_fmt" to "눈 배터리 %d%%! 오늘 리듬 아주 좋아요",

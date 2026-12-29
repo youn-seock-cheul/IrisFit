@@ -756,7 +756,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "sanctuary_icon_locked_fmt" to "累计完成 %d 次休息或训练后解锁。",
     "sanctuary_icon_applied_fmt" to "已切换为「%s」桌面图标！",
     "sanctuary_icon_active" to "当前使用",
-    "sanctuary_icon_req_fmt" to "需累计 %d 次",
+    "sanctuary_icon_req_fmt" to "需休息·训练累计 %d 次",
     "lumi_dock_low_battery_fmt" to "电量 %d%%！要来做个20秒舒缓吗？",
     "lumi_dock_warn_battery_fmt" to "电量 %d%% · 和露米一起完整眨眨眼吧",
     "lumi_dock_good_battery_fmt" to "眼健康电量 %d%%！今天节奏超棒",

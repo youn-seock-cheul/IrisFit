@@ -756,7 +756,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "sanctuary_icon_locked_fmt" to "Unlocks at %d completed sessions.",
     "sanctuary_icon_applied_fmt" to "Applied '%s' app icon!",
     "sanctuary_icon_active" to "Active now",
-    "sanctuary_icon_req_fmt" to "Requires %d sessions",
+    "sanctuary_icon_req_fmt" to "%d rest/training sessions",
     "lumi_dock_low_battery_fmt" to "Battery %d%%! Take a quick 20s eye break?",
     "lumi_dock_warn_battery_fmt" to "Battery %d%% · Time for a soft blink reset",
     "lumi_dock_good_battery_fmt" to "Eye battery %d%%! Great rhythm today",

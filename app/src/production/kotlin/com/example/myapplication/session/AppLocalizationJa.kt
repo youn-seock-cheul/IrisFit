@@ -756,7 +756,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "sanctuary_icon_locked_fmt" to "累計 %d回の完了で解放されます。",
     "sanctuary_icon_applied_fmt" to "「%s」アイコンに変更しました！",
     "sanctuary_icon_active" to "適用中",
-    "sanctuary_icon_req_fmt" to "累計 %d回必要",
+    "sanctuary_icon_req_fmt" to "休息・訓練 累計%d回",
     "lumi_dock_low_battery_fmt" to "バッテリー%d%%！20秒ケアで休めませんか？",
     "lumi_dock_warn_battery_fmt" to "バッテリー%d%% · ルミとまばたきしましょう",
     "lumi_dock_good_battery_fmt" to "目のバッテリー%d%%！順調なペースです",
