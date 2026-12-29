@@ -1002,20 +1002,45 @@ object GlobalCheerManager {
     }
 
     fun openNotificationChannelSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            putExtra(Settings.EXTRA_CHANNEL_ID, "irisfit_cheer_channel_v2")
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        val channelId = "irisfit_cheer_channel_v2"
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (notificationManager != null && notificationManager.getNotificationChannel(channelId) == null) {
+            val channel = NotificationChannel(
+                channelId,
+                tr(context, "cheer_notif_channel_name").ifBlank { "IrisFit Cheer" },
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+            runCatching { notificationManager.createNotificationChannel(channel) }
         }
-        runCatching {
-            context.startActivity(intent)
-        }.onFailure {
-            val fallbackIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+
+        val addNewTaskIfNeeded: Intent.() -> Unit = {
+            if (context !is android.app.Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            runCatching { context.startActivity(fallbackIntent) }
         }
+
+        val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+            addNewTaskIfNeeded()
+        }
+        val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addNewTaskIfNeeded()
+        }
+        val appDetailsIntent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", context.packageName, null)
+        ).apply {
+            addNewTaskIfNeeded()
+        }
+
+        val target = listOf(channelIntent, appNotifIntent, appDetailsIntent)
+            .firstOrNull { it.resolveActivity(context.packageManager) != null }
+            ?: appNotifIntent
+
+        runCatching { context.startActivity(target) }
+            .onFailure { runCatching { context.startActivity(appNotifIntent) } }
     }
 
     fun showFatigueAlertNotification(context: Context, title: String, messageText: String, actionType: String) {
