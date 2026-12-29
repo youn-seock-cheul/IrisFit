@@ -46,7 +46,7 @@ object FirebaseCheerRepository {
     private const val CHEER_MESSAGES = "cheer_messages"
     private const val CHEER_REACTIONS = "cheer_reactions"
     private const val MAX_INBOX_DOCUMENTS = 12
-    private const val DELIVERY_STATUS_TIMEOUT_MS = 8_000L
+    private const val DELIVERY_STATUS_TIMEOUT_MS = 2_500L
     private const val LOOKUP_TIMEOUT_MS = 8_000L
 
     private val authLock = Any()
