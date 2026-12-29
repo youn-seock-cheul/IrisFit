@@ -65,7 +65,7 @@ service cloud.firestore {
         data.normalizedHandle.size() > 0 &&
         data.normalizedHandle.size() <= 32 &&
         data.normalizedHandle == data.handle.lower() &&
-        (!('avatarId' in data) || (data.avatarId is int && data.avatarId >= 0 && data.avatarId <= 12)) &&
+        (!('avatarId' in data) || (data.avatarId is int && ((data.avatarId >= 0 && data.avatarId <= 12) || (data.avatarId >= 101 && data.avatarId <= 104)))) &&
         data.updatedAt == request.time &&
         existsAfter(userPath(data.uid)) &&
         getAfter(userPath(data.uid)).data.handleKey == key &&

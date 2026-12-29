@@ -90,7 +90,7 @@ object FirebaseCheerRepository {
 
                 val preferences = runCatching { PreferencesManager(appContext) }.getOrNull()
                 val nickname = preferences?.userNickname.orEmpty().trim()
-                val avatarId = preferences?.selectedProfileZodiacId?.coerceIn(0, 12) ?: 0
+                val avatarId = ProfileAvatarManager.sanitizeAvatarId(preferences?.selectedProfileZodiacId ?: 0)
                 if (nickname.isNotBlank()) {
                     registerProfileForUid(uid, nickname, avatarId = avatarId) { success, errorCode ->
                         if (!success) Log.w(TAG, "Profile sync failed: $errorCode")
@@ -175,7 +175,7 @@ object FirebaseCheerRepository {
         val handle = cleanNickname
         val normalizedHandle = normalizeHandle(handle)
         val key = handleKey(normalizedHandle)
-        val safeAvatarId = avatarId.coerceIn(0, 12)
+        val safeAvatarId = ProfileAvatarManager.sanitizeAvatarId(avatarId)
         val userRef = db.collection(USERS).document(uid)
         val newHandleRef = db.collection(HANDLES).document(key)
 
@@ -274,7 +274,7 @@ object FirebaseCheerRepository {
         val finish: (String?, Int) -> Unit = { resolved, avatarId ->
             if (completed.compareAndSet(false, true)) {
                 timeoutRunnable?.let(handler::removeCallbacks)
-                onResult(resolved, avatarId.coerceIn(0, 12))
+                onResult(resolved, ProfileAvatarManager.sanitizeAvatarId(avatarId))
             }
         }
         timeoutRunnable = Runnable {
@@ -293,7 +293,7 @@ object FirebaseCheerRepository {
                             snapshot.exists() &&
                                 snapshot.getString("normalizedHandle") == normalizedHandle
                         }?.let { snapshot.getString("handle") }
-                        val avatarId = snapshot.getLong("avatarId")?.toInt()?.coerceIn(0, 12) ?: 0
+                        val avatarId = ProfileAvatarManager.sanitizeAvatarId(snapshot.getLong("avatarId")?.toInt() ?: 0)
                         finish(resolvedHandle, avatarId)
                     }
                     .addOnFailureListener { error ->
@@ -353,7 +353,7 @@ object FirebaseCheerRepository {
                     return@ensureAuthenticated
                 }
 
-                val avatarId = preferences?.selectedProfileZodiacId?.coerceIn(0, 12) ?: 0
+                val avatarId = ProfileAvatarManager.sanitizeAvatarId(preferences?.selectedProfileZodiacId ?: 0)
                 val ensureProfileReady: ((Boolean, String?) -> Unit) -> Unit = { cb ->
                     val cacheKey = "$uid:$nickname:$avatarId"
                     if (lastSyncedProfileKey == cacheKey) {

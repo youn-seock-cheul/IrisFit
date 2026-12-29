@@ -430,10 +430,11 @@ object GlobalCheerManager {
             if (handle.isNullOrBlank() || isSelfHandle(context, handle)) {
                 onResult(null, 0)
             } else {
-                friendAvatarCache[handle.trim().lowercase()] = avatarId.coerceIn(0, 12)
+                val safeAvatar = ProfileAvatarManager.sanitizeAvatarId(avatarId)
+                friendAvatarCache[handle.trim().lowercase()] = safeAvatar
                 dynamicAppUsersPool.add(handle)
                 persistDynamicUsers(context)
-                onResult(handle, avatarId.coerceIn(0, 12))
+                onResult(handle, safeAvatar)
             }
         }
     }

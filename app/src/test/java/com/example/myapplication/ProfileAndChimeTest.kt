@@ -14,7 +14,7 @@ class ProfileAndChimeTest {
     @Test
     fun profileAvatar_defaultLumiOnly_locksAll12UntilCollected() {
         val emptyUnlocked = ProfileAvatarManager.unlockedZodiacIds(emptyList())
-        assertEquals(setOf(0), emptyUnlocked)
+        assertEquals(setOf(0, 101, 102, 103, 104), emptyUnlocked)
         assertEquals(0, ProfileAvatarManager.resolveEffectiveZodiacId(1, emptyUnlocked))
         assertEquals(0, ProfileAvatarManager.resolveEffectiveZodiacId(7, emptyUnlocked))
 
