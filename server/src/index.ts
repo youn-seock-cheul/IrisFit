@@ -210,6 +210,56 @@ app.post("/webhook/play-reviews", async (req: Request, res: Response) => {
   res.json({ success: true, ignored: Boolean(ignored), ticketId: ticket.id, status: ticket.status, triage: ticket.rootCauseAnalysis });
 });
 
+app.post("/webhook/app-report", async (req: Request, res: Response) => {
+  const {
+    userFeedback,
+    userContact,
+    appVersion,
+    versionCode,
+    deviceModel,
+    androidVersion,
+    currentScreen,
+    errorLogs,
+    hasScreenshot
+  } = req.body || {};
+
+  if (!userFeedback && !errorLogs) {
+    res.status(400).json({ error: "Missing 'userFeedback' or 'errorLogs'" });
+    return;
+  }
+
+  const metaLine = [
+    `v${appVersion || "?"} (${versionCode || "?"})`,
+    deviceModel || "unknown device",
+    `Android ${androidVersion || "?"}`,
+    currentScreen ? `화면: ${currentScreen}` : null,
+    hasScreenshot ? "스크린샷 첨부됨" : null
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const combinedText = `[앱 내 오류 리포트 | ${metaLine}] ${String(userFeedback || "오류 자동 리포트").trim()}`;
+  const crashText = errorLogs ? String(errorLogs).slice(0, 4000) : undefined;
+
+  console.log(`[Ingest] Received in-app report (${metaLine})`);
+  const { ticket, slackPayload, groupedIntoLeaderId, ignored } = await orchestrator.processIncomingFeedback(
+    "GMAIL",
+    combinedText,
+    userContact ? String(userContact).trim() : undefined,
+    crashText
+  );
+  if (!ignored) {
+    await dispatchTriageNotification(ticket, groupedIntoLeaderId, slackPayload);
+  }
+
+  res.json({
+    success: true,
+    ticketId: ticket.id,
+    ackSent: Boolean(ticket.ackSent),
+    status: ticket.status
+  });
+});
+
 app.post("/webhook/crashlytics", async (req: Request, res: Response) => {
   const { issueTitle, stackTrace, appVersion, versionCode } = req.body;
 

@@ -129,6 +129,7 @@ object GoogleAuthManager {
                                         onResult(true, authResult.user, null)
                                     }
                                     .addOnFailureListener { signError ->
+                                        AppErrorReportBuffer.record("GoogleAuthManager", "Firebase reauth SignInWithGoogle failed", signError)
                                         onResult(false, null, signError.message ?: "google_auth_failed")
                                     }
                             }
@@ -140,17 +141,23 @@ object GoogleAuthManager {
                             }
                             .addOnFailureListener { error ->
                                 Log.w(TAG, "Firebase Auth with Google failed", error)
+                                AppErrorReportBuffer.record("GoogleAuthManager", "Firebase Auth with Google failed", error)
                                 onResult(false, null, error.message ?: "firebase_auth_failed")
                             }
                     }
                 } else {
+                    AppErrorReportBuffer.record("GoogleAuthManager", "Unexpected credential type")
                     onResult(false, null, "Unexpected credential type")
                 }
             } catch (e: GetCredentialException) {
                 Log.w(TAG, "Credential Manager failed: ${e.type}", e)
+                if (!e.type.contains("CANCELED", ignoreCase = true)) {
+                    AppErrorReportBuffer.record("GoogleAuthManager", "Credential Manager failed: ${e.type}", e)
+                }
                 onResult(false, null, e.message ?: "credential_canceled")
             } catch (e: Exception) {
                 Log.w(TAG, "Google Sign-In error", e)
+                AppErrorReportBuffer.record("GoogleAuthManager", "Google Sign-In error", e)
                 onResult(false, null, e.message ?: "unknown_error")
             }
         }

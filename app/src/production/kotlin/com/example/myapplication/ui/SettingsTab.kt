@@ -114,6 +114,10 @@ fun SettingsTab(
     var showAdminPasswordDialog by remember { mutableStateOf(false) }
     var showAdminControlTowerDialog by remember { mutableStateOf(false) }
     var showOnboardingSwipePreview by remember { mutableStateOf(false) }
+    var showBugReportDialog by remember { mutableStateOf(false) }
+    var bugReportScreen by remember { mutableStateOf("SettingsTab") }
+    var bugReportInitialMemo by remember { mutableStateOf("") }
+    var googleAuthError by remember { mutableStateOf<String?>(null) }
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         HealthConnectManager.permissionRequestContract()
     ) { granted ->
@@ -193,6 +197,7 @@ fun SettingsTab(
                     val activity = context as? android.app.Activity ?: return@IrisSettingsRow
                     com.example.myapplication.data.GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
                         if (success && user != null) {
+                            googleAuthError = null
                             googleEmail = com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail() ?: user.email
                             isGoogleLinked = com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()
                             com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
@@ -201,12 +206,40 @@ fun SettingsTab(
                             )
                             sessionModel.billingManager.queryPurchases()
                         } else if (!err.isNullOrBlank()) {
+                            googleAuthError = err
                             Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
                 trailing = { IrisChevron() }
             )
+            if (!googleAuthError.isNullOrBlank()) {
+                IrisRowDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "계정 연결 오류: $googleAuthError",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(
+                        onClick = {
+                            bugReportScreen = "SettingsTab / GoogleAuth"
+                            bugReportInitialMemo = "Google 계정 연결 오류: $googleAuthError"
+                            showBugReportDialog = true
+                        }
+                    ) {
+                        Text("오류 내용 보내기", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             IrisRowDivider()
             IrisSettingsRow(
                 icon = R.drawable.ic_ms_notifications,
@@ -444,6 +477,18 @@ fun SettingsTab(
             )
             IrisRowDivider()
             IrisSettingsRow(
+                icon = R.drawable.ic_ms_info,
+                title = "오류 / 버그 제보하기",
+                subtitle = "앱 진단 로그와 함께 개발팀에 바로 전달",
+                onClick = {
+                    bugReportScreen = "SettingsTab"
+                    bugReportInitialMemo = ""
+                    showBugReportDialog = true
+                },
+                trailing = { IrisChevron() }
+            )
+            IrisRowDivider()
+            IrisSettingsRow(
                 icon = R.drawable.ic_ms_privacy_tip,
                 title = sessionModel.tr("settings_privacy_row"),
                 onClick = { showPrivacyDialog = true },
@@ -504,6 +549,14 @@ fun SettingsTab(
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    if (showBugReportDialog) {
+        BugReportDialog(
+            currentScreen = bugReportScreen,
+            initialFeedback = bugReportInitialMemo,
+            onDismiss = { showBugReportDialog = false }
+        )
     }
 
     if (showColorToneDialog) {

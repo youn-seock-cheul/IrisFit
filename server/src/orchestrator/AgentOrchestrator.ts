@@ -46,6 +46,7 @@ export interface OpsTicket {
   recurrenceCount?: number;
   lastRecurrenceNote?: string;
   replyResult?: UserReplyResult;
+  ackSent?: boolean;
   agentReport?: {
     planSummary?: string;
     designNotes?: string;
@@ -241,6 +242,24 @@ export class AgentOrchestrator {
       createdAt: now,
       updatedAt: now
     };
+
+    if (!existingLeader && source !== 'CRASHLYTICS' && (userContact || reviewId) && process.env.DISABLE_AUTO_ACK !== 'true') {
+      const ackText =
+        "안녕하세요, IrisFit 팀입니다. 소중한 의견과 제보를 잘 받았습니다. " +
+        "보내주신 내용을 꼼꼼히 확인해 더 나은 서비스로 개선하겠습니다. 감사합니다.";
+      try {
+        ticket.replyResult = await this.replyService.sendCompletionReply({
+          ticketId: ticket.id,
+          source,
+          userContact,
+          reviewId,
+          replyText: ackText
+        });
+        ticket.ackSent = true;
+      } catch (err) {
+        console.warn(`[AgentOrchestrator] Auto-ack failed for #${ticket.id}:`, err);
+      }
+    }
 
     this.tickets.set(ticketId, ticket);
     this.saveTickets();
@@ -541,29 +560,15 @@ export class AgentOrchestrator {
       const recurrences = ticket.recurrenceCount || 0;
 
       if (recurrences === 0) {
-        const replyText =
-          ticket.suggestedUserReply ||
-          "안녕하세요, IrisFit 팀입니다. 제보해 주신 문제가 최신 업데이트에서 해결되어 정상화되었습니다. 이용해 주셔서 감사합니다.";
-
-        const replyLogs: string[] = [];
         for (const member of members) {
-          const replyResult = await this.replyService.sendCompletionReply({
-            ticketId: member.id,
-            source: member.source,
-            userContact: member.userContact,
-            reviewId: member.reviewId,
-            replyText
-          });
           member.status = 'COMPLETED';
-          member.replyResult = replyResult;
           member.updatedAt = new Date(nowMs).toISOString();
-          replyLogs.push(`${member.source}:${replyResult.channel}`);
         }
 
         const summary =
           `• *감시 기간*: 48시간 경과 (재발 0건)\n` +
           `• *배포 버전*: versionCode ${ticket.deployedVersionCode}\n` +
-          `• *일괄 회신(${members.length}건)*: ${replyLogs.join(', ')}`;
+          `• *사용자 회신*: 접수 시 1회 자동 회신 완료 (추가 회신 생략)`;
 
         notifications.push({
           ticketId: ticket.id,
