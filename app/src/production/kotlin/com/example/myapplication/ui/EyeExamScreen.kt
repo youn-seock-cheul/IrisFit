@@ -921,6 +921,15 @@ private fun VisualAcuity3DAssessmentScreen(
         pendingIsWrong = false
     }
 
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var previousEyeStep by remember { mutableIntStateOf(eyeStep) }
+    LaunchedEffect(eyeStep) {
+        if (previousEyeStep == 0 && eyeStep == 1) {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        }
+        previousEyeStep = eyeStep
+    }
+
     LaunchedEffect(pendingSelectedIdx) {
         if (pendingSelectedIdx >= 0) {
             kotlinx.coroutines.delay(if (pendingIsWrong) 680L else 230L)
@@ -1043,28 +1052,116 @@ private fun VisualAcuity3DAssessmentScreen(
 
     @Composable
     fun GuideBanner() {
+        val isRightActive = eyeStep == 0
+        val activeEyeColor = if (isRightActive) Color(0xFF0EA5E9) else Color(0xFF8B5CF6)
+        val bannerBg = if (isDark) {
+            activeEyeColor.copy(alpha = 0.16f)
+        } else {
+            activeEyeColor.copy(alpha = 0.10f)
+        }
+        val cover = if (isRightActive) tr("acuity_cover_left") else tr("acuity_cover_right")
+        val task = when (optotype) {
+            AcuityOptotype.LANDOLT -> tr("acuity_task_c")
+            AcuityOptotype.NUMBER -> tr("acuity_task_num")
+            AcuityOptotype.ANIMAL -> tr("acuity_task_animal")
+        }
+
         Surface(
-            color = guideBannerBg,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, borderColor),
+            color = bannerBg,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.5.dp, activeEyeColor.copy(alpha = 0.65f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            val cover = if (eyeStep == 0) tr("acuity_cover_left") else tr("acuity_cover_right")
-            val task = when (optotype) {
-                AcuityOptotype.LANDOLT -> tr("acuity_task_c")
-                AcuityOptotype.NUMBER -> tr("acuity_task_num")
-                AcuityOptotype.ANIMAL -> tr("acuity_task_animal")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // 1. Right Eye Pill
+                    val rightBg = when {
+                        isRightActive -> Color(0xFF0EA5E9)
+                        else -> Color(0xFF10B981).copy(alpha = if (isDark) 0.22f else 0.14f)
+                    }
+                    val rightContent = if (isRightActive) Color.White else Color(0xFF10B981)
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        color = rightBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isRightActive) Icons.Rounded.Visibility else Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = rightContent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "1. $rightStr",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = rightContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // 2. Left Eye Pill
+                    val leftBg = when {
+                        !isRightActive -> Color(0xFF8B5CF6)
+                        isDark -> Color.White.copy(alpha = 0.08f)
+                        else -> Color.Black.copy(alpha = 0.06f)
+                    }
+                    val leftContent = if (!isRightActive) Color.White else mutedText
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        color = leftBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = leftContent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "2. $leftStr",
+                                fontSize = 12.sp,
+                                fontWeight = if (!isRightActive) FontWeight.Bold else FontWeight.Medium,
+                                color = leftContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "$cover · $task",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 16.sp,
+                    color = if (isDark) Color.White else activeEyeColor.copy(alpha = 0.95f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = "$cover $task",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 16.sp,
-                color = mutedText,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-            )
         }
     }
 
