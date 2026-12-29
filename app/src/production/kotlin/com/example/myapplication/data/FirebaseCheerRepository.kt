@@ -46,9 +46,13 @@ object FirebaseCheerRepository {
     private const val CHEER_MESSAGES = "cheer_messages"
     private const val CHEER_REACTIONS = "cheer_reactions"
     private const val MAX_INBOX_DOCUMENTS = 12
-    private const val DELIVERY_STATUS_TIMEOUT_MS = 30_000L
+    private const val DELIVERY_STATUS_TIMEOUT_MS = 8_000L
+    private const val LOOKUP_TIMEOUT_MS = 8_000L
 
     private val authLock = Any()
+
+    @Volatile
+    private var lastSyncedProfileKey: String? = null
 
     @Volatile
     private var authenticationTask: Task<AuthResult>? = null
@@ -250,12 +254,28 @@ object FirebaseCheerRepository {
             return
         }
 
+        val completed = AtomicBoolean(false)
+        val handler = Handler(Looper.getMainLooper())
+        var timeoutRunnable: Runnable? = null
+        val finish: (String?) -> Unit = { resolved ->
+            if (completed.compareAndSet(false, true)) {
+                timeoutRunnable?.let(handler::removeCallbacks)
+                onResult(resolved)
+            }
+        }
+        timeoutRunnable = Runnable {
+            Log.w(TAG, "Handle lookup timed out for $normalizedHandle")
+            finish(null)
+        }
+        handler.postDelayed(timeoutRunnable!!, LOOKUP_TIMEOUT_MS)
+
         ensureAuthenticated(
             onSuccess = {
+                if (completed.get()) return@ensureAuthenticated
                 val key = handleKey(normalizedHandle)
                 db.collection(HANDLES).document(key).get()
                     .addOnSuccessListener { snapshot ->
-                        onResult(
+                        finish(
                             normalizedHandle.takeIf {
                                 snapshot.exists() &&
                                     snapshot.getString("normalizedHandle") == normalizedHandle
@@ -264,11 +284,11 @@ object FirebaseCheerRepository {
                     }
                     .addOnFailureListener { error ->
                         Log.w(TAG, "Handle lookup failed", error)
-                        onResult(null)
+                        finish(null)
                     }
             },
             onFailure = {
-                onResult(null)
+                finish(null)
             }
         )
     }
@@ -319,11 +339,23 @@ object FirebaseCheerRepository {
                     return@ensureAuthenticated
                 }
 
-                registerProfileForUid(uid, nickname) { profileSaved, profileError ->
-                    if (completed.get()) return@registerProfileForUid
+                val ensureProfileReady: ((Boolean, String?) -> Unit) -> Unit = { cb ->
+                    val cacheKey = "$uid:$nickname"
+                    if (lastSyncedProfileKey == cacheKey) {
+                        cb(true, null)
+                    } else {
+                        registerProfileForUid(uid, nickname) { profileSaved, profileError ->
+                            if (profileSaved) lastSyncedProfileKey = cacheKey
+                            cb(profileSaved, profileError)
+                        }
+                    }
+                }
+
+                ensureProfileReady { profileSaved, profileError ->
+                    if (completed.get()) return@ensureProfileReady
                     if (!profileSaved) {
                         finish(CheerDeliveryResult(false, false, "failed", profileError ?: "profile_error"))
-                        return@registerProfileForUid
+                        return@ensureProfileReady
                     }
 
                     resolveRecipientForUid(recipientHandle) { recipient ->
