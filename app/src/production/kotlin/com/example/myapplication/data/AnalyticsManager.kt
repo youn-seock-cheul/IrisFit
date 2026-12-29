@@ -11,7 +11,12 @@ object AnalyticsManager {
     }
 
     fun recordException(throwable: Throwable) {
-        Log.e(TAG, "Crashlytics Exception Captured: ${throwable.localizedMessage}", throwable)
+        val msg = throwable.localizedMessage ?: ""
+        if (msg.contains("delivery_pending", ignoreCase = true)) {
+            Log.i(TAG, "CheerRelay delivery pending guarded: $msg")
+            return
+        }
+        Log.e(TAG, "Crashlytics Exception Captured: $msg", throwable)
         try {
             FirebaseCrashlytics.getInstance().recordException(throwable)
         } catch (e: Exception) {
