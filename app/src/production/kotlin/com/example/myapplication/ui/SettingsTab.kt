@@ -329,6 +329,8 @@ fun SettingsTab(
                     }
                 }
             )
+            val showHealthConnectSetting = false
+            if (showHealthConnectSetting) {
             IrisRowDivider()
             val isHealthConnectUnlocked = sessionModel.entitlementManager.isHealthConnectUnlocked()
             IrisSettingsRow(
@@ -372,6 +374,7 @@ fun SettingsTab(
                     }
                 }
             )
+            }
             IrisRowDivider()
             val outingRunning by com.example.myapplication.service.IrisBuddyOverlayService.isRunning.collectAsState()
             var outingEnabled by remember(outingRunning) {
