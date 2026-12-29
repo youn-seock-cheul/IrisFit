@@ -114,6 +114,9 @@ fun SettingsTab(
     var showAdminPasswordDialog by remember { mutableStateOf(false) }
     var showAdminControlTowerDialog by remember { mutableStateOf(false) }
     var showOnboardingSwipePreview by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var feedbackText by remember { mutableStateOf("") }
+    var feedbackError by remember { mutableStateOf<String?>(null) }
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         HealthConnectManager.permissionRequestContract()
     ) { granted ->

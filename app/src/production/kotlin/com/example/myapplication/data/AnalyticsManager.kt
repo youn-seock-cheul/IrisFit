@@ -35,4 +35,30 @@ object AnalyticsManager {
             Log.w(TAG, "FirebaseCrashlytics log failed: ${e.message}")
         }
     }
+
+    fun logFeedbackSubmitted(feedbackLength: Int, category: String = "general") {
+        logEvent("feedback_submitted", mapOf("length" to feedbackLength, "category" to category))
+    }
+
+    fun logFeedbackValidationFailed(reason: String) {
+        logEvent("feedback_validation_failed", mapOf("reason" to reason))
+    }
+}
+
+object FeedbackValidator {
+    const val MAX_LENGTH = 500
+
+    fun validateAndSanitize(input: String): Result {
+        val sanitized = input.trim()
+        return when {
+            sanitized.isBlank() -> Result.Error("empty")
+            sanitized.length > MAX_LENGTH -> Result.Error("too_long")
+            else -> Result.Success(sanitized)
+        }
+    }
+
+    sealed class Result {
+        data class Success(val text: String) : Result()
+        data class Error(val reason: String) : Result()
+    }
 }

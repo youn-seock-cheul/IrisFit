@@ -19,7 +19,7 @@
 0. **상단 멤버십 · Google 계정 · 연장 결제 사전 알림 카드**: 7상태 구독 요약(`PaywallScreen` 연간 `DEFERRED` 변경/관리 진입) | **Google 계정 연결**(`GoogleAuthManager.signInWithGoogle` + `FirebaseSubscriptionRepository` 동기화) | **연장 결제 사전 알림**(만료 D-30, 15, 7~1일 전 자동 안내).
 1. **알림 (`settings_section_noti`)**: `CareReminderSettings` (스위치 + `POST_NOTIFICATIONS` 요청 + 주기 `20/40/60분` + 시간대 `08~22시`/`평일 09~18시`/`24시간`) + 시스템 알림음 채널 이동.
 2. **일반 (`settings_section_general`)**: 언어 선택(`""/ko/en/ja/es/zh/fr`) | 화면 사용 기록 접근 + **`(?)` `settings_usage_tooltip`** | 건강 데이터 연동 + **`(?)` `settings_health_tooltip`** | 루미 외출 모드 스위치 + **`(?)` `settings_outing_tooltip`** | 화면 컬러톤(`ColorToneDialog`, 6종 `AppColorTone`) | 눈 편한 화면(`Settings.ACTION_DISPLAY_SETTINGS` OS 설정 직행).
-3. **지원 (`settings_section_support`)**: 사용자 피드백 보내기(`ErrorReportManager.reportError` 연동) | 피드백 이메일(`mailto:support@irisfit.app`) | 개인정보처리방침 | 앱 버전 (`settings_version_release_sub` 프로덕션 표기, `BuildConfig.DEBUG`일 때만 `(Build ...)` 노출 및 5연속 탭 `AdminPasswordDialog` 진입).
+3. **지원 (`settings_section_support`)**: 사용자 피드백 보내기(`ErrorReportManager.reportError` 연동, `FeedbackValidator` 최대 500자/공백 검증 및 `AnalyticsManager` 이벤트 추적) | 피드백 이메일(`mailto:support@irisfit.app`) | 개인정보처리방침 | 앱 버전 (`settings_version_release_sub` 프로덕션 표기, `BuildConfig.DEBUG`일 때만 `(Build ...)` 노출 및 5연속 탭 `AdminPasswordDialog` 진입).
 4. **데이터 (`settings_section_data`)**: `[모든 데이터 삭제]` 확인 Dialog → `GuidedSessionViewModel.clearAll()` (`SubscriptionRenewalReminderScheduler.cancel` 포함).
 
 ### 2.2 관리자 컨트롤 타워 (`AdminControlTowerDialog.kt` — Debug 전용)
