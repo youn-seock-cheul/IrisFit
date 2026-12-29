@@ -444,7 +444,10 @@ object GlobalCheerManager {
         AppLocalization.get(lang, "cheer_msg_1"),
         AppLocalization.get(lang, "cheer_msg_2"),
         AppLocalization.get(lang, "cheer_msg_3"),
-        AppLocalization.get(lang, "cheer_msg_4")
+        AppLocalization.get(lang, "cheer_msg_4"),
+        AppLocalization.get(lang, "cheer_msg_5"),
+        AppLocalization.get(lang, "cheer_msg_6"),
+        AppLocalization.get(lang, "cheer_msg_7")
     )
 
     fun setCheerReceivingEnabled(context: Context, enabled: Boolean) {
