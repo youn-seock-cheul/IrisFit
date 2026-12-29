@@ -311,6 +311,11 @@ export class MultiAgentDevOrchestrator {
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       console.log(`[Orchestrator] 3/5 DevAgent attempt ${attempt}/2...`);
+      if (attempt > 1) {
+        this.tools.resetChanges(["app/", "docs/"]);
+        modifiedSet.clear();
+        totalApplied = 0;
+      }
       lastDevPlan = await this.dev.run(ctx, plan, design, feedback);
 
       if (lastDevPlan.edits && lastDevPlan.edits.length > 0) {
@@ -323,22 +328,33 @@ export class MultiAgentDevOrchestrator {
         }
       }
 
+      const diff = this.tools.getGitDiff(["app/"]);
       if (runLocalGradleCheck && totalApplied > 0) {
         console.log(`[Orchestrator] Running Gradle compile & unit test self-check...`);
         const gradle = this.tools.runGradleCheck();
         if (!gradle.ok) {
-          feedback = `Gradle verification failed:\n${gradle.output}`;
+          feedback = `Previous diff:\n${diff.slice(0, 4000)}\n\nGradle verification failed:\n${gradle.output}`;
+          if (attempt === 2) {
+            console.warn("[Orchestrator] Gradle self-check still failed on attempt 2; reverting broken patch.");
+            this.tools.resetChanges(["app/", "docs/"]);
+            modifiedSet.clear();
+            totalApplied = 0;
+          }
           continue;
         }
       }
 
-      const diff = this.tools.getGitDiff(["app/"]);
       console.log(`[Orchestrator] 4/5 SecurityReviewAgent auditing diff...`);
       securityVerdict = await this.security.run(ctx, diff);
       if (securityVerdict.approved) {
         break;
       }
-      feedback = `Security review rejected patch: ${securityVerdict.issues.join("; ")}`;
+      feedback = `Previous diff:\n${diff.slice(0, 4000)}\n\nSecurity review rejected patch: ${securityVerdict.issues.join("; ")}`;
+      if (attempt === 2) {
+        this.tools.resetChanges(["app/", "docs/"]);
+        modifiedSet.clear();
+        totalApplied = 0;
+      }
     }
 
     const docsUpdated: string[] = [];

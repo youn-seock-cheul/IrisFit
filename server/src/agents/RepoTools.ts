@@ -144,6 +144,15 @@ export class RepoTools {
     }
   }
 
+  resetChanges(paths: string[] = ["app/", "docs/"]): void {
+    try {
+      const target = paths.join(" ");
+      execSync(`git checkout -- ${target}`, { cwd: this.repoRoot, stdio: "ignore" });
+    } catch (err) {
+      console.warn("[RepoTools] resetChanges failed:", err);
+    }
+  }
+
   runGradleCheck(tasks: string = ":app:testDebugUnitTest :app:verifyReleaseBoundary :app:compileReleaseKotlin"): {
     ok: boolean;
     output: string;
