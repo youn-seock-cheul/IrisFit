@@ -51,7 +51,7 @@
 
 ## 3. 데이터 설계 & 코어 수식 (`EyeBatteryEngine.kt` & Sensors)
 
-1. **미측정 방어**: `!screenTimeMeasured` → `eyeHealthScore = -1`, `fatigueStatus = UNMEASURED`.
+1. **미측정 방어**: `!screenTimeMeasured` 및 신규 설치/미측정 상태 시 `null` 대신 `EyeBatterySnapshot(-1, 0, false)` 반환 (`eyeHealthScore = -1`, `fatigueStatus = UNMEASURED`).
 2. **아침 배터리 (`morningBattery`)**: 수면 없음 `100%`; 수면만 존재 시 $\text{round}(60 + 40 \times \frac{\text{clamp}(\text{sleepMin},0,480)}{480})$; 깊은 수면(`deepSleepRatio`) 포함 시 $\text{round}(60 + 32 \times \frac{\text{sleepMin}}{480} + 8 \times \min(1, \frac{\text{deepRatio}}{0.20}))$ (범위 `60~100%`).
 3. **활동 보너스 (`activityBonus`)**: `floor(steps / 2,000) + (outdoorMinutes / 30)` (최대 `+10%`, `outdoorMinutes`는 현행 항상 `0`). 시작 용량 `min(100, initialBattery + activityRecovery)`.
 4. **가중 화면 사용량 (`ScreenTimeManager` + `ScreenUseWeighting`)**: `[startOfDay - 24h, now]` `UsageEvents` 조회 후 당일 클리핑(자사 제외).

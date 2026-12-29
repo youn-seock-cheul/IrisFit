@@ -49,9 +49,9 @@ object EyeBatterySnapshotStore {
             val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             migrateLegacyIfNeeded(prefs, LocalDate.now().toString())
 
-            if (!prefs.getBoolean("snapshot_${date}_measured", false)) return@withLock null
+            if (!prefs.getBoolean("snapshot_${date}_measured", false)) return@withLock EyeBatterySnapshot(-1, 0, false)
             val score = prefs.getInt("snapshot_${date}_score", -1)
-            if (score !in 0..100) return@withLock null
+            if (score !in 0..100 && score != -1) return@withLock EyeBatterySnapshot(-1, 0, false)
             val mins = prefs.getInt("snapshot_${date}_screen_minutes", 0).coerceAtLeast(0)
             val lastObserved = prefs.getString("last_observed_day", date) ?: date
             val isConfirmed = prefs.getBoolean("snapshot_${date}_confirmed", false) || date < lastObserved

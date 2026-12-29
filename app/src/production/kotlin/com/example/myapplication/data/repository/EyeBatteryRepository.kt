@@ -83,9 +83,9 @@ object EyeBatteryRepository {
             try {
                 val prefs = getPrefs(context)
                 val today = LocalDate.now().toString()
-                if (!prefs.getBoolean("snapshot_${today}_measured", false)) return null
+                if (!prefs.getBoolean("snapshot_${today}_measured", false)) return EyeBatterySnapshot(-1, 0, false)
                 val score = prefs.getInt("snapshot_${today}_score", -1)
-                if (score !in 0..100) return null
+                if (score !in 0..100 && score != -1) return EyeBatterySnapshot(-1, 0, false)
                 val mins = prefs.getInt("snapshot_${today}_screen_minutes", 0).coerceAtLeast(0)
                 val lastObserved = prefs.getString("last_observed_day", today) ?: today
                 val isConfirmed = prefs.getBoolean("snapshot_${today}_confirmed", false) || today < lastObserved
@@ -95,7 +95,7 @@ object EyeBatteryRepository {
             }
         } else {
             // 백그라운드 IO에서 락 점유 중일 경우 메인 스레드를 블로킹하지 않고 인메모리 Flow 수치 즉시 반환 (ANR 0%)
-            return _currentSnapshotFlow.value
+            return _currentSnapshotFlow.value ?: EyeBatterySnapshot(-1, 0, false)
         }
     }
 
