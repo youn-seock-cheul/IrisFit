@@ -121,8 +121,8 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
         lang: String,
         recordsSuccess: Boolean = true
     ): Bitmap {
-        val width = 800
-        val height = if (index in listOf(1, 2, 3, 4)) 380 else 180
+        val width = 560
+        val height = 220
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint().apply { isAntiAlias = true }
@@ -138,14 +138,14 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
 
         val cardRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
         val cardPath = android.graphics.Path().apply {
-            addRoundRect(cardRect, 48f, 48f, android.graphics.Path.Direction.CW)
+            addRoundRect(cardRect, 36f, 36f, android.graphics.Path.Direction.CW)
         }
         canvas.save()
         canvas.clipPath(cardPath)
 
-        // Vibrant 2-stop vertical gradient matching battery status
+        // Vibrant 2-stop gradient matching battery status
         paint.shader = android.graphics.LinearGradient(
-            0f, 0f, width.toFloat() * 0.35f, height.toFloat(),
+            0f, 0f, width.toFloat(), height.toFloat(),
             Color.parseColor(topHex as String),
             Color.parseColor(bottomHex as String),
             android.graphics.Shader.TileMode.CLAMP
@@ -153,53 +153,45 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
         canvas.drawRect(cardRect, paint)
         paint.shader = null
 
-        // Subtle luminous glow behind Lumi
+        // Subtle luminous glow behind Lumi on the right
         paint.shader = android.graphics.RadialGradient(
-            width / 2f, height * 0.78f, 220f,
+            width * 0.78f, height * 0.68f, 145f,
             Color.argb(65, 255, 255, 255),
             Color.TRANSPARENT,
             android.graphics.Shader.TileMode.CLAMP
         )
-        canvas.drawCircle(width / 2f, height * 0.78f, 220f, paint)
+        canvas.drawCircle(width * 0.78f, height * 0.68f, 145f, paint)
         paint.shader = null
 
-        // Top row: subtle brand pill (left) + today's rest/training pill (right)
-        paint.color = Color.argb(180, 255, 255, 255)
+        // Left side: Brand + Big Score + 1-line playful headline
+        paint.textAlign = Paint.Align.LEFT
+        paint.color = Color.argb(190, 255, 255, 255)
+        paint.textSize = 20f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        val careSuffix = if (recordsSuccess) " · ${rests}휴식 ${games}훈련" else ""
+        canvas.drawText("IrisFit$careSuffix", 28f, 42f, paint)
+
+        val scoreStr = if (score < 0) AppLocalization.get(lang, "not_measured") else "${score}%"
+        paint.color = Color.WHITE
+        paint.textSize = if (score < 0) 34f else 52f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        canvas.drawText("$emoji $scoreStr", 28f, 112f, paint)
+
         paint.textSize = 22f
         paint.typeface = Typeface.DEFAULT_BOLD
-        paint.textAlign = Paint.Align.LEFT
-        canvas.drawText("IrisFit", 36f, 48f, paint)
-
-        if (recordsSuccess) {
-            paint.textAlign = Paint.Align.RIGHT
-            paint.typeface = Typeface.DEFAULT
-            paint.color = Color.argb(210, 255, 255, 255)
-            val careText = "${AppLocalization.get(lang, "widget_rest_done")} $rests · ${AppLocalization.get(lang, "widget_training_done")} $games"
-            canvas.drawText(careText, width - 36f, 48f, paint)
-        }
-
-        // Center Score + Emoji
-        val scoreStr = if (score < 0) AppLocalization.get(lang, "not_measured") else "${score}%"
-        paint.textAlign = Paint.Align.CENTER
-        paint.color = Color.WHITE
-        paint.textSize = if (score < 0) 40f else 56f
-        paint.typeface = Typeface.DEFAULT_BOLD
-        canvas.drawText("$emoji $scoreStr", width / 2f, 106f, paint)
-
-        // Playful 1-line headline
-        paint.textSize = 26f
-        paint.typeface = Typeface.DEFAULT_BOLD
         paint.color = Color.argb(242, 255, 255, 255)
-        canvas.drawText(AppLocalization.get(lang, headlineKey as String), width / 2f, 148f, paint)
+        val headline = AppLocalization.get(lang, headlineKey as String)
+        canvas.drawText(headline, 28f, 166f, paint)
 
-        // Peeking 3D Lumi mascot anchored at bottom center
+        // Right side: Peeking 3D Lumi mascot anchored at bottom-right
         val lumiBitmap = runCatching {
             android.graphics.BitmapFactory.decodeResource(context.resources, moodResId as Int)
         }.getOrNull()
         if (lumiBitmap != null) {
-            val targetH = 222f
+            val targetH = 192f
             val targetW = targetH * (lumiBitmap.width.toFloat() / lumiBitmap.height.coerceAtLeast(1).toFloat())
-            val left = (width - targetW) / 2f
+            val rightMargin = 16f
+            val left = (width - targetW - rightMargin).coerceAtLeast(width * 0.56f)
             val top = height - targetH
             val dstRect = RectF(left, top, left + targetW, height.toFloat())
             canvas.drawBitmap(lumiBitmap, null, dstRect, Paint(Paint.FILTER_BITMAP_FLAG))
