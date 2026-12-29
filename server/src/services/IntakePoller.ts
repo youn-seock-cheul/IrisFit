@@ -144,6 +144,7 @@ export class IntakePoller {
           userContact
         });
 
+        await this.markGmailAsRead(gmail, msgId);
         this.state.seenGmailIds.push(msgId);
         ingested += 1;
       }
@@ -151,6 +152,26 @@ export class IntakePoller {
       console.warn("[IntakePoller] Gmail poll failed:", err);
     }
     return ingested;
+  }
+
+  private async markGmailAsRead(
+    gmail: ReturnType<typeof google.gmail>,
+    msgId: string
+  ): Promise<void> {
+    try {
+      await gmail.users.messages.modify({
+        userId: "me",
+        id: msgId,
+        requestBody: {
+          removeLabelIds: ["UNREAD"]
+        }
+      });
+    } catch (err: any) {
+      console.warn(
+        `[IntakePoller] Failed to mark Gmail ${msgId} as read (ensure https://www.googleapis.com/auth/gmail.modify scope is granted):`,
+        err?.message || err
+      );
+    }
   }
 
   private async pollPlayReviews(): Promise<number> {
