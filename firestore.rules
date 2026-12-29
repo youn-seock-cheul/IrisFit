@@ -53,7 +53,7 @@ service cloud.firestore {
     }
 
     function validHandle(data, key) {
-      return data.keys().hasOnly(['uid', 'handle', 'normalizedHandle', 'updatedAt']) &&
+      return data.keys().hasOnly(['uid', 'handle', 'normalizedHandle', 'updatedAt', 'avatarId']) &&
         data.keys().hasAll(['uid', 'handle', 'normalizedHandle', 'updatedAt']) &&
         signedIn() &&
         data.uid == request.auth.uid &&
@@ -65,6 +65,7 @@ service cloud.firestore {
         data.normalizedHandle.size() > 0 &&
         data.normalizedHandle.size() <= 32 &&
         data.normalizedHandle == data.handle.lower() &&
+        (!('avatarId' in data) || (data.avatarId is int && data.avatarId >= 0 && data.avatarId <= 12)) &&
         data.updatedAt == request.time &&
         existsAfter(userPath(data.uid)) &&
         getAfter(userPath(data.uid)).data.handleKey == key &&

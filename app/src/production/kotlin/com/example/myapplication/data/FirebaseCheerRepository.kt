@@ -90,8 +90,9 @@ object FirebaseCheerRepository {
 
                 val preferences = runCatching { PreferencesManager(appContext) }.getOrNull()
                 val nickname = preferences?.userNickname.orEmpty().trim()
+                val avatarId = preferences?.selectedProfileZodiacId?.coerceIn(0, 12) ?: 0
                 if (nickname.isNotBlank()) {
-                    registerProfileForUid(uid, nickname) { success, errorCode ->
+                    registerProfileForUid(uid, nickname, avatarId = avatarId) { success, errorCode ->
                         if (!success) Log.w(TAG, "Profile sync failed: $errorCode")
                     }
                 }
@@ -161,6 +162,7 @@ object FirebaseCheerRepository {
         uid: String,
         nickname: String,
         tagCode: String = "",
+        avatarId: Int = 0,
         onResult: (Boolean, String?) -> Unit
     ) {
         val cleanNickname = nickname.trim().take(16)
@@ -173,6 +175,7 @@ object FirebaseCheerRepository {
         val handle = cleanNickname
         val normalizedHandle = normalizeHandle(handle)
         val key = handleKey(normalizedHandle)
+        val safeAvatarId = avatarId.coerceIn(0, 12)
         val userRef = db.collection(USERS).document(uid)
         val newHandleRef = db.collection(HANDLES).document(key)
 
@@ -195,6 +198,7 @@ object FirebaseCheerRepository {
                     "uid" to uid,
                     "handle" to handle,
                     "normalizedHandle" to normalizedHandle,
+                    "avatarId" to safeAvatarId,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -248,24 +252,34 @@ object FirebaseCheerRepository {
         rawHandle: String,
         onResult: (String?) -> Unit
     ) {
+        resolveRegisteredHandleWithAvatar(context, rawHandle) { handle, _ ->
+            onResult(handle)
+        }
+    }
+
+    fun resolveRegisteredHandleWithAvatar(
+        context: Context,
+        rawHandle: String,
+        onResult: (String?, Int) -> Unit
+    ) {
         val normalizedHandle = normalizeHandle(rawHandle)
         if (normalizedHandle.isBlank()) {
-            onResult(null)
+            onResult(null, 0)
             return
         }
 
         val completed = AtomicBoolean(false)
         val handler = Handler(Looper.getMainLooper())
         var timeoutRunnable: Runnable? = null
-        val finish: (String?) -> Unit = { resolved ->
+        val finish: (String?, Int) -> Unit = { resolved, avatarId ->
             if (completed.compareAndSet(false, true)) {
                 timeoutRunnable?.let(handler::removeCallbacks)
-                onResult(resolved)
+                onResult(resolved, avatarId.coerceIn(0, 12))
             }
         }
         timeoutRunnable = Runnable {
             Log.w(TAG, "Handle lookup timed out for $normalizedHandle")
-            finish(null)
+            finish(null, 0)
         }
         handler.postDelayed(timeoutRunnable!!, LOOKUP_TIMEOUT_MS)
 
@@ -275,20 +289,20 @@ object FirebaseCheerRepository {
                 val key = handleKey(normalizedHandle)
                 db.collection(HANDLES).document(key).get()
                     .addOnSuccessListener { snapshot ->
-                        finish(
-                            normalizedHandle.takeIf {
-                                snapshot.exists() &&
-                                    snapshot.getString("normalizedHandle") == normalizedHandle
-                            }?.let { snapshot.getString("handle") }
-                        )
+                        val resolvedHandle = normalizedHandle.takeIf {
+                            snapshot.exists() &&
+                                snapshot.getString("normalizedHandle") == normalizedHandle
+                        }?.let { snapshot.getString("handle") }
+                        val avatarId = snapshot.getLong("avatarId")?.toInt()?.coerceIn(0, 12) ?: 0
+                        finish(resolvedHandle, avatarId)
                     }
                     .addOnFailureListener { error ->
                         Log.w(TAG, "Handle lookup failed", error)
-                        finish(null)
+                        finish(null, 0)
                     }
             },
             onFailure = {
-                finish(null)
+                finish(null, 0)
             }
         )
     }
@@ -339,12 +353,13 @@ object FirebaseCheerRepository {
                     return@ensureAuthenticated
                 }
 
+                val avatarId = preferences?.selectedProfileZodiacId?.coerceIn(0, 12) ?: 0
                 val ensureProfileReady: ((Boolean, String?) -> Unit) -> Unit = { cb ->
-                    val cacheKey = "$uid:$nickname"
+                    val cacheKey = "$uid:$nickname:$avatarId"
                     if (lastSyncedProfileKey == cacheKey) {
                         cb(true, null)
                     } else {
-                        registerProfileForUid(uid, nickname) { profileSaved, profileError ->
+                        registerProfileForUid(uid, nickname, avatarId = avatarId) { profileSaved, profileError ->
                             if (profileSaved) lastSyncedProfileKey = cacheKey
                             cb(profileSaved, profileError)
                         }

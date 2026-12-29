@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -28,6 +29,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.myapplication.data.GlobalCheerManager
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.data.SnowmanCollectionItem
@@ -470,6 +473,7 @@ fun CheerTab(
         var showFriendSearchDialog by remember { mutableStateOf(false) }
         var searchQuery by remember { mutableStateOf("") }
         var selectedTarget by remember { mutableStateOf("") }
+        var selectedTargetAvatarId by remember { mutableIntStateOf(0) }
         var remoteVerifiedTarget by remember { mutableStateOf("") }
         var isCheckingHandle by remember { mutableStateOf(false) }
         var isSending by remember { mutableStateOf(false) }
@@ -486,6 +490,7 @@ fun CheerTab(
                 showFriendSearchDialog = false
                 searchQuery = ""
                 selectedTarget = ""
+                selectedTargetAvatarId = 0
                 remoteVerifiedTarget = ""
                 customCheerText = ""
                 hasSearched = false
@@ -503,19 +508,22 @@ fun CheerTab(
                     isCheckingHandle = false
                     remoteVerifiedTarget = ""
                     selectedTarget = ""
+                    selectedTargetAvatarId = 0
                 } else {
                     isCheckingHandle = true
                     remoteVerifiedTarget = ""
                     val sequence = ++lookupSequence
-                    GlobalCheerManager.resolveRegisteredRecipient(context, query) { handle ->
+                    GlobalCheerManager.resolveRegisteredRecipientWithAvatar(context, query) { handle, avatarId ->
                         if (sequence == lookupSequence) {
                             isCheckingHandle = false
                             if (!handle.isNullOrBlank() && !GlobalCheerManager.isSelfHandle(context, handle)) {
                                 remoteVerifiedTarget = handle
                                 selectedTarget = handle
+                                selectedTargetAvatarId = avatarId
                             } else {
                                 remoteVerifiedTarget = ""
                                 selectedTarget = ""
+                                selectedTargetAvatarId = 0
                             }
                         }
                     }
@@ -578,25 +586,49 @@ fun CheerTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = sessionModel.tr("cheer_target_label"),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = if (isVerifiedSelected) {
-                                    sessionModel.tr("cheer_verified_recipient_fmt").format(selectedTarget)
-                                } else {
-                                    sessionModel.tr("cheer_search_placeholder")
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = if (isVerifiedSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isVerifiedSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (isVerifiedSelected) {
+                                LumiAvatarCanvas(
+                                    avatarSizeDp = 38.dp,
+                                    partnerThemeIdOverride = selectedTargetAvatarId
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = sessionModel.tr("cheer_target_label"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = if (isVerifiedSelected) {
+                                        sessionModel.tr("cheer_verified_recipient_fmt").format(selectedTarget)
+                                    } else {
+                                        sessionModel.tr("cheer_search_placeholder")
+                                    },
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isVerifiedSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isVerifiedSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
@@ -731,17 +763,68 @@ fun CheerTab(
         }
 
         if (showFriendSearchDialog) {
-            AlertDialog(
+            Dialog(
                 onDismissRequest = { showFriendSearchDialog = false },
-                title = {
-                    Text(
-                        text = sessionModel.tr("btn_search"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .widthIn(max = 440.dp)
+                        .wrapContentHeight(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 6.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        // Header
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = sessionModel.tr("btn_search"),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp
+                                    )
+                                    Text(
+                                        text = sessionModel.tr("cheer_search_placeholder"),
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { showFriendSearchDialog = false }) {
+                                Icon(Icons.Rounded.Close, contentDescription = sessionModel.tr("btn_close"))
+                            }
+                        }
+
+                        // Search Bar
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -752,7 +835,11 @@ fun CheerTab(
                                 onValueChange = { input ->
                                     searchQuery = input
                                     hasSearched = false
-                                    selectedTarget = GlobalCheerManager.findExactVerifiedFriend(context, input).orEmpty()
+                                    val exact = GlobalCheerManager.findExactVerifiedFriend(context, input).orEmpty()
+                                    selectedTarget = exact
+                                    if (exact.isNotBlank()) {
+                                        selectedTargetAvatarId = GlobalCheerManager.getCachedFriendAvatarId(exact)
+                                    }
                                 },
                                 placeholder = { Text(sessionModel.tr("cheer_search_placeholder"), fontSize = 12.sp) },
                                 leadingIcon = {
@@ -762,17 +849,27 @@ fun CheerTab(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = {
+                                            searchQuery = ""
+                                            hasSearched = false
+                                        }) {
+                                            Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                },
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions = KeyboardActions(onSearch = { performSearch() }),
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)
                             )
                             Button(
                                 onClick = performSearch,
                                 enabled = searchQuery.isNotBlank() && !isCheckingHandle,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.height(52.dp)
                             ) {
                                 if (isCheckingHandle) {
                                     CircularProgressIndicator(
@@ -781,30 +878,145 @@ fun CheerTab(
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
                                 } else {
-                                    Text(sessionModel.tr("btn_search"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(sessionModel.tr("btn_search"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
 
+                        // Status / Verified Search Result Card
+                        when {
+                            isSelfTyped -> {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = sessionModel.tr("cheer_err_self_send"),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                            isCheckingHandle -> {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Text(
+                                            text = sessionModel.tr("cheer_checking_handle"),
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            hasSearched && isVerifiedSelected -> {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showFriendSearchDialog = false }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            LumiAvatarCanvas(
+                                                avatarSizeDp = 44.dp,
+                                                partnerThemeIdOverride = selectedTargetAvatarId
+                                            )
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = selectedTarget,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
+                                                Text(
+                                                    text = sessionModel.tr("cheer_verified_recipient_fmt").format(selectedTarget),
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                        Button(
+                                            onClick = { showFriendSearchDialog = false },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(sessionModel.tr("cheer_selected_label"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                            hasSearched && !isVerifiedSelected -> {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = sessionModel.tr("cheer_user_not_found_hint"),
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Recent Friends List OR Friendly Empty State Card
                         if (localSearchResults.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                localSearchResults.take(6).forEach { handle ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = sessionModel.tr("cheer_target_label"),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                localSearchResults.take(5).forEach { handle ->
                                     val selected = selectedTarget.equals(handle, ignoreCase = true)
+                                    val cachedAvatarId = GlobalCheerManager.getCachedFriendAvatarId(handle)
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
                                                 selectedTarget = handle
+                                                selectedTargetAvatarId = cachedAvatarId
                                                 searchQuery = handle
                                                 hasSearched = true
                                                 showFriendSearchDialog = false
                                             },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = if (selected) {
-                                            MaterialTheme.colorScheme.primaryContainer
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                                         } else {
                                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                        }
+                                        },
+                                        border = BorderStroke(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        )
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -813,118 +1025,60 @@ fun CheerTab(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = handle,
-                                                fontSize = 13.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            )
-                                            if (selected) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.CheckCircle,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                LumiAvatarCanvas(
+                                                    avatarSizeDp = 36.dp,
+                                                    partnerThemeIdOverride = cachedAvatarId
+                                                )
+                                                Text(
+                                                    text = handle,
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
                                                 )
                                             }
+                                            Icon(
+                                                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Send,
+                                                contentDescription = null,
+                                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                modifier = Modifier.size(18.dp)
+                                            )
                                         }
                                     }
                                 }
                             }
-                        }
-
-                        when {
-                            isSelfTyped -> {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = sessionModel.tr("cheer_err_self_send"),
-                                        fontSize = 11.5.sp,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                            isCheckingHandle -> {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = sessionModel.tr("cheer_checking_handle"),
-                                        fontSize = 11.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                            hasSearched && isVerifiedSelected -> {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        } else if (searchResults.isEmpty() && !hasSearched) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { showFriendSearchDialog = false }
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Text(
-                                        text = sessionModel.tr("cheer_verified_recipient_fmt").format(selectedTarget),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                    LumiAvatarCanvas(
+                                        avatarSizeDp = 46.dp,
+                                        lumiState = LumiState.ANALYZE
                                     )
-                                }
-                            }
-                            hasSearched && !isVerifiedSelected -> {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = sessionModel.tr("cheer_user_not_found_hint"),
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 16.sp,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                            searchResults.isEmpty() -> {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
                                     Text(
                                         text = sessionModel.tr("cheer_no_friends_yet_hint"),
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 16.sp,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    if (isVerifiedSelected) {
-                        Button(onClick = { showFriendSearchDialog = false }) {
-                            Text(sessionModel.tr("cheer_selected_label"))
-                        }
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showFriendSearchDialog = false }) {
-                        Text(sessionModel.tr("btn_close"))
-                    }
                 }
-            )
+            }
         }
     }
 
