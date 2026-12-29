@@ -839,7 +839,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "cheer_delivery_pending" to "El saludo se guardó, pero aún se confirma la entrega. Revisa la bandeja en un momento.",
     "cheer_delivery_failed" to "El saludo se guardó, pero falló la notificación push. El destinatario podrá verlo al abrir la aplicación.",
     "btn_save" to "Guardar",
-    "cheer_search_placeholder" to "Buscar apodo o nombre#etiqueta",
+    "cheer_search_placeholder" to "Buscar apodo de amigo",
     "cheer_select_target_hint" to "Selecciona o escribe el perfil de un amigo.",
     "cheer_send_btn" to "Enviar saludo y crecer",
     "cheer_send_other_phone_btn" to "Enviar enlace a otro teléfono",

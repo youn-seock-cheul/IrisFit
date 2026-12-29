@@ -839,7 +839,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "cheer_delivery_pending" to "L'encouragement est enregistré, mais la livraison est encore en cours de vérification. Consultez bientôt la boîte de réception.",
     "cheer_delivery_failed" to "L'encouragement est enregistré, mais la notification push a échoué. Le destinataire pourra le voir en ouvrant l'application.",
     "btn_save" to "Enregistrer",
-    "cheer_search_placeholder" to "Rechercher un pseudo ou nom#tag",
+    "cheer_search_placeholder" to "Rechercher le pseudo d'un ami",
     "cheer_select_target_hint" to "Sélectionnez ou saisissez d'abord un profil ami.",
     "cheer_send_btn" to "Envoyer et faire grandir",
     "cheer_send_other_phone_btn" to "Envoyer un lien vers un autre téléphone",
