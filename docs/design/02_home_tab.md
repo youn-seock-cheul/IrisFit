@@ -2,7 +2,7 @@
 
 - **문서 ID**: `SPEC-02-HOME`
 - **관련 파일**: `HomeTab.kt`, `WellnessHome.kt`, `RestHistoryCard.kt`, `GuidedSessionCard.kt`, `EyeBatteryEngine.kt`, `EyeBatteryCalculator.kt`, `EyeBatterySnapshotStore.kt`, `EyeBatteryRepository.kt`, `EyePedometerCalculator.kt`, `HealthBatterySummaryFormatter.kt`, `ScreenTimeManager.kt`, `ScreenUseWeighting.kt`, `SmartDevicePoseDetector.kt`, `PoseClassifier.kt`, `HealthConnectManager.kt`, `HealthConnectRationaleActivity.kt`, `GuidedSessionViewModel.kt`
-- **미사용(Dead Code) 참조 파일**: `BatteryTrendCard.kt` (인라인 `rhythmCard`로 대체), `UsageAccessDisclosureDialog.kt` (미호출)
+- **미사용(Dead Code) 참조 파일**: `BatteryTrendCard.kt` (인라인 `rhythmCard`로 대체)
 - **상태**: `[~]` 프로덕션 핵심 기능 & 유료앱 표준 UX 다국어 정화 완료 (`handheld` 자세 분 단위 미기록만 잔존)
 
 ---
@@ -29,6 +29,7 @@
 │  ├─ 링 하단 오버랩 상태 필 (`쾌적`/`초기 피로`/`피로 누적`/`휴식 시급`/`미측정`) │
 │  ├─ 2행 프로스트 글래스 요약 카드: [오늘의 사용 시간] + [권장 휴식 상태 & descKey] │
 │  ├─ 3액션 타일: [눈 자가점검] [원근 조절] [시선 추적]   │  <-- min 12sp, 확대 글꼴 비축소, shortText
+│  ├─ Usage Access 미허용 배너 (`!hasUsageStatsPermission`)│  <-- [권한 안내] → UsageAccessDisclosureDialog (삭제 금지)
 │  ├─ 인라인 Health Connect 섹션: [새로고침] [관리] + 요약│  <-- 다국어 폴백 (health_empty_summary / health_sleep_only_fmt)
 │  └─ [ sns_share ] TextButton                           │
 ├────────────────────────────────────────────────────────┤

@@ -54,4 +54,46 @@ class IrisFitQaRegressionTest {
         reopened.save(record)
         assertEquals(listOf(record), reopened.records())
     }
+
+    @Test
+    fun wellnessHomeRetainsUsageAccessBannerAndDisclosureDialog() {
+        val requiredKeys = listOf(
+            "usage_perm_title",
+            "usage_perm_desc",
+            "usage_perm_btn",
+            "usage_access_title",
+            "usage_access_body",
+            "usage_access_open_settings"
+        )
+        listOf("ko", "en", "ja", "es", "zh", "fr").forEach { lang ->
+            requiredKeys.forEach { key ->
+                val value = AppLocalization.get(lang, key)
+                assertFalse("Missing localization for $lang:$key", value.isBlank() || value == key)
+            }
+        }
+
+        val candidates = listOf(
+            java.io.File("src/production/kotlin/com/example/myapplication/ui/WellnessHome.kt"),
+            java.io.File("app/src/production/kotlin/com/example/myapplication/ui/WellnessHome.kt")
+        )
+        val wellnessHomeFile = candidates.firstOrNull { it.exists() }
+            ?: error("WellnessHome.kt not found in expected module paths")
+        val source = wellnessHomeFile.readText()
+        assertFalse(
+            "WellnessHome.kt must retain hasUsageStatsPermission check",
+            !source.contains("hasUsageStatsPermission")
+        )
+        assertFalse(
+            "WellnessHome.kt must retain home_usage_permission_banner",
+            !source.contains("home_usage_permission_banner")
+        )
+        assertFalse(
+            "WellnessHome.kt must retain UsageAccessDisclosureDialog",
+            !source.contains("UsageAccessDisclosureDialog")
+        )
+        assertFalse(
+            "WellnessHome.kt must retain openUsageStatsSettings",
+            !source.contains("openUsageStatsSettings")
+        )
+    }
 }
