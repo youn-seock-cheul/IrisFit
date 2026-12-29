@@ -701,7 +701,11 @@ object GlobalCheerManager {
                 message = selectedMessage
             ) { delivery ->
                 cheerSendInFlight = false
-                if (!delivery.delivered) {
+                    if (!delivery.delivered) {
+                    AppErrorReportBuffer.record(
+                        "CheerRelay",
+                        "Cheer delivery incomplete: status=${delivery.status}, stored=${delivery.stored}, code=${delivery.failureCode}"
+                    )
                     if (delivery.stored) {
                         getPrefs(context).edit()
                             .putLong(KEY_LAST_SENT_TIMESTAMP, System.currentTimeMillis())
