@@ -464,11 +464,15 @@ class IrisBuddyOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val zodiacId = PreferencesManager(this).selectedProfileZodiacId
+        val isMoodAvatar = zodiacId in 101..104
         val avatarResId = getProfileAvatarDrawableRes(zodiacId)
         val avatarIv = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f))
             setImageResource(avatarResId)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = if (isMoodAvatar) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            if (isMoodAvatar) {
+                setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
+            }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#2610B981"))
@@ -803,6 +807,10 @@ class IrisBuddyOverlayService : Service() {
 
     private fun getProfileAvatarDrawableRes(zodiacId: Int): Int {
         return when (zodiacId) {
+            101 -> R.drawable.lumi_mood_1_optimal
+            102 -> R.drawable.lumi_mood_2_caution
+            103 -> R.drawable.lumi_mood_3_warning
+            104 -> R.drawable.lumi_mood_4_danger
             1 -> R.drawable.snowman_zodiac_01
             2 -> R.drawable.snowman_zodiac_02
             3 -> R.drawable.snowman_zodiac_03
