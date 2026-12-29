@@ -4,12 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.FileProvider
 import com.example.myapplication.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 data class AppReportResult(
     val sentViaServer: Boolean,
@@ -91,5 +96,69 @@ object AppReportSender {
             runCatching { context.startActivity(intent) }
         }
         AppReportResult(sentViaServer = false)
+    }
+
+    /**
+     * Opens the user's email app directly with a clean compose body and attaches a compressed
+     * `.zip` diagnostic log file (hidden from the editable body text).
+     */
+    fun launchFeedbackEmailWithCompressedLog(context: Context): Boolean {
+        val logUri = runCatching {
+            val dir = File(context.cacheDir, "diag_logs").apply { mkdirs() }
+            val zipFile = File(dir, "irisfit_diag_log.zip")
+            val diagContent = buildString {
+                appendLine("=== IrisFit Diagnostic Log ===")
+                appendLine("AppVersion: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                appendLine()
+                val recentLogs = AppErrorReportBuffer.dumpRecentLogs()
+                if (recentLogs.isNotBlank()) {
+                    appendLine(recentLogs)
+                } else {
+                    appendLine("(No recent runtime errors recorded)")
+                }
+            }
+            ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+                zos.putNextEntry(ZipEntry("irisfit_diagnostic_log.txt"))
+                zos.write(diagContent.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", zipFile)
+        }.getOrNull()
+
+        val subject = "[IrisFit Feedback / Bug Report] v${BuildConfig.VERSION_NAME}"
+        if (logUri != null) {
+            val emailSelector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(SUPPORT_EMAIL))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, "")
+                putExtra(Intent.EXTRA_STREAM, logUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is android.app.Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                selector = emailSelector
+            }
+            val launched = runCatching {
+                context.startActivity(sendIntent)
+                true
+            }.getOrDefault(false)
+            if (launched) return true
+        }
+
+        val fallbackIntent = Intent(
+            Intent.ACTION_SENDTO,
+            Uri.parse("mailto:$SUPPORT_EMAIL?subject=${Uri.encode(subject)}")
+        ).apply {
+            if (context !is android.app.Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        return runCatching {
+            context.startActivity(fallbackIntent)
+            true
+        }.getOrDefault(false)
     }
 }

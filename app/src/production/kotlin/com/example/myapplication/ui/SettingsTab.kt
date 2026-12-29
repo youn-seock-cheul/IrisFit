@@ -466,10 +466,7 @@ fun SettingsTab(
                 title = sessionModel.tr("settings_feedback_title"),
                 subtitle = sessionModel.tr("settings_feedback_sub"),
                 onClick = {
-                    try {
-                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@irisfit.app?subject=[IrisFit Bug Report / Feedback]&body=Device: ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE})\nFeedback: "))
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
+                    if (!com.example.myapplication.data.AppReportSender.launchFeedbackEmailWithCompressedLog(context)) {
                         Toast.makeText(context, sessionModel.tr("settings_feedback_no_app"), Toast.LENGTH_LONG).show()
                     }
                 },
