@@ -772,7 +772,9 @@ fun EyePedometerCard(
                 }
             }
 
-            // HEALTH CONNECT / WELLNESS REFERENCE SECTION
+            // HEALTH CONNECT / WELLNESS REFERENCE SECTION (hidden for initial release)
+            val showHealthConnectUi = false
+            if (showHealthConnectUi) {
             var showHealthDisclosureDialog by remember { mutableStateOf(false) }
             var showHealthDeniedDialog by remember { mutableStateOf(false) }
             val healthPermissionLauncher = rememberLauncherForActivityResult(
@@ -932,6 +934,7 @@ fun EyePedometerCard(
                         }
                     }
                 )
+            }
             }
 
             // SHARE BUTTON LINK
