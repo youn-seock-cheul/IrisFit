@@ -112,146 +112,101 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
         }
     }
 
-    private fun renderMasterpieceWidgetBitmap(context: Context, index: Int, score: Int, rests: Int, games: Int, lang: String, recordsSuccess: Boolean = true): Bitmap {
+    private fun renderMasterpieceWidgetBitmap(
+        context: Context,
+        index: Int,
+        score: Int,
+        rests: Int,
+        games: Int,
+        lang: String,
+        recordsSuccess: Boolean = true
+    ): Bitmap {
         val width = 800
         val height = if (index in listOf(1, 2, 3, 4)) 380 else 180
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-
         val paint = Paint().apply { isAntiAlias = true }
 
-        // Dark Navy Glassmorphism Background Card
-        paint.color = Color.parseColor("#121924")
-        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 36f, 36f, paint)
-
-        when (index) {
-            1 -> { // Widget 1: 오늘의 눈 건강 요약 (중형, 단색/평면 디자인)
-                // 단색 네이비 카드: 그림자, 그라데이션, 애니메이션을 사용하지 않습니다.
-                paint.style = Paint.Style.FILL
-                paint.textAlign = Paint.Align.LEFT
-
-                // Header
-                paint.color = Color.WHITE
-                paint.textSize = 38f
-                paint.typeface = Typeface.DEFAULT_BOLD
-                canvas.drawText("IrisFit", 42f, 62f, paint)
-
-                paint.color = Color.parseColor("#B0BEC5")
-                paint.textSize = 23f
-                paint.typeface = Typeface.DEFAULT
-                val greeting = AppLocalization.get(lang, "widget_greeting")
-                paint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(greeting, width - 42f, 62f, paint)
-
-                // 4-Tier Dynamic Color depending on Eye Health Battery Score (or Neutral Grey if unmeasured)
-                val statusColor = when (EyeFatigueStatus.fromScore(score)) {
-                    EyeFatigueStatus.UNMEASURED -> Color.parseColor("#A0A0A0")
-                    EyeFatigueStatus.OPTIMAL -> Color.parseColor("#00E676")
-                    EyeFatigueStatus.CAUTION -> Color.parseColor("#FFC107")
-                    EyeFatigueStatus.WARNING -> Color.parseColor("#FF9800")
-                    EyeFatigueStatus.DANGER -> Color.parseColor("#FF5252")
-                }
-
-                // Battery gauge: simple flat circular progress
-                val cx = 165f
-                val cy = 218f
-                val radius = 88f
-                val ringRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
-
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 16f
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.color = Color.parseColor("#344253")
-                canvas.drawArc(ringRect, -90f, 360f, false, paint)
-
-                paint.color = statusColor
-                if (score >= 0) {
-                    canvas.drawArc(ringRect, -90f, score.coerceIn(0, 100) * 3.6f, false, paint)
-                }
-
-                paint.style = Paint.Style.FILL
-                paint.textAlign = Paint.Align.CENTER
-                paint.color = Color.WHITE
-                paint.textSize = if (score < 0) 32f else 48f
-                paint.typeface = Typeface.DEFAULT_BOLD
-                val scoreText = if (score < 0) AppLocalization.get(lang, "not_measured") else "${score}%"
-                canvas.drawText(scoreText, cx, cy + 12f, paint)
-
-                paint.color = Color.parseColor("#B0BEC5")
-                paint.textSize = 20f
-                paint.typeface = Typeface.DEFAULT
-                val batteryLabel = AppLocalization.get(lang, "widget_battery_short")
-                canvas.drawText(batteryLabel, cx, cy + 48f, paint)
-
-                // Divider
-                paint.color = Color.parseColor("#344253")
-                canvas.drawRect(310f, 100f, 312f, 335f, paint)
-
-                // Real completion rate from today's rest/exercise goals (Independent from ScreenTime query failure)
-                val unmeasuredText = AppLocalization.get(lang, "not_measured")
-                val restProgress = (rests.coerceAtLeast(0).coerceAtMost(5) / 5f)
-                val gameProgress = (games.coerceAtLeast(0).coerceAtMost(3) / 3f)
-                val completionRate = (((restProgress + gameProgress) / 2f) * 100f).toInt()
-
-                val labelX = 355f
-                val valueX = 748f
-                val rowYs = listOf(155f, 225f, 295f)
-                val labels = listOf(
-                    AppLocalization.get(lang, "widget_rest_done"),
-                    AppLocalization.get(lang, "widget_training_done"),
-                    AppLocalization.get(lang, "widget_daily_goal_rate")
-                )
-                val countFmt = AppLocalization.get(lang, "widget_progress_count_fmt")
-                val values = if (!recordsSuccess) {
-                    listOf(unmeasuredText, unmeasuredText, unmeasuredText)
-                } else {
-                    listOf(countFmt.format(rests, 5), countFmt.format(games, 3), "$completionRate%")
-                }
-
-                labels.forEachIndexed { i, label ->
-                    paint.textAlign = Paint.Align.LEFT
-                    paint.textSize = 25f
-                    paint.typeface = Typeface.DEFAULT
-                    paint.color = Color.parseColor("#D5DCE6")
-                    canvas.drawText(label, labelX, rowYs[i], paint)
-
-                    paint.textAlign = Paint.Align.RIGHT
-                    paint.textSize = 29f
-                    paint.typeface = Typeface.DEFAULT_BOLD
-                    paint.color = if (i == 2) Color.parseColor("#00D084") else Color.WHITE
-                    canvas.drawText(values[i], valueX, rowYs[i], paint)
-
-                    if (i < 2) {
-                        paint.color = Color.parseColor("#293545")
-                        canvas.drawRect(labelX, rowYs[i] + 19f, valueX, rowYs[i] + 21f, paint)
-                    }
-                }
-
-                // Small progress bars under the two activity counts
-                val barLeft = labelX
-                val barRight = valueX
-                val barWidth = barRight - barLeft
-                val barHeight = 7f
-                val barY1 = 178f
-                val barY2 = 248f
-
-                paint.color = Color.parseColor("#344253")
-                canvas.drawRoundRect(RectF(barLeft, barY1, barRight, barY1 + barHeight), 4f, 4f, paint)
-                canvas.drawRoundRect(RectF(barLeft, barY2, barRight, barY2 + barHeight), 4f, 4f, paint)
-
-                paint.color = Color.parseColor("#29B6F6")
-                canvas.drawRoundRect(
-                    RectF(barLeft, barY1, barLeft + barWidth * restProgress, barY1 + barHeight),
-                    4f, 4f, paint
-                )
-                canvas.drawRoundRect(
-                    RectF(barLeft, barY2, barLeft + barWidth * gameProgress, barY2 + barHeight),
-                    4f, 4f, paint
-                )
-            }
-            else -> error("Only the today-summary widget is supported: $index")
+        val fatigue = EyeFatigueStatus.fromScore(score)
+        val (topHex, bottomHex, moodResId, emoji, headlineKey) = when (fatigue) {
+            EyeFatigueStatus.OPTIMAL -> listOf("#059669", "#34D399", R.drawable.lumi_mood_1_optimal, "✨", "widget_lumi_optimal")
+            EyeFatigueStatus.CAUTION -> listOf("#0284C7", "#38BDF8", R.drawable.lumi_mood_2_caution, "👀", "widget_lumi_caution")
+            EyeFatigueStatus.WARNING -> listOf("#D97706", "#FBBF24", R.drawable.lumi_mood_3_warning, "😪", "widget_lumi_warning")
+            EyeFatigueStatus.DANGER -> listOf("#DC2626", "#F87171", R.drawable.lumi_mood_4_danger, "🔥", "widget_lumi_danger")
+            EyeFatigueStatus.UNMEASURED -> listOf("#334155", "#64748B", R.drawable.lumi_mood_2_caution, "🔋", "widget_lumi_unmeasured")
         }
 
+        val cardRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val cardPath = android.graphics.Path().apply {
+            addRoundRect(cardRect, 48f, 48f, android.graphics.Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(cardPath)
+
+        // Vibrant 2-stop vertical gradient matching battery status
+        paint.shader = android.graphics.LinearGradient(
+            0f, 0f, width.toFloat() * 0.35f, height.toFloat(),
+            Color.parseColor(topHex as String),
+            Color.parseColor(bottomHex as String),
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(cardRect, paint)
+        paint.shader = null
+
+        // Subtle luminous glow behind Lumi
+        paint.shader = android.graphics.RadialGradient(
+            width / 2f, height * 0.78f, 220f,
+            Color.argb(65, 255, 255, 255),
+            Color.TRANSPARENT,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(width / 2f, height * 0.78f, 220f, paint)
+        paint.shader = null
+
+        // Top row: subtle brand pill (left) + today's rest/training pill (right)
+        paint.color = Color.argb(180, 255, 255, 255)
+        paint.textSize = 22f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.textAlign = Paint.Align.LEFT
+        canvas.drawText("IrisFit", 36f, 48f, paint)
+
+        if (recordsSuccess) {
+            paint.textAlign = Paint.Align.RIGHT
+            paint.typeface = Typeface.DEFAULT
+            paint.color = Color.argb(210, 255, 255, 255)
+            val careText = "${AppLocalization.get(lang, "widget_rest_done")} $rests · ${AppLocalization.get(lang, "widget_training_done")} $games"
+            canvas.drawText(careText, width - 36f, 48f, paint)
+        }
+
+        // Center Score + Emoji
+        val scoreStr = if (score < 0) AppLocalization.get(lang, "not_measured") else "${score}%"
+        paint.textAlign = Paint.Align.CENTER
+        paint.color = Color.WHITE
+        paint.textSize = if (score < 0) 40f else 56f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        canvas.drawText("$emoji $scoreStr", width / 2f, 106f, paint)
+
+        // Playful 1-line headline
+        paint.textSize = 26f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.color = Color.argb(242, 255, 255, 255)
+        canvas.drawText(AppLocalization.get(lang, headlineKey as String), width / 2f, 148f, paint)
+
+        // Peeking 3D Lumi mascot anchored at bottom center
+        val lumiBitmap = runCatching {
+            android.graphics.BitmapFactory.decodeResource(context.resources, moodResId as Int)
+        }.getOrNull()
+        if (lumiBitmap != null) {
+            val targetH = 222f
+            val targetW = targetH * (lumiBitmap.width.toFloat() / lumiBitmap.height.coerceAtLeast(1).toFloat())
+            val left = (width - targetW) / 2f
+            val top = height - targetH
+            val dstRect = RectF(left, top, left + targetW, height.toFloat())
+            canvas.drawBitmap(lumiBitmap, null, dstRect, Paint(Paint.FILTER_BITMAP_FLAG))
+            lumiBitmap.recycle()
+        }
+
+        canvas.restore()
         return bitmap
     }
 }
