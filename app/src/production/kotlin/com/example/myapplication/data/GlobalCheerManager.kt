@@ -398,6 +398,11 @@ object GlobalCheerManager {
         return getVerifiedFriends(context).firstOrNull { it.equals(clean, ignoreCase = true) }
     }
 
+    private val friendAvatarCache = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    fun getCachedFriendAvatarId(handle: String): Int =
+        friendAvatarCache[handle.trim().lowercase()] ?: 0
+
     fun isVerifiedRecipient(context: Context, rawHandle: String): Boolean =
         findExactVerifiedFriend(context, rawHandle) != null
 
@@ -406,18 +411,29 @@ object GlobalCheerManager {
         rawHandle: String,
         onResult: (String?) -> Unit
     ) {
+        resolveRegisteredRecipientWithAvatar(context, rawHandle) { handle, _ ->
+            onResult(handle)
+        }
+    }
+
+    fun resolveRegisteredRecipientWithAvatar(
+        context: Context,
+        rawHandle: String,
+        onResult: (String?, Int) -> Unit
+    ) {
         val clean = sanitizeHandlePart(rawHandle, 32)
         if (clean.isBlank() || isSelfHandle(context, clean)) {
-            onResult(null)
+            onResult(null, 0)
             return
         }
-        FirebaseCheerRepository.resolveRegisteredHandle(context, clean) { handle ->
+        FirebaseCheerRepository.resolveRegisteredHandleWithAvatar(context, clean) { handle, avatarId ->
             if (handle.isNullOrBlank() || isSelfHandle(context, handle)) {
-                onResult(null)
+                onResult(null, 0)
             } else {
+                friendAvatarCache[handle.trim().lowercase()] = avatarId.coerceIn(0, 12)
                 dynamicAppUsersPool.add(handle)
                 persistDynamicUsers(context)
-                onResult(handle)
+                onResult(handle, avatarId.coerceIn(0, 12))
             }
         }
     }
