@@ -394,57 +394,6 @@ fun IrisQuickProfileDialog(
                         }
                     }
 
-                    // 4 Lumi Mood Avatars (always unlocked starter expressions)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ProfileAvatarManager.MOOD_AVATAR_IDS.forEach { moodId ->
-                            val isMoodSelected = effectiveId == moodId
-                            val moodTitle = sessionModel.tr(ProfileAvatarManager.moodTitleKey(moodId))
-                            Surface(
-                                onClick = {
-                                    ProfileAvatarManager.selectZodiac(context, moodId, unlockedIds)
-                                    Toast.makeText(
-                                        context,
-                                        sessionModel.tr("quick_profile_avatar_changed_fmt").format(moodTitle),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isMoodSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                },
-                                border = BorderStroke(
-                                    width = if (isMoodSelected) 1.6.dp else 1.dp,
-                                    color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    ZodiacFaceAvatar(
-                                        themeId = moodId,
-                                        size = 44.dp,
-                                        selected = isMoodSelected
-                                    )
-                                    Text(
-                                        text = moodTitle.substringBefore(" ("),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = if (isMoodSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
@@ -671,59 +620,7 @@ fun IrisQuickProfileDialog(
                         }
                     }
 
-                    // 4 Lumi Mood Avatars (always unlocked starter expressions)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ProfileAvatarManager.MOOD_AVATAR_IDS.forEach { moodId ->
-                            val isMoodSelected = effectiveId == moodId
-                            val moodTitle = sessionModel.tr(ProfileAvatarManager.moodTitleKey(moodId))
-                            Surface(
-                                onClick = {
-                                    ProfileAvatarManager.selectZodiac(context, moodId, unlockedIds)
-                                    Toast.makeText(
-                                        context,
-                                        sessionModel.tr("quick_profile_avatar_changed_fmt").format(moodTitle),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isMoodSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                },
-                                border = BorderStroke(
-                                    width = if (isMoodSelected) 1.6.dp else 1.dp,
-                                    color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    ZodiacFaceAvatar(
-                                        themeId = moodId,
-                                        size = 44.dp,
-                                        selected = isMoodSelected
-                                    )
-                                    Text(
-                                        text = moodTitle.substringBefore(" ("),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = if (isMoodSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (unlockedIds.count { it > 0 } < SnowmanGalleryManager.TOTAL_ZODIAC_THEMES) {
+                    if (unlockedIds.count { it in 1..SnowmanGalleryManager.TOTAL_ZODIAC_THEMES } < SnowmanGalleryManager.TOTAL_ZODIAC_THEMES) {
                         Surface(
                             onClick = {
                                 onDismiss()
@@ -807,58 +704,6 @@ fun IrisQuickProfileDialog(
                                         fontWeight = FontWeight.Medium,
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 4 Lumi Mood Avatars (always unlocked starter expressions)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ProfileAvatarManager.MOOD_AVATAR_IDS.forEach { moodId ->
-                            val isMoodSelected = effectiveId == moodId
-                            val moodTitle = sessionModel.tr(ProfileAvatarManager.moodTitleKey(moodId))
-                            Surface(
-                                onClick = {
-                                    ProfileAvatarManager.selectZodiac(context, moodId, unlockedIds)
-                                    Toast.makeText(
-                                        context,
-                                        sessionModel.tr("quick_profile_avatar_changed_fmt").format(moodTitle),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isMoodSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                },
-                                border = BorderStroke(
-                                    width = if (isMoodSelected) 1.6.dp else 1.dp,
-                                    color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    ZodiacFaceAvatar(
-                                        themeId = moodId,
-                                        size = 44.dp,
-                                        selected = isMoodSelected
-                                    )
-                                    Text(
-                                        text = moodTitle.substringBefore(" ("),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = if (isMoodSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -956,58 +801,6 @@ fun IrisQuickProfileDialog(
                                             )
                                         }
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    // 4 Lumi Mood Avatars (always unlocked starter expressions)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ProfileAvatarManager.MOOD_AVATAR_IDS.forEach { moodId ->
-                            val isMoodSelected = effectiveId == moodId
-                            val moodTitle = sessionModel.tr(ProfileAvatarManager.moodTitleKey(moodId))
-                            Surface(
-                                onClick = {
-                                    ProfileAvatarManager.selectZodiac(context, moodId, unlockedIds)
-                                    Toast.makeText(
-                                        context,
-                                        sessionModel.tr("quick_profile_avatar_changed_fmt").format(moodTitle),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isMoodSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                },
-                                border = BorderStroke(
-                                    width = if (isMoodSelected) 1.6.dp else 1.dp,
-                                    color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    ZodiacFaceAvatar(
-                                        themeId = moodId,
-                                        size = 44.dp,
-                                        selected = isMoodSelected
-                                    )
-                                    Text(
-                                        text = moodTitle.substringBefore(" ("),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = if (isMoodSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                 }
                             }
                         }
