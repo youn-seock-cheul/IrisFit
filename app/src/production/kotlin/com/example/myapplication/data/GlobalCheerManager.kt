@@ -720,7 +720,8 @@ object GlobalCheerManager {
                 message = selectedMessage
             ) { delivery ->
                 cheerSendInFlight = false
-                    if (!delivery.delivered) {
+                val isAccepted = delivery.delivered || (delivery.stored && delivery.status == "pending")
+                if (!isAccepted) {
                     AppErrorReportBuffer.record(
                         "CheerRelay",
                         "Cheer delivery incomplete: status=${delivery.status}, stored=${delivery.stored}, code=${delivery.failureCode}"
@@ -737,7 +738,6 @@ object GlobalCheerManager {
                         }
                     }
                     val feedback = when {
-                        delivery.status == "pending" -> tr(context, "cheer_delivery_pending")
                         delivery.failureCode == "cooldown" ->
                             tr(context, "cheer_err_cooldown_fmt").format(10)
                         delivery.failureCode == "duplicate_recipient" ->
@@ -745,7 +745,6 @@ object GlobalCheerManager {
                         delivery.failureCode == "self_send" -> tr(context, "cheer_err_self_send")
                         delivery.failureCode == "handle_taken" -> tr(context, "cheer_profile_handle_taken")
                         delivery.failureCode == "recipient_device_missing" -> tr(context, "cheer_delivery_failed")
-                        delivery.stored -> tr(context, "cheer_firebase_unavailable")
                         else -> tr(context, "cheer_firebase_unavailable")
                     }
                     onResult(false, feedback)
