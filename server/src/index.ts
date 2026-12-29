@@ -288,7 +288,8 @@ app.get("/api/dashboard", (_req: Request, res: Response) => {
       ["FIX_APPROVED", "PR_CREATED", "TESTED_INTERNAL"].includes(t.status)
     ).length,
     deployed: leaders.filter((t) => ["RELEASE_APPROVED", "DEPLOYED"].includes(t.status)).length,
-    completed: leaders.filter((t) => t.status === "COMPLETED").length
+    completed: leaders.filter((t) => t.status === "COMPLETED").length,
+    failed: leaders.filter((t) => t.status === "FIX_FAILED").length
   };
   res.json({
     server: {
@@ -411,6 +412,38 @@ app.post("/webhook/pr-ready", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, ticketId: ticket.id, status: ticket.status, prUrl: ticket.prUrl });
+});
+
+app.post("/webhook/fix-failed", async (req: Request, res: Response) => {
+  if (opsCallbackSecret && req.header("x-ops-secret") !== opsCallbackSecret) {
+    res.status(401).json({ error: "Unauthorized callback" });
+    return;
+  }
+
+  const { ticketId, reason, runUrl, agentReport } = req.body;
+  if (!ticketId) {
+    res.status(400).json({ error: "Missing 'ticketId'" });
+    return;
+  }
+
+  const ticket = orchestrator.handleFixFailed({
+    ticketId,
+    reason: reason || "단위 테스트 또는 컴파일 검증 실패 (master 원본 보호됨)",
+    runUrl,
+    agentReport
+  });
+
+  if (telegramBot && telegramChatId) {
+    const safeLink = runUrl ? `\n• <a href="${runUrl}">GitHub Actions 로그 보기</a>` : "";
+    await telegramBot.sendMessage({
+      text:
+        `⚠️ <b>[자동 수정 실패 · 원본 보호됨]</b>\n` +
+        `티켓: #${ticket.id}\n` +
+        `사유: ${reason || "단위 테스트/빌드 미통과로 패치 자동 롤백됨"}${safeLink}`
+    });
+  }
+
+  res.json({ success: true, ticketId: ticket.id, status: ticket.status });
 });
 
 const poller = new IntakePoller(async (item) => {

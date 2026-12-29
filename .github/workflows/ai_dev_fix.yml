@@ -178,3 +178,20 @@ jobs:
               \"verificationGuide\": $GUIDE,
               \"agentReport\": $REPORT
             }"
+
+      - name: Notify Ops Server Fix Failed
+        if: failure() && inputs.callback_url != ''
+        env:
+          OPS_CALLBACK_SECRET: ${{ secrets.OPS_CALLBACK_SECRET }}
+        run: |
+          REPORT=$(node -e "const fs=require('fs'); if(fs.existsSync('ai_fix_report.json')){const r=JSON.parse(fs.readFileSync('ai_fix_report.json','utf8')); console.log(JSON.stringify({planSummary:r.planSummary,designNotes:r.designNotes,securitySummary:r.securitySummary,modifiedFiles:r.modifiedFiles||[],docsUpdated:r.docsUpdated||[]}));}else{console.log('null');}")
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          curl -sS -X POST "${{ inputs.callback_url }}/webhook/fix-failed" \
+            -H "Content-Type: application/json" \
+            -H "x-ops-secret: ${OPS_CALLBACK_SECRET}" \
+            -d "{
+              \"ticketId\": \"${{ inputs.ticket_id }}\",
+              \"reason\": \"GitHub Actions 검증 또는 빌드 단계에서 실패하여 master 원본을 유지했습니다.\",
+              \"runUrl\": \"${RUN_URL}\",
+              \"agentReport\": $REPORT
+            }" || true

@@ -114,7 +114,7 @@ export function renderDashboardHtml(): string {
     .st-TRIAGED { color: var(--amber); border-color: rgba(253,176,34,0.4); }
     .st-FIX_APPROVED, .st-PR_CREATED, .st-TESTED_INTERNAL { color: var(--accent); border-color: rgba(91,140,255,0.45); }
     .st-RELEASE_APPROVED, .st-DEPLOYED, .st-COMPLETED { color: var(--green); border-color: rgba(50,213,131,0.45); }
-    .st-REJECTED { color: var(--red); border-color: rgba(249,112,102,0.45); }
+    .st-REJECTED, .st-FIX_FAILED { color: var(--red); border-color: rgba(249,112,102,0.45); }
     .st-ON_HOLD { color: var(--purple); border-color: rgba(182,146,246,0.45); }
     .quote {
       background: var(--panel-2);
@@ -238,6 +238,8 @@ export function renderDashboardHtml(): string {
           const curIdx = stepIndex(t.status);
           const stepsHtml = t.status === "REJECTED"
             ? \`<div class="step" style="color:var(--red);border-color:var(--red)">반려 종료 (REJECTED)</div>\`
+            : t.status === "FIX_FAILED"
+            ? \`<div class="step" style="color:var(--red);border-color:var(--red)">자동 수정 실패 · 원본 유지 (\${esc(t.lastRecurrenceNote || "테스트/빌드 실패")})</div>\`
             : PIPELINE.map((p, i) => {
                 const cls = i < curIdx ? "done" : (i === curIdx ? "active" : "");
                 return \`<div class="step \${cls}">\${p.label}</div>\`;

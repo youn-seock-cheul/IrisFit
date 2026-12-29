@@ -11,6 +11,7 @@ export type TicketStatus =
   | 'ON_HOLD'
   | 'REJECTED'
   | 'FIX_APPROVED'
+  | 'FIX_FAILED'
   | 'PR_CREATED'
   | 'TESTED_INTERNAL'
   | 'RELEASE_APPROVED'
@@ -428,6 +429,40 @@ export class AgentOrchestrator {
     });
 
     return { ticket, slackPayload };
+  }
+
+  handleFixFailed(params: {
+    ticketId: string;
+    reason: string;
+    runUrl?: string;
+    agentReport?: OpsTicket['agentReport'];
+  }): OpsTicket {
+    let ticket = this.tickets.get(params.ticketId);
+    const now = new Date().toISOString();
+    if (!ticket) {
+      ticket = {
+        id: params.ticketId,
+        source: 'GMAIL',
+        category: 'DEV',
+        rawFeedback: params.reason,
+        severity: 'P1',
+        status: 'FIX_FAILED',
+        createdAt: now,
+        updatedAt: now
+      };
+      this.tickets.set(ticket.id, ticket);
+    }
+
+    const members = this.getGroupMembers(params.ticketId);
+    for (const m of members) {
+      m.status = 'FIX_FAILED';
+      m.lastRecurrenceNote = params.reason;
+      if (params.runUrl) m.prUrl = params.runUrl;
+      if (params.agentReport) m.agentReport = params.agentReport;
+      m.updatedAt = now;
+    }
+    this.saveTickets();
+    return ticket;
   }
 
   async handleApproveRelease(ticketId: string, versionCode?: number): Promise<string> {
