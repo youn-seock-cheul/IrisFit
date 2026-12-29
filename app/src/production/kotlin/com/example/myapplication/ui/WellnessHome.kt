@@ -277,6 +277,92 @@ fun EyePedometerCard(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+            // TOP PERMISSION BANNER IF USAGE STATS NOT PERMITTED
+            var showUsageDisclosureDialog by remember { mutableStateOf(false) }
+            val hasUsagePermission = remember(sessionModel.screenTimeResult) {
+                com.example.myapplication.data.ScreenTimeManager.hasUsageStatsPermission(context)
+            }
+            if (!hasUsagePermission) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_usage_permission_banner")
+                        .clickable { showUsageDisclosureDialog = true },
+                    color = if (isDark) Color(0xFF2B1B1E) else MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.55f else 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_visibility),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = sessionModel.tr("usage_perm_title"),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    color = if (isDark) Color(0xFFFFD9DE) else MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Text(
+                                    text = sessionModel.tr("usage_perm_desc"),
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    color = if (isDark) Color(0xFFE2B8BF) else MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = { showUsageDisclosureDialog = true },
+                            modifier = Modifier.testTag("home_usage_permission_btn"),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(
+                                text = sessionModel.tr("usage_perm_btn"),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_arrow_forward),
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showUsageDisclosureDialog) {
+                UsageAccessDisclosureDialog(
+                    sessionModel = sessionModel,
+                    onDismiss = { showUsageDisclosureDialog = false },
+                    onOpenSettings = {
+                        showUsageDisclosureDialog = false
+                        com.example.myapplication.data.ScreenTimeManager.openUsageStatsSettings(context)
+                    }
+                )
+            }
+
             // TOP HEADER ROW: Icon + Title + Info Icon + Pose Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -687,86 +773,6 @@ fun EyePedometerCard(
             }
 
             // HEALTH CONNECT / WELLNESS REFERENCE SECTION
-            // PERMISSION BANNER IF USAGE STATS NOT PERMITTED
-            var showUsageDisclosureDialog by remember { mutableStateOf(false) }
-            val hasUsagePermission = remember(sessionModel.screenTimeResult) {
-                com.example.myapplication.data.ScreenTimeManager.hasUsageStatsPermission(context)
-            }
-            if (!hasUsagePermission) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_usage_permission_banner")
-                        .clickable { showUsageDisclosureDialog = true },
-                    color = if (isDark) Color(0xFF2B1B1E) else MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.5f else 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_ms_visibility),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = sessionModel.tr("usage_perm_title"),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
-                                    color = if (isDark) Color(0xFFFFD9DE) else MaterialTheme.colorScheme.onErrorContainer
-                                )
-                                Text(
-                                    text = sessionModel.tr("usage_perm_desc"),
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
-                                    color = if (isDark) Color(0xFFE2B8BF) else MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = { showUsageDisclosureDialog = true },
-                            modifier = Modifier.testTag("home_usage_permission_btn"),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(
-                                text = sessionModel.tr("usage_perm_btn"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (showUsageDisclosureDialog) {
-                UsageAccessDisclosureDialog(
-                    sessionModel = sessionModel,
-                    onDismiss = { showUsageDisclosureDialog = false },
-                    onOpenSettings = {
-                        showUsageDisclosureDialog = false
-                        com.example.myapplication.data.ScreenTimeManager.openUsageStatsSettings(context)
-                    }
-                )
-            }
-
             var showHealthDisclosureDialog by remember { mutableStateOf(false) }
             var showHealthDeniedDialog by remember { mutableStateOf(false) }
             val healthPermissionLauncher = rememberLauncherForActivityResult(
