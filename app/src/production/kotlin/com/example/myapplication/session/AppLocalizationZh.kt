@@ -839,7 +839,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "cheer_delivery_pending" to "应援已保存，正在确认发送状态。请稍后查看收件箱。",
     "cheer_delivery_failed" to "应援已保存，但推送通知发送失败。对方打开应用后仍可在收件箱中查看。",
     "btn_save" to "保存",
-    "cheer_search_placeholder" to "搜索好友昵称或 昵称#标签",
+    "cheer_search_placeholder" to "搜索好友昵称",
     "cheer_select_target_hint" to "请先选择或输入好友名片。",
     "cheer_send_btn" to "发送应援并养成雪人",
     "cheer_send_other_phone_btn" to "发送应援链接到另一部手机",

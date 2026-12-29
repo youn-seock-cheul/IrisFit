@@ -839,7 +839,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "cheer_delivery_pending" to "Your cheer was saved, but delivery is still being confirmed. Check the inbox shortly.",
     "cheer_delivery_failed" to "Your cheer was saved, but the push failed. The recipient can still see it in the inbox when they open the app.",
     "btn_save" to "Save",
-    "cheer_search_placeholder" to "Search friend nickname or name#tag",
+    "cheer_search_placeholder" to "Search friend nickname",
     "cheer_select_target_hint" to "Select or enter a friend's profile first.",
     "cheer_send_btn" to "Send Cheer & Grow Snowman",
     "cheer_send_other_phone_btn" to "Send Cheer Link to Another Phone",

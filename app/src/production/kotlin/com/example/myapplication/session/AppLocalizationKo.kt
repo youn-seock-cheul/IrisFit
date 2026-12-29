@@ -839,7 +839,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "cheer_delivery_pending" to "응원은 저장됐지만 전송 상태 확인이 지연되고 있어요. 잠시 후 받은 편지함을 확인해 주세요.",
     "cheer_delivery_failed" to "응원은 저장됐지만 푸시 전송에 실패했어요. 상대가 앱을 열면 받은함에서 확인할 수 있어요.",
     "btn_save" to "저장",
-    "cheer_search_placeholder" to "친구 닉네임 또는 닉네임#태그 검색",
+    "cheer_search_placeholder" to "친구 닉네임 검색",
     "cheer_select_target_hint" to "응원할 친구 프로필을 선택하거나 입력해 주세요.",
     "cheer_send_btn" to "응원 보내고 눈사람 키우기",
     "cheer_send_other_phone_btn" to "다른 폰으로 응원 링크 보내기 (카톡/문자)",

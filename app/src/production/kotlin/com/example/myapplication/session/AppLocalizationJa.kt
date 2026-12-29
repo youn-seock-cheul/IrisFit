@@ -839,7 +839,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "cheer_delivery_pending" to "エールは保存されましたが、配信状態を確認中です。少し待って受信箱を確認してください。",
     "cheer_delivery_failed" to "エールは保存されましたが、プッシュ通知に失敗しました。相手がアプリを開くと受信箱で確認できます。",
     "btn_save" to "保存",
-    "cheer_search_placeholder" to "友達のニックネームまたは 名前#タグ を検索",
+    "cheer_search_placeholder" to "友達のニックネームを検索",
     "cheer_select_target_hint" to "送る相手のプロフィールを選択または入力してください。",
     "cheer_send_btn" to "エールを送って雪だるまを育てる",
     "cheer_send_other_phone_btn" to "別のスマホへエールリンクを送信",
