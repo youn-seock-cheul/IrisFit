@@ -74,7 +74,7 @@ export class RepoTools {
 
     const hits: string[] = [];
     const walk = (dir: string) => {
-      if (hits.length >= 35) return;
+      if (hits.length >= 60) return;
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
@@ -83,10 +83,13 @@ export class RepoTools {
         } else if (/\.(kt|kts|md|xml)$/i.test(entry.name)) {
           const lines = fs.readFileSync(full, "utf8").split(/\r?\n/);
           const rel = path.relative(this.repoRoot, full).replace(/\\/g, "/");
+          let fileHits = 0;
           for (let i = 0; i < lines.length; i++) {
             if (regex.test(lines[i])) {
               hits.push(`${rel}:${i + 1}: ${lines[i].trim().slice(0, 140)}`);
-              if (hits.length >= 35) return;
+              fileHits++;
+              if (hits.length >= 60) return;
+              if (fileHits >= 6) break;
             }
           }
         }
