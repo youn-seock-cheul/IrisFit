@@ -121,14 +121,20 @@ export class RepoTools {
         errors.push(`File not found: ${edit.filePath}`);
         continue;
       }
-      const original = fs.readFileSync(abs, "utf8");
-      if (!edit.search || !original.includes(edit.search)) {
+      const rawOriginal = fs.readFileSync(abs, "utf8");
+      const hasCrLf = rawOriginal.includes("\r\n");
+      const normalizedOrig = rawOriginal.replace(/\r\n/g, "\n");
+      const normalizedSearch = (edit.search || "").replace(/\r\n/g, "\n");
+      const normalizedReplace = (edit.replace || "").replace(/\r\n/g, "\n");
+
+      if (!normalizedSearch || !normalizedOrig.includes(normalizedSearch)) {
         errors.push(`Search block not found in ${edit.filePath}`);
         continue;
       }
-      const updated = original.replace(edit.search, edit.replace);
-      if (updated !== original) {
-        fs.writeFileSync(abs, updated, "utf8");
+      const updatedNorm = normalizedOrig.replace(normalizedSearch, normalizedReplace);
+      if (updatedNorm !== normalizedOrig) {
+        const finalContent = hasCrLf ? updatedNorm.replace(/\n/g, "\r\n") : updatedNorm;
+        fs.writeFileSync(abs, finalContent, "utf8");
         modifiedFiles.add(edit.filePath.replace(/\\/g, "/"));
         appliedCount += 1;
       }
