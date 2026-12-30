@@ -140,19 +140,52 @@ export class DevAgent {
     const archSkill = this.tools.loadSkill("android-arch.md");
     const persona =
       "You are the IrisFit Senior Kotlin/Compose Dev Agent. " +
+      "ALWAYS use repository tools (grep_code, find_files, read_file) to locate and read the EXACT lines you will edit—never guess file names or line contents. " +
       "Produce ONLY minimal, safe, surgical search/replace edits that compile cleanly and preserve existing comments.";
+
+    const explorePrompt = `
+[Architecture Skill]
+${archSkill}
+
+[Ticket]
+ID: ${ctx.ticketId}
+Raw User Feedback: ${ctx.rawFeedback}
+Component Hint: ${ctx.affectedComponent}
+Root Cause: ${ctx.rootCause}
+Proposed Fix: ${ctx.proposedFix}
+
+[Plan & Design Brief]
+Summary: ${plan.summary}
+Acceptance Criteria: ${plan.acceptanceCriteria.join(" | ")}
+Candidate Files: ${design.targetFiles.join(", ")}
+Design Notes: ${design.designNotes}
+
+${feedbackFromPreviousAttempt ? `[CRITICAL FEEDBACK FROM PREVIOUS ATTEMPT - FIX THIS]\n${feedbackFromPreviousAttempt}\n` : ""}
+
+Instructions:
+1. Use grep_code / find_files to find every file and exact line number relevant to the ticket (files can be 1000+ lines long, so always search first instead of only reading line 1).
+2. Use read_file with exact startLine/endLine on each target section so you have the verbatim code.
+3. Reply with the exact file paths and verbatim code snippets you inspected.
+`;
+
+    const devExploration = await this.runner.exploreWithTools(persona, explorePrompt, this.tools, 6);
 
     const fileContexts = design.targetFiles
       .slice(0, 4)
       .map((rel) => {
-        const content = this.tools.readFileRange(rel, 1, 260);
-        return `### FILE: ${rel}\n\`\`\`kotlin\n${content}\n\`\`\``;
+        const content = this.tools.readFileRange(rel, 1, 140);
+        return `### FILE HEADER: ${rel}\n\`\`\`kotlin\n${content}\n\`\`\``;
       })
       .join("\n\n");
 
     const prompt = `
 [Architecture Skill]
 ${archSkill}
+
+[Ticket]
+ID: ${ctx.ticketId}
+Raw User Feedback: ${ctx.rawFeedback}
+Proposed Fix: ${ctx.proposedFix}
 
 [Plan]
 ${plan.summary}
@@ -164,7 +197,10 @@ Test Strategy: ${design.testStrategy}
 
 ${feedbackFromPreviousAttempt ? `[CRITICAL FEEDBACK FROM PREVIOUS ATTEMPT - FIX THIS]\n${feedbackFromPreviousAttempt}\n` : ""}
 
-[Target Files]
+[Your Tool Exploration Results (exact searched lines & files)]
+${devExploration}
+
+[Candidate File Headers]
 ${fileContexts}
 
 Return valid JSON:
@@ -173,14 +209,14 @@ Return valid JSON:
   "verificationGuide": "Korean step-by-step PM verification guide on internal test app",
   "edits": [
     {
-      "filePath": "exact relative path from ### FILE header",
-      "search": "exact verbatim substring (without line number prefixes!)",
+      "filePath": "exact relative path from repository root",
+      "search": "exact verbatim substring (2-5 lines for uniqueness, without line number prefixes!)",
       "replace": "replacement substring",
       "explanation": "why this edit fixes the issue"
     }
   ]
 }
-Note: Line numbers like '12: ' shown in ### FILE are for reading only—NEVER include '12: ' prefixes in "search" or "replace".
+Note: Line numbers like '12: ' shown in tool outputs are for reading only—NEVER include '12: ' prefixes in "search" or "replace".
 If no safe edit can be determined, return "edits": [].
 `;
     return this.runner.generateJson<DevFixPlan>(persona, prompt, 0.1);
