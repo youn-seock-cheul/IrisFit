@@ -580,6 +580,83 @@ private fun CareOneLineGuide(text: String, palette: CareAuroraPalette) {
 }
 
 @Composable
+internal fun EyeSideStepBanner(
+    eyeStep: Int,
+    rightStr: String,
+    leftStr: String,
+    coverText: String,
+    taskText: String,
+    isDark: Boolean,
+    mutedText: Color,
+    modifier: Modifier = Modifier
+) {
+    val isRightActive = eyeStep == 0
+    val activeEyeColor = if (isRightActive) Color(0xFF0EA5E9) else Color(0xFF8B5CF6)
+    val rightColor = Color(0xFF0EA5E9)
+    val leftColor = Color(0xFF8B5CF6)
+    Surface(
+        color = activeEyeColor.copy(alpha = if (isDark) 0.16f else 0.10f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.2.dp, activeEyeColor.copy(alpha = if (isDark) 0.45f else 0.35f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (isRightActive) rightColor else Color.Transparent,
+                    border = BorderStroke(1.dp, if (isRightActive) rightColor else rightColor.copy(alpha = 0.28f))
+                ) {
+                    Text(
+                        text = "1. $rightStr",
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isRightActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (isRightActive) Color.White else mutedText,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 5.dp, horizontal = 6.dp)
+                    )
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (!isRightActive) leftColor else Color.Transparent,
+                    border = BorderStroke(1.dp, if (!isRightActive) leftColor else leftColor.copy(alpha = 0.28f))
+                ) {
+                    Text(
+                        text = "2. $leftStr",
+                        fontSize = 11.5.sp,
+                        fontWeight = if (!isRightActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (!isRightActive) Color.White else mutedText,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 5.dp, horizontal = 6.dp)
+                    )
+                }
+            }
+            Text(
+                text = "$coverText · $taskText",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 16.sp,
+                color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun CareChoiceGrid2x2(
     choices: List<String>,
     palette: CareAuroraPalette,
@@ -763,6 +840,15 @@ internal fun LineBalanceCareStepScreen(
     var rightAns by rememberSaveable { mutableIntStateOf(-1) }
     var runDone by rememberSaveable { mutableStateOf(false) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
+
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var previousEyeStep by remember { mutableIntStateOf(eyeStep) }
+    LaunchedEffect(eyeStep) {
+        if (previousEyeStep == 0 && eyeStep == 1) {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        }
+        previousEyeStep = eyeStep
+    }
 
     // Packed "rIdx|lIdx"
     var resClock by rememberSaveable { mutableStateOf("") }
@@ -996,7 +1082,15 @@ internal fun LineBalanceCareStepScreen(
                         modifier = Modifier.weight(0.52f).fillMaxHeight(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CareOneLineGuide("$cover ${tr("line_guide_one_line")}", palette)
+                        EyeSideStepBanner(
+                            eyeStep = eyeStep,
+                            rightStr = rightStr,
+                            leftStr = leftStr,
+                            coverText = cover,
+                            taskText = tr("line_guide_one_line"),
+                            isDark = palette.isDark,
+                            mutedText = palette.mutedText
+                        )
                         CareChoiceGrid2x2(answers, palette, ::pickAnswer)
                     }
                 }
@@ -1021,7 +1115,15 @@ internal fun LineBalanceCareStepScreen(
                             modifier = Modifier.fillMaxWidth().weight(1f)
                         )
                     } else {
-                        CareOneLineGuide("$cover ${tr("line_guide_one_line")}", palette)
+                        EyeSideStepBanner(
+                            eyeStep = eyeStep,
+                            rightStr = rightStr,
+                            leftStr = leftStr,
+                            coverText = cover,
+                            taskText = tr("line_guide_one_line"),
+                            isDark = palette.isDark,
+                            mutedText = palette.mutedText
+                        )
                         ChartCanvasBox(Modifier.fillMaxWidth().weight(1f))
                         CareChoiceGrid2x2(answers, palette, ::pickAnswer)
                     }
@@ -1061,6 +1163,15 @@ internal fun AmslerGridCareStepScreen(
     var rightAns by rememberSaveable { mutableIntStateOf(-1) }
     var runDone by rememberSaveable { mutableStateOf(false) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
+
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var previousEyeStep by remember { mutableIntStateOf(eyeStep) }
+    LaunchedEffect(eyeStep) {
+        if (previousEyeStep == 0 && eyeStep == 1) {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        }
+        previousEyeStep = eyeStep
+    }
 
     var res0 by rememberSaveable { mutableStateOf("") }
     var res1 by rememberSaveable { mutableStateOf("") }
@@ -1240,7 +1351,15 @@ internal fun AmslerGridCareStepScreen(
                         modifier = Modifier.weight(0.50f).fillMaxHeight(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CareOneLineGuide("$cover ${tr("grid_guide_one_line")}", palette)
+                        EyeSideStepBanner(
+                            eyeStep = eyeStep,
+                            rightStr = rightStr,
+                            leftStr = leftStr,
+                            coverText = cover,
+                            taskText = tr("grid_guide_one_line"),
+                            isDark = palette.isDark,
+                            mutedText = palette.mutedText
+                        )
                         CareChoiceGrid2x2(answers, palette, ::pickAnswer)
                     }
                 }
@@ -1265,7 +1384,15 @@ internal fun AmslerGridCareStepScreen(
                             modifier = Modifier.fillMaxWidth().weight(1f)
                         )
                     } else {
-                        CareOneLineGuide("$cover ${tr("grid_guide_one_line")}", palette)
+                        EyeSideStepBanner(
+                            eyeStep = eyeStep,
+                            rightStr = rightStr,
+                            leftStr = leftStr,
+                            coverText = cover,
+                            taskText = tr("grid_guide_one_line"),
+                            isDark = palette.isDark,
+                            mutedText = palette.mutedText
+                        )
                         GridCanvasBox(Modifier.fillMaxWidth().weight(1f))
                         CareChoiceGrid2x2(answers, palette, ::pickAnswer)
                     }
