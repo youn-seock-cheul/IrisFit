@@ -62,7 +62,7 @@ export class ReplyService {
       oauth2Client.setCredentials({ refresh_token: refreshToken });
       const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
-      const subject = `[IrisFit] 제보해 주신 이슈(#${req.ticketId}) 조치가 완료되었습니다`;
+      const subject = `[IrisFit] 소중한 의견이 정상적으로 접수되었습니다 (#${req.ticketId})`;
       const rawMessage = [
         `From: ${senderEmail}`,
         `To: ${req.userContact}`,
