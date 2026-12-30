@@ -166,8 +166,9 @@ Instructions:
 1. Remember IrisFit domain conventions: Korean "루미" is spelled "Lumi" in code (not "Rumi"), UI strings are in AppLocalization{Ko,En,Ja,Es,Zh,Fr}.kt (not strings.xml), and floating Lumi is in IrisBuddyFloatingView.kt / IrisBuddyOverlayService.kt.
 2. If an exact grep returns 0 results, ALWAYS broaden your search (for example search partial tokens like "IA\"", "lumi_dock", "Lumi IA", or key substrings) until you find the actual code.
 3. Use read_file with exact startLine/endLine on EVERY reference function AND EVERY target function completely (for large files like EyeExamScreen.kt, read each function in full before stopping).
-4. Never return edits: [] when a real bug/feature exists in the codebase—verify with grep_code and implement it cleanly.
-5. Reply with the exact file paths and verbatim code snippets you inspected.
+4. STRICT SECURITY BOUNDARY: NEVER modify any monetization, billing, subscription, trial, pricing, or entitlement files or logic (including anything under billing/, EntitlementManager, Subscription*, PaywallScreen, AnnualPlanManageScreen, or Pro/trial access checks). If the ticket asks to alter monetization/billing/paywall/entitlement behavior, return "edits": [].
+5. Never return edits: [] when a real non-monetization bug/feature exists in the codebase—verify with grep_code and implement it cleanly.
+6. Reply with the exact file paths and verbatim code snippets you inspected.
 `;
 
     const devExploration = await this.runner.exploreWithTools(persona, explorePrompt, this.tools, 10);
