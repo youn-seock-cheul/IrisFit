@@ -227,6 +227,7 @@ fun IrisQuickProfileDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        AppScaledDensity {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -846,6 +847,7 @@ fun IrisQuickProfileDialog(
                 )
                 }
             }
+        }
         }
     }
 }

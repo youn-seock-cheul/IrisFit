@@ -271,6 +271,7 @@ fun MainScreen(
             onDismissRequest = { showPaywall = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
+            AppScaledDensity {
             if (state.isUnlocked) {
                 // Dedicated Plan Selection & Subscription Management screen
                 AnnualPlanManageScreen(
@@ -305,6 +306,7 @@ fun MainScreen(
                     onClose = { showPaywall = false },
                     isHardGate = false
                 )
+            }
             }
         }
     }

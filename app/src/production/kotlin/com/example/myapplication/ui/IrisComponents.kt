@@ -750,3 +750,23 @@ fun IrisModeOption(
         }
     }
 }
+
+/**
+ * Applies the user's in-app font scale (100% / 115% / 130%) idempotently based on system
+ * configuration fontScale. Wrap Dialog / ModalBottomSheet roots with this so separate Compose
+ * windows (whose ProvideAndroidCompositionLocals resets LocalDensity) scale identically.
+ */
+@Composable
+fun AppScaledDensity(content: @Composable () -> Unit) {
+    val fontScaleStep by AppFontScaleManager.currentStep.collectAsState()
+    val currentDensity = LocalDensity.current
+    val systemFontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
+    val scaledDensity = remember(currentDensity.density, systemFontScale, fontScaleStep) {
+        androidx.compose.ui.unit.Density(
+            density = currentDensity.density,
+            fontScale = (systemFontScale * fontScaleStep.multiplier).coerceIn(0.85f, 1.85f)
+        )
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaledDensity, content = content)
+}
+

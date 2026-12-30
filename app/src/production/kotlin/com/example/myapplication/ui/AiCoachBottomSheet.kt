@@ -739,6 +739,7 @@ fun AiCoachBottomSheet(
             decorFitsSystemWindows = false
         )
     ) {
+        AppScaledDensity {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1155,6 +1156,7 @@ fun AiCoachBottomSheet(
                     }
                 }
             }
+        }
         }
     }
 

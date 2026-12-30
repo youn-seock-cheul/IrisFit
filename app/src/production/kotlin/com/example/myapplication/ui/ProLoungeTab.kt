@@ -742,6 +742,7 @@ fun ProSubscriptionTab(
             onDismissRequest = { showOutingPreviewDialog = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
+            AppScaledDensity {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
@@ -882,6 +883,7 @@ fun ProSubscriptionTab(
                         }
                     }
                 }
+            }
             }
         }
     }

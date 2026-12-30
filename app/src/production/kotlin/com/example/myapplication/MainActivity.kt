@@ -176,16 +176,8 @@ class MainActivity : ComponentActivity() {
             }
             val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
             val isProUnlocked = subscriptionState.isUnlocked
-            val fontScaleStep by AppFontScaleManager.currentStep.collectAsState()
-            val baseDensity = LocalDensity.current
-            val scaledDensity = remember(baseDensity, fontScaleStep) {
-                Density(
-                    density = baseDensity.density,
-                    fontScale = (baseDensity.fontScale * fontScaleStep.multiplier).coerceIn(0.85f, 1.85f)
-                )
-            }
 
-            CompositionLocalProvider(LocalDensity provides scaledDensity) {
+            com.example.myapplication.ui.AppScaledDensity {
                 MyApplicationTheme(colorTone = sessionModel.colorTone) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var currentScreen by rememberSaveable { mutableStateOf("home") }
