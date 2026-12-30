@@ -870,6 +870,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "billing_err_launch_failed" to "Impossible d'ouvrir l'écran de paiement. Veuillez réessayer.",
     "billing_err_pending" to "Paiement en attente de validation ; l'accès s'activera automatiquement après confirmation.",
     "billing_err_ack_failed" to "Impossible de finaliser la confirmation d'achat. Appuyez sur Restaurer les achats.",
+    "billing_purchase_success" to "Abonnement confirmé ! Votre formule PRO est maintenant active.",
     "billing_manage_sub_btn" to "Gérer / Résilier l'abonnement sur Google Play",
     "billing_manage_sub_short" to "Gérer l'abo",
     "clarity_confirm_40cm_checkbox" to "Je tiens l'écran à environ 40 cm à hauteur des yeux",

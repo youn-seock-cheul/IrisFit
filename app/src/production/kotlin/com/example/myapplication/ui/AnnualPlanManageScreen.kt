@@ -69,6 +69,15 @@ fun AnnualPlanManageScreen(
     val context = LocalContext.current
     val productDetails by sessionModel.billingManager.productDetailsList.collectAsState()
     val billingError by sessionModel.billingManager.billingErrorMessage.collectAsState()
+    val initialPurchaseSuccessCount = remember { sessionModel.billingManager.purchaseSuccessCount.value }
+    val purchaseSuccessCount by sessionModel.billingManager.purchaseSuccessCount.collectAsState()
+
+    androidx.compose.runtime.LaunchedEffect(purchaseSuccessCount) {
+        if (purchaseSuccessCount > initialPurchaseSuccessCount) {
+            Toast.makeText(context, sessionModel.tr("billing_purchase_success"), Toast.LENGTH_LONG).show()
+            onClose()
+        }
+    }
 
     val annualDynamicPrice = remember(productDetails) {
         sessionModel.billingManager.getFormattedRecurringPrice(BillingManager.BASE_PLAN_YEARLY) ?: "$24.99"

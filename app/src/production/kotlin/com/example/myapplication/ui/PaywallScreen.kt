@@ -141,6 +141,16 @@ fun PaywallScreen(
     var isGoogleLinked by remember { mutableStateOf(GoogleAuthManager.isGoogleSignedIn()) }
     var isConnectingGoogle by remember { mutableStateOf(false) }
 
+    val initialPurchaseSuccessCount = remember { sessionModel.billingManager.purchaseSuccessCount.value }
+    val purchaseSuccessCount by sessionModel.billingManager.purchaseSuccessCount.collectAsState()
+
+    LaunchedEffect(purchaseSuccessCount) {
+        if (purchaseSuccessCount > initialPurchaseSuccessCount) {
+            Toast.makeText(context, sessionModel.tr("billing_purchase_success"), Toast.LENGTH_LONG).show()
+            onClose()
+        }
+    }
+
     LaunchedEffect(Unit) {
         val state = GeminiNanoCoachManager.checkAvailability(context)
         FirebaseSubscriptionRepository.recordDeviceAiCompatibility(state)

@@ -870,6 +870,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "billing_err_launch_failed" to "No se pudo abrir la ventana de pago. Inténtalo de nuevo.",
     "billing_err_pending" to "El pago está pendiente de aprobación y se activará automáticamente al confirmarse.",
     "billing_err_ack_failed" to "No se pudo finalizar la confirmación del pago. Pulsa Restaurar compras.",
+    "billing_purchase_success" to "¡Suscripción completada! Tu membresía PRO ya está activa.",
     "billing_manage_sub_btn" to "Gestionar / cancelar suscripción en Google Play",
     "billing_manage_sub_short" to "Gestionar",
     "clarity_confirm_40cm_checkbox" to "Mantengo la pantalla a unos 40 cm a la altura de los ojos",

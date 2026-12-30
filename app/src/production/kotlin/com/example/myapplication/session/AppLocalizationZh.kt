@@ -870,6 +870,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "billing_err_launch_failed" to "无法打开支付页面，请稍后再试。",
     "billing_err_pending" to "付款正在等待确认，审核完成后将自动生效。",
     "billing_err_ack_failed" to "无法完成购买确认，请点击“恢复购买”重新验证。",
+    "billing_purchase_success" to "订阅支付已完成！您的 PRO 会员资格现已生效。",
     "billing_manage_sub_btn" to "在 Google Play 中管理 / 取消订阅",
     "billing_manage_sub_short" to "管理订阅",
     "clarity_confirm_40cm_checkbox" to "我已将屏幕保持在平视约 40cm 距离（确认）",

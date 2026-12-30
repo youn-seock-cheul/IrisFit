@@ -870,6 +870,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "billing_err_launch_failed" to "결제 창을 열지 못했습니다. 잠시 후 다시 시도해 주세요.",
     "billing_err_pending" to "결제 승인 대기 중입니다. 승인 완료 후 자동으로 적용됩니다.",
     "billing_err_ack_failed" to "결제 확인 처리 중 오류가 발생했습니다. 구독 복원을 눌러 다시 확인해 주세요.",
+    "billing_purchase_success" to "구독 결제가 완료되었습니다! PRO 멤버십이 적용되었습니다.",
     "billing_manage_sub_btn" to "Google Play에서 구독 관리 / 해지",
     "billing_manage_sub_short" to "구독 관리",
     "clarity_confirm_40cm_checkbox" to "눈높이 약 40cm 거리를 유지했습니다 (확인)",

@@ -870,6 +870,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "billing_err_launch_failed" to "Could not open the checkout sheet. Please try again.",
     "billing_err_pending" to "Payment is pending approval and will activate automatically once confirmed.",
     "billing_err_ack_failed" to "Could not finalize purchase confirmation. Please tap Restore Purchases.",
+    "billing_purchase_success" to "Subscription complete! Your PRO membership is now active.",
     "billing_manage_sub_btn" to "Manage / Cancel Subscription on Google Play",
     "billing_manage_sub_short" to "Manage Sub",
     "clarity_confirm_40cm_checkbox" to "I am holding the screen about 40cm away at eye level",
