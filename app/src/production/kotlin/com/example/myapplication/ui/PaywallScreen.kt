@@ -604,16 +604,19 @@ private fun OnboardingStep1Hook(
             },
             bottomBar = { AuroraOnboardingBottomBar(activeIndex = 0, ctaText = sessionModel.tr("onb_next"), onNext = onNext) }
         ) { padding ->
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
                 Text(
                     text = "v${com.example.myapplication.BuildConfig.VERSION_NAME} (${com.example.myapplication.BuildConfig.VERSION_CODE})",
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = Color.White.copy(alpha = 0.55f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 22.dp, top = 14.dp)
-                        .statusBarsPadding()
+                        .align(Alignment.TopEnd)
+                        .padding(end = 24.dp, top = 2.dp)
                 )
             }
             if (isCompactHeight) {
@@ -1457,7 +1460,7 @@ private fun OnboardingStep4Paywall(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
             ) {
                 // Close button when opened from Settings/Pro Lounge (!isHardGate)
                 if (!isHardGate) {
