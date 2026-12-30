@@ -366,10 +366,11 @@ fun EyePedometerCard(
             // TOP HEADER ROW: Icon + Title + Info Icon + Pose Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -392,13 +393,19 @@ fun EyePedometerCard(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.clickable { showBatteryInfoDialog = true }
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { showBatteryInfoDialog = true }
                     ) {
                         Text(
                             text = sessionModel.tr("battery_card_name"),
                             fontSize = 16.sp,
+                            lineHeight = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = textColor
+                            color = textColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Icon(
                             painter = painterResource(id = R.drawable.ic_ms_info),
@@ -441,7 +448,10 @@ fun EyePedometerCard(
                             text = sessionModel.tr(sessionModel.poseDetector.currentPose.labelKey),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onPrimaryContainer
+                            color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
