@@ -109,48 +109,30 @@ fun ZodiacFaceAvatar(
         locked -> MaterialTheme.colorScheme.outlineVariant
         else -> spec.accentColor.copy(alpha = if (isDark) 0.72f else 0.55f)
     }
-    val borderWidth = if (selected) 2.2.dp else 1.25.dp
+    val borderWidth = if (selected) 2.2.dp else 0.9.dp
     val bgTint = if (isDark) {
-        spec.accentDark.copy(alpha = 0.34f)
+        spec.accentDark.copy(alpha = 0.28f)
     } else {
-        spec.glowColor.copy(alpha = 0.52f)
+        spec.glowColor.copy(alpha = 0.30f)
     }
 
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(bgTint, CircleShape)
-            .border(borderWidth, borderColor, CircleShape),
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgTint, RoundedCornerShape(16.dp))
+            .border(borderWidth, borderColor, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
-        val moodDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId)
-        val isOriginLumi = themeId == ProfileAvatarManager.ORIGIN_LUMI_ID
-        if (moodDrawable != null) {
-            Image(
-                painter = painterResource(id = moodDrawable),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize(0.92f)
-                    .alpha(if (locked) 0.32f else 1f)
-            )
-        } else {
-            Image(
-                painter = painterResource(id = spec.drawableRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = if (isOriginLumi) BiasAlignment(0f, -0.06f) else BiasAlignment(0f, -0.58f),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val zoom = if (isOriginLumi) 1.24f else 1.48f
-                        scaleX = zoom
-                        scaleY = zoom
-                    }
-                    .alpha(if (locked) 0.32f else 1f)
-            )
-        }
+        val displayDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId) ?: spec.drawableRes
+        Image(
+            painter = painterResource(id = displayDrawable),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize(0.92f)
+                .alpha(if (locked) 0.32f else 1f)
+        )
     }
 }
 
