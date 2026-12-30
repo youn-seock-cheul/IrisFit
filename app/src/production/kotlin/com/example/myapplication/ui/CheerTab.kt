@@ -543,6 +543,7 @@ fun CheerTab(
                 selectedTarget.equals(remoteVerifiedTarget, ignoreCase = true))
 
         ModalBottomSheet(onDismissRequest = { showSendSheet = false }) {
+            AppScaledDensity {
             val sendScrollState = rememberScrollState()
             IrisScrollMoreBox(
                 scrollState = sendScrollState,
@@ -760,6 +761,7 @@ fun CheerTab(
                 }
             }
             }
+            }
         }
 
         if (showFriendSearchDialog) {
@@ -767,6 +769,7 @@ fun CheerTab(
                 onDismissRequest = { showFriendSearchDialog = false },
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
+                AppScaledDensity {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth(0.92f)
@@ -1078,6 +1081,7 @@ fun CheerTab(
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -1085,6 +1089,7 @@ fun CheerTab(
     // 3. Received Cheer Inbox ModalBottomSheet
     if (showInboxSheet) {
         ModalBottomSheet(onDismissRequest = { showInboxSheet = false }) {
+            AppScaledDensity {
             val inboxScrollState = rememberScrollState()
             IrisScrollMoreBox(
                 scrollState = inboxScrollState,
@@ -1196,6 +1201,7 @@ fun CheerTab(
                         }
                     }
                 }
+            }
             }
             }
         }

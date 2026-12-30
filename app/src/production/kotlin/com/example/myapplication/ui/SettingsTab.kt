@@ -755,27 +755,29 @@ fun SettingsTab(
             onDismissRequest = { showOnboardingSwipePreview = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            PaywallScreen(
-                sessionModel = sessionModel,
-                subscriptionState = state,
-                onSubscribeClicked = { planKey ->
-                    hostActivity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, planKey) }
-                },
-                onSwitchToAnnualClicked = {
-                    hostActivity?.let {
-                        sessionModel.billingManager.launchPlanChangeFlow(
-                            it,
-                            com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
-                        )
-                    }
-                },
-                onClose = {
-                    showOnboardingSwipePreview = false
-                    onNavigateToHome()
-                },
-                isHardGate = false,
-                initialPageOverride = 0
-            )
+            AppScaledDensity {
+                PaywallScreen(
+                    sessionModel = sessionModel,
+                    subscriptionState = state,
+                    onSubscribeClicked = { planKey ->
+                        hostActivity?.let { sessionModel.billingManager.launchSubscriptionFlow(it, planKey) }
+                    },
+                    onSwitchToAnnualClicked = {
+                        hostActivity?.let {
+                            sessionModel.billingManager.launchPlanChangeFlow(
+                                it,
+                                com.example.myapplication.billing.BillingManager.BASE_PLAN_YEARLY
+                            )
+                        }
+                    },
+                    onClose = {
+                        showOnboardingSwipePreview = false
+                        onNavigateToHome()
+                    },
+                    isHardGate = false,
+                    initialPageOverride = 0
+                )
+            }
         }
     }
 }
