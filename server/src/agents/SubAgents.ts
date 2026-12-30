@@ -163,9 +163,11 @@ Design Notes: ${design.designNotes}
 ${feedbackFromPreviousAttempt ? `[CRITICAL FEEDBACK FROM PREVIOUS ATTEMPT - FIX THIS]\n${feedbackFromPreviousAttempt}\n` : ""}
 
 Instructions:
-1. Use grep_code / find_files to find every file and exact line number relevant to the ticket (files can be 1000+ lines long, so always search first instead of only reading line 1).
-2. Use read_file with exact startLine/endLine on each target section so you have the verbatim code.
-3. Reply with the exact file paths and verbatim code snippets you inspected.
+1. Remember IrisFit domain conventions: Korean "루미" is spelled "Lumi" in code (not "Rumi"), UI strings are in AppLocalization{Ko,En,Ja,Es,Zh,Fr}.kt (not strings.xml), and floating Lumi is in IrisBuddyFloatingView.kt / IrisBuddyOverlayService.kt.
+2. If an exact grep returns 0 results, ALWAYS broaden your search (for example search partial tokens like "IA\"", "lumi_dock", "Lumi IA", or key substrings) until you find the actual code.
+3. Use read_file with exact startLine/endLine on each target section so you have the verbatim code.
+4. Never return edits: [] when a real bug/typo exists in the codebase—verify with grep_code and fix it cleanly.
+5. Reply with the exact file paths and verbatim code snippets you inspected.
 `;
 
     const devExploration = await this.runner.exploreWithTools(persona, explorePrompt, this.tools, 6);
