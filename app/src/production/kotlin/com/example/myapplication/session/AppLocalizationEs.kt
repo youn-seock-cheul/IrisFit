@@ -770,7 +770,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "lumi_dock_warn_battery_fmt" to "Batería al %d%% · Parpadeemos juntos un momento",
     "lumi_dock_good_battery_fmt" to "¡Batería al %d%%! Excelente ritmo hoy",
     "lumi_dock_ready" to "¡Lumi está lista para cuidar tu descanso visual!",
-    "lumi_dock_badge" to "Lumi IA",
+    "lumi_dock_badge" to "Lumi AI",
     "icon_theme_1_title" to "Esmeralda Oficial",
     "icon_theme_1_desc" to "Emblema oficial clásico de IrisFit",
     "icon_theme_2_title" to "Luna de Medianoche",
