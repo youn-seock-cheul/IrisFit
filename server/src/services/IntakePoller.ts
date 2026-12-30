@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { google } from "googleapis";
 
 export interface PolledFeedback {
   source: "GMAIL" | "PLAY_STORE";
   rawFeedback: string;
   userContact?: string;
+  crashLog?: string;
   reviewId?: string;
 }
 
@@ -137,11 +139,13 @@ export class IntakePoller {
         const emailMatch = from.match(/<([^>]+)>/);
         const userContact = emailMatch ? emailMatch[1] : from;
         const snippet = detail.data.snippet || "";
+        const crashLog = await this.extractSafeDiagLogFromParts(gmail, msgId, detail.data.payload);
 
         await this.onFeedback({
           source: "GMAIL",
           rawFeedback: `[제목: ${subject}] ${snippet}`,
-          userContact
+          userContact,
+          crashLog
         });
 
         await this.markGmailAsRead(gmail, msgId);
@@ -171,6 +175,88 @@ export class IntakePoller {
         `[IntakePoller] Failed to mark Gmail ${msgId} as read (ensure https://www.googleapis.com/auth/gmail.modify scope is granted):`,
         err?.message || err
       );
+    }
+  }
+
+  /**
+   * Security-hardened attachment reader:
+   * - Strictly whitelists ONLY `irisfit_diag_log.zip` (<= 64 KB compressed)
+   * - Extracts ONLY `irisfit_diagnostic_log.txt` (<= 128 KB uncompressed, Zip-bomb guarded) in memory
+   * - Never touches disk and ignores all other attachment types (images, binaries, executables, etc.)
+   */
+  private async extractSafeDiagLogFromParts(
+    gmail: ReturnType<typeof google.gmail>,
+    msgId: string,
+    payload: any
+  ): Promise<string | undefined> {
+    try {
+      const findZipPart = (node: any): any => {
+        if (!node) return null;
+        if (
+          typeof node.filename === "string" &&
+          node.filename.toLowerCase() === "irisfit_diag_log.zip" &&
+          node.body?.attachmentId &&
+          (node.body?.size ?? 0) <= 65_536
+        ) {
+          return node;
+        }
+        if (Array.isArray(node.parts)) {
+          for (const child of node.parts) {
+            const found = findZipPart(child);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+
+      const zipPart = findZipPart(payload);
+      if (!zipPart) return undefined;
+
+      const attRes = await gmail.users.messages.attachments.get({
+        userId: "me",
+        messageId: msgId,
+        id: zipPart.body.attachmentId
+      });
+      const b64 = attRes.data.data;
+      if (!b64) return undefined;
+
+      const buf = Buffer.from(b64.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+      if (buf.length < 30 || buf.length > 65_536) return undefined;
+
+      // Verify ZIP local file header signature (PK\x03\x04)
+      if (buf.readUInt32LE(0) !== 0x04034b50) return undefined;
+      const method = buf.readUInt16LE(8);
+      const compressedSize = buf.readUInt32LE(18);
+      const uncompressedSize = buf.readUInt32LE(22);
+      const nameLen = buf.readUInt16LE(26);
+      const extraLen = buf.readUInt16LE(28);
+
+      if (uncompressedSize > 131_072) return undefined;
+      const nameStart = 30;
+      const dataStart = nameStart + nameLen + extraLen;
+      if (dataStart >= buf.length) return undefined;
+
+      const entryName = buf.subarray(nameStart, nameStart + nameLen).toString("utf8");
+      if (entryName !== "irisfit_diagnostic_log.txt") return undefined;
+
+      const dataEnd = compressedSize > 0 ? Math.min(buf.length, dataStart + compressedSize) : buf.length;
+      const rawData = buf.subarray(dataStart, dataEnd);
+      const textBuf =
+        method === 8
+          ? zlib.inflateRawSync(rawData, { maxOutputLength: 131_072 })
+          : method === 0
+            ? rawData
+            : null;
+      if (!textBuf) return undefined;
+
+      const sanitized = textBuf
+        .toString("utf8")
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+        .trim();
+      return sanitized ? sanitized.slice(0, 4000) : undefined;
+    } catch (err) {
+      console.warn(`[IntakePoller] Ignored unsafe/unreadable attachment on ${msgId}:`, err);
+      return undefined;
     }
   }
 

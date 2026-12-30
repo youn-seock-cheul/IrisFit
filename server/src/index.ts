@@ -501,7 +501,7 @@ const poller = new IntakePoller(async (item) => {
     item.source,
     item.rawFeedback,
     item.userContact,
-    undefined,
+    item.crashLog,
     item.reviewId
   );
   if (ignored) return;
