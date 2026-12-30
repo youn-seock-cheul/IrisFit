@@ -48,6 +48,18 @@ class BillingManager(
     private val _billingErrorMessage = MutableStateFlow<String?>(null)
     val billingErrorMessage: StateFlow<String?> = _billingErrorMessage.asStateFlow()
 
+    private val _purchaseSuccessCount = MutableStateFlow(0)
+    val purchaseSuccessCount: StateFlow<Int> = _purchaseSuccessCount.asStateFlow()
+
+    private data class PendingLaunchRequest(
+        val activityRef: java.lang.ref.WeakReference<Activity>,
+        val planKey: String,
+        val oldPurchaseToken: String?
+    )
+
+    @Volatile
+    private var pendingLaunchRequest: PendingLaunchRequest? = null
+
     @Volatile
     private var lastLaunchedBasePlanId: String? = null
 
@@ -77,6 +89,7 @@ class BillingManager(
                     queryPurchases()
                 } else {
                     Log.e(TAG, "BillingClient setup failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
+                    pendingLaunchRequest = null
                     _billingErrorMessage.value = when (billingResult.responseCode) {
                         BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> "billing_err_unavailable"
                         else -> "billing_err_connecting"
@@ -134,8 +147,19 @@ class BillingManager(
                 _productDetailsList.value = detailsList
                 _billingErrorMessage.value = null
                 Log.d(TAG, "Product details retrieved: ${detailsList.size} products")
+                val pending = pendingLaunchRequest
+                if (pending != null) {
+                    pendingLaunchRequest = null
+                    val act = pending.activityRef.get()
+                    if (act != null && !act.isFinishing && !act.isDestroyed) {
+                        mainHandler.post {
+                            launchFlowInternal(act, pending.planKey, pending.oldPurchaseToken, isRetry = true)
+                        }
+                    }
+                }
             } else {
                 Log.e(TAG, "Failed to query product details: ${billingResult.responseCode} ${billingResult.debugMessage}")
+                pendingLaunchRequest = null
                 _billingErrorMessage.value = if (billingResult.responseCode == BillingClient.BillingResponseCode.BILLING_UNAVAILABLE) {
                     "billing_err_unavailable"
                 } else {
@@ -263,20 +287,40 @@ class BillingManager(
     private fun launchFlowInternal(
         activity: Activity,
         planKey: String,
-        oldPurchaseToken: String?
+        oldPurchaseToken: String?,
+        isRetry: Boolean = false
     ) {
         if (!billingClient.isReady) {
-            startBillingConnection()
-            _billingErrorMessage.value = "billing_err_connecting"
+            if (!isRetry) {
+                pendingLaunchRequest = PendingLaunchRequest(
+                    activityRef = java.lang.ref.WeakReference(activity),
+                    planKey = planKey,
+                    oldPurchaseToken = oldPurchaseToken
+                )
+                _billingErrorMessage.value = null
+                startBillingConnection()
+            } else {
+                _billingErrorMessage.value = "billing_err_connecting"
+            }
             return
         }
 
         val resolved = resolveOfferForPlan(planKey)
         if (resolved == null) {
-            queryProductDetails()
-            _billingErrorMessage.value = "billing_err_no_products"
+            if (!isRetry) {
+                pendingLaunchRequest = PendingLaunchRequest(
+                    activityRef = java.lang.ref.WeakReference(activity),
+                    planKey = planKey,
+                    oldPurchaseToken = oldPurchaseToken
+                )
+                _billingErrorMessage.value = null
+                queryProductDetails()
+            } else {
+                _billingErrorMessage.value = "billing_err_no_products"
+            }
             return
         }
+        pendingLaunchRequest = null
 
         val offerToken = resolved.offer.offerToken
         if (offerToken.isBlank()) {
@@ -325,7 +369,7 @@ class BillingManager(
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
-                purchases?.forEach { purchase -> handlePurchase(purchase) }
+                purchases?.forEach { purchase -> handlePurchase(purchase, isFreshPurchase = true) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 Log.d(TAG, "User canceled billing flow")
@@ -351,7 +395,7 @@ class BillingManager(
         }
     }
 
-    private fun handlePurchase(purchase: Purchase, attempt: Int = 1) {
+    private fun handlePurchase(purchase: Purchase, attempt: Int = 1, isFreshPurchase: Boolean = true) {
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PURCHASED -> {
                 val productId = purchase.products.firstOrNull().orEmpty()
@@ -364,10 +408,10 @@ class BillingManager(
                         if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                             Log.d(TAG, "Purchase acknowledged successfully")
                             _billingErrorMessage.value = null
-                            applyConfirmedPurchase(purchase, productId, basePlanId)
+                            applyConfirmedPurchase(purchase, productId, basePlanId, isFreshPurchase)
                         } else if (attempt < 3) {
                             Log.w(TAG, "Acknowledge failed (${billingResult.responseCode}); retrying attempt ${attempt + 1}")
-                            mainHandler.postDelayed({ handlePurchase(purchase, attempt + 1) }, 1500L * attempt)
+                            mainHandler.postDelayed({ handlePurchase(purchase, attempt + 1, isFreshPurchase) }, 1500L * attempt)
                         } else {
                             Log.e(TAG, "Acknowledge failed after retries: ${billingResult.debugMessage}")
                             _billingErrorMessage.value = "billing_err_ack_failed"
@@ -375,7 +419,7 @@ class BillingManager(
                     }
                 } else {
                     _billingErrorMessage.value = null
-                    applyConfirmedPurchase(purchase, productId, basePlanId)
+                    applyConfirmedPurchase(purchase, productId, basePlanId, isFreshPurchase)
                 }
             }
             Purchase.PurchaseState.PENDING -> {
@@ -384,7 +428,12 @@ class BillingManager(
         }
     }
 
-    private fun applyConfirmedPurchase(purchase: Purchase, productId: String, basePlanId: String?) {
+    private fun applyConfirmedPurchase(
+        purchase: Purchase,
+        productId: String,
+        basePlanId: String?,
+        isFreshPurchase: Boolean = false
+    ) {
         entitlementManager.updateFromPlayBillingPurchase(
             hasActivePurchase = true,
             isAutoRenewing = purchase.isAutoRenewing,
@@ -398,6 +447,9 @@ class BillingManager(
             basePlanId = basePlanId,
             entitlementManager = entitlementManager
         )
+        if (isFreshPurchase) {
+            _purchaseSuccessCount.value += 1
+        }
     }
 
     fun queryPurchases() {
@@ -429,11 +481,11 @@ class BillingManager(
                 }
                 if (activePurchase != null) {
                     if (!activePurchase.isAcknowledged) {
-                        handlePurchase(activePurchase)
+                        handlePurchase(activePurchase, isFreshPurchase = false)
                     } else {
                         val productId = activePurchase.products.firstOrNull().orEmpty()
                         val basePlanId = inferBasePlanFromPurchase(activePurchase)
-                        applyConfirmedPurchase(activePurchase, productId, basePlanId)
+                        applyConfirmedPurchase(activePurchase, productId, basePlanId, isFreshPurchase = false)
                     }
                     postResult(true)
                 } else {

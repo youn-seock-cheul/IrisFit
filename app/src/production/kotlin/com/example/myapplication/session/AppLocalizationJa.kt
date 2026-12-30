@@ -870,6 +870,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "billing_err_launch_failed" to "購入画面を開けませんでした。しばらくしてからもう一度お試しください。",
     "billing_err_pending" to "お支払いの承認待ちです。確認が完了すると自動的に有効になります。",
     "billing_err_ack_failed" to "購入の確認処理を完了できませんでした。「購入を復元」をタップして再度お試しください。",
+    "billing_purchase_success" to "サブスクリプションの決済が完了しました！PROメンバーシップが適用されました。",
     "billing_manage_sub_btn" to "Google Playで定期購入を管理・解約",
     "billing_manage_sub_short" to "購読管理",
     "clarity_confirm_40cm_checkbox" to "目の高さで約40cmの距離を保っています（確認）",
