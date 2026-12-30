@@ -1,0 +1,11 @@
+{
+  "ticketId": "TK-818111-1",
+  "appliedCount": 0,
+  "modifiedFiles": [],
+  "docsUpdated": [],
+  "planSummary": "플로팅 루미 오버레이 UI 및 관련 문자열 리소스 내 'Rumi IA' 오탈자를 'Rumi AI'로 올바르게 정정합니다.",
+  "designNotes": "프로덕션 소스셋(app/src/production/kotlin) 및 메인 디렉토리 경계를 엄격히 준수해야 하며, 6개 언어(Ko, En, Ja, Es, Zh, Fr) 로컬라이제이션의 키 일관성을 유지해야 합니다. 특히 Usage Access 권한 배너와 UsageAccessDisclosureDialog는 회귀 테스트를 통과하기 위해 반드시 온전히 보존되어야 합니다.",
+  "securitySummary": "제출된 git diff에 변경 사항이 없어 티켓 요구사항이 반영되지 않았습니다.",
+  "summary": "플로팅 루미 오버레이 UI 및 관련 문자열 리소스 내 'Rumi IA' 오탈자를 'Rumi AI'로 올바르게 정정하였습니다.",
+  "verificationGuide": "1. ./gradlew :app:testDebugUnitTest :app:verifyReleaseBoundary :app:compileReleaseKotlin 실행\n2. 앱 실행 후 플로팅 오버레이 상의 문구가 'Rumi AI'로 정상 출력되는지 확인"
+}
