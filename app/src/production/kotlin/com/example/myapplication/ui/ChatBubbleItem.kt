@@ -205,7 +205,62 @@ fun ChatBubbleItem(
                         }
                     }
                 }
+
+                if (message.timestampMs > 0L) {
+                    Text(
+                        text = formatChatTime(message.timestampMs, lang),
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        color = contentColor.copy(alpha = 0.62f),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.align(Alignment.End)
+                    )
+                }
             }
         }
     }
 }
+
+internal fun formatChatTime(timestampMs: Long, lang: String): String {
+    val locale = when (lang) {
+        "ko" -> java.util.Locale.KOREAN
+        "ja" -> java.util.Locale.JAPANESE
+        "zh" -> java.util.Locale.SIMPLIFIED_CHINESE
+        "es" -> java.util.Locale.forLanguageTag("es")
+        "fr" -> java.util.Locale.FRENCH
+        else -> java.util.Locale.ENGLISH
+    }
+    val pattern = when (lang) {
+        "ko" -> "a h:mm"
+        "ja", "zh" -> "HH:mm"
+        "es", "fr" -> "HH:mm"
+        else -> "h:mm a"
+    }
+    return java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(timestampMs))
+}
+
+internal fun formatChatDateHeader(timestampMs: Long, lang: String): String {
+    val locale = when (lang) {
+        "ko" -> java.util.Locale.KOREAN
+        "ja" -> java.util.Locale.JAPANESE
+        "zh" -> java.util.Locale.SIMPLIFIED_CHINESE
+        "es" -> java.util.Locale.forLanguageTag("es")
+        "fr" -> java.util.Locale.FRENCH
+        else -> java.util.Locale.ENGLISH
+    }
+    val pattern = when (lang) {
+        "ko" -> "yyyy년 M월 d일 (E)"
+        "ja" -> "yyyy年M月d日 (E)"
+        "zh" -> "yyyy年M月d日 E"
+        "es" -> "d MMM yyyy"
+        "fr" -> "d MMM yyyy"
+        else -> "MMM d, yyyy"
+    }
+    return java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(timestampMs))
+}
+
+internal fun chatDateDayKey(timestampMs: Long): String {
+    return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(timestampMs))
+}
+
