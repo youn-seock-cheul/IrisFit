@@ -154,31 +154,13 @@ fun LumiAvatarCanvas(
         }
 
         // 2. High-craft 3D Studio Lumi / Lumi Friend portrait cropped cleanly on the face & knit hat
-        val moodDrawable = ProfileAvatarManager.moodDrawableResOrNull(activeThemeId)
-        if (moodDrawable != null) {
-            Image(
-                painter = painterResource(id = moodDrawable),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize(0.94f)
-                    .clip(CircleShape)
-            )
-        } else {
-            Image(
-                painter = painterResource(id = spec.drawableRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = BiasAlignment(0f, -0.58f),
-                modifier = Modifier
-                    .fillMaxSize(0.92f)
-                    .clip(CircleShape)
-                    .graphicsLayer {
-                        scaleX = 1.46f
-                        scaleY = 1.46f
-                    }
-            )
-        }
+        val displayDrawable = ProfileAvatarManager.moodDrawableResOrNull(activeThemeId) ?: spec.drawableRes
+        Image(
+            painter = painterResource(id = displayDrawable),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(0.94f)
+        )
 
         // 3. Dynamic Live Expression & Smart Glasses Overlay
         Canvas(modifier = Modifier.fillMaxSize()) {

@@ -464,13 +464,13 @@ class IrisBuddyOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val zodiacId = PreferencesManager(this).selectedProfileZodiacId
-        val isMoodAvatar = zodiacId in 101..104
+        val isFullFigurine = zodiacId in 1..12 || zodiacId in 101..104
         val avatarResId = getProfileAvatarDrawableRes(zodiacId)
         val avatarIv = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f))
             setImageResource(avatarResId)
-            scaleType = if (isMoodAvatar) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-            if (isMoodAvatar) {
+            scaleType = if (isFullFigurine) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            if (isFullFigurine) {
                 setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
             }
             background = GradientDrawable().apply {
