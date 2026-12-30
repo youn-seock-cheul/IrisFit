@@ -110,12 +110,27 @@ export class RepoTools {
     return slice.join("\n").slice(0, 18000);
   }
 
+  private isProtectedMonetizationPath(relPath: string): boolean {
+    const normalized = relPath.replace(/\\/g, "/").toLowerCase();
+    return (
+      normalized.includes("/billing/") ||
+      normalized.includes("entitlement") ||
+      normalized.includes("subscription") ||
+      normalized.includes("paywall") ||
+      normalized.includes("annualplan")
+    );
+  }
+
   applyPatchEdits(edits: PatchEdit[]): { appliedCount: number; modifiedFiles: string[]; errors: string[] } {
     const modifiedFiles = new Set<string>();
     const errors: string[] = [];
     let appliedCount = 0;
 
     for (const edit of edits) {
+      if (this.isProtectedMonetizationPath(edit.filePath)) {
+        errors.push(`BLOCKED: Monetization/billing/subscription file cannot be modified by DevAgent: ${edit.filePath}`);
+        continue;
+      }
       const abs = this.resolveSafe(edit.filePath);
       if (!abs || !fs.existsSync(abs)) {
         errors.push(`File not found: ${edit.filePath}`);

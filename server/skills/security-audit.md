@@ -6,9 +6,9 @@ When reviewing any generated patch (`git diff`), verify ALL items below:
    - No hardcoded API keys, OAuth client secrets, keystore passwords, or service account JSON in Kotlin/XML/Gradle files.
 2. **PII & Token Logging**:
    - Never log `idToken`, `accessToken`, `email`, `uid`, `purchaseToken`, or raw `Authorization` headers via `Log.d/i/w/e`.
-3. **Auth & Billing Integrity**:
+3. **Auth & Billing Integrity (STRICT ZERO-TOLERANCE)**:
    - Do not bypass `GetCredentialCancellationException` (user-initiated cancel must not silently re-prompt or succeed).
-   - Do not weaken `EntitlementManager` trial/subscription checks or expose admin/debug bypasses in release builds.
+   - **REJECT (`approved: false`) ANY diff** that modifies monetization, billing, subscription, trial duration, pricing, paywall, or entitlement files/logic (`billing/`, `EntitlementManager`, `Subscription*`, `PaywallScreen`, `AnnualPlanManageScreen`, `isPro`, `hasActiveAccess`, Google Play Billing flows, or admin/debug bypasses). DevAgent is strictly forbidden from altering monetization code.
 4. **Release Boundary**:
    - No references to debug-only or excluded research prototype packages (`verifyReleaseBoundary`).
 5. **Minimal Surgical Diff**:
