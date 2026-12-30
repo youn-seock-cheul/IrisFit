@@ -97,12 +97,10 @@ jobs:
           git config user.email "irisfit-dev-agent[bot]@users.noreply.github.com"
 
           if [ -z "$(git status --porcelain -- app/ docs/)" ]; then
-            mkdir -p .ops-reports
-            cp ai_fix_report.json ".ops-reports/${{ inputs.ticket_id }}.json"
-            git add ".ops-reports/${{ inputs.ticket_id }}.json"
-          else
-            git add app/ docs/
+            echo "❌ DevAgent produced 0 code/doc changes; refusing to open an empty PR."
+            exit 1
           fi
+          git add app/ docs/
 
           git commit -m "fix(ops): resolve ticket #${{ inputs.ticket_id }}"
           git push -u origin "${{ env.FIX_BRANCH }}" --force
