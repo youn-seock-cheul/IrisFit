@@ -109,7 +109,7 @@ Use tools to find and inspect the exact Kotlin files and unit tests needed.
 When done exploring, reply concisely with the exact file paths and architectural notes.
 `;
 
-    const explorationNotes = await this.runner.exploreWithTools(persona, explorePrompt, this.tools, 4);
+    const explorationNotes = await this.runner.exploreWithTools(persona, explorePrompt, this.tools, 6);
 
     const jsonPrompt = `
 Based on your exploration below, output the structured DesignBrief JSON.
@@ -165,12 +165,12 @@ ${feedbackFromPreviousAttempt ? `[CRITICAL FEEDBACK FROM PREVIOUS ATTEMPT - FIX 
 Instructions:
 1. Remember IrisFit domain conventions: Korean "루미" is spelled "Lumi" in code (not "Rumi"), UI strings are in AppLocalization{Ko,En,Ja,Es,Zh,Fr}.kt (not strings.xml), and floating Lumi is in IrisBuddyFloatingView.kt / IrisBuddyOverlayService.kt.
 2. If an exact grep returns 0 results, ALWAYS broaden your search (for example search partial tokens like "IA\"", "lumi_dock", "Lumi IA", or key substrings) until you find the actual code.
-3. Use read_file with exact startLine/endLine on each target section so you have the verbatim code.
-4. Never return edits: [] when a real bug/typo exists in the codebase—verify with grep_code and fix it cleanly.
+3. Use read_file with exact startLine/endLine on EVERY reference function AND EVERY target function completely (for large files like EyeExamScreen.kt, read each function in full before stopping).
+4. Never return edits: [] when a real bug/feature exists in the codebase—verify with grep_code and implement it cleanly.
 5. Reply with the exact file paths and verbatim code snippets you inspected.
 `;
 
-    const devExploration = await this.runner.exploreWithTools(persona, explorePrompt, this.tools, 6);
+    const devExploration = await this.runner.exploreWithTools(persona, explorePrompt, this.tools, 10);
 
     const fileContexts = design.targetFiles
       .slice(0, 4)
@@ -347,8 +347,8 @@ export class MultiAgentDevOrchestrator {
     let totalApplied = 0;
     let securityVerdict: SecurityReviewResult = { approved: true, issues: [], summary: "변경 없음" };
 
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      console.log(`[Orchestrator] 3/5 DevAgent attempt ${attempt}/2...`);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      console.log(`[Orchestrator] 3/5 DevAgent attempt ${attempt}/3...`);
       if (attempt > 1) {
         this.tools.resetChanges(["app/", "docs/"]);
         modifiedSet.clear();
@@ -372,8 +372,8 @@ export class MultiAgentDevOrchestrator {
         const gradle = this.tools.runGradleCheck();
         if (!gradle.ok) {
           feedback = `Previous diff:\n${diff.slice(0, 4000)}\n\nGradle verification failed:\n${gradle.output}`;
-          if (attempt === 2) {
-            console.warn("[Orchestrator] Gradle self-check still failed on attempt 2; reverting broken patch.");
+          if (attempt === 3) {
+            console.warn("[Orchestrator] Gradle self-check still failed on attempt 3; reverting broken patch.");
             this.tools.resetChanges(["app/", "docs/"]);
             modifiedSet.clear();
             totalApplied = 0;
@@ -388,7 +388,7 @@ export class MultiAgentDevOrchestrator {
         break;
       }
       feedback = `Previous diff:\n${diff.slice(0, 4000)}\n\nSecurity review rejected patch: ${securityVerdict.issues.join("; ")}`;
-      if (attempt === 2) {
+      if (attempt === 3) {
         this.tools.resetChanges(["app/", "docs/"]);
         modifiedSet.clear();
         totalApplied = 0;
