@@ -3,7 +3,7 @@
 - **문서 ID**: `SPEC-06-SETTINGS`
 - **관련 파일**: `SettingsTab.kt`, `CareReminderSettings.kt`, `ColorToneDialog.kt`, `CareReminderScheduler.kt`, `BreakReminderScheduler.kt` (부분 미사용), `ProcessStartReminderRecovery.kt`, `PreferencesManager.kt`, `UserPreferencesRepository.kt`, `LanguageManager.kt`, `AppLocalization.kt` (`Ko/En/Ja/Es/Zh/Fr`), `AdminControlTowerDialog.kt`, `AdminDebugPanel.kt`, `AdminManager.kt`
 - **데드 코드 / 스텁**: `EyeComfortSettingsTab.kt`, `PrivacyPolicyDialog.kt` (중복 2부), `production/.../BlueLightFilterService.kt` (4라인 스텁), `debug/.../YouTubeDetectionAccessibilityService.kt` (즉시 `disableSelf()`)
-- **상태**: `[x]` 설정 상단 멤버십 카드·`(?)` 3종 툴팁·릴리스 버전 표기·6개국어(+51키 추가 동기화)·케어 알림·Debug 관리자 타워 완비
+- **상태**: `[x]` 설정 상단 멤버십 카드·`(?)` 3종 툴팁·릴리스 버전 표기·6개국어(+51키 추가 동기화)·케어 알림·Debug 관리자 타워 완비 (AnalyticsManager 디바운스 가드 추가)
 
 ---
 
