@@ -825,11 +825,23 @@ fun AiCoachBottomSheet(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            LumiAvatarCanvas(
-                                lumiState = headerLumiState,
-                                batteryScore = currentFatigueScore,
-                                isWearingGlasses = true,
-                                avatarSizeDp = 48.dp
+                            val doctorScale by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = when (headerLumiState) {
+                                    LumiState.HAPPY_POP -> 1.08f
+                                    LumiState.ANALYZE -> 1.04f
+                                    else -> 1.0f
+                                },
+                                animationSpec = spring(dampingRatio = 0.55f, stiffness = 360f),
+                                label = "doctor_lumi_scale"
+                            )
+                            androidx.compose.foundation.Image(
+                                painter = painterResource(id = R.drawable.lumi_doctor_3d),
+                                contentDescription = tr("buddy_chat_title"),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                modifier = Modifier
+                                    .height(58.dp)
+                                    .widthIn(min = 38.dp, max = 46.dp)
+                                    .graphicsLayer(scaleX = doctorScale, scaleY = doctorScale)
                             )
                             Column {
                                 Text(
@@ -952,19 +964,52 @@ fun AiCoachBottomSheet(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                             contentPadding = PaddingValues(vertical = 14.dp)
                         ) {
-                            items(messages, key = { it.id }) { message ->
-                                val (_, cleanMsgText) = GeminiNanoCoachManager.parseActionTag(message.message)
-                                ChatBubbleItem(
-                                    message = message.copy(message = cleanMsgText),
-                                    lang = lang,
-                                    partnerThemeId = activePartnerId,
-                                    onActionClick = { action ->
-                                        executeDirectLaunch(action)
-                                    },
-                                    onExplainRequested = { action ->
-                                        postFeatureExplanation(action)
+                            items(count = messages.size, key = { messages[it].id }) { index ->
+                                val message = messages[index]
+                                val currentDayKey = if (message.timestampMs > 0L) chatDateDayKey(message.timestampMs) else ""
+                                val prevDayKey = if (index > 0 && messages[index - 1].timestampMs > 0L) {
+                                    chatDateDayKey(messages[index - 1].timestampMs)
+                                } else {
+                                    ""
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (currentDayKey.isNotEmpty() && (index == 0 || currentDayKey != prevDayKey)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 2.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                                            ) {
+                                                Text(
+                                                    text = formatChatDateHeader(message.timestampMs, lang),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
                                     }
-                                )
+                                    val (_, cleanMsgText) = GeminiNanoCoachManager.parseActionTag(message.message)
+                                    ChatBubbleItem(
+                                        message = message.copy(message = cleanMsgText),
+                                        lang = lang,
+                                        partnerThemeId = activePartnerId,
+                                        onActionClick = { action ->
+                                            executeDirectLaunch(action)
+                                        },
+                                        onExplainRequested = { action ->
+                                            postFeatureExplanation(action)
+                                        }
+                                    )
+                                }
                             }
                             if (busy) {
                                 item {
