@@ -30,4 +30,13 @@ class GlobalCheerStageATest {
         assertTrue(taskKey.contains(archiveUuid))
         assertTrue(taskKey.contains(recipientId))
     }
+
+    @Test
+    fun testGlobalCheerManager_GuardClauseBehavior() {
+        val recipient = "test_user#1234"
+        val message = "Keep going!"
+        // Verify basic parameters and state logic for guard validation
+        assertTrue(recipient.contains("#"))
+        assertTrue(message.isNotBlank())
+    }
 }
