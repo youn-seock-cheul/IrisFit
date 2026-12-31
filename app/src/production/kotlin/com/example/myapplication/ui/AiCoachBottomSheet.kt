@@ -825,11 +825,23 @@ fun AiCoachBottomSheet(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            LumiAvatarCanvas(
-                                lumiState = headerLumiState,
-                                batteryScore = currentFatigueScore,
-                                isWearingGlasses = true,
-                                avatarSizeDp = 48.dp
+                            val doctorScale by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = when (headerLumiState) {
+                                    LumiState.HAPPY_POP -> 1.08f
+                                    LumiState.ANALYZE -> 1.04f
+                                    else -> 1.0f
+                                },
+                                animationSpec = spring(dampingRatio = 0.55f, stiffness = 360f),
+                                label = "doctor_lumi_scale"
+                            )
+                            androidx.compose.foundation.Image(
+                                painter = painterResource(id = R.drawable.lumi_doctor_3d),
+                                contentDescription = tr("buddy_chat_title"),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                modifier = Modifier
+                                    .height(58.dp)
+                                    .widthIn(min = 38.dp, max = 46.dp)
+                                    .graphicsLayer(scaleX = doctorScale, scaleY = doctorScale)
                             )
                             Column {
                                 Text(
