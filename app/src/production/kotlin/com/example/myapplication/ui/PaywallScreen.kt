@@ -1470,7 +1470,7 @@ private fun OnboardingStep4Paywall(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
             ) {
                 // Close button when opened from Settings/Pro Lounge (!isHardGate)
                 if (!isHardGate) {
@@ -1541,12 +1541,127 @@ private fun OnboardingStep4Paywall(
                     }
                 }
 
-                // Airy 3-item Benefit Checklist
+                // Showcase Plan Intro Cards matching AnnualPlanManageScreen style (display-only, no radio buttons)
+                @Composable
+                fun IntroPlanShowcaseCard(
+                    isMonthly: Boolean,
+                    title: String,
+                    priceLine: String,
+                    descLine: String,
+                    badge: String?
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isMonthly) Color(0xFF162723) else giftCardBg,
+                        border = BorderStroke(
+                            width = if (isMonthly) 1.5.dp else 1.dp,
+                            color = if (isMonthly) AuroraMint.copy(alpha = 0.78f) else AuroraMint.copy(alpha = 0.28f)
+                        ),
+                        shadowElevation = if (isMonthly) 6.dp else 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(13.dp)
+                        ) {
+                            if (isMonthly) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.onboarding_gift_3d),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
+                            } else {
+                                Surface(
+                                    color = AuroraMint.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.size(56.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = null,
+                                            tint = AuroraMint,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        color = AuroraTextPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (!badge.isNullOrBlank()) {
+                                        Surface(
+                                            color = AuroraMint.copy(alpha = 0.16f),
+                                            shape = RoundedCornerShape(999.dp)
+                                        ) {
+                                            Text(
+                                                text = badge,
+                                                color = AuroraMintBright,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = priceLine,
+                                    color = AuroraTextPrimary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = descLine,
+                                    color = AuroraTextSecondary,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 1. Monthly Plan Intro Card (highlighted with 3D gift box & free trial badge)
+                IntroPlanShowcaseCard(
+                    isMonthly = true,
+                    title = sessionModel.tr("sub_plan_monthly_title"),
+                    priceLine = "$resolvedMonthly / ${sessionModel.tr("paywall_period_month")}",
+                    descLine = sessionModel.tr("sub_plan_monthly_desc_fmt").format(resolvedMonthly),
+                    badge = sessionModel.tr("onb_s4_monthly_badge")
+                )
+
+                // 2. Annual Plan Intro Card
+                IntroPlanShowcaseCard(
+                    isMonthly = false,
+                    title = sessionModel.tr("sub_plan_yearly_title"),
+                    priceLine = "$resolvedAnnual / ${sessionModel.tr("paywall_period_year")}",
+                    descLine = sessionModel.tr("sub_plan_yearly_desc_fmt").format(resolvedAnnual),
+                    badge = null
+                )
+
+                // 3-item Benefit Checklist (matching AnnualPlanManageScreen order & density)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     listOf(
                         sessionModel.tr("onb_s4_check_1"),
@@ -1561,84 +1676,8 @@ private fun OnboardingStep4Paywall(
                             Text(
                                 text = benefit,
                                 color = Color(0xFFE3F2ED),
-                                fontSize = 14.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
-                // Luxury Glassmorphic Price Card with 3D Mint Gift Box
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = giftCardBg,
-                    border = BorderStroke(1.2.dp, AuroraMint.copy(alpha = 0.35f)),
-                    shadowElevation = 6.dp
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(90.dp)
-                                .clip(RoundedCornerShape(16.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.onboarding_gift_3d),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colorStops = arrayOf(
-                                            0.64f to Color.Transparent,
-                                            0.94f to giftCardBg.copy(alpha = 0.85f),
-                                            1.0f to giftCardBg
-                                        ),
-                                        center = center,
-                                        radius = size.minDimension / 2f
-                                    )
-                                )
-                            }
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Surface(
-                                color = AuroraMint.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(999.dp),
-                                border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.38f))
-                            ) {
-                                Text(
-                                    text = sessionModel.tr("onb_s4_monthly_badge"),
-                                    color = AuroraMintBright,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                                )
-                            }
-                            Text(
-                                text = "$resolvedMonthly / ${sessionModel.tr("paywall_period_month")}",
-                                color = AuroraTextPrimary,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                lineHeight = 25.sp
-                            )
-                            Text(
-                                text = "$resolvedAnnual / ${sessionModel.tr("paywall_period_year")} ${sessionModel.tr("sub_save_48_suffix")}",
-                                color = AuroraMint,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = 20.sp
                             )
                         }
                     }
@@ -1657,11 +1696,13 @@ private fun OnboardingStep4Paywall(
                     )
                 }
 
-                // Clean Renewal Reminder & Cancel Anytime Notice
+                // Clear Deferred & Renewal Notice (matching AnnualPlanManageScreen)
                 Row(
                     verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
@@ -1671,13 +1712,20 @@ private fun OnboardingStep4Paywall(
                             .padding(top = 2.dp)
                             .size(15.dp)
                     )
-                    Text(
-                        text = sessionModel.tr("onb_s4_notice"),
-                        color = AuroraTextSecondary,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Start,
-                        lineHeight = 18.sp
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = sessionModel.tr("paywall_deferred_note"),
+                            color = AuroraTextSecondary,
+                            fontSize = 11.5.sp,
+                            lineHeight = 17.sp
+                        )
+                        Text(
+                            text = sessionModel.tr("onb_s4_notice"),
+                            color = AuroraTextSecondary,
+                            fontSize = 11.5.sp,
+                            lineHeight = 17.sp
+                        )
+                    }
                 }
 
                 // Conditional Billing Error (hidden in normal state)
