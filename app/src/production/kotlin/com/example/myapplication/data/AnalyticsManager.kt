@@ -6,7 +6,17 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 object AnalyticsManager {
     private const val TAG = "IrisFitAnalytics"
 
+    private val recentEventTimestamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     fun logEvent(eventName: String, params: Map<String, Any> = emptyMap()) {
+        if (eventName.isBlank()) return
+        val now = System.currentTimeMillis()
+        val lastTime = recentEventTimestamps[eventName] ?: 0L
+        if (eventName.contains("cheer", ignoreCase = true) && now - lastTime < 300L) {
+            Log.w(TAG, "Duplicate event blocked by debounce guard: $eventName")
+            return
+        }
+        recentEventTimestamps[eventName] = now
         Log.d(TAG, "Analytics Event: $eventName | Params: $params")
     }
 
