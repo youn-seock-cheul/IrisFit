@@ -10,6 +10,7 @@ object AnalyticsManager {
 
     fun logEvent(eventName: String, params: Map<String, Any> = emptyMap()) {
         if (eventName.isBlank()) return
+        val safeParams = try { params.toMap() } catch (e: Exception) { emptyMap() }
         val now = System.currentTimeMillis()
         val lastTime = recentEventTimestamps[eventName] ?: 0L
         if (eventName.contains("cheer", ignoreCase = true) && now - lastTime < 300L) {
