@@ -1571,6 +1571,8 @@ internal val stringsJa: Map<String, String> = mapOf(
     "focus_m6_when" to "作業の合間に本格的な遠方休憩を取りたい時に。",
     "focus_m6_how" to "音に合わせて窓の外を眺め、終了音で戻ります。",
     "focus_m6_benefit" to "近距離作業の疲れを自然な遠視線で素早くリセット。",
+    "focus_m6_sec_unit" to "秒",
+    "focus_m6_away_hint" to "画面を見ないでください · 終わると振動でお知らせします",
     "focus_m7_title" to "あたため閉眼リラックス",
     "focus_m7_tag" to "夜の疲れ・まぶしさに",
     "focus_m7_live" to "目を閉じて終了チャイムまでゆっくり休めます",

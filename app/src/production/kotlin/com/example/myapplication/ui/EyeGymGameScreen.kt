@@ -302,47 +302,53 @@ fun EyeGymGameScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Surface(
-                                color = palette.iconBoxBg,
-                                shape = RoundedCornerShape(999.dp),
-                                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    text = tr("seconds_short_fmt").format(remainingSeconds),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (palette.isDark) palette.accentBright else palette.accent,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
+                            // Mode 6 shows the big in-ring countdown instead, so the pill is hidden here
+                            if (selectedMode != 6) {
+                                Surface(
+                                    color = palette.iconBoxBg,
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
+                                ) {
+                                    Text(
+                                        text = tr("seconds_short_fmt").format(remainingSeconds),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (palette.isDark) palette.accentBright else palette.accent,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
                             }
                         }
 
-                        Surface(
-                            color = palette.glassCard,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, palette.border),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        // Mode 6 carries its own look-away hint inside the rest card, so this banner is skipped
+                        if (selectedMode != 6) {
+                            Surface(
+                                color = palette.glassCard,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, palette.border),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    imageVector = phaseIcon,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = phaseCueText,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.primaryText,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("focus_guidance")
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = phaseIcon,
+                                        contentDescription = null,
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = phaseCueText,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.primaryText,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("focus_guidance")
+                                    )
+                                }
                             }
                         }
 
@@ -468,8 +474,8 @@ fun EyeGymGameScreen(
                                         drawCircle(if (step == 2) accentBright else accent.copy(alpha = 0.25f), if (step == 2) 14.dp.toPx() else 7.dp.toPx(), Offset(cx, cy))
                                     }
                                     6 -> {
-                                        // Ultra-calm 6m Window Rest (low brightness breathing ring)
-                                        val r = 46.dp.toPx() + scaleProgress.value * 26.dp.toPx()
+                                        // Ultra-calm 6m Window Rest (low brightness breathing ring framing the countdown)
+                                        val r = 84.dp.toPx() + scaleProgress.value * 24.dp.toPx()
                                         drawCircle(
                                             brush = Brush.radialGradient(
                                                 listOf(accent.copy(alpha = 0.24f), Color.Transparent),
@@ -496,6 +502,51 @@ fun EyeGymGameScreen(
                                         )
                                         drawCircle(warmAmber.copy(alpha = 0.32f), r, Offset(cx, cy), style = Stroke(width = 2.dp.toPx()))
                                     }
+                                }
+                            }
+
+                            if (selectedMode == 6) {
+                                // Large glanceable countdown + look-away cue, centered inside the calm breathing ring
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .widthIn(max = 260.dp)
+                                        .padding(horizontal = 20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(modifier = Modifier.testTag("focus_far_countdown")) {
+                                        Text(
+                                            text = remainingSeconds.coerceAtLeast(0).toString(),
+                                            fontSize = 60.sp,
+                                            lineHeight = 60.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = palette.primaryText,
+                                            modifier = Modifier
+                                                .alignByBaseline()
+                                                .testTag("focus_far_seconds")
+                                        )
+                                        Text(
+                                            text = tr("focus_m6_sec_unit"),
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.mutedText,
+                                            modifier = Modifier
+                                                .alignByBaseline()
+                                                .padding(start = 3.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = tr("focus_m6_away_hint"),
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (palette.isDark) palette.accentBright else palette.accent,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("focus_far_hint")
+                                    )
                                 }
                             }
                         }
