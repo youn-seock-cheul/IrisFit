@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -155,6 +156,18 @@ private fun selectedCheckTint(accent: Color): Color =
  */
 private fun selectedAccentText(spec: ZodiacSnowmanSpec, isDark: Boolean): Color =
     if (isDark) lerp(spec.accentColor, Color.White, 0.22f) else spec.accentDark
+
+/**
+ * Localized title key for the active profile avatar. The 4 mood Lumi avatars (101..104) keep
+ * their titles in ProfileAvatarManager; passing them to SnowmanZodiacCatalog.forThemeId would
+ * wrap them onto Zodiac 5..8 via normalizeThemeId (e.g. 101 -> "No.05 에메랄드 꼬마 용").
+ */
+private fun profileAvatarTitleKey(avatarId: Int): String =
+    if (avatarId in ProfileAvatarManager.MOOD_AVATAR_IDS) {
+        ProfileAvatarManager.moodTitleKey(avatarId)
+    } else {
+        SnowmanZodiacCatalog.forThemeId(avatarId).titleKey
+    }
 
 /**
  * Circular cropped face portrait of one of the 12-Zodiac 3D Snowman characters.
@@ -402,6 +415,7 @@ fun IrisQuickProfileDialog(
     var isSavingName by remember { mutableStateOf(false) }
 
     val activeSpec = remember(effectiveId) { SnowmanZodiacCatalog.forThemeId(effectiveId) }
+    val activeTitleKey = remember(effectiveId) { profileAvatarTitleKey(effectiveId) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -431,20 +445,12 @@ fun IrisQuickProfileDialog(
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                // 1. Header: Active Zodiac Portrait + Pure Nickname + Inline Name Editor + Close
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    ZodiacFaceAvatar(
-                        themeId = effectiveId,
-                        size = 52.dp,
-                        selected = true
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                // 1. Header: Title bar row (flush-left title + flush-right close), then the
+                //    Active Avatar + Nickname + Inline Name Editor + Character Subtitle row.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = sessionModel.tr("quick_profile_title"),
@@ -452,55 +458,78 @@ fun IrisQuickProfileDialog(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .offset(x = 7.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = sessionModel.tr("btn_close"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ZodiacFaceAvatar(
+                            themeId = effectiveId,
+                            size = 52.dp,
+                            selected = true
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = currentNickname,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!isEditingName) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            nameInput = currentNickname
+                                            isEditingName = true
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 28.dp)
+                                    ) {
+                                        Icon(imageVector = Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(11.dp))
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        IrisAdaptiveButtonLabel(
+                                            text = sessionModel.tr("btn_change_name"),
+                                            baseFontSize = 11.sp,
+                                            minFontSizeSp = 10f,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
                             Text(
-                                text = currentNickname,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                text = sessionModel.tr(activeTitleKey),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (!isEditingName) {
-                                OutlinedButton(
-                                    onClick = {
-                                        nameInput = currentNickname
-                                        isEditingName = true
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier.heightIn(min = 28.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(11.dp))
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    IrisAdaptiveButtonLabel(
-                                        text = sessionModel.tr("btn_change_name"),
-                                        baseFontSize = 11.sp,
-                                        minFontSizeSp = 10f,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
                         }
-                        Text(
-                            text = sessionModel.tr(activeSpec.titleKey),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = sessionModel.tr("btn_close"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
 
