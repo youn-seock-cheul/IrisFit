@@ -90,6 +90,7 @@ import com.example.myapplication.R
 import com.example.myapplication.data.AppVersionManager
 import com.example.myapplication.data.HealthConnectManager
 import com.example.myapplication.reminder.BreakReminderScheduler
+import com.example.myapplication.session.EyeBatteryDrainRate
 import com.example.myapplication.session.EyeBatteryEngine
 import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.GuidedSessionViewModel
@@ -418,7 +419,13 @@ fun EyePedometerCard(
                         AlertDialog(
                             onDismissRequest = { showBatteryInfoDialog = false },
                             title = { Text(sessionModel.tr("battery_info_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                            text = { Text(sessionModel.tr("battery_info_body"), fontSize = 13.sp, lineHeight = 19.sp) },
+                            text = {
+                                Text(
+                                    text = sessionModel.tr("battery_info_body") + "\n\n" + sessionModel.tr("battery_info_drain_hint"),
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp
+                                )
+                            },
                             confirmButton = {
                                 TextButton(onClick = { showBatteryInfoDialog = false }) {
                                     Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
@@ -428,10 +435,29 @@ fun EyePedometerCard(
                     }
                 }
 
+                val drainRate = EyeBatteryDrainRate.resolve(
+                    pose = sessionModel.poseDetector.currentPose,
+                    screenTimeResult = sessionModel.screenTimeResult,
+                    hourOfDay = java.time.LocalTime.now().hour,
+                    drainPaused = sessionModel.drainPaused
+                )
+                val drainRateTint = when (drainRate) {
+                    EyeBatteryDrainRate.FAST -> if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
+                    EyeBatteryDrainRate.RESTING, EyeBatteryDrainRate.SAVING -> if (isDark) Color(0xFF7CEBC8) else Color(0xFF059669)
+                    EyeBatteryDrainRate.PAUSED -> if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB)
+                    EyeBatteryDrainRate.NORMAL -> if (isDark) statusColor else MaterialTheme.colorScheme.primary
+                }
                 Surface(
-                    color = if (isDark) Color(0xFF1E2836) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .testTag("home_drain_rate_badge")
+                        .clickable { sessionModel.toggleDrainPause() },
+                    color = if (drainRate == EyeBatteryDrainRate.PAUSED) {
+                        if (isDark) Color(0xFF1E2A44) else Color(0xFFDBEAFE)
+                    } else {
+                        if (isDark) Color(0xFF1E2836) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    },
                     shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                    border = BorderStroke(1.dp, drainRateTint.copy(alpha = if (isDark) 0.55f else 0.45f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -439,13 +465,13 @@ fun EyePedometerCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            painter = painterResource(id = sessionModel.poseDetector.currentPose.iconRes),
+                            painter = painterResource(id = drainRate.iconRes),
                             contentDescription = null,
-                            tint = if (isDark) statusColor else MaterialTheme.colorScheme.primary,
+                            tint = drainRateTint,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = sessionModel.tr(sessionModel.poseDetector.currentPose.labelKey),
+                            text = sessionModel.tr(drainRate.labelKey),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onPrimaryContainer,
