@@ -464,13 +464,13 @@ class IrisBuddyOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val zodiacId = PreferencesManager(this).selectedProfileZodiacId
-        val isFullFigurine = zodiacId in 1..12 || zodiacId in 101..104
+        val isMoodSticker = zodiacId in 101..104
         val avatarResId = getProfileAvatarDrawableRes(zodiacId)
         val avatarIv = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f))
             setImageResource(avatarResId)
-            scaleType = if (isFullFigurine) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-            if (isFullFigurine) {
+            scaleType = if (isMoodSticker) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            if (isMoodSticker) {
                 setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
             }
             background = GradientDrawable().apply {
@@ -811,19 +811,19 @@ class IrisBuddyOverlayService : Service() {
             102 -> R.drawable.lumi_mood_2_caution
             103 -> R.drawable.lumi_mood_3_warning
             104 -> R.drawable.lumi_mood_4_danger
-            1 -> R.drawable.snowman_zodiac_01
-            2 -> R.drawable.snowman_zodiac_02
-            3 -> R.drawable.snowman_zodiac_03
-            4 -> R.drawable.snowman_zodiac_04
-            5 -> R.drawable.snowman_zodiac_05
-            6 -> R.drawable.snowman_zodiac_06
-            7 -> R.drawable.snowman_zodiac_07
-            8 -> R.drawable.snowman_zodiac_08
-            9 -> R.drawable.snowman_zodiac_09
-            10 -> R.drawable.snowman_zodiac_10
-            11 -> R.drawable.snowman_zodiac_11
-            12 -> R.drawable.snowman_zodiac_12
-            else -> R.drawable.lumi_origin_00
+            1 -> R.drawable.snowman_zodiac_face_01
+            2 -> R.drawable.snowman_zodiac_face_02
+            3 -> R.drawable.snowman_zodiac_face_03
+            4 -> R.drawable.snowman_zodiac_face_04
+            5 -> R.drawable.snowman_zodiac_face_05
+            6 -> R.drawable.snowman_zodiac_face_06
+            7 -> R.drawable.snowman_zodiac_face_07
+            8 -> R.drawable.snowman_zodiac_face_08
+            9 -> R.drawable.snowman_zodiac_face_09
+            10 -> R.drawable.snowman_zodiac_face_10
+            11 -> R.drawable.snowman_zodiac_face_11
+            12 -> R.drawable.snowman_zodiac_face_12
+            else -> R.drawable.lumi_origin_profile_3d
         }
     }
 }
