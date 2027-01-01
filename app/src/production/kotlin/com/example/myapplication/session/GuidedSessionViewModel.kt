@@ -64,6 +64,11 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         measurementPreferences.getInt("manual_sleep_minutes", -1).takeIf { it > 0 }
     )
         private set
+    // 1-tap manual pause (driving / mounted): freezes eye battery drain until toggled off.
+    var drainPaused by mutableStateOf(
+        measurementPreferences.getBoolean("drain_pause_${LocalDate.now()}_active", false)
+    )
+        private set
     val healthDataStatusKey: String? get() = healthReadState.messageKey
     val healthConnectLinked: Boolean get() = healthConnectEnabled && healthReadState.connected
     val hasSleepDataFromHealthConnect: Boolean get() = healthConnectEnabled && healthSignals.sleepMinutes != null
@@ -182,6 +187,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
             // Clear yesterday's manual sleep calibration at midnight so it never silently penalizes the next day
             manualSleepMinutes = null
             measurementPreferences.edit().remove("manual_sleep_minutes").apply()
+            drainPaused = measurementPreferences.getBoolean("drain_pause_${newDate}_active", false)
             refreshBattery(refreshHealthData = true)
         }
     }
@@ -239,16 +245,33 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                 HealthBatterySignals()
             }
 
+            val effectiveWeighted = effectiveWeightedScreenMinutes(result)
+            val effectivePose: PoseMinutes
+            val effectiveCurrentMins: Int
+            val effectiveVideoOrGame: Boolean
+            if (drainPaused) {
+                // Freeze the battery exactly where it was when the manual pause started.
+                effectivePose = drainPauseStartPose()
+                effectiveCurrentMins = measurementPreferences
+                    .getInt("drain_pause_${today}_start_minute", currentMins)
+                    .coerceIn(1, currentMins)
+                effectiveVideoOrGame = false
+            } else {
+                effectivePose = currentPoseMinutes
+                effectiveCurrentMins = currentMins
+                effectiveVideoOrGame = result.currentForegroundIsVideoOrGame
+            }
+
             return EyeBatteryEngine.calculateBattery(
                 screenTimeMinutes = result.minutes,
-                weightedScreenTimeMinutes = result.weightedMinutes,
+                weightedScreenTimeMinutes = effectiveWeighted,
                 restCount = rests,
                 miniGameCount = miniGames,
                 healthSignals = batteryHealthSignals,
                 recoveryEvents = recoveryEvents,
-                poseMinutes = currentPoseMinutes,
-                currentTotalMinutes = currentMins,
-                isVideoOrGameForeground = result.currentForegroundIsVideoOrGame
+                poseMinutes = effectivePose,
+                currentTotalMinutes = effectiveCurrentMins,
+                isVideoOrGameForeground = effectiveVideoOrGame
             )
         }
 
@@ -262,7 +285,73 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
             )
         }
 
+    private fun drainPauseStartPose(): PoseMinutes {
+        val day = today
+        return PoseMinutes(
+            faceDown = measurementPreferences.getInt("drain_pause_${day}_start_facedown", 0).coerceAtLeast(0),
+            flatOnDesk = measurementPreferences.getInt("drain_pause_${day}_start_flat", 0).coerceAtLeast(0),
+            lyingDown = measurementPreferences.getInt("drain_pause_${day}_start_lying", 0).coerceAtLeast(0)
+        )
+    }
+
+    private fun effectiveWeightedScreenMinutes(result: ScreenTimeQueryResult.Success): Int {
+        val day = today
+        val excluded = measurementPreferences.getInt("drain_pause_${day}_excluded_weighted", 0).coerceAtLeast(0)
+        val startWeighted = measurementPreferences.getInt("drain_pause_${day}_start_weighted", -1)
+        return EyeBatteryDrainPause.effectiveWeightedMinutes(
+            currentWeightedMinutes = result.weightedMinutes,
+            excludedWeightedMinutes = excluded,
+            pauseStartWeightedMinutes = startWeighted,
+            drainPaused = drainPaused
+        )
+    }
+
+    fun toggleDrainPause() {
+        val day = today
+        val nowMinute = java.time.LocalTime.now().let { it.hour * 60 + it.minute }.coerceAtLeast(1)
+        val result = screenTimeResult as? ScreenTimeQueryResult.Success
+        if (!drainPaused) {
+            val pose = currentPoseMinutes
+            measurementPreferences.edit()
+                .putBoolean("drain_pause_${day}_active", true)
+                .putInt("drain_pause_${day}_start_minute", nowMinute)
+                .putInt("drain_pause_${day}_start_weighted", result?.weightedMinutes ?: -1)
+                .putInt("drain_pause_${day}_start_screen", result?.minutes ?: -1)
+                .putInt("drain_pause_${day}_start_facedown", pose.faceDown)
+                .putInt("drain_pause_${day}_start_flat", pose.flatOnDesk)
+                .putInt("drain_pause_${day}_start_lying", pose.lyingDown)
+                .apply()
+            drainPaused = true
+        } else {
+            val startWeighted = measurementPreferences.getInt("drain_pause_${day}_start_weighted", -1)
+            val startScreen = measurementPreferences.getInt("drain_pause_${day}_start_screen", -1)
+            val excludedWeighted = measurementPreferences.getInt("drain_pause_${day}_excluded_weighted", 0).coerceAtLeast(0)
+            val excludedScreen = measurementPreferences.getInt("drain_pause_${day}_excluded_screen", 0).coerceAtLeast(0)
+            val addedWeighted = if (startWeighted >= 0 && result != null) {
+                (result.weightedMinutes - startWeighted).coerceAtLeast(0)
+            } else 0
+            val addedScreen = if (startScreen >= 0 && result != null) {
+                (result.minutes - startScreen).coerceAtLeast(0)
+            } else 0
+            measurementPreferences.edit()
+                .putBoolean("drain_pause_${day}_active", false)
+                .putInt("drain_pause_${day}_excluded_weighted", excludedWeighted + addedWeighted)
+                .putInt("drain_pause_${day}_excluded_screen", excludedScreen + addedScreen)
+                .apply()
+            drainPaused = false
+        }
+        val application = getApplication<Application>()
+        viewModelScope.launch {
+            val updated = eyeBatteryStats
+            withContext(Dispatchers.IO) {
+                com.example.myapplication.data.repository.EyeBatteryRepository.saveSnapshotAtomic(application.applicationContext, updated)
+            }
+            com.example.myapplication.widget.BitmapWidgetProvider.updateWidget1(application)
+        }
+    }
+
     fun recordPoseMinuteIfFresh() {
+        if (drainPaused) return
         if (!poseDetector.isFresh) return
         val day = today
         val key = when (poseDetector.currentPose) {
@@ -404,7 +493,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         val result = screenTimeResult
         val isMeasured = stats.screenTimeMeasured && result is ScreenTimeQueryResult.Success
         val totalScreenMins = if (result is ScreenTimeQueryResult.Success) result.minutes else 0
-        val totalWeightedMins = if (result is ScreenTimeQueryResult.Success) result.weightedMinutes else 0
+        val totalWeightedMins = if (result is ScreenTimeQueryResult.Success) effectiveWeightedScreenMinutes(result) else 0
         val health = effectiveHealthSignals
 
         return (0..currentSlotIndex).map { slot ->
