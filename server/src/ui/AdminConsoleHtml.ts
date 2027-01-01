@@ -539,6 +539,31 @@ function formatDelta(val, suffix = "") {
 
 function renderMonthlyYoYChart(yoy) {
   if (!yoy) return "";
+  if (!yoy.hasPreviousYear) {
+    // Launch year (no previous year yet): show clean monthly Dev vs CS breakdown
+    const dev = yoy.currentMonthlyDev || [];
+    const cs = yoy.currentMonthlyCs || [];
+    const maxVal = Math.max(1, ...dev, ...cs);
+    return \`
+      <div style="display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-bottom:10px;">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--mint);margin-right:5px;"></span>\${yoy.currentYear}년 개발/버그</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--blue);margin-right:5px;"></span>\${yoy.currentYear}년 CS/문의</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(12, 1fr); gap:6px; align-items:end; height:128px; padding-top:8px;">
+        \${Array.from({ length: 12 }, (_, idx) => {
+          const dH = Math.max(dev[idx] > 0 ? 8 : 2, Math.round((dev[idx] / maxVal) * 92));
+          const cH = Math.max(cs[idx] > 0 ? 8 : 2, Math.round((cs[idx] / maxVal) * 92));
+          return \`<div style="display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;" title="\${idx + 1}월 · 개발/버그 \${dev[idx]}건 / CS \${cs[idx]}건">
+            <div style="display:flex; align-items:flex-end; gap:2px; height:96px;">
+              <div style="width:9px; height:\${dH}px; border-radius:3px 3px 0 0; background:var(--mint);"></div>
+              <div style="width:9px; height:\${cH}px; border-radius:3px 3px 0 0; background:var(--blue);"></div>
+            </div>
+            <div style="font-size:10.5px; color:var(--muted);">\${idx + 1}월</div>
+          </div>\`;
+        }).join("")}
+      </div>
+    \`;
+  }
   const cur = yoy.currentMonthly || [];
   const prev = yoy.previousMonthly || [];
   const maxVal = Math.max(1, ...cur, ...prev);
@@ -572,6 +597,9 @@ function renderOverview() {
   const rows = ov.yearlyComparison || [];
   const resolvedPct = c.total > 0 ? Math.round(((c.completed + c.deployed) / c.total) * 100) : 100;
   const yearLabel = state.selectedYear === "ALL" ? "전체 누적" : \`\${state.selectedYear}년\`;
+  const chartTitle = yoy.hasPreviousYear
+    ? \`🗓️ 월별 VOC 추이 비교 (\${yoy.currentYear}년 vs \${yoy.previousYear}년)\`
+    : \`🗓️ \${yoy.currentYear}년 월별 VOC 추이 (개발/버그 vs CS)\`;
 
   document.getElementById("tab-overview").innerHTML = \`
     <div class="panel" style="margin-bottom:16px; padding:12px 16px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
@@ -586,14 +614,14 @@ function renderOverview() {
       <div class="kpi">
         <div class="k-label">\${esc(yearLabel)} 티켓</div>
         <div class="k-val">\${c.total}</div>
-        <div class="k-sub">\${yoy.currentYear} vs \${yoy.previousYear}: \${formatDelta(yoy.totalDelta || 0, "건")}</div>
+        <div class="k-sub">\${yoy.hasPreviousYear ? \`\${yoy.currentYear} vs \${yoy.previousYear}: \${formatDelta(yoy.totalDelta || 0, "건")}\` : "유사 이슈 묶음 기준"}</div>
       </div>
       <div class="kpi"><div class="k-label">승인 / 조치 대기</div><div class="k-val" style="color:var(--amber)">\${c.triaged + c.onHold}</div><div class="k-sub">대기 \${c.triaged} · 보류 \${c.onHold}</div></div>
       <div class="kpi"><div class="k-label">AI 개발 · 테스트 중</div><div class="k-val" style="color:var(--purple)">\${c.inProgress}</div><div class="k-sub">PR 및 내부 검증</div></div>
       <div class="kpi">
         <div class="k-label">해결 · 배포 완료</div>
         <div class="k-val" style="color:var(--mint-bright)">\${c.completed + c.deployed}</div>
-        <div class="k-sub">해결률 \${resolvedPct}% (전년 대비 \${formatDelta(yoy.resolvedRateDelta || 0, "%p")})</div>
+        <div class="k-sub">해결률 \${resolvedPct}%\${yoy.hasPreviousYear ? \` (전년 대비 \${formatDelta(yoy.resolvedRateDelta || 0, "%p")})\` : ""}</div>
       </div>
       <div class="kpi"><div class="k-label">생성된 종합 리포트</div><div class="k-val" style="color:var(--blue)">\${state.reports.length}</div><div class="k-sub">주간/월간 개선안</div></div>
     </div>
@@ -615,7 +643,7 @@ function renderOverview() {
                   <td>\${r.nonDevCount}건</td>
                   <td><span class="badge b-mint">\${r.resolvedRatePct}%</span></td>
                   <td>\${r.globalNonKoPct}%</td>
-                  <td>\${delta === null ? '<span style="color:var(--muted);">-</span>' : formatDelta(delta, "건")}</td>
+                  <td>\${delta === null ? '<span style="color:var(--muted);">기준 연도</span>' : formatDelta(delta, "건")}</td>
                 </tr>\`;
               }).join("")}
             </tbody>
@@ -623,7 +651,7 @@ function renderOverview() {
         </div>
       </div>
       <div class="panel">
-        <h2>🗓️ 월별 VOC 추이 비교 (\${yoy.currentYear}년 vs \${yoy.previousYear}년)</h2>
+        <h2>\${chartTitle}</h2>
         \${renderMonthlyYoYChart(yoy)}
       </div>
     </div>

@@ -343,11 +343,12 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
   const all = orchestrator.listTickets();
   const allLeaders = all.filter((t) => !t.groupLeaderId);
 
-  const nowYear = new Date().getFullYear();
+  const LAUNCH_YEAR = Number(process.env.APP_LAUNCH_YEAR || 2026);
+  const nowYear = Math.max(LAUNCH_YEAR, new Date().getFullYear());
   const yearOf = (t: OpsTicket): number => {
     const raw = t.createdAt || t.updatedAt || "";
     const parsed = Number(raw.slice(0, 4));
-    return Number.isFinite(parsed) && parsed >= 2020 && parsed <= 2100 ? parsed : nowYear;
+    return Number.isFinite(parsed) && parsed >= LAUNCH_YEAR && parsed <= 2100 ? parsed : nowYear;
   };
   const monthIdxOf = (t: OpsTicket): number => {
     const raw = t.createdAt || t.updatedAt || "";
@@ -355,8 +356,14 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
     return Number.isFinite(m) && m >= 1 && m <= 12 ? m - 1 : 0;
   };
 
-  const yearSet = new Set<number>([nowYear, nowYear - 1]);
-  for (const t of allLeaders) yearSet.add(yearOf(t));
+  const yearSet = new Set<number>([nowYear]);
+  if (nowYear - 1 >= LAUNCH_YEAR) {
+    yearSet.add(nowYear - 1);
+  }
+  for (const t of allLeaders) {
+    const y = yearOf(t);
+    if (y >= LAUNCH_YEAR) yearSet.add(y);
+  }
   const availableYears = Array.from(yearSet).sort((a, b) => b - a);
 
   const requestedYearRaw = String(req.query.year || "ALL").trim().toUpperCase();
@@ -392,7 +399,7 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
     failed: leaders.filter((t) => t.status === "FIX_FAILED").length
   };
 
-  // Build per-year comparison rows (newest -> oldest) + 12-month trend arrays
+  // Build per-year comparison rows (newest -> oldest, from LAUNCH_YEAR onward) + 12-month trend arrays
   const yearlyComparison = availableYears.map((yr) => {
     const items = allLeaders.filter((t) => yearOf(t) === yr);
     const devCount = items.filter((t) => (t.category || "DEV") === "DEV").length;
@@ -402,7 +409,14 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
     const nonKoCount = items.filter((t) => (t.lang || detectFeedbackLanguage(t.rawFeedback)) !== "ko").length;
     const globalNonKoPct = items.length > 0 ? Math.round((nonKoCount / items.length) * 100) : 0;
     const monthlyCounts = Array(12).fill(0);
-    for (const t of items) monthlyCounts[monthIdxOf(t)] += 1;
+    const monthlyDev = Array(12).fill(0);
+    const monthlyCs = Array(12).fill(0);
+    for (const t of items) {
+      const mi = monthIdxOf(t);
+      monthlyCounts[mi] += 1;
+      if ((t.category || "DEV") === "DEV") monthlyDev[mi] += 1;
+      else monthlyCs[mi] += 1;
+    }
     return {
       year: yr,
       total: items.length,
@@ -411,20 +425,26 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
       resolved,
       resolvedRatePct,
       globalNonKoPct,
-      monthlyCounts
+      monthlyCounts,
+      monthlyDev,
+      monthlyCs
     };
   });
 
   const focusYear = selectedYearNum ?? nowYear;
   const curRow = yearlyComparison.find((r) => r.year === focusYear);
   const prevRow = yearlyComparison.find((r) => r.year === focusYear - 1);
+  const hasPreviousYear = Boolean(prevRow);
   const yoy = {
+    hasPreviousYear,
     currentYear: focusYear,
-    previousYear: focusYear - 1,
-    totalDelta: (curRow?.total || 0) - (prevRow?.total || 0),
-    resolvedRateDelta: (curRow?.resolvedRatePct || 0) - (prevRow?.resolvedRatePct || 0),
-    globalPctDelta: (curRow?.globalNonKoPct || 0) - (prevRow?.globalNonKoPct || 0),
+    previousYear: hasPreviousYear ? focusYear - 1 : null,
+    totalDelta: hasPreviousYear ? (curRow?.total || 0) - (prevRow?.total || 0) : null,
+    resolvedRateDelta: hasPreviousYear ? (curRow?.resolvedRatePct || 0) - (prevRow?.resolvedRatePct || 0) : null,
+    globalPctDelta: hasPreviousYear ? (curRow?.globalNonKoPct || 0) - (prevRow?.globalNonKoPct || 0) : null,
     currentMonthly: curRow?.monthlyCounts || Array(12).fill(0),
+    currentMonthlyDev: curRow?.monthlyDev || Array(12).fill(0),
+    currentMonthlyCs: curRow?.monthlyCs || Array(12).fill(0),
     previousMonthly: prevRow?.monthlyCounts || Array(12).fill(0)
   };
 
