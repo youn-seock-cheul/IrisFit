@@ -68,7 +68,6 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
             application,
             entitlementManager
         )
-        refreshRemoteConfig(force = false)
     }
 
     fun refreshRemoteConfig(force: Boolean = false) {
@@ -76,7 +75,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         val subState = entitlementManager.subscriptionState.value
         com.example.myapplication.data.RemoteAppConfigManager.refreshAsync(
             context = app,
-            lang = currentLang,
+            lang = resolveCurrentLang(),
             versionCode = com.example.myapplication.BuildConfig.VERSION_CODE,
             planStatus = subState.status.name,
             uid = com.example.myapplication.data.GoogleAuthManager.currentUid(),
@@ -170,15 +169,23 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
 
     private var languageVersion by mutableStateOf(0)
 
+    /**
+     * Resolves the effective language without touching the Compose-observed [languageVersion]
+     * delegate, so it is safe to call from any point of ViewModel initialization.
+     */
+    private fun resolveCurrentLang(): String {
+        val application = getApplication<Application>()
+        return AppLocalization.resolveEffectiveLang(
+            com.example.myapplication.data.LanguageManager.effectiveLanguage(application)
+        )
+    }
+
     val currentLang: String
         get() {
             // Observe languageVersion so Compose recomposes immediately when user switches language in Settings
             @Suppress("UNUSED_EXPRESSION")
             languageVersion
-            val application = getApplication<Application>()
-            return AppLocalization.resolveEffectiveLang(
-                com.example.myapplication.data.LanguageManager.effectiveLanguage(application)
-            )
+            return resolveCurrentLang()
         }
 
     fun setLanguage(lang: String) {
@@ -643,6 +650,9 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         )
         reloadRecords()
         refreshBattery(refreshHealthData = true)
+        // Runs here (not in the top init block) so all property initializers it relies on
+        // (entitlementManager, languageVersion) have already completed.
+        refreshRemoteConfig(force = false)
         viewModelScope.launch {
             try {
                 colorTone = withContext(Dispatchers.IO) { colorTonePreferences.read() }
