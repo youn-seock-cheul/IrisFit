@@ -2,6 +2,7 @@ package com.example.myapplication.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,13 +61,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -113,6 +119,30 @@ private fun zodiacFaceDrawableResOrNull(themeId: Int): Int? = when (themeId) {
 }
 
 /**
+ * Square head-and-shoulders window onto the transparent full-body snowman_zodiac_XX art, used for
+ * locked single-color face silhouettes. Values come from each artwork's head bounding box
+ * (ears/horns included): [scale] zooms the 512px art into the tile and [translateYFraction]
+ * re-centers the head vertically (in tile-size units) so no legs or full body show.
+ */
+private data class ZodiacLockedFaceFrame(val scale: Float, val translateYFraction: Float)
+
+private fun zodiacLockedFaceFrame(themeId: Int): ZodiacLockedFaceFrame = when (themeId) {
+    1 -> ZodiacLockedFaceFrame(1.335f, 0.140f)  // Mouse
+    2 -> ZodiacLockedFaceFrame(1.354f, 0.148f)  // Calf
+    3 -> ZodiacLockedFaceFrame(1.603f, 0.261f)  // Tiger
+    4 -> ZodiacLockedFaceFrame(1.723f, 0.300f)  // Bunny
+    5 -> ZodiacLockedFaceFrame(1.502f, 0.216f)  // Dragon
+    6 -> ZodiacLockedFaceFrame(1.576f, 0.249f)  // Snake
+    7 -> ZodiacLockedFaceFrame(1.814f, 0.357f)  // Pony
+    8 -> ZodiacLockedFaceFrame(1.250f, 0.105f)  // Lamb
+    9 -> ZodiacLockedFaceFrame(1.240f, 0.101f)  // Monkey
+    10 -> ZodiacLockedFaceFrame(1.551f, 0.238f) // Chick
+    11 -> ZodiacLockedFaceFrame(1.300f, 0.127f) // Puppy
+    12 -> ZodiacLockedFaceFrame(1.435f, 0.185f) // Piglet
+    else -> ZodiacLockedFaceFrame(1.335f, 0.140f)
+}
+
+/**
  * Circular cropped face portrait of one of the 12-Zodiac 3D Snowman characters.
  * Zooms cleanly onto the knitted-hat animal face in the upper-center of the artwork.
  */
@@ -137,8 +167,10 @@ fun ZodiacFaceAvatar(
     } else {
         spec.glowColor.copy(alpha = 0.30f)
     }
-    // Locked friends show only a clean single-color mystery silhouette (no face or colors leak).
-    val silhouetteColor = if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)
+    // Locked friends show only a clean pastel mystery silhouette (no face or colors leak), drawn
+    // with a subtle frosted-clay 3D shading in their theme accent color — like a soft blind-box
+    // figurine floating on the pastel tile.
+    val lockedFaceFrame = remember(themeId) { zodiacLockedFaceFrame(themeId) }
 
     Box(
         modifier = modifier
@@ -148,30 +180,125 @@ fun ZodiacFaceAvatar(
             .border(borderWidth, borderColor, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
-        val moodDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId)
-        val faceDrawable = if (locked) null else zodiacFaceDrawableResOrNull(themeId)
-        val displayDrawable = when {
-            locked -> spec.drawableRes
-            moodDrawable != null -> moodDrawable
-            faceDrawable != null -> faceDrawable
-            else -> spec.drawableRes
+        if (locked) {
+            ZodiacLockedFaceSilhouette(
+                drawableRes = spec.drawableRes,
+                accentColor = spec.accentColor,
+                accentDark = spec.accentDark,
+                frame = lockedFaceFrame,
+                isDark = isDark
+            )
+        } else {
+            val moodDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId)
+            val faceDrawable = zodiacFaceDrawableResOrNull(themeId)
+            val displayDrawable = when {
+                moodDrawable != null -> moodDrawable
+                faceDrawable != null -> faceDrawable
+                else -> spec.drawableRes
+            }
+            // Unlocked square portraits (12-Zodiac close-up faces and No.00 3D Lumi) have a full
+            // pastel background, so they fill the rounded tile edge to edge. The 4 mood Lumi
+            // stickers stay fitted with breathing room.
+            val fillTile = moodDrawable == null
+            Image(
+                painter = painterResource(id = displayDrawable),
+                contentDescription = null,
+                contentScale = if (fillTile) ContentScale.Crop else ContentScale.Fit,
+                modifier = if (fillTile) Modifier.fillMaxSize() else Modifier.fillMaxSize(0.92f)
+            )
         }
-        // Unlocked square portraits (12-Zodiac close-up faces and No.00 3D Lumi) have a full pastel
-        // background, so they fill the rounded tile edge to edge. The 4 mood Lumi stickers and the
-        // locked single-color silhouettes stay fitted with breathing room around the artwork.
-        val fillTile = !locked && moodDrawable == null
+    }
+}
+
+/**
+ * Subtle 3D "frosted clay figurine" rendering of a locked 12-Zodiac face silhouette, built purely
+ * in Compose from the transparent snowman_zodiac_XX art (no extra image assets):
+ *  1. Soft ground shadow — the silhouette nudged 1.8dp down and tinted with the accent color, so
+ *     the head floats slightly off the pastel tile.
+ *  2. Lit body — the silhouette masked with a diagonal pastel gradient (BlendMode.SrcIn inside an
+ *     offscreen layer): creamy highlight top-left, accent mid-tone, deeper shade bottom-right.
+ *  3. Specular rim sheen — a soft radial white highlight near the upper-left (BlendMode.SrcAtop)
+ *     so the shape reads gently rounded, never metallic, and never revealing facial features.
+ */
+@Composable
+private fun ZodiacLockedFaceSilhouette(
+    drawableRes: Int,
+    accentColor: Color,
+    accentDark: Color,
+    frame: ZodiacLockedFaceFrame,
+    isDark: Boolean
+) {
+    val highlightColor = lerp(accentColor, Color.White, 0.40f)
+    val shadeColor = lerp(accentColor, accentDark, 0.28f)
+    val highlightAlpha = if (isDark) 0.72f else 0.64f
+    val midAlpha = if (isDark) 0.58f else 0.44f
+    val shadeAlpha = if (isDark) 0.68f else 0.56f
+    val shadowColor = accentColor.copy(alpha = if (isDark) 0.25f else 0.16f)
+    val shadowOffsetPx = with(LocalDensity.current) { 1.8.dp.toPx() }
+    val painter = painterResource(id = drawableRes)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Layer 1 — soft ground shadow: the same silhouette nudged down and tinted in the accent.
         Image(
-            painter = painterResource(id = displayDrawable),
+            painter = painter,
             contentDescription = null,
-            contentScale = if (fillTile) ContentScale.Crop else ContentScale.Fit,
-            alpha = if (locked) 0.92f else 1f,
-            colorFilter = if (locked) {
-                ColorFilter.tint(silhouetteColor, BlendMode.SrcIn)
-            } else {
-                null
-            },
-            modifier = if (fillTile) Modifier.fillMaxSize() else Modifier.fillMaxSize(0.92f)
+            contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(shadowColor, BlendMode.SrcIn),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = frame.scale
+                    scaleY = frame.scale
+                    translationY = frame.translateYFraction * this.size.height + shadowOffsetPx
+                }
         )
+        // Layers 2 & 3 — isolated offscreen layer so SrcIn / SrcAtop mask strictly onto the
+        // silhouette alpha (never leaking a rectangle onto the pastel tile).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        ) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = frame.scale
+                        scaleY = frame.scale
+                        translationY = frame.translateYFraction * this.size.height
+                    }
+            )
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Layer 2 — diagonal lit body gradient (SrcIn: gradient color x silhouette alpha).
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0f to highlightColor.copy(alpha = highlightAlpha),
+                            0.42f to accentColor.copy(alpha = midAlpha),
+                            1f to shadeColor.copy(alpha = shadeAlpha)
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, size.height)
+                    ),
+                    blendMode = BlendMode.SrcIn
+                )
+                // Layer 3 — soft upper-left specular sheen (SrcAtop: keeps the body alpha).
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.30f),
+                            Color.White.copy(alpha = 0f)
+                        ),
+                        center = Offset(size.width * 0.35f, size.height * 0.26f),
+                        radius = size.minDimension * 0.44f
+                    ),
+                    blendMode = BlendMode.SrcAtop
+                )
+            }
+        }
     }
 }
 
