@@ -69,6 +69,14 @@ object FirebaseCheerRepository {
     private val db: FirebaseFirestore
         get() = FirebaseFirestore.getInstance()
 
+    /**
+     * Drops the cached profile sync key so the next cheer re-registers the local profile.
+     * Called when local cheer data is cleared so a stale sync cache cannot skip re-upload.
+     */
+    fun clearCachedProfileSync() {
+        lastSyncedProfileKey = null
+    }
+
     /** Starts anonymous sign-in, FID registration, and syncs an already saved local profile. */
     fun initialize(context: Context) {
         val appContext = context.applicationContext
