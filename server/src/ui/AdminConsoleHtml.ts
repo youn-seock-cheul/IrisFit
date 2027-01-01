@@ -464,6 +464,7 @@ const STATUS_LABELS = {
 
 let state = {
   tab: "overview",
+  selectedYear: "ALL",
   overview: null,
   tickets: [],
   reports: [],
@@ -530,26 +531,110 @@ function renderBars(mapObj, labelFn) {
   }).join("");
 }
 
+function formatDelta(val, suffix = "") {
+  if (val > 0) return \`<span style="color:var(--mint-bright); font-weight:700;">+\${val}\${suffix}</span>\`;
+  if (val < 0) return \`<span style="color:var(--red); font-weight:700;">\${val}\${suffix}</span>\`;
+  return \`<span style="color:var(--muted);">변동 없음</span>\`;
+}
+
+function renderMonthlyYoYChart(yoy) {
+  if (!yoy) return "";
+  const cur = yoy.currentMonthly || [];
+  const prev = yoy.previousMonthly || [];
+  const maxVal = Math.max(1, ...cur, ...prev);
+  return \`
+    <div style="display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-bottom:10px;">
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--mint);margin-right:5px;"></span>\${yoy.currentYear}년</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:rgba(148,163,184,0.45);margin-right:5px;"></span>\${yoy.previousYear}년 (전년)</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(12, 1fr); gap:6px; align-items:end; height:128px; padding-top:8px;">
+      \${Array.from({ length: 12 }, (_, idx) => {
+        const cH = Math.max(cur[idx] > 0 ? 8 : 2, Math.round((cur[idx] / maxVal) * 92));
+        const pH = Math.max(prev[idx] > 0 ? 8 : 2, Math.round((prev[idx] / maxVal) * 92));
+        return \`<div style="display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;" title="\${idx + 1}월 · \${yoy.currentYear}년: \${cur[idx]}건 / \${yoy.previousYear}년: \${prev[idx]}건">
+          <div style="display:flex; align-items:flex-end; gap:2px; height:96px;">
+            <div style="width:9px; height:\${pH}px; border-radius:3px 3px 0 0; background:rgba(148,163,184,0.45);"></div>
+            <div style="width:9px; height:\${cH}px; border-radius:3px 3px 0 0; background:var(--mint);"></div>
+          </div>
+          <div style="font-size:10.5px; color:var(--muted);">\${idx + 1}월</div>
+        </div>\`;
+      }).join("")}
+    </div>
+  \`;
+}
+
 function renderOverview() {
   const ov = state.overview;
   if (!ov) return;
   const c = ov.counts;
+  const yoy = ov.yoy || {};
+  const years = ov.availableYears || [];
+  const rows = ov.yearlyComparison || [];
   const resolvedPct = c.total > 0 ? Math.round(((c.completed + c.deployed) / c.total) * 100) : 100;
+  const yearLabel = state.selectedYear === "ALL" ? "전체 누적" : \`\${state.selectedYear}년\`;
+
   document.getElementById("tab-overview").innerHTML = \`
+    <div class="panel" style="margin-bottom:16px; padding:12px 16px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+      <div style="font-size:13px; font-weight:700;">📅 조회 연도 선택 <span style="color:var(--muted); font-weight:500;">(현재: \${esc(yearLabel)})</span></div>
+      <div class="actions">
+        <button class="btn sm \${state.selectedYear==='ALL'?'primary':''}" onclick="selectOverviewYear('ALL')">전체 누적</button>
+        \${years.map(yr => \`<button class="btn sm \${state.selectedYear===String(yr)?'primary':''}" onclick="selectOverviewYear('\${yr}')">\${yr}년</button>\`).join("")}
+      </div>
+    </div>
+
     <div class="kpi-grid">
-      <div class="kpi"><div class="k-label">전체 누적 티켓</div><div class="k-val">\${c.total}</div><div class="k-sub">유사 이슈 묶음 기준</div></div>
+      <div class="kpi">
+        <div class="k-label">\${esc(yearLabel)} 티켓</div>
+        <div class="k-val">\${c.total}</div>
+        <div class="k-sub">\${yoy.currentYear} vs \${yoy.previousYear}: \${formatDelta(yoy.totalDelta || 0, "건")}</div>
+      </div>
       <div class="kpi"><div class="k-label">승인 / 조치 대기</div><div class="k-val" style="color:var(--amber)">\${c.triaged + c.onHold}</div><div class="k-sub">대기 \${c.triaged} · 보류 \${c.onHold}</div></div>
       <div class="kpi"><div class="k-label">AI 개발 · 테스트 중</div><div class="k-val" style="color:var(--purple)">\${c.inProgress}</div><div class="k-sub">PR 및 내부 검증</div></div>
-      <div class="kpi"><div class="k-label">해결 · 배포 완료</div><div class="k-val" style="color:var(--mint-bright)">\${c.completed + c.deployed}</div><div class="k-sub">해결률 \${resolvedPct}%</div></div>
+      <div class="kpi">
+        <div class="k-label">해결 · 배포 완료</div>
+        <div class="k-val" style="color:var(--mint-bright)">\${c.completed + c.deployed}</div>
+        <div class="k-sub">해결률 \${resolvedPct}% (전년 대비 \${formatDelta(yoy.resolvedRateDelta || 0, "%p")})</div>
+      </div>
       <div class="kpi"><div class="k-label">생성된 종합 리포트</div><div class="k-val" style="color:var(--blue)">\${state.reports.length}</div><div class="k-sub">주간/월간 개선안</div></div>
     </div>
+
     <div class="grid-2">
       <div class="panel">
-        <h2>🌍 글로벌 언어별 VOC 분포</h2>
+        <h2>📈 연도별 종합 비교 (YoY)</h2>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead><tr><th>연도</th><th>총 접수</th><th>개발/버그</th><th>CS/문의</th><th>해결률</th><th>해외 비중</th><th>전년 대비</th></tr></thead>
+            <tbody>
+              \${rows.map((r, i) => {
+                const prev = rows[i + 1];
+                const delta = prev ? r.total - prev.total : null;
+                return \`<tr style="\${state.selectedYear===String(r.year)?'background:rgba(52,211,153,0.10);':''}">
+                  <td><strong>\${r.year}년</strong></td>
+                  <td><strong>\${r.total}건</strong></td>
+                  <td>\${r.devCount}건</td>
+                  <td>\${r.nonDevCount}건</td>
+                  <td><span class="badge b-mint">\${r.resolvedRatePct}%</span></td>
+                  <td>\${r.globalNonKoPct}%</td>
+                  <td>\${delta === null ? '<span style="color:var(--muted);">-</span>' : formatDelta(delta, "건")}</td>
+                </tr>\`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>🗓️ 월별 VOC 추이 비교 (\${yoy.currentYear}년 vs \${yoy.previousYear}년)</h2>
+        \${renderMonthlyYoYChart(yoy)}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>🌍 글로벌 언어별 VOC 분포 (\${esc(yearLabel)})</h2>
         \${renderBars(ov.byLanguage, (k) => LANG_NAMES[k] || k.toUpperCase())}
       </div>
       <div class="panel">
-        <h2>📡 유입 채널별 현황</h2>
+        <h2>📡 유입 채널별 현황 (\${esc(yearLabel)})</h2>
         \${renderBars(ov.bySource)}
       </div>
     </div>
@@ -879,9 +964,17 @@ window.downloadReportMd = (reportId) => {
   a.click();
 };
 
+window.selectOverviewYear = async (yr) => {
+  state.selectedYear = String(yr);
+  try {
+    state.overview = await apiFetch("/api/admin/overview?year=" + encodeURIComponent(state.selectedYear));
+    renderOverview();
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
 async function refreshAll() {
   const [ov, tk, rp, al] = await Promise.all([
-    apiFetch("/api/admin/overview"),
+    apiFetch("/api/admin/overview?year=" + encodeURIComponent(state.selectedYear)),
     apiFetch("/api/admin/tickets"),
     apiFetch("/api/admin/reports"),
     apiFetch("/api/admin/audit-logs")
