@@ -1313,7 +1313,6 @@ internal val stringsEs: Map<String, String> = mapOf(
     "home_battery_usage_row_label" to "Uso de pantalla hoy",
     "home_battery_rest_row_label" to "Estado de descanso",
     "home_usage_basis_title" to "Así calculamos tu tiempo de uso de hoy",
-    "home_usage_basis_short" to "Tiempo de pantalla desde las 0:00 (sin contar IrisFit)",
     "home_usage_basis_body" to "Sumamos todo el tiempo que la pantalla estuvo encendida mientras usabas otras apps, desde la medianoche (00:00) de hoy hasta ahora. El tiempo que pasas en IrisFit no se cuenta.\n\n• ¿Por qué la batería de salud ocular baja más rápido?\nSi miras tarde en la noche (22:00–05:00) o usas apps que cansan más la vista, como vídeos, juegos y redes sociales, baja un poco más rápido. (Noche, vídeo y juegos ×1,25, redes sociales ×1,1)\n\n• El «tiempo de uso de hoy» que ves en pantalla es tu tiempo real, tal como lo pasaste.\n\n• Si desactivas el acceso al uso, no podemos saber tu tiempo y aparece como «Sin medir».",
     "onb_s5_badge" to "Último paso · Perfil",
     "onb_s5_title" to "¿Cómo deberíamos llamarte?",

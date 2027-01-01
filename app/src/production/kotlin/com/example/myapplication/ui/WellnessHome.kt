@@ -646,32 +646,22 @@ fun EyePedometerCard(
                             tint = statusColor,
                             modifier = Modifier.size(18.dp)
                         )
-                        Column(
+                        Row(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = sessionModel.tr("home_battery_usage_row_label"),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = mutedTextColor
-                                )
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_ms_info),
-                                    contentDescription = sessionModel.tr("home_usage_basis_title"),
-                                    tint = mutedTextColor,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
                             Text(
-                                text = sessionModel.tr("home_usage_basis_short"),
-                                fontSize = 10.5.sp,
-                                lineHeight = 14.sp,
-                                color = mutedTextColor.copy(alpha = 0.85f)
+                                text = sessionModel.tr("home_battery_usage_row_label"),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = mutedTextColor
+                            )
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_ms_info),
+                                contentDescription = sessionModel.tr("home_usage_basis_title"),
+                                tint = mutedTextColor,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                         Text(

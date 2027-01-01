@@ -1313,7 +1313,6 @@ internal val stringsEn: Map<String, String> = mapOf(
     "home_battery_usage_row_label" to "Screen Time Today",
     "home_battery_rest_row_label" to "Rest Status",
     "home_usage_basis_title" to "Here's how today's usage time is worked out",
-    "home_usage_basis_short" to "Screen time today from midnight (IrisFit excluded)",
     "home_usage_basis_body" to "We add up all the time the screen was on while you were using other apps, from midnight (00:00) today until now. Time spent in IrisFit isn't counted.\n\n• Why does my Eye Health Battery run down faster?\nWatching late at night (10pm–5am), or using apps that strain your eyes more, like videos, games and social media, makes it go down a little faster. (Night, video and games 1.25x, social media 1.1x)\n\n• The 'Today's usage time' shown on screen is your real time, just as you spent it.\n\n• If Usage Access is turned off, we can't see your time, so it shows as 'Unmeasured'.",
     "onb_s5_badge" to "Final Step · Profile Setup",
     "onb_s5_title" to "What should we call you?",

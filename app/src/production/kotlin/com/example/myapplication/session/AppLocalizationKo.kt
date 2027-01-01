@@ -1313,7 +1313,6 @@ internal val stringsKo: Map<String, String> = mapOf(
     "home_battery_usage_row_label" to "오늘의 사용 시간",
     "home_battery_rest_row_label" to "권장 휴식 상태",
     "home_usage_basis_title" to "오늘의 사용 시간은 이렇게 계산해요",
-    "home_usage_basis_short" to "오늘 0시부터 화면 본 시간 (IrisFit 제외)",
     "home_usage_basis_body" to "오늘 자정(00:00)부터 지금까지 화면을 켜고 다른 앱을 쓴 시간을 모두 더한 값이에요. IrisFit을 쓴 시간은 빼고 계산해요.\n\n• 눈 건강 배터리는 왜 더 빨리 닳나요?\n밤늦게(오후 10시~새벽 5시) 보거나, 영상·게임·SNS처럼 눈이 더 피로한 앱을 쓰면 조금 더 빨리 줄어들도록 계산했어요. (밤·영상·게임 1.25배, SNS 1.1배)\n\n• 화면에 보이는 '오늘의 사용 시간'은 실제 쓴 시간 그대로 보여드려요.\n\n• 사용 정보 권한을 꺼두시면 시간을 알 수 없어서 '미측정'으로 표시돼요.",
     "onb_s5_badge" to "마지막 단계 · 프로필 설정",
     "onb_s5_title" to "어떻게 불러드릴까요?",

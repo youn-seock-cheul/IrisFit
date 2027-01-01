@@ -1313,7 +1313,6 @@ internal val stringsFr: Map<String, String> = mapOf(
     "home_battery_usage_row_label" to "Temps d'écran",
     "home_battery_rest_row_label" to "État de repos",
     "home_usage_basis_title" to "Voici comment nous calculons votre temps d'utilisation du jour",
-    "home_usage_basis_short" to "Temps d'écran depuis minuit aujourd'hui (hors IrisFit)",
     "home_usage_basis_body" to "Nous additionnons tout le temps pendant lequel l'écran était allumé pendant que vous utilisiez d'autres applications, depuis minuit (00:00) aujourd'hui jusqu'à maintenant. Le temps passé dans IrisFit n'est pas compté.\n\n• Pourquoi la batterie oculaire se vide-t-elle plus vite ?\nRegarder tard le soir (22:00–05:00) ou utiliser des applications qui fatiguent davantage les yeux, comme la vidéo, les jeux et les réseaux sociaux, la fait baisser un peu plus vite. (Nuit, vidéo et jeux ×1,25, réseaux sociaux ×1,1)\n\n• Le « temps d'utilisation du jour » affiché à l'écran est votre vrai temps, tel que vous l'avez passé.\n\n• Si l'accès à l'usage est désactivé, nous ne pouvons pas connaître votre temps et il s'affiche « Non mesuré ».",
     "onb_s5_badge" to "Dernière étape · Profil",
     "onb_s5_title" to "Comment devons-nous vous appeler ?",
