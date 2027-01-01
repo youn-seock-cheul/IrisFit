@@ -1313,7 +1313,6 @@ internal val stringsJa: Map<String, String> = mapOf(
     "home_battery_usage_row_label" to "今日の使用時間",
     "home_battery_rest_row_label" to "休息ステータス",
     "home_usage_basis_title" to "今日の使用時間はこうやって計算しています",
-    "home_usage_basis_short" to "今日0時から画面を見ていた時間（IrisFitを除く）",
     "home_usage_basis_body" to "今日の深夜0時（00:00）から今までの間に、画面をオンにして他のアプリを使っていた時間をすべて足した値です。IrisFitを使っていた時間は除いて計算しています。\n\n• 目の健康バッテリーはなぜ早く減るの？\n夜遅く（22:00〜05:00）に使ったり、動画・ゲーム・SNSのように目が疲れやすいアプリを使ったりすると、少し早めに減るように計算しています。（夜・動画・ゲーム 1.25倍、SNS 1.1倍）\n\n• 画面に表示される「今日の使用時間」は、実際に使った時間をそのままお見せしています。\n\n• 使用状況へのアクセス権限をオフにしていると、時間がわからないため「未測定」と表示されます。",
     "onb_s5_badge" to "最終ステップ・プロフィール設定",
     "onb_s5_title" to "お名前を教えてください",

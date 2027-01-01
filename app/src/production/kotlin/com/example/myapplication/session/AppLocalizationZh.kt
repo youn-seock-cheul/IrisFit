@@ -1313,7 +1313,6 @@ internal val stringsZh: Map<String, String> = mapOf(
     "home_battery_usage_row_label" to "今日看屏时长",
     "home_battery_rest_row_label" to "建议休息状态",
     "home_usage_basis_title" to "今天的用眼时间是这样算出来的",
-    "home_usage_basis_short" to "今天0点起看屏幕的时间（不含 IrisFit）",
     "home_usage_basis_body" to "我们把从今天午夜（00:00）到现在，屏幕亮着并使用其他应用的时间全部加在一起。使用 IrisFit 的时间不计入。\n\n• 为什么眼健康电量掉得更快？\n深夜（22:00–05:00）看屏幕，或使用视频、游戏、社交软件这类更容易让眼睛疲劳的应用时，我们会让它稍微掉得快一点。（夜间、视频、游戏 1.25倍，社交应用 1.1倍）\n\n• 屏幕上显示的“今日使用时间”就是实际使用的时间，原样呈现给您。\n\n• 如果关闭使用情况访问权限，我们无法得知时间，会显示为“未测量”。",
     "onb_s5_badge" to "最后一步 · 个人资料",
     "onb_s5_title" to "该如何称呼您？",
