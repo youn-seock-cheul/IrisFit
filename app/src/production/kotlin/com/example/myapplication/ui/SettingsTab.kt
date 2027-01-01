@@ -809,77 +809,102 @@ private fun SelectiveDeleteDialog(
     var settingsChecked by remember { mutableStateOf(false) }
     var cheerHistoryChecked by remember { mutableStateOf(false) }
     var snowmanCollectionChecked by remember { mutableStateOf(false) }
+    var deleteReason by remember { mutableStateOf<String?>(null) }
+    var deleteComment by remember { mutableStateOf("") }
     val hasSelection = eyeRecordsChecked || settingsChecked || cheerHistoryChecked || snowmanCollectionChecked
 
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_ms_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text(sessionModel.tr("settings_delete_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+        title = { AppScaledDensity { Text(sessionModel.tr("settings_delete_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 17.sp) } },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = sessionModel.tr("settings_delete_dialog_body"),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                SelectiveDeleteOption(
-                    checked = eyeRecordsChecked,
-                    onCheckedChange = { eyeRecordsChecked = it },
-                    title = sessionModel.tr("settings_delete_group_eye_title"),
-                    description = sessionModel.tr("settings_delete_group_eye_desc")
-                )
-                SelectiveDeleteOption(
-                    checked = settingsChecked,
-                    onCheckedChange = { settingsChecked = it },
-                    title = sessionModel.tr("settings_delete_group_settings_title"),
-                    description = sessionModel.tr("settings_delete_group_settings_desc")
-                )
-                SelectiveDeleteOption(
-                    checked = cheerHistoryChecked,
-                    onCheckedChange = { cheerHistoryChecked = it },
-                    title = sessionModel.tr("settings_delete_group_cheer_title"),
-                    description = sessionModel.tr("settings_delete_group_cheer_desc"),
-                    cautionLabel = sessionModel.tr("settings_delete_caution_badge")
-                )
-                SelectiveDeleteOption(
-                    checked = snowmanCollectionChecked,
-                    onCheckedChange = { snowmanCollectionChecked = it },
-                    title = sessionModel.tr("settings_delete_group_snowman_title"),
-                    description = sessionModel.tr("settings_delete_group_snowman_desc"),
-                    cautionLabel = sessionModel.tr("settings_delete_caution_badge")
-                )
+            AppScaledDensity {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = sessionModel.tr("settings_delete_dialog_body"),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SelectiveDeleteOption(
+                        checked = eyeRecordsChecked,
+                        onCheckedChange = { eyeRecordsChecked = it },
+                        title = sessionModel.tr("settings_delete_group_eye_title"),
+                        description = sessionModel.tr("settings_delete_group_eye_desc")
+                    )
+                    SelectiveDeleteOption(
+                        checked = settingsChecked,
+                        onCheckedChange = { settingsChecked = it },
+                        title = sessionModel.tr("settings_delete_group_settings_title"),
+                        description = sessionModel.tr("settings_delete_group_settings_desc")
+                    )
+                    SelectiveDeleteOption(
+                        checked = cheerHistoryChecked,
+                        onCheckedChange = { cheerHistoryChecked = it },
+                        title = sessionModel.tr("settings_delete_group_cheer_title"),
+                        description = sessionModel.tr("settings_delete_group_cheer_desc"),
+                        cautionLabel = sessionModel.tr("settings_delete_caution_badge")
+                    )
+                    SelectiveDeleteOption(
+                        checked = snowmanCollectionChecked,
+                        onCheckedChange = { snowmanCollectionChecked = it },
+                        title = sessionModel.tr("settings_delete_group_snowman_title"),
+                        description = sessionModel.tr("settings_delete_group_snowman_desc"),
+                        cautionLabel = sessionModel.tr("settings_delete_caution_badge")
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ChurnReasonPickerContent(
+                        sessionModel = sessionModel,
+                        selectedReason = deleteReason,
+                        onSelectReason = { deleteReason = if (deleteReason == it) null else it },
+                        comment = deleteComment,
+                        onCommentChange = { if (it.length <= 300) deleteComment = it },
+                        scrollable = false
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = hasSelection,
-                onClick = {
-                    sessionModel.clearSelected(
-                        LocalDataDeleteSelection(
-                            eyeRecords = eyeRecordsChecked,
-                            settings = settingsChecked,
-                            cheerHistory = cheerHistoryChecked,
-                            snowmanCollection = snowmanCollectionChecked
-                        )
-                    ) { onDismiss() }
-                },
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                )
-            ) {
-                Text(sessionModel.tr("btn_delete"), fontWeight = FontWeight.Bold)
+            AppScaledDensity {
+                TextButton(
+                    enabled = hasSelection,
+                    onClick = {
+                        if (deleteReason != null || deleteComment.isNotBlank()) {
+                            submitChurnFeedbackFromSession(
+                                sessionModel = sessionModel,
+                                eventType = "DELETE_DATA",
+                                reasonCode = deleteReason ?: "OTHER",
+                                comment = deleteComment
+                            )
+                        }
+                        sessionModel.clearSelected(
+                            LocalDataDeleteSelection(
+                                eyeRecords = eyeRecordsChecked,
+                                settings = settingsChecked,
+                                cheerHistory = cheerHistoryChecked,
+                                snowmanCollection = snowmanCollectionChecked
+                            )
+                        ) { onDismiss() }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    )
+                ) {
+                    Text(sessionModel.tr("btn_delete"), fontWeight = FontWeight.Bold)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(sessionModel.tr("btn_cancel")) }
+            AppScaledDensity {
+                TextButton(onClick = onDismiss) { Text(sessionModel.tr("btn_cancel")) }
+            }
         }
     )
 }

@@ -1681,5 +1681,15 @@ internal val stringsKo: Map<String, String> = mapOf(
     "train_dir_forward" to "정방향 (시계)",
     "train_dir_reverse" to "역방향 (반시계)",
     "cheer_custom_msg_label" to "직접 응원 메시지 입력 (선택)",
-    "cheer_custom_msg_hint" to "직접 입력하면 아래 문구 대신 이 메시지가 전송돼요"
+    "cheer_custom_msg_hint" to "직접 입력하면 아래 문구 대신 이 메시지가 전송돼요",
+    "churn_dialog_title" to "잠깐, 개선할 점이 있었나요? (선택)",
+    "churn_dialog_sub" to "선택하지 않고 바로 이동하실 수 있습니다. 남겨주신 의견은 더 나은 IrisFit을 만드는 데 큰 도움이 돼요.",
+    "churn_reason_price" to "가격이 다소 부담돼요",
+    "churn_reason_low_usage" to "자주 사용하지 않게 돼요",
+    "churn_reason_missing_feature" to "원하는 기능이 부족해요",
+    "churn_reason_bug_ux" to "사용 중 오류나 불편함이 있었어요",
+    "churn_reason_other" to "기타 의견",
+    "churn_comment_hint" to "더 들려주고 싶은 의견이 있다면 편하게 적어주세요 (선택)",
+    "churn_skip_continue" to "건너뛰고 계속",
+    "churn_submit_continue" to "의견 보내고 계속"
 )

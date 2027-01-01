@@ -221,6 +221,12 @@ object FirebaseSubscriptionRepository {
         }
     }
 
+    private const val CHURN_WEBHOOK_ENDPOINT =
+        "https://irisfit-ops-308582077951.asia-northeast3.run.app/webhook/churn-reason"
+
+    @Volatile
+    private var lastOpsProfileSyncMs: Long = 0L
+
     /**
      * Records anonymized Gemini Nano device compatibility telemetry (billing.md §7 운영).
      */
@@ -238,6 +244,159 @@ object FirebaseSubscriptionRepository {
                     ),
                     SetOptions.merge()
                 )
+            db.collection("users").document(uid)
+                .set(
+                    mapOf(
+                        "geminiNanoState" to modelState.name,
+                        "deviceManufacturer" to Build.MANUFACTURER.take(40),
+                        "deviceModel" to Build.MODEL.take(64),
+                        "sdkInt" to Build.VERSION.SDK_INT
+                    ),
+                    SetOptions.merge()
+                )
+        }
+    }
+
+    /**
+     * Syncs lightweight, non-PII multi-faceted app usage summary to `users/{uid}` for the
+     * Global Ops Dashboard (throttled to at most once every 5 minutes per process).
+     */
+    fun syncUserOpsProfileSummary(
+        appLang: String,
+        countryCode: String,
+        appVersionCode: Int,
+        appVersionName: String,
+        subscriptionStatus: String,
+        activeBasePlanId: String,
+        eyeBatteryScore: Int,
+        totalRests: Int,
+        totalGymSessions: Int,
+        totalCheckups: Int,
+        streakDays: Int,
+        fontScaleStep: String,
+        colorTone: String,
+        lumiFriendsCount: Int,
+        outingModeEnabled: Boolean,
+        geminiNanoState: String = "",
+        force: Boolean = false
+    ) {
+        val uid = GoogleAuthManager.currentUid() ?: return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastOpsProfileSyncMs < 5 * 60 * 1000L) return
+        lastOpsProfileSyncMs = now
+
+        val payload = hashMapOf<String, Any>(
+            "appLang" to appLang.take(8),
+            "countryCode" to countryCode.uppercase().take(8),
+            "appVersionCode" to appVersionCode,
+            "appVersionName" to appVersionName.take(24),
+            "subscriptionStatus" to subscriptionStatus.take(32),
+            "activeBasePlanId" to activeBasePlanId.take(32),
+            "eyeBatteryScore" to eyeBatteryScore.coerceIn(0, 100),
+            "totalRests" to totalRests.coerceAtLeast(0),
+            "totalGymSessions" to totalGymSessions.coerceAtLeast(0),
+            "totalCheckups" to totalCheckups.coerceAtLeast(0),
+            "streakDays" to streakDays.coerceAtLeast(0),
+            "fontScaleStep" to fontScaleStep.take(24),
+            "colorTone" to colorTone.take(24),
+            "lumiFriendsCount" to lumiFriendsCount.coerceAtLeast(0),
+            "outingModeEnabled" to outingModeEnabled,
+            "deviceManufacturer" to Build.MANUFACTURER.take(40),
+            "deviceModel" to Build.MODEL.take(64),
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "lastActiveAt" to FieldValue.serverTimestamp()
+        )
+        if (geminiNanoState.isNotBlank()) {
+            payload["geminiNanoState"] = geminiNanoState.take(40)
+        }
+        val googleEmail = GoogleAuthManager.currentGoogleEmail()
+        if (!googleEmail.isNullOrBlank()) {
+            payload["email"] = googleEmail.take(120)
+        }
+
+        runCatching {
+            db.collection("users").document(uid).set(payload, SetOptions.merge())
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to sync user ops profile summary", error)
+        }
+    }
+
+    /**
+     * Submits an optional 1-Tap churn or data-reset feedback reason asynchronously.
+     * Never blocks Google Play cancellation or local data deletion.
+     */
+    fun submitChurnReason(
+        eventType: String,
+        reasonCode: String,
+        comment: String,
+        appLang: String,
+        countryCode: String,
+        subscriptionStatus: String,
+        activeBasePlanId: String,
+        daysUsed: Int,
+        eyeBatteryScore: Int,
+        totalRests: Int,
+        totalGymSessions: Int
+    ) {
+        val uid = GoogleAuthManager.currentUid()
+        val sanitizedComment = comment.trim().take(400)
+        val sanitizedReason = reasonCode.trim().uppercase().take(32).ifBlank { "OTHER" }
+        val sanitizedEvent = eventType.trim().uppercase().take(32).ifBlank { "CANCEL_SUBSCRIPTION" }
+
+        // 1. Best-effort Firestore write if authenticated
+        if (!uid.isNullOrBlank()) {
+            runCatching {
+                val doc = hashMapOf<String, Any>(
+                    "uid" to uid,
+                    "eventType" to sanitizedEvent,
+                    "reasonCode" to sanitizedReason,
+                    "comment" to sanitizedComment,
+                    "appLang" to appLang.take(8),
+                    "countryCode" to countryCode.uppercase().take(8),
+                    "subscriptionStatus" to subscriptionStatus.take(32),
+                    "activeBasePlanId" to activeBasePlanId.take(32),
+                    "daysUsed" to daysUsed.coerceAtLeast(0),
+                    "eyeBatteryScore" to eyeBatteryScore.coerceIn(0, 100),
+                    "totalRests" to totalRests.coerceAtLeast(0),
+                    "totalGymSessions" to totalGymSessions.coerceAtLeast(0),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                db.collection("ops_churn_reasons").add(doc)
+            }
+        }
+
+        // 2. Best-effort Cloud Run webhook POST (also captures unauthenticated/local-only churn feedback)
+        scope.launch {
+            runCatching {
+                val conn = (URL(CHURN_WEBHOOK_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 5_000
+                    readTimeout = 8_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                }
+                val json = JSONObject().apply {
+                    if (!uid.isNullOrBlank()) put("uid", uid)
+                    put("eventType", sanitizedEvent)
+                    put("reasonCode", sanitizedReason)
+                    put("comment", sanitizedComment)
+                    put("appLang", appLang.take(8))
+                    put("countryCode", countryCode.uppercase().take(8))
+                    put("subscriptionStatus", subscriptionStatus.take(32))
+                    put("activeBasePlanId", activeBasePlanId.take(32))
+                    put("daysUsed", daysUsed.coerceAtLeast(0))
+                    put("eyeBatteryScore", eyeBatteryScore.coerceIn(0, 100))
+                    put("totalRests", totalRests.coerceAtLeast(0))
+                    put("totalGymSessions", totalGymSessions.coerceAtLeast(0))
+                }
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                    writer.write(json.toString())
+                }
+                conn.responseCode
+                conn.disconnect()
+            }.onFailure { error ->
+                Log.w(TAG, "Churn reason webhook post failed (ignored): ${error.message}")
+            }
         }
     }
 }

@@ -1681,5 +1681,15 @@ internal val stringsEs: Map<String, String> = mapOf(
     "train_dir_forward" to "Horario",
     "train_dir_reverse" to "Antihorario",
     "cheer_custom_msg_label" to "Mensaje propio (opcional)",
-    "cheer_custom_msg_hint" to "Si escribes aquí se enviará tu texto en lugar del predefinido"
+    "cheer_custom_msg_hint" to "Si escribes aquí se enviará tu texto en lugar del predefinido",
+    "churn_dialog_title" to "¿Nos dejas tu opinión antes de continuar? (Opcional)",
+    "churn_dialog_sub" to "Puedes omitir este paso y continuar de inmediato. Tu opinión nos ayuda a mejorar IrisFit.",
+    "churn_reason_price" to "El precio me parece alto",
+    "churn_reason_low_usage" to "No la uso con mucha frecuencia",
+    "churn_reason_missing_feature" to "Faltan funciones que necesito",
+    "churn_reason_bug_ux" to "Tuve errores o problemas de uso",
+    "churn_reason_other" to "Otro motivo",
+    "churn_comment_hint" to "Cuéntanos más si lo deseas (opcional)",
+    "churn_skip_continue" to "Omitir y continuar",
+    "churn_submit_continue" to "Enviar y continuar"
 )

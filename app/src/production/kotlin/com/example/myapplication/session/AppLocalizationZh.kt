@@ -1681,5 +1681,15 @@ internal val stringsZh: Map<String, String> = mapOf(
     "train_dir_forward" to "顺时针",
     "train_dir_reverse" to "逆时针",
     "cheer_custom_msg_label" to "自定义鼓励语（可选）",
-    "cheer_custom_msg_hint" to "输入后将优先发送您的自定义消息"
+    "cheer_custom_msg_hint" to "输入后将优先发送您的自定义消息",
+    "churn_dialog_title" to "离开前愿意告诉我们改进建议吗？（可选）",
+    "churn_dialog_sub" to "您也可以直接跳过继续操作。您的反馈将帮助我们把 IrisFit 做得更好。",
+    "churn_reason_price" to "价格偏高",
+    "churn_reason_low_usage" to "平时使用频率不高",
+    "churn_reason_missing_feature" to "缺少我需要的功能",
+    "churn_reason_bug_ux" to "遇到故障或体验不便",
+    "churn_reason_other" to "其他原因",
+    "churn_comment_hint" to "欢迎补充您的想法（可选）",
+    "churn_skip_continue" to "跳过并继续",
+    "churn_submit_continue" to "提交并继续"
 )
