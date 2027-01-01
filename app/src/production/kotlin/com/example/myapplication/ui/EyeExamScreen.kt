@@ -454,7 +454,7 @@ private fun VisionIntroScreen(
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                            painter = painterResource(id = R.drawable.lumi_origin_profile_3d),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(54.dp)
@@ -601,7 +601,7 @@ private fun VisionIntroScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.lumi_origin_00),
+                                    painter = painterResource(id = R.drawable.lumi_origin_profile_3d),
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(76.dp)
@@ -2084,7 +2084,7 @@ private fun VisionReportScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                    painter = painterResource(id = R.drawable.lumi_origin_profile_3d),
                     contentDescription = null,
                     modifier = Modifier
                         .size(48.dp)
