@@ -7,6 +7,9 @@ import { GitHubClient } from "./github/GitHubClient.js";
 import { IntakePoller } from "./services/IntakePoller.js";
 import { TelegramBotAdapter } from "./telegram/TelegramBotAdapter.js";
 import { renderDashboardHtml } from "./ui/DashboardHtml.js";
+import { renderAdminConsoleHtml } from "./ui/AdminConsoleHtml.js";
+import { OpsStore, requireAdminAuth, getAdminAuthStatus, AdminPrincipal } from "./services/OpsStore.js";
+import { InsightsReportAgent, detectFeedbackLanguage } from "./ai/InsightsReportAgent.js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 dotenv.config();
@@ -43,7 +46,10 @@ if (isRealSlackToken) {
 const githubClient = githubToken
   ? new GitHubClient(githubToken, githubOwner, githubRepo, githubBaseBranch)
   : undefined;
+const opsStore = new OpsStore();
+const insightsAgent = new InsightsReportAgent(process.env.GEMINI_API_KEY);
 const orchestrator = new AgentOrchestrator(githubClient);
+orchestrator.attachOpsStore(opsStore);
 const telegramBot = telegramBotToken
   ? new TelegramBotAdapter(telegramBotToken, telegramChatId, orchestrator)
   : undefined;
@@ -316,8 +322,206 @@ app.get("/ops/tickets", (req: Request, res: Response) => {
   res.json({ tickets: orchestrator.listTickets() });
 });
 
+app.get("/admin", (_req: Request, res: Response) => {
+  res.type("html").send(renderAdminConsoleHtml());
+});
+
 app.get("/dashboard", (_req: Request, res: Response) => {
+  res.redirect(302, "/admin");
+});
+
+app.get("/dashboard-legacy", (_req: Request, res: Response) => {
   res.type("html").send(renderDashboardHtml());
+});
+
+app.get("/api/admin/auth/status", (_req: Request, res: Response) => {
+  res.json(getAdminAuthStatus());
+});
+
+app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const all = orchestrator.listTickets();
+  const leaders = all.filter((t) => !t.groupLeaderId);
+  const bySource: Record<string, number> = {};
+  const byLanguage: Record<string, number> = {};
+  const byCategory: Record<string, number> = {};
+
+  for (const t of leaders) {
+    bySource[t.source] = (bySource[t.source] || 0) + 1;
+    const lang = t.lang || detectFeedbackLanguage(t.rawFeedback);
+    byLanguage[lang] = (byLanguage[lang] || 0) + 1;
+    const cat = t.category || "DEV";
+    byCategory[cat] = (byCategory[cat] || 0) + 1;
+  }
+
+  const counts = {
+    total: leaders.length,
+    triaged: leaders.filter((t) => t.status === "TRIAGED").length,
+    onHold: leaders.filter((t) => t.status === "ON_HOLD").length,
+    inProgress: leaders.filter((t) =>
+      ["FIX_APPROVED", "PR_CREATED", "TESTED_INTERNAL"].includes(t.status)
+    ).length,
+    deployed: leaders.filter((t) => ["RELEASE_APPROVED", "DEPLOYED"].includes(t.status)).length,
+    completed: leaders.filter((t) => t.status === "COMPLETED").length,
+    failed: leaders.filter((t) => t.status === "FIX_FAILED").length
+  };
+
+  res.json({
+    admin,
+    server: {
+      uptimeSec: Math.floor(process.uptime()),
+      geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+      baseBranch: githubBaseBranch,
+      firestoreEnabled: opsStore.isFirestoreEnabled()
+    },
+    counts,
+    bySource,
+    byLanguage,
+    byCategory
+  });
+});
+
+app.get("/api/admin/tickets", requireAdminAuth, (_req: Request, res: Response) => {
+  const all = orchestrator.listTickets();
+  const leaders = all.filter((t) => !t.groupLeaderId);
+  const enriched = leaders
+    .slice()
+    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
+    .map((t) => ({
+      ...t,
+      lang: t.lang || detectFeedbackLanguage(t.rawFeedback),
+      groupedCount: orchestrator.getGroupMembers(t.id).length
+    }));
+  res.json({ tickets: enriched });
+});
+
+app.post("/api/admin/tickets/:id/translate", requireAdminAuth, async (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const ticketId = String(req.params.id || "");
+  const ticket = orchestrator.getTicket(ticketId);
+  if (!ticket) {
+    res.status(404).json({ error: `티켓 #${ticketId}를 찾을 수 없습니다.` });
+    return;
+  }
+  const mode = String(req.body?.mode || "to_ko");
+  if (mode === "reply") {
+    const text = String(req.body?.text || "").trim();
+    const targetLang = String(req.body?.targetLang || ticket.lang || "en");
+    const translated = await insightsAgent.translateAdminReply(text, targetLang);
+    res.json({ ok: true, translated, targetLang });
+    return;
+  }
+  const result = await insightsAgent.translateFeedbackToKorean(ticket.rawFeedback);
+  orchestrator.updateTicketTranslation(ticket.id, result.lang, result.koTranslation);
+  opsStore.recordAudit(admin.email, "TRANSLATE_TICKET", ticket.id, `언어(${result.lang}) → 한국어 번역 저장`);
+  res.json({ ok: true, ...result });
+});
+
+app.post("/api/admin/tickets/:id/reply", requireAdminAuth, async (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const ticketId = String(req.params.id || "");
+  const replyText = String(req.body?.replyText || "").trim();
+  if (!replyText) {
+    res.status(400).json({ error: "replyText is required" });
+    return;
+  }
+  const out = await orchestrator.sendCustomAdminReply(ticketId, replyText, admin.email);
+  if (!out.ok) {
+    res.status(404).json({ error: out.detail });
+    return;
+  }
+  opsStore.recordAudit(admin.email, "SEND_REPLY", ticketId, `답변 발송 (${out.detail})`);
+  res.json(out);
+});
+
+app.post("/api/admin/tickets/:id/action", requireAdminAuth, async (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const ticketId = String(req.params.id || "");
+  const action = String(req.body?.action || "");
+  let message = "";
+  switch (action) {
+    case "approve_fix":
+      message = await orchestrator.handleApproveFix(ticketId);
+      break;
+    case "approve_release":
+      message = await orchestrator.handleApproveRelease(ticketId);
+      break;
+    case "hold":
+      message = orchestrator.handleHoldTicket(ticketId).message;
+      break;
+    case "release_hold":
+      message = (await orchestrator.handleReleaseHold(ticketId)).message;
+      break;
+    case "reject":
+      message = orchestrator.handleRejectTicket(ticketId);
+      break;
+    case "reply_only":
+      message = await orchestrator.handleReplyOnly(ticketId);
+      break;
+    default:
+      res.status(400).json({ error: `Unsupported action: ${action}` });
+      return;
+  }
+  opsStore.recordAudit(admin.email, `TICKET_${action.toUpperCase()}`, ticketId, message.slice(0, 140));
+  res.json({ ok: true, message });
+});
+
+app.get("/api/admin/reports", requireAdminAuth, (_req: Request, res: Response) => {
+  res.json({ reports: opsStore.listReports() });
+});
+
+app.post("/api/admin/reports/generate", requireAdminAuth, async (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const rawType = String(req.body?.periodType || "WEEKLY").toUpperCase();
+  const periodType = (["WEEKLY", "MONTHLY", "CUSTOM"].includes(rawType) ? rawType : "WEEKLY") as "WEEKLY" | "MONTHLY" | "CUSTOM";
+  const periodDays = Number.isFinite(Number(req.body?.periodDays))
+    ? Number(req.body.periodDays)
+    : periodType === "WEEKLY" ? 7 : periodType === "MONTHLY" ? 30 : 0;
+
+  const report = await insightsAgent.generateComprehensiveReport({
+    tickets: orchestrator.listTickets(),
+    periodType,
+    periodDays,
+    createdBy: admin.email
+  });
+  opsStore.saveReport(report);
+  opsStore.recordAudit(admin.email, "GENERATE_REPORT", report.id, `${report.periodLabel} (${report.stats.total}건 분석)`);
+  res.json({ ok: true, report });
+});
+
+app.post("/api/admin/reports/action-to-ticket", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const reportId = String(req.body?.reportId || "");
+  const actionId = String(req.body?.actionId || "");
+  const report = opsStore.getReport(reportId);
+  if (!report) {
+    res.status(404).json({ error: "리포트를 찾을 수 없습니다." });
+    return;
+  }
+  const item = report.improvementRoadmap.find((a) => a.id === actionId);
+  if (!item) {
+    res.status(404).json({ error: "개선 항목을 찾을 수 없습니다." });
+    return;
+  }
+  if (item.convertedTicketId) {
+    res.json({ ok: true, ticket: orchestrator.getTicket(item.convertedTicketId), alreadyConverted: true });
+    return;
+  }
+  const ticket = orchestrator.createManualImprovementTicket({
+    title: item.title,
+    component: item.component,
+    actionPlan: item.actionPlan,
+    priority: item.priority,
+    adminEmail: admin.email
+  });
+  item.convertedTicketId = ticket.id;
+  opsStore.saveReport(report);
+  opsStore.recordAudit(admin.email, "REPORT_TO_TICKET", ticket.id, `리포트 ${report.id} 개선안 → 티켓 전환 (${item.title})`);
+  res.json({ ok: true, ticket });
+});
+
+app.get("/api/admin/audit-logs", requireAdminAuth, (_req: Request, res: Response) => {
+  res.json({ logs: opsStore.listAuditLogs(60) });
 });
 
 app.get("/api/dashboard", (_req: Request, res: Response) => {
@@ -518,6 +722,13 @@ app.post("/ops/poll", async (req: Request, res: Response) => {
   res.json({ success: true, ...counts });
 });
 
+app.post("/api/admin/poll", requireAdminAuth, async (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const counts = await poller.pollOnce();
+  opsStore.recordAudit(admin.email, "MANUAL_POLL", "INTAKE", `수동 수집 (Gmail ${counts.gmailCount}건 · Play ${counts.playReviewCount}건)`);
+  res.json({ ok: true, gmail: counts.gmailCount, playReviews: counts.playReviewCount, ...counts });
+});
+
 const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 setInterval(async () => {
   try {
@@ -543,6 +754,16 @@ if (telegramBot && process.env.TELEGRAM_WEBHOOK_ENABLED !== "true") {
 }
 
 (async () => {
+  try {
+    const hydrated = await opsStore.hydrateFromFirestore();
+    if (hydrated.tickets.length > 0) {
+      const mergedCount = orchestrator.mergeRemoteTickets(hydrated.tickets);
+      console.log(`[OpsStore] Hydrated ${mergedCount} persisted tickets from Firestore.`);
+    }
+  } catch (err) {
+    console.warn("[OpsStore] Startup hydration skipped:", err);
+  }
+
   if (isRealSlackToken && slackApp) {
     try {
       await slackApp.start(port);
