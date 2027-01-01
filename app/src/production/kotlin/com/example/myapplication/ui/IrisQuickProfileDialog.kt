@@ -2,6 +2,7 @@ package com.example.myapplication.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,13 +61,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -128,10 +134,10 @@ private fun zodiacLockedFaceFrame(themeId: Int): ZodiacLockedFaceFrame = when (t
     5 -> ZodiacLockedFaceFrame(1.502f, 0.216f)  // Dragon
     6 -> ZodiacLockedFaceFrame(1.576f, 0.249f)  // Snake
     7 -> ZodiacLockedFaceFrame(1.814f, 0.357f)  // Pony
-    8 -> ZodiacLockedFaceFrame(1.131f, 0.047f)  // Lamb
-    9 -> ZodiacLockedFaceFrame(1.131f, 0.047f)  // Monkey
+    8 -> ZodiacLockedFaceFrame(1.250f, 0.105f)  // Lamb
+    9 -> ZodiacLockedFaceFrame(1.240f, 0.101f)  // Monkey
     10 -> ZodiacLockedFaceFrame(1.551f, 0.238f) // Chick
-    11 -> ZodiacLockedFaceFrame(1.233f, 0.093f) // Puppy
+    11 -> ZodiacLockedFaceFrame(1.300f, 0.127f) // Puppy
     12 -> ZodiacLockedFaceFrame(1.435f, 0.185f) // Piglet
     else -> ZodiacLockedFaceFrame(1.335f, 0.140f)
 }
@@ -161,9 +167,9 @@ fun ZodiacFaceAvatar(
     } else {
         spec.glowColor.copy(alpha = 0.30f)
     }
-    // Locked friends show only a clean single-color mystery silhouette (no face or colors leak),
-    // tinted in their pastel theme accent color like the Pro Lounge locked preview.
-    val silhouetteColor = spec.accentColor.copy(alpha = if (isDark) 0.48f else 0.34f)
+    // Locked friends show only a clean pastel mystery silhouette (no face or colors leak), drawn
+    // with a subtle frosted-clay 3D shading in their theme accent color — like a soft blind-box
+    // figurine floating on the pastel tile.
     val lockedFaceFrame = remember(themeId) { zodiacLockedFaceFrame(themeId) }
 
     Box(
@@ -174,40 +180,125 @@ fun ZodiacFaceAvatar(
             .border(borderWidth, borderColor, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
-        val moodDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId)
-        val faceDrawable = if (locked) null else zodiacFaceDrawableResOrNull(themeId)
-        val displayDrawable = when {
-            locked -> spec.drawableRes
-            moodDrawable != null -> moodDrawable
-            faceDrawable != null -> faceDrawable
-            else -> spec.drawableRes
+        if (locked) {
+            ZodiacLockedFaceSilhouette(
+                drawableRes = spec.drawableRes,
+                accentColor = spec.accentColor,
+                accentDark = spec.accentDark,
+                frame = lockedFaceFrame,
+                isDark = isDark
+            )
+        } else {
+            val moodDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId)
+            val faceDrawable = zodiacFaceDrawableResOrNull(themeId)
+            val displayDrawable = when {
+                moodDrawable != null -> moodDrawable
+                faceDrawable != null -> faceDrawable
+                else -> spec.drawableRes
+            }
+            // Unlocked square portraits (12-Zodiac close-up faces and No.00 3D Lumi) have a full
+            // pastel background, so they fill the rounded tile edge to edge. The 4 mood Lumi
+            // stickers stay fitted with breathing room.
+            val fillTile = moodDrawable == null
+            Image(
+                painter = painterResource(id = displayDrawable),
+                contentDescription = null,
+                contentScale = if (fillTile) ContentScale.Crop else ContentScale.Fit,
+                modifier = if (fillTile) Modifier.fillMaxSize() else Modifier.fillMaxSize(0.92f)
+            )
         }
-        // Unlocked square portraits (12-Zodiac close-up faces and No.00 3D Lumi) have a full pastel
-        // background, so they fill the rounded tile edge to edge. The 4 mood Lumi stickers stay
-        // fitted with breathing room, and locked friends zoom onto the head so only a pastel face
-        // silhouette (head + ears/horns, no legs/body) fills the tile.
-        val fillTile = !locked && moodDrawable == null
+    }
+}
+
+/**
+ * Subtle 3D "frosted clay figurine" rendering of a locked 12-Zodiac face silhouette, built purely
+ * in Compose from the transparent snowman_zodiac_XX art (no extra image assets):
+ *  1. Soft ground shadow — the silhouette nudged 1.8dp down and tinted with the accent color, so
+ *     the head floats slightly off the pastel tile.
+ *  2. Lit body — the silhouette masked with a diagonal pastel gradient (BlendMode.SrcIn inside an
+ *     offscreen layer): creamy highlight top-left, accent mid-tone, deeper shade bottom-right.
+ *  3. Specular rim sheen — a soft radial white highlight near the upper-left (BlendMode.SrcAtop)
+ *     so the shape reads gently rounded, never metallic, and never revealing facial features.
+ */
+@Composable
+private fun ZodiacLockedFaceSilhouette(
+    drawableRes: Int,
+    accentColor: Color,
+    accentDark: Color,
+    frame: ZodiacLockedFaceFrame,
+    isDark: Boolean
+) {
+    val highlightColor = lerp(accentColor, Color.White, 0.40f)
+    val shadeColor = lerp(accentColor, accentDark, 0.28f)
+    val highlightAlpha = if (isDark) 0.72f else 0.64f
+    val midAlpha = if (isDark) 0.58f else 0.44f
+    val shadeAlpha = if (isDark) 0.68f else 0.56f
+    val shadowColor = accentColor.copy(alpha = if (isDark) 0.25f else 0.16f)
+    val shadowOffsetPx = with(LocalDensity.current) { 1.8.dp.toPx() }
+    val painter = painterResource(id = drawableRes)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Layer 1 — soft ground shadow: the same silhouette nudged down and tinted in the accent.
         Image(
-            painter = painterResource(id = displayDrawable),
+            painter = painter,
             contentDescription = null,
-            contentScale = if (fillTile) ContentScale.Crop else ContentScale.Fit,
-            colorFilter = if (locked) {
-                ColorFilter.tint(silhouetteColor, BlendMode.SrcIn)
-            } else {
-                null
-            },
-            modifier = when {
-                locked -> Modifier
+            contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(shadowColor, BlendMode.SrcIn),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = frame.scale
+                    scaleY = frame.scale
+                    translationY = frame.translateYFraction * this.size.height + shadowOffsetPx
+                }
+        )
+        // Layers 2 & 3 — isolated offscreen layer so SrcIn / SrcAtop mask strictly onto the
+        // silhouette alpha (never leaking a rectangle onto the pastel tile).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        ) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = lockedFaceFrame.scale
-                        scaleY = lockedFaceFrame.scale
-                        translationY = lockedFaceFrame.translateYFraction * this.size.height
+                        scaleX = frame.scale
+                        scaleY = frame.scale
+                        translationY = frame.translateYFraction * this.size.height
                     }
-                fillTile -> Modifier.fillMaxSize()
-                else -> Modifier.fillMaxSize(0.92f)
+            )
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                // Layer 2 — diagonal lit body gradient (SrcIn: gradient color x silhouette alpha).
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0f to highlightColor.copy(alpha = highlightAlpha),
+                            0.42f to accentColor.copy(alpha = midAlpha),
+                            1f to shadeColor.copy(alpha = shadeAlpha)
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, size.height)
+                    ),
+                    blendMode = BlendMode.SrcIn
+                )
+                // Layer 3 — soft upper-left specular sheen (SrcAtop: keeps the body alpha).
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.30f),
+                            Color.White.copy(alpha = 0f)
+                        ),
+                        center = Offset(size.width * 0.35f, size.height * 0.26f),
+                        radius = size.minDimension * 0.44f
+                    ),
+                    blendMode = BlendMode.SrcAtop
+                )
             }
-        )
+        }
     }
 }
 
