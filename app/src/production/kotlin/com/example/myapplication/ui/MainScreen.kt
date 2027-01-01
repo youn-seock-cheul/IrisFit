@@ -210,6 +210,8 @@ fun MainScreen(
         )
     }
 
+    RemoteControlGateHost(sessionModel = sessionModel)
+
     if (showAiBuddyChat) {
         AiCoachBottomSheet(
             sessionModel = sessionModel,

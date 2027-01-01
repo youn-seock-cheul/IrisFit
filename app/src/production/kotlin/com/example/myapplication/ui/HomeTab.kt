@@ -453,6 +453,8 @@ fun WellnessHomeTab(
             }
         }
 
+        RemoteAnnouncementBanner(sessionModel = sessionModel)
+
         if (metrics.isTwoPane) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

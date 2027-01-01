@@ -326,6 +326,10 @@ object FirebaseCheerRepository {
         message: String,
         onResult: (CheerDeliveryResult) -> Unit
     ) {
+        if (!RemoteAppConfigManager.config.value.enableGlobalCheer) {
+            onResult(CheerDeliveryResult(false, false, "failed", "remote_paused"))
+            return
+        }
         val cleanMessage = message.trim().take(120)
         if (cleanMessage.isBlank()) {
             onResult(CheerDeliveryResult(false, false, "failed", "invalid_message"))

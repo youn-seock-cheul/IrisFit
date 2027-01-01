@@ -142,6 +142,91 @@ export interface OpsConversionInsight {
   actionPlans: OpsConversionAction[];
 }
 
+export interface OpsKillSwitches {
+  enableLumiCloudChat: boolean;
+  enableGlobalCheer: boolean;
+  enableOutingMode: boolean;
+  enableChurnSurvey: boolean;
+}
+
+export interface OpsRemoteConfig {
+  version: number;
+  minVersionCode: number;
+  recommendedVersionCode: number;
+  playStoreUrl: string;
+  maintenanceMode: boolean;
+  maintenanceMessages: Record<string, string>;
+  killSwitches: OpsKillSwitches;
+  dailyCloudAiLimit: number;
+  updatedAt: string;
+  updatedBy: string;
+  changeNote: string;
+}
+
+export interface OpsConfigSnapshot {
+  id: string;
+  savedAt: string;
+  savedBy: string;
+  changeNote: string;
+  config: OpsRemoteConfig;
+}
+
+export interface OpsAnnouncement {
+  id: string;
+  active: boolean;
+  style: "BANNER" | "MODAL";
+  targetSegment: "ALL" | "TRIAL" | "PAID" | "FREE";
+  targetLangs: string[];
+  minVersionCode: number;
+  maxVersionCode: number;
+  titles: Record<string, string>;
+  bodies: Record<string, string>;
+  ctaUrl?: string;
+  ctaLabels?: Record<string, string>;
+  startsAt?: string;
+  endsAt?: string;
+  createdAt: string;
+  createdBy: string;
+}
+
+export interface OpsCompPass {
+  id: string;
+  targetEmail: string;
+  targetUid?: string;
+  days: number;
+  expiresAt: string;
+  reason: string;
+  active: boolean;
+  grantedBy: string;
+  grantedAt: string;
+}
+
+export const DEFAULT_REMOTE_CONFIG: OpsRemoteConfig = {
+  version: 1,
+  minVersionCode: 0,
+  recommendedVersionCode: 0,
+  playStoreUrl: "https://play.google.com/store/apps/details?id=com.example.myapplication",
+  maintenanceMode: false,
+  maintenanceMessages: {
+    ko: "보다 안정적인 눈 케어 서비스를 위해 잠시 점검 중입니다. 잠시 후 다시 이용해 주세요.",
+    en: "IrisFit is undergoing brief maintenance for better eye care. Please check back shortly.",
+    ja: "より安定したサービスのためメンテナンス中です。しばらくしてから再度お試しください。",
+    es: "IrisFit está en mantenimiento breve para mejorar el servicio. Vuelve a intentarlo pronto.",
+    zh: "IrisFit 正在进行短暂维护以提供更稳定的护眼体验，请稍后再试。",
+    fr: "IrisFit est en courte maintenance pour améliorer le service. Veuillez réessayer bientôt."
+  },
+  killSwitches: {
+    enableLumiCloudChat: true,
+    enableGlobalCheer: true,
+    enableOutingMode: true,
+    enableChurnSurvey: true
+  },
+  dailyCloudAiLimit: 30,
+  updatedAt: new Date(0).toISOString(),
+  updatedBy: "system",
+  changeNote: "초기 기본값"
+};
+
 export interface AdminPrincipal {
   email: string;
   method: "FIREBASE_ID_TOKEN" | "ADMIN_TOKEN" | "LOCAL_DEV";
@@ -270,6 +355,10 @@ export class OpsStore {
   private churnFilePath: string;
   private expensesFilePath: string;
   private conversionInsightsFilePath: string;
+  private remoteConfigFilePath: string;
+  private configHistoryFilePath: string;
+  private announcementsFilePath: string;
+  private compPassesFilePath: string;
   private projectId: string;
   private firestoreReady: boolean = false;
   private googleAuth: InstanceType<typeof google.auth.GoogleAuth> | null = null;
@@ -278,6 +367,10 @@ export class OpsStore {
   private churnReasons: OpsChurnReason[] = [];
   private expenses: OpsExpenseItem[] = [];
   private conversionInsights: OpsConversionInsight[] = [];
+  private remoteConfig: OpsRemoteConfig = structuredClone(DEFAULT_REMOTE_CONFIG);
+  private configHistory: OpsConfigSnapshot[] = [];
+  private announcements: OpsAnnouncement[] = [];
+  private compPasses: OpsCompPass[] = [];
   private cachedUsers: { fetchedAt: number; users: OpsUserSummary[]; source: "firestore" | "empty_local" } | null = null;
 
   constructor(dataDir?: string) {
@@ -287,6 +380,10 @@ export class OpsStore {
     this.churnFilePath = path.join(this.dataDir, "ops_churn_reasons.json");
     this.expensesFilePath = path.join(this.dataDir, "ops_expenses.json");
     this.conversionInsightsFilePath = path.join(this.dataDir, "ops_conversion_insights.json");
+    this.remoteConfigFilePath = path.join(this.dataDir, "ops_remote_config.json");
+    this.configHistoryFilePath = path.join(this.dataDir, "ops_config_history.json");
+    this.announcementsFilePath = path.join(this.dataDir, "ops_announcements.json");
+    this.compPassesFilePath = path.join(this.dataDir, "ops_comp_passes.json");
     this.projectId = (
       process.env.FIREBASE_PROJECT_ID ||
       process.env.GOOGLE_CLOUD_PROJECT ||
@@ -554,6 +651,40 @@ export class OpsStore {
     } catch {
       this.conversionInsights = [];
     }
+    try {
+      if (fs.existsSync(this.remoteConfigFilePath)) {
+        const parsed = JSON.parse(fs.readFileSync(this.remoteConfigFilePath, "utf8")) as Partial<OpsRemoteConfig>;
+        this.remoteConfig = {
+          ...structuredClone(DEFAULT_REMOTE_CONFIG),
+          ...parsed,
+          killSwitches: { ...DEFAULT_REMOTE_CONFIG.killSwitches, ...(parsed.killSwitches || {}) },
+          maintenanceMessages: { ...DEFAULT_REMOTE_CONFIG.maintenanceMessages, ...(parsed.maintenanceMessages || {}) }
+        };
+      }
+    } catch {
+      this.remoteConfig = structuredClone(DEFAULT_REMOTE_CONFIG);
+    }
+    try {
+      if (fs.existsSync(this.configHistoryFilePath)) {
+        this.configHistory = JSON.parse(fs.readFileSync(this.configHistoryFilePath, "utf8")) as OpsConfigSnapshot[];
+      }
+    } catch {
+      this.configHistory = [];
+    }
+    try {
+      if (fs.existsSync(this.announcementsFilePath)) {
+        this.announcements = JSON.parse(fs.readFileSync(this.announcementsFilePath, "utf8")) as OpsAnnouncement[];
+      }
+    } catch {
+      this.announcements = [];
+    }
+    try {
+      if (fs.existsSync(this.compPassesFilePath)) {
+        this.compPasses = JSON.parse(fs.readFileSync(this.compPassesFilePath, "utf8")) as OpsCompPass[];
+      }
+    } catch {
+      this.compPasses = [];
+    }
   }
 
   private saveLocalFile(filePath: string, data: unknown): void {
@@ -569,14 +700,60 @@ export class OpsStore {
     if (!this.isFirestoreEnabled()) {
       return { tickets: [] };
     }
-    const [remoteTickets, remoteReports, remoteLogs, rawChurnDocs, remoteExpenses, remoteConvInsights] = await Promise.all([
+    const [
+      remoteTickets,
+      remoteReports,
+      remoteLogs,
+      rawChurnDocs,
+      remoteExpenses,
+      remoteConvInsights,
+      remoteConfigList,
+      remoteHistory,
+      remoteAnnouncements,
+      remoteCompPasses
+    ] = await Promise.all([
       this.loadFirestoreCollection<OpsTicket>("ops_tickets", 300),
       this.loadFirestoreCollection<OpsInsightReport>("ops_reports", 50),
       this.loadFirestoreCollection<OpsAuditLog>("ops_audit_logs", 100),
       this.loadRawFirestoreCollection("ops_churn_reasons", 200),
       this.loadFirestoreCollection<OpsExpenseItem>("ops_expenses", 200),
-      this.loadFirestoreCollection<OpsConversionInsight>("ops_conversion_insights", 30)
+      this.loadFirestoreCollection<OpsConversionInsight>("ops_conversion_insights", 30),
+      this.loadFirestoreCollection<OpsRemoteConfig>("ops_app_config", 10),
+      this.loadFirestoreCollection<OpsConfigSnapshot>("ops_config_history", 30),
+      this.loadFirestoreCollection<OpsAnnouncement>("ops_announcements", 50),
+      this.loadFirestoreCollection<OpsCompPass>("ops_comp_passes", 100)
     ]);
+
+    if (remoteConfigList.length > 0) {
+      const latest = remoteConfigList.sort((a, b) => (b.version || 0) - (a.version || 0))[0];
+      if ((latest.version || 0) >= (this.remoteConfig.version || 0)) {
+        this.remoteConfig = {
+          ...structuredClone(DEFAULT_REMOTE_CONFIG),
+          ...latest,
+          killSwitches: { ...DEFAULT_REMOTE_CONFIG.killSwitches, ...(latest.killSwitches || {}) },
+          maintenanceMessages: { ...DEFAULT_REMOTE_CONFIG.maintenanceMessages, ...(latest.maintenanceMessages || {}) }
+        };
+        this.saveLocalFile(this.remoteConfigFilePath, this.remoteConfig);
+      }
+    }
+    if (remoteHistory.length > 0) {
+      const merged = new Map<string, OpsConfigSnapshot>();
+      for (const h of [...this.configHistory, ...remoteHistory]) merged.set(h.id, h);
+      this.configHistory = Array.from(merged.values()).sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(0, 25);
+      this.saveLocalFile(this.configHistoryFilePath, this.configHistory);
+    }
+    if (remoteAnnouncements.length > 0) {
+      const merged = new Map<string, OpsAnnouncement>();
+      for (const a of [...this.announcements, ...remoteAnnouncements]) merged.set(a.id, a);
+      this.announcements = Array.from(merged.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50);
+      this.saveLocalFile(this.announcementsFilePath, this.announcements);
+    }
+    if (remoteCompPasses.length > 0) {
+      const merged = new Map<string, OpsCompPass>();
+      for (const cp of [...this.compPasses, ...remoteCompPasses]) merged.set(cp.id, cp);
+      this.compPasses = Array.from(merged.values()).sort((a, b) => b.grantedAt.localeCompare(a.grantedAt)).slice(0, 100);
+      this.saveLocalFile(this.compPassesFilePath, this.compPasses);
+    }
 
     if (remoteReports.length > 0) {
       const merged = new Map<string, OpsInsightReport>();
@@ -780,5 +957,189 @@ export class OpsStore {
     this.saveLocalFile(this.auditFilePath, this.auditLogs);
     void this.upsertFirestoreJson("ops_audit_logs", entry.id, entry, entry.timestamp);
     return entry;
+  }
+
+  // --- Phase 3: Remote App Control, 6-Language Announcements & VIP Comp Passes ---
+
+  public getRemoteConfig(): OpsRemoteConfig {
+    return structuredClone(this.remoteConfig);
+  }
+
+  public listConfigHistory(): OpsConfigSnapshot[] {
+    return this.configHistory.slice().sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  }
+
+  public updateRemoteConfig(
+    patch: Partial<OpsRemoteConfig>,
+    adminEmail: string,
+    changeNote: string
+  ): { config: OpsRemoteConfig; snapshot: OpsConfigSnapshot } {
+    const now = new Date().toISOString();
+    const prevSnapshot: OpsConfigSnapshot = {
+      id: `CFG-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      savedAt: now,
+      savedBy: adminEmail,
+      changeNote: this.remoteConfig.changeNote || `v${this.remoteConfig.version} 백업`,
+      config: structuredClone(this.remoteConfig)
+    };
+    this.configHistory.unshift(prevSnapshot);
+    this.configHistory = this.configHistory.slice(0, 25);
+    this.saveLocalFile(this.configHistoryFilePath, this.configHistory);
+    void this.upsertFirestoreJson("ops_config_history", prevSnapshot.id, prevSnapshot, prevSnapshot.savedAt);
+
+    const next: OpsRemoteConfig = {
+      ...this.remoteConfig,
+      ...patch,
+      version: (this.remoteConfig.version || 1) + 1,
+      minVersionCode: Math.max(0, Number(patch.minVersionCode ?? this.remoteConfig.minVersionCode)),
+      recommendedVersionCode: Math.max(0, Number(patch.recommendedVersionCode ?? this.remoteConfig.recommendedVersionCode)),
+      dailyCloudAiLimit: Math.max(0, Math.min(500, Number(patch.dailyCloudAiLimit ?? this.remoteConfig.dailyCloudAiLimit))),
+      killSwitches: {
+        ...this.remoteConfig.killSwitches,
+        ...(patch.killSwitches || {})
+      },
+      maintenanceMessages: {
+        ...this.remoteConfig.maintenanceMessages,
+        ...(patch.maintenanceMessages || {})
+      },
+      updatedAt: now,
+      updatedBy: adminEmail,
+      changeNote: (changeNote || "원격 통제 설정 업데이트").slice(0, 160)
+    };
+    this.remoteConfig = next;
+    this.saveLocalFile(this.remoteConfigFilePath, this.remoteConfig);
+    void this.upsertFirestoreJson("ops_app_config", "global", this.remoteConfig, now);
+    return { config: structuredClone(next), snapshot: prevSnapshot };
+  }
+
+  public rollbackRemoteConfig(snapshotId: string, adminEmail: string): OpsRemoteConfig | null {
+    const snap = this.configHistory.find((h) => h.id === snapshotId);
+    if (!snap) return null;
+    const { config } = this.updateRemoteConfig(
+      {
+        minVersionCode: snap.config.minVersionCode,
+        recommendedVersionCode: snap.config.recommendedVersionCode,
+        playStoreUrl: snap.config.playStoreUrl,
+        maintenanceMode: snap.config.maintenanceMode,
+        maintenanceMessages: snap.config.maintenanceMessages,
+        killSwitches: snap.config.killSwitches,
+        dailyCloudAiLimit: snap.config.dailyCloudAiLimit
+      },
+      adminEmail,
+      `롤백 복구 ← ${snap.id} (v${snap.config.version})`
+    );
+    return config;
+  }
+
+  public listAnnouncements(): OpsAnnouncement[] {
+    return this.announcements.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  public saveAnnouncement(input: Omit<OpsAnnouncement, "id" | "createdAt"> & { id?: string }): OpsAnnouncement {
+    const now = new Date().toISOString();
+    const existing = input.id ? this.announcements.find((a) => a.id === input.id) : undefined;
+    const item: OpsAnnouncement = {
+      id: existing?.id || `ANN-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      active: Boolean(input.active),
+      style: input.style === "MODAL" ? "MODAL" : "BANNER",
+      targetSegment: (["ALL", "TRIAL", "PAID", "FREE"].includes(input.targetSegment) ? input.targetSegment : "ALL") as OpsAnnouncement["targetSegment"],
+      targetLangs: Array.isArray(input.targetLangs) && input.targetLangs.length ? input.targetLangs : ["ALL"],
+      minVersionCode: Math.max(0, Number(input.minVersionCode || 0)),
+      maxVersionCode: Math.max(0, Number(input.maxVersionCode || 0)),
+      titles: input.titles || {},
+      bodies: input.bodies || {},
+      ctaUrl: input.ctaUrl ? String(input.ctaUrl).trim().slice(0, 300) : undefined,
+      ctaLabels: input.ctaLabels,
+      startsAt: input.startsAt || undefined,
+      endsAt: input.endsAt || undefined,
+      createdAt: existing?.createdAt || now,
+      createdBy: input.createdBy
+    };
+    const idx = this.announcements.findIndex((a) => a.id === item.id);
+    if (idx >= 0) this.announcements[idx] = item;
+    else this.announcements.unshift(item);
+    this.announcements = this.announcements.slice(0, 50);
+    this.saveLocalFile(this.announcementsFilePath, this.announcements);
+    void this.upsertFirestoreJson("ops_announcements", item.id, item, now);
+    return item;
+  }
+
+  public toggleAnnouncement(id: string, active: boolean): OpsAnnouncement | null {
+    const item = this.announcements.find((a) => a.id === id);
+    if (!item) return null;
+    item.active = active;
+    this.saveLocalFile(this.announcementsFilePath, this.announcements);
+    void this.upsertFirestoreJson("ops_announcements", item.id, item, new Date().toISOString());
+    return item;
+  }
+
+  public deleteAnnouncement(id: string): boolean {
+    const before = this.announcements.length;
+    this.announcements = this.announcements.filter((a) => a.id !== id);
+    if (this.announcements.length === before) return false;
+    this.saveLocalFile(this.announcementsFilePath, this.announcements);
+    void this.deleteFirestoreDoc("ops_announcements", id);
+    return true;
+  }
+
+  public listCompPasses(): OpsCompPass[] {
+    return this.compPasses.slice().sort((a, b) => b.grantedAt.localeCompare(a.grantedAt));
+  }
+
+  public grantCompPass(input: {
+    targetEmail: string;
+    targetUid?: string;
+    days: number;
+    reason: string;
+    grantedBy: string;
+  }): OpsCompPass {
+    const nowMs = Date.now();
+    const clampedDays = Math.max(1, Math.min(365, Math.round(Number(input.days || 30))));
+    const item: OpsCompPass = {
+      id: `VIP-${nowMs}-${Math.random().toString(36).slice(2, 5)}`,
+      targetEmail: input.targetEmail.trim().toLowerCase().slice(0, 120),
+      targetUid: input.targetUid ? input.targetUid.trim().slice(0, 80) : undefined,
+      days: clampedDays,
+      expiresAt: new Date(nowMs + clampedDays * 24 * 60 * 60 * 1000).toISOString(),
+      reason: input.reason.trim().slice(0, 160),
+      active: true,
+      grantedBy: input.grantedBy,
+      grantedAt: new Date(nowMs).toISOString()
+    };
+    this.compPasses.unshift(item);
+    this.compPasses = this.compPasses.slice(0, 100);
+    this.saveLocalFile(this.compPassesFilePath, this.compPasses);
+    void this.upsertFirestoreJson("ops_comp_passes", item.id, item, item.grantedAt);
+    return item;
+  }
+
+  public revokeCompPass(id: string): boolean {
+    const item = this.compPasses.find((p) => p.id === id);
+    if (!item) return false;
+    item.active = false;
+    this.saveLocalFile(this.compPassesFilePath, this.compPasses);
+    void this.upsertFirestoreJson("ops_comp_passes", item.id, item, new Date().toISOString());
+    return true;
+  }
+
+  public findActiveCompPass(uid?: string, email?: string): OpsCompPass | null {
+    const normEmail = (email || "").trim().toLowerCase();
+    const normUid = (uid || "").trim();
+    if (!normEmail && !normUid) return null;
+    const nowMs = Date.now();
+    let best: OpsCompPass | null = null;
+    for (const p of this.compPasses) {
+      if (!p.active) continue;
+      const expMs = Date.parse(p.expiresAt);
+      if (Number.isNaN(expMs) || expMs <= nowMs) continue;
+      const matchEmail = normEmail && p.targetEmail && p.targetEmail === normEmail;
+      const matchUid = normUid && p.targetUid && p.targetUid === normUid;
+      if (matchEmail || matchUid) {
+        if (!best || expMs > Date.parse(best.expiresAt)) {
+          best = p;
+        }
+      }
+    }
+    return best;
   }
 }

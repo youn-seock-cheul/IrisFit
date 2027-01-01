@@ -1691,5 +1691,13 @@ internal val stringsKo: Map<String, String> = mapOf(
     "churn_reason_other" to "기타 의견",
     "churn_comment_hint" to "더 들려주고 싶은 의견이 있다면 편하게 적어주세요 (선택)",
     "churn_skip_continue" to "건너뛰고 계속",
-    "churn_submit_continue" to "의견 보내고 계속"
+    "churn_submit_continue" to "의견 보내고 계속",
+    "remote_force_update_title" to "필수 업데이트 안내",
+    "remote_force_update_body" to "안정적인 눈 케어 서비스 이용을 위해 최신 버전으로 업데이트가 필요합니다.",
+    "remote_rec_update_title" to "새 버전이 출시되었어요",
+    "remote_rec_update_body" to "더 나은 기능과 안정성 개선이 포함된 최신 버전으로 업데이트해 보세요.",
+    "remote_update_now" to "지금 업데이트",
+    "remote_update_later" to "나중에",
+    "remote_maintenance_title" to "서비스 점검 안내",
+    "remote_maintenance_retry" to "다시 확인"
 )

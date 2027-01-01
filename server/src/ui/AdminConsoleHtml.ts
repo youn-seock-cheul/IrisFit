@@ -264,7 +264,7 @@ export function renderAdminConsoleHtml(): string {
       <div class="eye-logo"></div>
       <div>
         <div class="brand-title">IrisFit Ops</div>
-        <div class="brand-sub">Global Control Tower · Phase 2</div>
+        <div class="brand-sub">Global Control Tower · Phase 3</div>
       </div>
     </div>
 
@@ -278,19 +278,13 @@ export function renderAdminConsoleHtml(): string {
     <div>
       <div class="nav-group-label">Detail Screens (드릴다운)</div>
       <div class="nav-list">
+        <button class="nav-btn" data-tab="control"><span>🎛️ 앱 원격 통제 · 공지</span><span class="nav-pill" id="nav-control-pill">정상</span></button>
         <button class="nav-btn" data-tab="users"><span>👥 사용자 · 사용 패턴</span><span class="nav-pill" id="nav-user-count">0</span></button>
         <button class="nav-btn" data-tab="churn"><span>🔄 전환율 · 이탈 분석</span><span class="nav-pill" id="nav-churn-count">0</span></button>
         <button class="nav-btn" data-tab="finance"><span>💰 재무 · 수익 · ROAS</span></button>
         <button class="nav-btn" data-tab="voc"><span>📥 통합 VOC · 버그함</span><span class="nav-pill" id="nav-open-count">0</span></button>
         <button class="nav-btn" data-tab="reports"><span>📑 종합 리포트 · 개선안</span><span class="nav-pill" id="nav-report-count">0</span></button>
         <button class="nav-btn" data-tab="aiops"><span>🛡️ AI Ops · 감사 로그</span></button>
-      </div>
-    </div>
-
-    <div>
-      <div class="nav-group-label">Next Phase</div>
-      <div class="nav-list">
-        <button class="nav-btn locked" type="button" title="Phase 3에서 활성화 예정"><span>📢 글로벌 원격 공지</span><span class="nav-pill">P3</span></button>
       </div>
     </div>
 
@@ -324,6 +318,7 @@ export function renderAdminConsoleHtml(): string {
     </div>
 
     <section id="tab-overview"></section>
+    <section id="tab-control" style="display:none;"></section>
     <section id="tab-users" style="display:none;"></section>
     <section id="tab-churn" style="display:none;"></section>
     <section id="tab-finance" style="display:none;"></section>
@@ -451,6 +446,9 @@ let state = {
   usersData: null,
   churnData: null,
   financeData: null,
+  controlData: null,
+  annDraft6: { titles: {}, bodies: {}, ctaLabels: {} },
+  maintDraft6: null,
   tickets: [],
   reports: [],
   selectedReportId: null,
@@ -790,30 +788,44 @@ function renderOverview() {
       </div>
     </div>
 
-    <div class="grid-2">
+    <div class="grid-3">
+      <div class="dash-card" onclick="switchTab('control')">
+        <div class="dash-card-head">
+          <div>
+            <div class="dash-card-title">🎛️ 앱 원격 통제 · 6개국어 공지</div>
+            <div class="dash-card-sub">버전 게이트 · 킬스위치 · AI 한도 · VIP 이용권</div>
+          </div>
+          <span class="drill-link">통제 센터 →</span>
+        </div>
+        <div style="font-size:12.5px; color:var(--muted);">
+          • 점검 모드: \${ov.controlSnapshot?.maintenanceMode ? '<span class="badge b-red">점검 ON</span>' : '<span class="badge b-mint">정상 운영</span>'} · 최소 버전: <strong>\${ov.controlSnapshot?.minVersionCode || 0}</strong><br/>
+          • 킬스위치 차단: <strong>\${(ov.controlSnapshot?.disabledSwitches || []).length}건</strong> · AI 한도: <strong>\${ov.controlSnapshot?.dailyCloudAiLimit ?? 30}회/일</strong><br/>
+          • 게시 중 공지: <strong>\${ov.controlSnapshot?.activeAnnouncements || 0}건</strong> · 활성 VIP 이용권: <strong>\${ov.controlSnapshot?.activeCompPasses || 0}건</strong>
+        </div>
+      </div>
       <div class="dash-card" onclick="switchTab('reports')">
         <div class="dash-card-head">
           <div>
-            <div class="dash-card-title">📑 최신 AI 종합 리포트 & 개선 로드맵</div>
-            <div class="dash-card-sub">주간/월간 VOC 자동 종합 및 우선순위 개선안</div>
+            <div class="dash-card-title">📑 최신 AI 종합 리포트 & 로드맵</div>
+            <div class="dash-card-sub">주간/월간 VOC 자동 종합 및 개선안</div>
           </div>
           <span class="drill-link">리포트 상세 →</span>
         </div>
-        <div style="font-size:13px; color:var(--text);">
-          \${rep.latestTitle ? \`<strong>\${esc(rep.latestTitle)}</strong><div style="color:var(--muted); margin-top:4px;">\${esc((rep.latestSummary || "").slice(0, 180))}</div>\` : '<div style="color:var(--muted);">아직 생성된 종합 리포트가 없습니다. 상단 [✨ 주간 리포트 생성] 버튼으로 첫 리포트를 만들어 보세요.</div>'}
+        <div style="font-size:12.5px; color:var(--text);">
+          \${rep.latestTitle ? \`<strong>\${esc(rep.latestTitle)}</strong><div style="color:var(--muted); margin-top:4px;">\${esc((rep.latestSummary || "").slice(0, 140))}</div>\` : '<div style="color:var(--muted);">아직 생성된 리포트가 없습니다. 상단 [✨ 주간 리포트 생성]을 눌러 보세요.</div>'}
         </div>
       </div>
       <div class="dash-card" onclick="switchTab('aiops')">
         <div class="dash-card-head">
           <div>
-            <div class="dash-card-title">🛡️ AI Ops · 보안 가드레일 · 감사 로그</div>
-            <div class="dash-card-sub">DevAgent 유료화 3중 보호 · 관리자 작업 이력</div>
+            <div class="dash-card-title">🛡️ AI Ops · 보안 가드레일 · 감사</div>
+            <div class="dash-card-sub">DevAgent 유료화 3중 보호 · 관리자 이력</div>
           </div>
           <span class="drill-link">감사 로그 →</span>
         </div>
         <div style="font-size:12.5px; color:var(--muted);">
           • AI 모델: <strong style="color:var(--text)">\${esc(ov.server?.geminiModel || "-")}</strong> · 저장소: <strong style="color:var(--text)">\${ov.server?.firestoreEnabled ? "Firestore 영속" : "로컬 JSON"}</strong><br/>
-          • 유료화 보호: <span class="badge b-mint">3중 차단 활성화</span> · 최근 감사 로그 \${state.auditLogs.length}건
+          • 유료화 보호: <span class="badge b-mint">3중 차단 활성화</span> · 감사 로그 \${state.auditLogs.length}건
         </div>
       </div>
     </div>
@@ -1514,11 +1526,345 @@ function renderAiOps() {
 }
 
 /* ===========================
+   8. DETAIL SCREEN: REMOTE APP CONTROL CENTER (PHASE 3)
+   =========================== */
+async function loadControlDetail() {
+  state.controlData = await apiFetch("/api/admin/control");
+  renderControlDetail();
+}
+
+function renderControlDetail() {
+  const d = state.controlData;
+  if (!d) {
+    document.getElementById("tab-control").innerHTML = '<div class="empty">앱 원격 통제 설정을 불러오는 중...</div>';
+    return;
+  }
+  const cfg = d.config;
+  const ks = cfg.killSwitches || {};
+  const history = d.history || [];
+  const anns = d.announcements || [];
+  const passes = d.compPasses || [];
+  const maint6 = state.maintDraft6 || cfg.maintenanceMessages || {};
+  const ann6 = state.annDraft6 || { titles: {}, bodies: {}, ctaLabels: {} };
+
+  document.getElementById("tab-control").innerHTML = \`
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-label">원격 설정 버전</div><div class="k-val" style="color:var(--mint-bright)">v\${cfg.version}</div><div class="k-sub">\${esc((cfg.updatedAt||"").replace("T"," ").slice(0,16))} · \${esc(cfg.updatedBy)}</div></div>
+      <div class="kpi"><div class="k-label">긴급 점검 모드</div><div class="k-val" style="color:\${cfg.maintenanceMode?'var(--red)':'var(--mint)'}">\${cfg.maintenanceMode ? "점검 ON" : "정상 운영"}</div><div class="k-sub">Fail-Open 오프라인 보호 유지</div></div>
+      <div class="kpi"><div class="k-label">최소 / 권장 버전코드</div><div class="k-val">\${cfg.minVersionCode} / \${cfg.recommendedVersionCode}</div><div class="k-sub">0 = 게이트 비활성화</div></div>
+      <div class="kpi"><div class="k-label">클라우드 AI 일일 한도</div><div class="k-val" style="color:var(--blue)">\${cfg.dailyCloudAiLimit === 0 ? "무제한" : cfg.dailyCloudAiLimit + "회/일"}</div><div class="k-sub">초과 시 스마트 로컬 코치 자동 전환</div></div>
+      <div class="kpi"><div class="k-label">활성 공지 / VIP 이용권</div><div class="k-val" style="color:var(--purple)">\${anns.filter(a=>a.active).length} / \${passes.filter(p=>p.active && Date.parse(p.expiresAt)>Date.now()).length}</div><div class="k-sub">6개국어 실시간 반영</div></div>
+    </div>
+
+    <!-- Section A: Version Gate, Maintenance, Kill Switches, AI Quota -->
+    <div class="panel">
+      <h2>🎛️ 1. 긴급 점검 · 버전 게이트 · 기능 킬스위치 · AI 비용 한도</h2>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:12px;">
+        ⚠️ 아래 설정을 저장하면 전 세계 앱 실행 시(최대 3분 이내) 즉시 반영됩니다. <strong>클라우드 AI 킬스위치</strong>는 서버에도 즉시 적용되어 구버전 앱까지 바로 차단됩니다.
+      </div>
+      <div class="grid-2">
+        <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:14px; padding:14px;">
+          <div style="font-weight:800; font-size:13.5px; margin-bottom:10px;">🚀 버전 업데이트 통제 & 긴급 점검</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; font-size:12px;">
+            <label>최소 필수 버전코드 (강제)<input class="ctrl" id="rc-min-ver" type="number" style="width:100%;margin-top:3px;" value="\${cfg.minVersionCode}" /></label>
+            <label>권장 업데이트 버전코드<input class="ctrl" id="rc-rec-ver" type="number" style="width:100%;margin-top:3px;" value="\${cfg.recommendedVersionCode}" /></label>
+          </div>
+          <label style="display:block; font-size:12px; margin-bottom:8px;">Google Play 스토어 URL
+            <input class="ctrl" id="rc-play-url" style="width:100%;margin-top:3px;" value="\${esc(cfg.playStoreUrl || '')}" />
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; margin:10px 0 6px; cursor:pointer;">
+            <input type="checkbox" id="rc-maint" \${cfg.maintenanceMode ? "checked" : ""} />
+            <span style="color:\${cfg.maintenanceMode?'var(--red)':'var(--text)'}">🚨 긴급 점검 모드 활성화</span>
+          </label>
+          <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+            <input class="ctrl" id="rc-maint-ko" style="flex:1;" placeholder="점검 안내 문구 (한국어)" value="\${esc(maint6.ko || '')}" />
+            <button class="btn sm" onclick="autoTranslateMaint()">✨ 6개국어 번역</button>
+          </div>
+          <div style="font-size:11px; color:var(--muted);">EN: \${esc((maint6.en||"").slice(0,80))} · JA: \${esc((maint6.ja||"").slice(0,60))}</div>
+        </div>
+
+        <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:14px; padding:14px;">
+          <div style="font-weight:800; font-size:13.5px; margin-bottom:10px;">⚡ 기능 킬스위치 (체크 해제 시 원격 비활성화)</div>
+          <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
+            <label style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; background:var(--panel); border-radius:10px; border:1px solid var(--border); cursor:pointer;">
+              <span>🤖 Lumi 클라우드 AI 채팅 (서버+앱 즉시 차단)</span>
+              <input type="checkbox" id="ks-cloud-ai" \${ks.enableLumiCloudChat !== false ? "checked" : ""} />
+            </label>
+            <label style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; background:var(--panel); border-radius:10px; border:1px solid var(--border); cursor:pointer;">
+              <span>❄️ 글로벌 눈송이 응원 전송</span>
+              <input type="checkbox" id="ks-cheer" \${ks.enableGlobalCheer !== false ? "checked" : ""} />
+            </label>
+            <label style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; background:var(--panel); border-radius:10px; border:1px solid var(--border); cursor:pointer;">
+              <span>🫧 눈먼지 외출모드 실행</span>
+              <input type="checkbox" id="ks-outing" \${ks.enableOutingMode !== false ? "checked" : ""} />
+            </label>
+            <label style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; background:var(--panel); border-radius:10px; border:1px solid var(--border); cursor:pointer;">
+              <span>💬 이탈 사유 1-Tap 설문</span>
+              <input type="checkbox" id="ks-churn" \${ks.enableChurnSurvey !== false ? "checked" : ""} />
+            </label>
+            <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; margin-top:4px;">
+              <span>🛡️ 1인당 일일 클라우드 AI 질문 한도 (0=무제한)</span>
+              <input class="ctrl" id="rc-ai-limit" type="number" style="width:90px;" value="\${cfg.dailyCloudAiLimit ?? 30}" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;">
+        <input class="ctrl" id="rc-change-note" style="flex:1; min-width:220px;" placeholder="변경 사유 메모 (예: v0.9.30 긴급 버그 패치 강제 업데이트)" />
+        <button class="btn primary" onclick="saveRemoteConfigWithConfirm()">🛡️ 영향 확인 후 원격 설정 반영</button>
+      </div>
+    </div>
+
+    <!-- Section B: 6-Language Remote Announcements -->
+    <div class="panel">
+      <h2>📢 2. 글로벌 6개국어 원격 공지 · 이벤트 배너</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:8px;">
+        <select class="ctrl" id="ann-style"><option value="BANNER">홈 상단 띠 배너</option><option value="MODAL">실행 시 팝업 모달</option></select>
+        <select class="ctrl" id="ann-seg"><option value="ALL">전체 사용자</option><option value="TRIAL">무료체험자만</option><option value="PAID">유료구독자만</option><option value="FREE">미가입/만료만</option></select>
+        <select class="ctrl" id="ann-lang"><option value="ALL">전체 6개국어</option><option value="ko">한국어만</option><option value="en">영어만</option><option value="ja">일본어만</option><option value="es">스페인어만</option><option value="zh">중국어만</option><option value="fr">프랑스어만</option></select>
+        <input class="ctrl" id="ann-cta-url" placeholder="이동 링크 URL (선택)" />
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+        <input class="ctrl" id="ann-title-ko" placeholder="한국어 공지 제목 (예: 신규 루미프렌즈 출시!)" value="\${esc(ann6.titles?.ko || '')}" />
+        <input class="ctrl" id="ann-cta-ko" placeholder="버튼 문구 (선택, 예: 자세히 보기)" value="\${esc(ann6.ctaLabels?.ko || '')}" />
+      </div>
+      <textarea class="ctrl" id="ann-body-ko" rows="2" style="width:100%; margin-bottom:8px;" placeholder="한국어 공지 본문 입력 후 [✨ AI 6개국어 자동 번역]을 누르세요.">\${esc(ann6.bodies?.ko || '')}</textarea>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <button class="btn" onclick="autoTranslateAnnouncement()">✨ AI 6개국어 자동 번역 미리보기</button>
+        <button class="btn primary" onclick="publishAnnouncement()">📢 원격 공지 즉시 게시</button>
+      </div>
+      \${ann6.titles?.en || ann6.bodies?.en ? \`
+        <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:10px; font-size:11.5px; margin-bottom:12px;">
+          <div style="font-weight:700; color:var(--mint-bright); margin-bottom:4px;">🌐 AI 6개국어 번역 미리보기</div>
+          \${["en","ja","es","zh","fr"].map(l => \`<div><strong>[\${l.toUpperCase()}]</strong> \${esc(ann6.titles?.[l] || "")} — \${esc(ann6.bodies?.[l] || "")}</div>\`).join("")}
+        </div>
+      \` : ""}
+      <div style="overflow-x:auto;">
+        <table class="tbl">
+          <thead><tr><th>상태</th><th>유형/대상</th><th>제목 · 내용 (KO)</th><th>등록일</th><th>관리</th></tr></thead>
+          <tbody>
+            \${anns.length ? anns.map(a => \`
+              <tr>
+                <td><span class="badge \${a.active?'b-mint':'b-muted'}">\${a.active ? "게시 중" : "중지됨"}</span></td>
+                <td><span class="badge b-blue">\${esc(a.style)}</span> <span class="badge b-purple">\${esc(a.targetSegment)}</span> <span class="badge b-muted">\${esc((a.targetLangs||["ALL"]).join(","))}</span></td>
+                <td><strong>\${esc(a.titles?.ko || "-")}</strong><div style="font-size:11.5px;color:var(--muted);">\${esc((a.bodies?.ko || "").slice(0,120))}</div></td>
+                <td style="font-size:11.5px;color:var(--muted);white-space:nowrap;">\${esc((a.createdAt||"").replace("T"," ").slice(0,16))}</td>
+                <td style="white-space:nowrap;">
+                  <button class="btn sm" onclick="toggleAnnouncement('\${esc(a.id)}', \${!a.active})">\${a.active ? "중지" : "게시"}</button>
+                  <button class="btn sm danger" onclick="deleteAnnouncement('\${esc(a.id)}')">삭제</button>
+                </td>
+              </tr>
+            \`).join("") : '<tr><td colspan="5" class="empty">등록된 원격 공지가 없습니다.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Section C & D: VIP Comp Passes + 1-Click Rollback History -->
+    <div class="grid-2">
+      <div class="panel">
+        <h2>🎁 3. VIP · 테스터 · CS 보상 이용권 부여</h2>
+        <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px; margin-bottom:8px;">
+          <input class="ctrl" id="vip-email" type="email" placeholder="대상 Google 이메일" />
+          <input class="ctrl" id="vip-days" type="number" value="30" placeholder="기간(일)" />
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <input class="ctrl" id="vip-reason" style="flex:1;" placeholder="사유 (예: 리뷰어 체험단 / CS 장애 보상)" />
+          <button class="btn primary" onclick="grantCompPass()">🎁 이용권 부여</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead><tr><th>대상</th><th>만료일</th><th>사유</th><th>상태/관리</th></tr></thead>
+            <tbody>
+              \${passes.length ? passes.map(p => {
+                const live = p.active && Date.parse(p.expiresAt) > Date.now();
+                return \`<tr>
+                  <td><strong>\${esc(p.targetEmail || p.targetUid)}</strong></td>
+                  <td style="font-size:11.5px;white-space:nowrap;">\${esc((p.expiresAt||"").slice(0,10))} (\${p.days}일)</td>
+                  <td style="font-size:11.5px;color:var(--muted);">\${esc(p.reason)}</td>
+                  <td>
+                    \${live
+                      ? \`<button class="btn sm danger" onclick="revokeCompPass('\${esc(p.id)}')">회수</button>\`
+                      : '<span class="badge b-muted">종료/회수</span>'}
+                  </td>
+                </tr>\`;
+              }).join("") : '<tr><td colspan="4" class="empty">부여된 VIP/CS 이용권이 없습니다.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>⏪ 4. 설정 변경 이력 & 1-Click 즉시 롤백</h2>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead><tr><th>백업 시점</th><th>이전 버전 요약</th><th>복구</th></tr></thead>
+            <tbody>
+              \${history.length ? history.slice(0, 12).map(h => \`
+                <tr>
+                  <td style="font-size:11.5px;white-space:nowrap;">\${esc((h.savedAt||"").replace("T"," ").slice(0,16))}<div style="color:var(--muted);">\${esc(h.savedBy)}</div></td>
+                  <td style="font-size:11.5px;">
+                    <strong>v\${h.config?.version}</strong> · \${esc(h.changeNote || "-")}<br/>
+                    <span style="color:var(--muted);">점검:\${h.config?.maintenanceMode?"ON":"OFF"} · 최소v:\${h.config?.minVersionCode||0} · AI한도:\${h.config?.dailyCloudAiLimit??30}</span>
+                  </td>
+                  <td><button class="btn sm amber" onclick="rollbackConfig('\${esc(h.id)}')">⏪ 롤백</button></td>
+                </tr>
+              \`).join("") : '<tr><td colspan="3" class="empty">아직 백업된 변경 이력이 없습니다. 설정을 저장하면 직전 상태가 자동 스냅샷됩니다.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  \`;
+}
+
+window.autoTranslateMaint = async () => {
+  const ko = document.getElementById("rc-maint-ko").value.trim();
+  if (!ko) { showToast("한국어 점검 문구를 먼저 입력하세요."); return; }
+  try {
+    showToast("🌐 점검 안내 6개국어 번역 중...");
+    const res = await apiFetch("/api/admin/control/translate-6lang", { method: "POST", body: JSON.stringify({ bodyKo: ko }) });
+    state.maintDraft6 = res.bodies || { ko };
+    renderControlDetail();
+    showToast("✅ 점검 안내 6개국어 번역 완료");
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.saveRemoteConfigWithConfirm = async () => {
+  const minVersionCode = Number(document.getElementById("rc-min-ver").value || 0);
+  const recommendedVersionCode = Number(document.getElementById("rc-rec-ver").value || 0);
+  const playStoreUrl = document.getElementById("rc-play-url").value.trim();
+  const maintenanceMode = document.getElementById("rc-maint").checked;
+  const maintKo = document.getElementById("rc-maint-ko").value.trim();
+  const dailyCloudAiLimit = Number(document.getElementById("rc-ai-limit").value || 0);
+  const changeNote = document.getElementById("rc-change-note").value.trim() || "원격 통제 설정 업데이트";
+  const killSwitches = {
+    enableLumiCloudChat: document.getElementById("ks-cloud-ai").checked,
+    enableGlobalCheer: document.getElementById("ks-cheer").checked,
+    enableOutingMode: document.getElementById("ks-outing").checked,
+    enableChurnSurvey: document.getElementById("ks-churn").checked
+  };
+  const summary = [
+    \`• 긴급 점검 모드: \${maintenanceMode ? "ON (주의!)" : "OFF"}\`,
+    \`• 최소 필수 버전코드: \${minVersionCode} / 권장: \${recommendedVersionCode}\`,
+    \`• 킬스위치: AI=\${killSwitches.enableLumiCloudChat?"ON":"OFF"}, 응원=\${killSwitches.enableGlobalCheer?"ON":"OFF"}, 외출=\${killSwitches.enableOutingMode?"ON":"OFF"}, 이탈설문=\${killSwitches.enableChurnSurvey?"ON":"OFF"}\`,
+    \`• 일일 AI 한도: \${dailyCloudAiLimit === 0 ? "무제한" : dailyCloudAiLimit + "회/일"}\`
+  ].join("\\n");
+  if (!confirm("⚠️ 아래 설정을 전체 글로벌 사용자에게 즉시 반영하시겠습니까?\\n(이전 설정은 1-Click 롤백 스냅샷으로 자동 백업됩니다)\\n\\n" + summary)) {
+    return;
+  }
+  const maintenanceMessages = { ...(state.controlData?.config?.maintenanceMessages || {}), ...(state.maintDraft6 || {}), ...(maintKo ? { ko: maintKo } : {}) };
+  try {
+    await apiFetch("/api/admin/control/config", {
+      method: "POST",
+      body: JSON.stringify({ minVersionCode, recommendedVersionCode, playStoreUrl, maintenanceMode, maintenanceMessages, killSwitches, dailyCloudAiLimit, changeNote })
+    });
+    state.maintDraft6 = null;
+    showToast("✅ 원격 통제 설정이 반영되었습니다.");
+    await Promise.all([loadControlDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.rollbackConfig = async (snapshotId) => {
+  if (!confirm("이전 스냅샷(" + snapshotId + ")으로 즉시 롤백하시겠습니까?")) return;
+  try {
+    await apiFetch("/api/admin/control/rollback", { method: "POST", body: JSON.stringify({ snapshotId }) });
+    showToast("⏪ 1-Click 롤백 복구 완료");
+    await Promise.all([loadControlDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.autoTranslateAnnouncement = async () => {
+  const titleKo = document.getElementById("ann-title-ko").value.trim();
+  const bodyKo = document.getElementById("ann-body-ko").value.trim();
+  const ctaKo = document.getElementById("ann-cta-ko").value.trim();
+  if (!titleKo && !bodyKo) { showToast("한국어 제목 또는 본문을 입력해 주세요."); return; }
+  try {
+    showToast("✨ AI가 6개국어로 번역 중...");
+    const res = await apiFetch("/api/admin/control/translate-6lang", {
+      method: "POST",
+      body: JSON.stringify({ titleKo, bodyKo, ctaKo })
+    });
+    state.annDraft6 = { titles: res.titles || { ko: titleKo }, bodies: res.bodies || { ko: bodyKo }, ctaLabels: res.ctaLabels || { ko: ctaKo } };
+    renderControlDetail();
+    showToast("✅ 6개국어 번역 미리보기 완료");
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.publishAnnouncement = async () => {
+  const titleKo = document.getElementById("ann-title-ko").value.trim();
+  const bodyKo = document.getElementById("ann-body-ko").value.trim();
+  const ctaKo = document.getElementById("ann-cta-ko").value.trim();
+  if (!titleKo && !bodyKo) { showToast("공지 제목 또는 본문을 입력해 주세요."); return; }
+  const style = document.getElementById("ann-style").value;
+  const targetSegment = document.getElementById("ann-seg").value;
+  const targetLang = document.getElementById("ann-lang").value;
+  const ctaUrl = document.getElementById("ann-cta-url").value.trim();
+
+  const titles = { ...(state.annDraft6?.titles || {}), ko: titleKo };
+  const bodies = { ...(state.annDraft6?.bodies || {}), ko: bodyKo };
+  const ctaLabels = ctaKo ? { ...(state.annDraft6?.ctaLabels || {}), ko: ctaKo } : undefined;
+  try {
+    await apiFetch("/api/admin/control/announcements", {
+      method: "POST",
+      body: JSON.stringify({ active: true, style, targetSegment, targetLangs: [targetLang], titles, bodies, ctaUrl, ctaLabels })
+    });
+    state.annDraft6 = { titles: {}, bodies: {}, ctaLabels: {} };
+    showToast("📢 글로벌 원격 공지가 게시되었습니다.");
+    await Promise.all([loadControlDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.toggleAnnouncement = async (id, active) => {
+  try {
+    await apiFetch("/api/admin/control/announcements/" + encodeURIComponent(id), {
+      method: "PATCH",
+      body: JSON.stringify({ active })
+    });
+    showToast(active ? "✅ 공지 게시 재개" : "⏸️ 공지 중지됨");
+    await Promise.all([loadControlDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.deleteAnnouncement = async (id) => {
+  try {
+    await apiFetch("/api/admin/control/announcements/" + encodeURIComponent(id), { method: "DELETE" });
+    showToast("🗑️ 공지 삭제 완료");
+    await Promise.all([loadControlDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.grantCompPass = async () => {
+  const targetEmail = document.getElementById("vip-email").value.trim();
+  const days = Number(document.getElementById("vip-days").value || 30);
+  const reason = document.getElementById("vip-reason").value.trim() || "VIP / CS 지원 이용권";
+  if (!targetEmail) { showToast("대상 이메일을 입력해 주세요."); return; }
+  try {
+    await apiFetch("/api/admin/control/comp-passes", {
+      method: "POST",
+      body: JSON.stringify({ targetEmail, days, reason })
+    });
+    showToast("🎁 VIP Pro 이용권이 부여되었습니다.");
+    await Promise.all([loadControlDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.revokeCompPass = async (id) => {
+  try {
+    await apiFetch("/api/admin/control/comp-passes/" + encodeURIComponent(id), { method: "DELETE" });
+    showToast("🔒 이용권이 회수되었습니다.");
+    await Promise.all([loadControlDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+/* ===========================
    NAVIGATION & BOOTSTRAP
    =========================== */
 function renderActiveTab() {
   const titles = {
-    overview: ["종합 대시보드", "글로벌 사용자 · 다각적 사용 패턴 · 전환/이탈 · 재무 · VOC를 한눈에 보고 클릭해 상세 화면으로 이동합니다"],
+    overview: ["종합 대시보드", "글로벌 사용자 · 다각적 사용 패턴 · 전환/이탈 · 재무 · 원격 통제 · VOC를 한눈에 보고 클릭해 상세 화면으로 이동합니다"],
+    control: ["앱 원격 통제 · 6개국어 공지 센터", "버전 게이트 · 4대 기능 킬스위치 · AI 비용 한도 · 6개국어 원격 공지 · VIP 이용권 · 1-Click 롤백"],
     users: ["글로벌 사용자 · 다각적 사용 패턴 상세", "6개국어·국가·구독·기능 활용도·접근성·AI 호환성 및 사용자 360° 프로파일"],
     churn: ["전환율 · 이탈 사유 & AI 인사이트 상세", "무료→유료 전환 퍼널과 1-Tap 해지/초기화 사유 기반 그로스 개선안"],
     finance: ["재무 · 수익 · 지출 · ROAS 상세", "MRR/ARR · Google Play 15% 수수료 순정산 · 지출 원장 · ROAS 시뮬레이터 · CSV 내보내기"],
@@ -1537,7 +1883,7 @@ function renderActiveTab() {
     document.getElementById("breadcrumb-current").textContent = titles[state.tab][0];
   }
 
-  ["overview", "users", "churn", "finance", "voc", "reports", "aiops"].forEach((t) => {
+  ["overview", "control", "users", "churn", "finance", "voc", "reports", "aiops"].forEach((t) => {
     document.getElementById("tab-" + t).style.display = t === state.tab ? "block" : "none";
   });
   document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => {
@@ -1545,6 +1891,7 @@ function renderActiveTab() {
   });
 
   if (state.tab === "overview") renderOverview();
+  if (state.tab === "control") { renderControlDetail(); loadControlDetail().catch((e) => showToast("❌ " + e.message)); }
   if (state.tab === "users") { renderUsersDetail(); loadUsersDetail().catch((e) => showToast("❌ " + e.message)); }
   if (state.tab === "churn") { renderChurnDetail(); loadChurnDetail().catch((e) => showToast("❌ " + e.message)); }
   if (state.tab === "finance") { renderFinanceDetail(); loadFinanceDetail().catch((e) => showToast("❌ " + e.message)); }
@@ -1655,6 +2002,10 @@ async function refreshAll() {
   document.getElementById("nav-report-count").textContent = String(state.reports.length);
   document.getElementById("nav-user-count").textContent = String(ov.userAnalytics?.totalUsers || 0);
   document.getElementById("nav-churn-count").textContent = String(ov.conversionSnapshot?.funnel?.churnEvents || 0);
+  const ctrlSnap = ov.controlSnapshot || {};
+  document.getElementById("nav-control-pill").textContent = ctrlSnap.maintenanceMode
+    ? "점검ON"
+    : ((ctrlSnap.activeAnnouncements || 0) > 0 ? ("공지 " + ctrlSnap.activeAnnouncements) : "정상");
   document.getElementById("admin-identity").textContent = \`👤 \${ov.admin?.email || "관리자"} (\${ov.admin?.method || ""})\`;
   document.getElementById("storage-badge").textContent = ov.server?.firestoreEnabled ? "🔥 Firestore 영속 저장" : "💾 로컬 JSON 모드";
   if (ov.admin?.method && ov.admin.method !== "LOCAL_DEV") {

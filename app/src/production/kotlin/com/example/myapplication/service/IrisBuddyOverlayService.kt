@@ -125,6 +125,7 @@ class IrisBuddyOverlayService : Service() {
         }
 
         fun start(context: Context): Boolean {
+            if (!com.example.myapplication.data.RemoteAppConfigManager.config.value.enableOutingMode) return false
             if (!canDrawOverlays(context)) return false
             val prefs = PreferencesManager(context)
             prefs.isLumiOutingEnabled = true

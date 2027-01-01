@@ -62,10 +62,31 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
     val companionGroupManager = CompanionGroupManager(entitlementManager)
 
     init {
+        com.example.myapplication.data.RemoteAppConfigManager.init(application)
         billingManager.startBillingConnection()
         com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
             application,
             entitlementManager
+        )
+        refreshRemoteConfig(force = false)
+    }
+
+    fun refreshRemoteConfig(force: Boolean = false) {
+        val app = getApplication<Application>()
+        val subState = entitlementManager.subscriptionState.value
+        com.example.myapplication.data.RemoteAppConfigManager.refreshAsync(
+            context = app,
+            lang = currentLang,
+            versionCode = com.example.myapplication.BuildConfig.VERSION_CODE,
+            planStatus = subState.status.name,
+            uid = com.example.myapplication.data.GoogleAuthManager.currentUid(),
+            email = com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail(),
+            force = force,
+            onApplied = { cfg ->
+                if (cfg.compPassActive && cfg.compPassExpiresAtMillis > System.currentTimeMillis()) {
+                    entitlementManager.syncRemoteCompPass(true, cfg.compPassExpiresAtMillis)
+                }
+            }
         )
     }
 

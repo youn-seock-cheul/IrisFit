@@ -500,7 +500,11 @@ fun AnnualPlanManageScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    showChurnFeedbackDialog = true
+                                    if (com.example.myapplication.data.RemoteAppConfigManager.config.value.enableChurnSurvey) {
+                                        showChurnFeedbackDialog = true
+                                    } else if (!BillingManager.openPlaySubscriptionManagement(context)) {
+                                        Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,

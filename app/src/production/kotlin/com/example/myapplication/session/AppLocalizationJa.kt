@@ -1691,5 +1691,13 @@ internal val stringsJa: Map<String, String> = mapOf(
     "churn_reason_other" to "その他の理由",
     "churn_comment_hint" to "自由にご意見をご記入ください（任意）",
     "churn_skip_continue" to "スキップして進む",
-    "churn_submit_continue" to "送信して進む"
+    "churn_submit_continue" to "送信して進む",
+    "remote_force_update_title" to "必須アップデートのお知らせ",
+    "remote_force_update_body" to "安全にサービスをご利用いただくため、最新バージョンへのアップデートが必要です。",
+    "remote_rec_update_title" to "新しいバージョンが利用可能です",
+    "remote_rec_update_body" to "機能改善と安定性向上を含む最新バージョンにアップデートしませんか？",
+    "remote_update_now" to "今すぐアップデート",
+    "remote_update_later" to "あとで",
+    "remote_maintenance_title" to "メンテナンスのお知らせ",
+    "remote_maintenance_retry" to "再確認"
 )

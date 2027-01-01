@@ -1691,5 +1691,13 @@ internal val stringsZh: Map<String, String> = mapOf(
     "churn_reason_other" to "其他原因",
     "churn_comment_hint" to "欢迎补充您的想法（可选）",
     "churn_skip_continue" to "跳过并继续",
-    "churn_submit_continue" to "提交并继续"
+    "churn_submit_continue" to "提交并继续",
+    "remote_force_update_title" to "需要更新应用",
+    "remote_force_update_body" to "为确保稳定使用护眼服务，请更新至最新版本的 IrisFit。",
+    "remote_rec_update_title" to "发现新版本",
+    "remote_rec_update_body" to "最新版本包含体验优化与稳定性提升，推荐立即更新。",
+    "remote_update_now" to "立即更新",
+    "remote_update_later" to "稍后",
+    "remote_maintenance_title" to "服务维护通知",
+    "remote_maintenance_retry" to "重新检查"
 )

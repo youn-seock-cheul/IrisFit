@@ -271,8 +271,12 @@ Strict rules:
             } catch (_: Exception) {}
         }
 
-        // 2. Hybrid Cloud Lumi Relay (for devices without AICore, while keeping API keys off-device)
-        val cloudReply = requestCloudLumiReply(prompt)
+        // 2. Hybrid Cloud Lumi Relay (obeys remote kill switch & daily per-device quota)
+        val cloudReply = if (com.example.myapplication.data.RemoteAppConfigManager.canUseCloudAiAndRecord()) {
+            requestCloudLumiReply(prompt)
+        } else {
+            null
+        }
         if (!cloudReply.isNullOrBlank()) return cloudReply
 
         // 3. Offline Smart Local Persona Engine Fallback (memory-aware follow-ups + 6 languages)

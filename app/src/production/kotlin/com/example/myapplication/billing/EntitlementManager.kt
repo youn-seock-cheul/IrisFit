@@ -286,6 +286,36 @@ class EntitlementManager(private val context: Context) {
         refreshState()
     }
 
+    /**
+     * Applies a remote VIP / CS compensation Pro pass granted from `/admin` Control Tower.
+     * Never overrides an active Play subscription that already expires later.
+     */
+    fun syncRemoteCompPass(active: Boolean, expiresAtMillis: Long) {
+        if (!active) return
+        val now = System.currentTimeMillis()
+        if (expiresAtMillis <= now) return
+        val currentExpiry = prefs.getLong(KEY_EXPIRES_AT_TIMESTAMP, 0L)
+        val currentStatus = prefs.getString(KEY_SUB_STATUS, null)?.let {
+            runCatching { SubscriptionStatus.valueOf(it) }.getOrNull()
+        } ?: SubscriptionStatus.NONE
+        if (currentStatus == SubscriptionStatus.ACTIVE && currentExpiry >= expiresAtMillis) {
+            return
+        }
+        prefs.edit()
+            .putString(KEY_SUB_STATUS, SubscriptionStatus.ACTIVE.name)
+            .putString(KEY_BASE_PLAN_ID, "vip_comp")
+            .putBoolean(KEY_IS_HOST, true)
+            .putBoolean(KEY_IS_REVOKED, false)
+            .putBoolean(KEY_IS_OFFLINE_LOCKED, false)
+            .putBoolean(KEY_IS_AUTO_RENEWING, false)
+            .putBoolean(KEY_IS_GRACE_PERIOD, false)
+            .putBoolean(KEY_ACCOUNT_MISMATCH, false)
+            .putLong(KEY_EXPIRES_AT_TIMESTAMP, expiresAtMillis)
+            .putLong(KEY_LAST_ONLINE_TIME, now)
+            .apply()
+        refreshState()
+    }
+
     fun setDebugAdminOverride(enabled: Boolean) {
         if (!BuildConfig.DEBUG) return
         prefs.edit().putBoolean(KEY_DEBUG_ADMIN_OVERRIDE, enabled).apply()

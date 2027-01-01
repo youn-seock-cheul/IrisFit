@@ -512,4 +512,44 @@ ${commentLines || "(코멘트 없음)"}
       actionPlans
     };
   }
+
+  /**
+   * Translates Korean announcement/maintenance copy into all 6 IrisFit languages (ko/en/ja/es/zh/fr)
+   * in a single JSON call. Falls back cleanly to Korean if Gemini is unavailable.
+   */
+  public async translateToAllSixLanguages(koreanText: string): Promise<Record<string, string>> {
+    const clean = (koreanText || "").trim().slice(0, 1200);
+    const fallback: Record<string, string> = {
+      ko: clean,
+      en: clean,
+      ja: clean,
+      es: clean,
+      zh: clean,
+      fr: clean
+    };
+    if (!clean || !this.genAI) return fallback;
+
+    const prompt = `Translate the following Korean in-app notice for the eye wellness app "IrisFit" (mascot "Lumi") into natural, concise, polite copy in English (en), Japanese (ja), Spanish (es), Simplified Chinese (zh), and French (fr).
+Never include medical diagnosis or treatment claims.
+Return ONLY valid JSON with keys: ko, en, ja, es, zh, fr.
+
+Korean text:
+${clean}`;
+
+    const raw = await this.generateText(prompt, true);
+    if (!raw) return fallback;
+    try {
+      const parsed = JSON.parse(raw);
+      return {
+        ko: clean,
+        en: String(parsed.en || clean).trim(),
+        ja: String(parsed.ja || clean).trim(),
+        es: String(parsed.es || clean).trim(),
+        zh: String(parsed.zh || clean).trim(),
+        fr: String(parsed.fr || clean).trim()
+      };
+    } catch {
+      return fallback;
+    }
+  }
 }

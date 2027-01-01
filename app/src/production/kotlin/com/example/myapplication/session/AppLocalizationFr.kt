@@ -1691,5 +1691,13 @@ internal val stringsFr: Map<String, String> = mapOf(
     "churn_reason_other" to "Autre raison",
     "churn_comment_hint" to "Ajoutez un commentaire si vous le souhaitez (optionnel)",
     "churn_skip_continue" to "Passer et continuer",
-    "churn_submit_continue" to "Envoyer et continuer"
+    "churn_submit_continue" to "Envoyer et continuer",
+    "remote_force_update_title" to "Mise à jour requise",
+    "remote_force_update_body" to "Veuillez installer la dernière version d'IrisFit pour continuer en toute sécurité.",
+    "remote_rec_update_title" to "Nouvelle version disponible",
+    "remote_rec_update_body" to "Une nouvelle version d'IrisFit avec des améliorations est disponible.",
+    "remote_update_now" to "Mettre à jour",
+    "remote_update_later" to "Plus tard",
+    "remote_maintenance_title" to "Maintenance du service",
+    "remote_maintenance_retry" to "Vérifier"
 )

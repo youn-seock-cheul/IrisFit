@@ -789,6 +789,10 @@ app.get("/api/admin/overview", requireAdminAuth, async (req: Request, res: Respo
   const financeSummary = computeFinanceSummary(users, yearExpenses, focusYear, usdKrw);
   const latestReport = opsStore.listReports()[0] || null;
   const latestConvInsight = opsStore.listConversionInsights()[0] || null;
+  const remoteCfg = opsStore.getRemoteConfig();
+  const activeAnnCount = opsStore.listAnnouncements().filter((a) => a.active).length;
+  const activeCompCount = opsStore.listCompPasses().filter((p) => p.active && Date.parse(p.expiresAt) > Date.now()).length;
+  const disabledSwitches = Object.entries(remoteCfg.killSwitches).filter(([, v]) => !v).map(([k]) => k);
 
   res.json({
     admin,
@@ -829,8 +833,223 @@ app.get("/api/admin/overview", requireAdminAuth, async (req: Request, res: Respo
       latestTitle: latestReport?.periodLabel || null,
       latestSummary: latestReport?.executiveSummary || null,
       openActions: latestReport?.improvementRoadmap?.filter((a) => !a.convertedTicketId).length || 0
+    },
+    controlSnapshot: {
+      version: remoteCfg.version,
+      maintenanceMode: remoteCfg.maintenanceMode,
+      minVersionCode: remoteCfg.minVersionCode,
+      recommendedVersionCode: remoteCfg.recommendedVersionCode,
+      dailyCloudAiLimit: remoteCfg.dailyCloudAiLimit,
+      disabledSwitches,
+      activeAnnouncements: activeAnnCount,
+      activeCompPasses: activeCompCount
     }
   });
+});
+
+// --- Phase 3: Public Lightweight App Remote Config Fetch (Fail-Open on client) ---
+app.get("/api/app/config", (req: Request, res: Response) => {
+  const cfg = opsStore.getRemoteConfig();
+  const lang = String(req.query.lang || "ko").toLowerCase().slice(0, 8);
+  const versionCode = Number(req.query.versionCode || 0);
+  const planStatus = String(req.query.planStatus || "NONE").toUpperCase();
+  const uid = String(req.query.uid || "").trim();
+  const email = String(req.query.email || "").trim().toLowerCase();
+
+  const pickLang = (map?: Record<string, string>) => {
+    if (!map) return "";
+    return map[lang] || map.en || map.ko || Object.values(map)[0] || "";
+  };
+
+  const nowMs = Date.now();
+  const segmentFor = (status: string): "TRIAL" | "PAID" | "FREE" => {
+    if (status === "TRIAL" || status === "TRIAL_ACTIVE") return "TRIAL";
+    if (status === "ACTIVE" || status === "PAID_ACTIVE" || status === "GRACE_PERIOD" || status === "CANCELED") return "PAID";
+    return "FREE";
+  };
+  const userSeg = segmentFor(planStatus);
+
+  const matchingAnnouncements = opsStore
+    .listAnnouncements()
+    .filter((a) => {
+      if (!a.active) return false;
+      if (a.startsAt && !Number.isNaN(Date.parse(a.startsAt)) && nowMs < Date.parse(a.startsAt)) return false;
+      if (a.endsAt && !Number.isNaN(Date.parse(a.endsAt)) && nowMs > Date.parse(a.endsAt)) return false;
+      if (a.targetSegment !== "ALL" && a.targetSegment !== userSeg) return false;
+      if (!a.targetLangs.includes("ALL") && !a.targetLangs.includes(lang)) return false;
+      if (versionCode > 0 && a.minVersionCode > 0 && versionCode < a.minVersionCode) return false;
+      if (versionCode > 0 && a.maxVersionCode > 0 && versionCode > a.maxVersionCode) return false;
+      return true;
+    })
+    .slice(0, 3)
+    .map((a) => ({
+      id: a.id,
+      style: a.style,
+      title: pickLang(a.titles),
+      body: pickLang(a.bodies),
+      ctaUrl: a.ctaUrl || "",
+      ctaLabel: pickLang(a.ctaLabels)
+    }));
+
+  const comp = opsStore.findActiveCompPass(uid, email);
+
+  res.json({
+    version: cfg.version,
+    minVersionCode: cfg.minVersionCode,
+    recommendedVersionCode: cfg.recommendedVersionCode,
+    playStoreUrl: cfg.playStoreUrl,
+    maintenanceMode: cfg.maintenanceMode,
+    maintenanceMessage: pickLang(cfg.maintenanceMessages),
+    killSwitches: cfg.killSwitches,
+    dailyCloudAiLimit: cfg.dailyCloudAiLimit,
+    announcements: matchingAnnouncements,
+    compPass: comp
+      ? {
+          active: true,
+          expiresAtMillis: Date.parse(comp.expiresAt),
+          reason: comp.reason
+        }
+      : { active: false, expiresAtMillis: 0, reason: "" }
+  });
+});
+
+// --- Phase 3: Admin Remote Control Center APIs ---
+app.get("/api/admin/control", requireAdminAuth, (_req: Request, res: Response) => {
+  res.json({
+    config: opsStore.getRemoteConfig(),
+    history: opsStore.listConfigHistory(),
+    announcements: opsStore.listAnnouncements(),
+    compPasses: opsStore.listCompPasses()
+  });
+});
+
+app.post("/api/admin/control/config", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const b = req.body || {};
+  const patch: any = {};
+  if (b.minVersionCode !== undefined) patch.minVersionCode = Number(b.minVersionCode);
+  if (b.recommendedVersionCode !== undefined) patch.recommendedVersionCode = Number(b.recommendedVersionCode);
+  if (b.playStoreUrl !== undefined) patch.playStoreUrl = String(b.playStoreUrl).trim().slice(0, 300);
+  if (b.maintenanceMode !== undefined) patch.maintenanceMode = Boolean(b.maintenanceMode);
+  if (b.maintenanceMessages && typeof b.maintenanceMessages === "object") patch.maintenanceMessages = b.maintenanceMessages;
+  if (b.killSwitches && typeof b.killSwitches === "object") patch.killSwitches = b.killSwitches;
+  if (b.dailyCloudAiLimit !== undefined) patch.dailyCloudAiLimit = Number(b.dailyCloudAiLimit);
+
+  const changeNote = String(b.changeNote || "원격 통제 설정 변경").trim();
+  const { config } = opsStore.updateRemoteConfig(patch, admin.email, changeNote);
+  opsStore.recordAudit(
+    admin.email,
+    "UPDATE_REMOTE_CONFIG",
+    `v${config.version}`,
+    `${changeNote} (점검:${config.maintenanceMode ? "ON" : "OFF"}, 최소버전:${config.minVersionCode}, AI한도:${config.dailyCloudAiLimit})`
+  );
+  res.json({ ok: true, config, history: opsStore.listConfigHistory() });
+});
+
+app.post("/api/admin/control/rollback", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const snapshotId = String(req.body?.snapshotId || "").trim();
+  const restored = opsStore.rollbackRemoteConfig(snapshotId, admin.email);
+  if (!restored) {
+    res.status(404).json({ error: "해당 스냅샷을 찾을 수 없습니다." });
+    return;
+  }
+  opsStore.recordAudit(admin.email, "ROLLBACK_REMOTE_CONFIG", `v${restored.version}`, `스냅샷 ${snapshotId}으로 1-Click 롤백 완료`);
+  res.json({ ok: true, config: restored, history: opsStore.listConfigHistory() });
+});
+
+app.post("/api/admin/control/translate-6lang", requireAdminAuth, async (req: Request, res: Response) => {
+  const titleKo = String(req.body?.titleKo || "").trim();
+  const bodyKo = String(req.body?.bodyKo || "").trim();
+  const ctaKo = String(req.body?.ctaKo || "").trim();
+  const [titles, bodies, ctaLabels] = await Promise.all([
+    titleKo ? insightsAgent.translateToAllSixLanguages(titleKo) : Promise.resolve({}),
+    bodyKo ? insightsAgent.translateToAllSixLanguages(bodyKo) : Promise.resolve({}),
+    ctaKo ? insightsAgent.translateToAllSixLanguages(ctaKo) : Promise.resolve({})
+  ]);
+  res.json({ ok: true, titles, bodies, ctaLabels });
+});
+
+app.post("/api/admin/control/announcements", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const b = req.body || {};
+  if (!b.titles?.ko && !b.bodies?.ko) {
+    res.status(400).json({ error: "공지 제목 또는 내용을 입력해 주세요." });
+    return;
+  }
+  const item = opsStore.saveAnnouncement({
+    id: b.id,
+    active: b.active !== false,
+    style: b.style === "MODAL" ? "MODAL" : "BANNER",
+    targetSegment: b.targetSegment || "ALL",
+    targetLangs: Array.isArray(b.targetLangs) && b.targetLangs.length ? b.targetLangs : ["ALL"],
+    minVersionCode: Number(b.minVersionCode || 0),
+    maxVersionCode: Number(b.maxVersionCode || 0),
+    titles: b.titles || {},
+    bodies: b.bodies || {},
+    ctaUrl: b.ctaUrl,
+    ctaLabels: b.ctaLabels,
+    startsAt: b.startsAt,
+    endsAt: b.endsAt,
+    createdBy: admin.email
+  });
+  opsStore.recordAudit(admin.email, "SAVE_ANNOUNCEMENT", item.id, `[${item.style}/${item.targetSegment}] ${item.titles.ko || item.bodies.ko}`);
+  res.json({ ok: true, announcement: item });
+});
+
+app.patch("/api/admin/control/announcements/:id", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const id = String(req.params.id || "");
+  const active = Boolean(req.body?.active);
+  const updated = opsStore.toggleAnnouncement(id, active);
+  if (!updated) {
+    res.status(404).json({ error: "공지를 찾을 수 없습니다." });
+    return;
+  }
+  opsStore.recordAudit(admin.email, "TOGGLE_ANNOUNCEMENT", id, `공지 상태 → ${active ? "활성화" : "중지"}`);
+  res.json({ ok: true, announcement: updated });
+});
+
+app.delete("/api/admin/control/announcements/:id", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const id = String(req.params.id || "");
+  if (!opsStore.deleteAnnouncement(id)) {
+    res.status(404).json({ error: "공지를 찾을 수 없습니다." });
+    return;
+  }
+  opsStore.recordAudit(admin.email, "DELETE_ANNOUNCEMENT", id, "원격 공지 삭제");
+  res.json({ ok: true });
+});
+
+app.post("/api/admin/control/comp-passes", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const b = req.body || {};
+  const targetEmail = String(b.targetEmail || "").trim().toLowerCase();
+  const targetUid = String(b.targetUid || "").trim();
+  if (!targetEmail && !targetUid) {
+    res.status(400).json({ error: "대상 이메일 또는 UID를 입력해 주세요." });
+    return;
+  }
+  const pass = opsStore.grantCompPass({
+    targetEmail,
+    targetUid: targetUid || undefined,
+    days: Number(b.days || 30),
+    reason: String(b.reason || "VIP / CS 지원 이용권"),
+    grantedBy: admin.email
+  });
+  opsStore.recordAudit(admin.email, "GRANT_COMP_PASS", pass.id, `${pass.targetEmail || pass.targetUid} · ${pass.days}일 (${pass.reason})`);
+  res.json({ ok: true, compPass: pass });
+});
+
+app.delete("/api/admin/control/comp-passes/:id", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const id = String(req.params.id || "");
+  if (!opsStore.revokeCompPass(id)) {
+    res.status(404).json({ error: "이용권을 찾을 수 없습니다." });
+    return;
+  }
+  opsStore.recordAudit(admin.email, "REVOKE_COMP_PASS", id, "VIP/CS 이용권 회수");
+  res.json({ ok: true });
 });
 
 app.get("/api/admin/users", requireAdminAuth, async (req: Request, res: Response) => {
@@ -1195,6 +1414,11 @@ app.get("/api/dashboard", (_req: Request, res: Response) => {
 });
 
 app.post("/api/lumi/chat", async (req: Request, res: Response) => {
+  const remoteCfg = opsStore.getRemoteConfig();
+  if (!remoteCfg.killSwitches.enableLumiCloudChat) {
+    res.status(503).json({ error: "Lumi Cloud AI is temporarily paused by remote ops control." });
+    return;
+  }
   const rawPrompt = String(req.body?.prompt || "").trim();
   if (!rawPrompt) {
     res.status(400).json({ error: "Missing 'prompt'" });
