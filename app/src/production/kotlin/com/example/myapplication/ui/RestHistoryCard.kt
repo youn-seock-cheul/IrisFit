@@ -5,7 +5,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -18,7 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -85,6 +92,12 @@ fun RestHistoryCard(
         }
     }
 
+    // Theme-aware status accents shared by timeline marker, legend chips and callout
+    val dangerColor = if (isDarkSurface) Color(0xFFFF5252) else Color(0xFFB91C1C)
+    val warningColor = if (isDarkSurface) Color(0xFFFF9800) else Color(0xFFC2410C)
+    val cautionColor = if (isDarkSurface) Color(0xFFFFC107) else Color(0xFFB45309)
+    val optimalColor = if (isDarkSurface) Color(0xFF00E676) else Color(0xFF047857)
+
     var dangerSlots = 0
     var warningSlots = 0
     var cautionSlots = 0
@@ -117,6 +130,15 @@ fun RestHistoryCard(
     val stats = sessionModel.eyeBatteryStats
     val totalRecordsCount = sessionModel.records.size
 
+    val nowFraction = (currentMinutesToday / 1440f).coerceIn(0f, 1f)
+    val currentStatusAccent = when (currentStatus) {
+        EyeFatigueStatus.OPTIMAL -> optimalColor
+        EyeFatigueStatus.CAUTION -> cautionColor
+        EyeFatigueStatus.WARNING -> warningColor
+        EyeFatigueStatus.DANGER -> dangerColor
+        EyeFatigueStatus.UNMEASURED -> MaterialTheme.colorScheme.outline
+    }
+
     IrisCard {
         IrisCardHeader(
             icon = R.drawable.ic_ms_history,
@@ -126,29 +148,15 @@ fun RestHistoryCard(
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
+                TimelineGradientBar(
+                    slotColors = slotColors,
+                    nowFraction = nowFraction,
+                    markerColor = currentStatusAccent,
+                    isDark = isDarkSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(16.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                    horizontalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    slotColors.forEachIndexed { slot, color ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .background(
-                                    color = color,
-                                    shape = when (slot) {
-                                        0 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)
-                                        47 -> RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
-                                        else -> RoundedCornerShape(0.dp)
-                                    }
-                                )
-                        )
-                    }
-                }
+                        .height(24.dp)
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -161,11 +169,6 @@ fun RestHistoryCard(
                     Text("24:00", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
                 }
 
-                val dangerColor = if (isDarkSurface) Color(0xFFFF5252) else Color(0xFFB91C1C)
-                val warningColor = if (isDarkSurface) Color(0xFFFF9800) else Color(0xFFC2410C)
-                val cautionColor = if (isDarkSurface) Color(0xFFFFC107) else Color(0xFFB45309)
-                val optimalColor = if (isDarkSurface) Color(0xFF00E676) else Color(0xFF047857)
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -177,21 +180,29 @@ fun RestHistoryCard(
                 }
             }
 
-            // Status-aware insight callout
+            // Status-aware insight callout (soft tinted accent bar)
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(12.dp),
+                color = currentStatusAccent.copy(alpha = if (isDarkSurface) 0.13f else 0.08f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, currentStatusAccent.copy(alpha = if (isDarkSurface) 0.30f else 0.20f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(26.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(currentStatusAccent)
+                    )
                     Icon(
                         painter = painterResource(id = R.drawable.ic_ms_lightbulb),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = currentStatusAccent,
                         modifier = Modifier.size(18.dp)
                     )
                     val calloutText = when (currentStatus) {
@@ -237,8 +248,16 @@ fun RestHistoryCard(
                 )
             }
 
-            // 4. AI 24h Deep Fatigue Analysis Report Button (Moved from Pro Lounge)
-            Button(
+            // 4. AI 24h Deep Fatigue Analysis Report CTA (soft mint→cyan gradient)
+            val ctaStart = if (isDarkSurface) Color(0xFF5EEAD4) else Color(0xFF047857)
+            val ctaEnd = if (isDarkSurface) Color(0xFF67E8F9) else Color(0xFF0E7490)
+            val ctaTextColor = if (isDarkSurface) Color(0xFF06231F) else Color.White
+            val ctaBorder = if (isDarkSurface) {
+                Color.White.copy(alpha = 0.38f)
+            } else {
+                Color(0xFF047857).copy(alpha = 0.35f)
+            }
+            Surface(
                 onClick = {
                     if (isUnlocked) {
                         showFatigueReportDialog = true
@@ -263,13 +282,36 @@ fun RestHistoryCard(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                shape = RoundedCornerShape(14.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, ctaBorder),
+                shadowElevation = if (isDarkSurface) 0.dp else 2.dp
             ) {
-                IrisAdaptiveButtonLabel(
-                    text = sessionModel.tr("pro_generate_ai_report_btn"),
-                    baseFontSize = 13.5.sp
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(ctaStart, ctaEnd)))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (isDarkSurface) 0.22f else 0.16f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                    IrisAdaptiveButtonLabel(
+                        text = sessionModel.tr("pro_generate_ai_report_btn"),
+                        baseFontSize = 13.5.sp,
+                        color = ctaTextColor
+                    )
+                }
             }
         }
     }
@@ -533,35 +575,150 @@ fun RestHistoryCard(
 }
 
 @Composable
+private fun TimelineGradientBar(
+    slotColors: List<Color>,
+    nowFraction: Float,
+    markerColor: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    // Smooth capsule gradient: each 30-min slot color sits at the center of its slot
+    // and softly blends into its neighbours across slot boundaries.
+    val gradientStops = remember(slotColors) {
+        val count = slotColors.size.coerceAtLeast(1)
+        buildList {
+            add(0f to slotColors.first())
+            slotColors.forEachIndexed { index, color ->
+                add(((index + 0.5f) / count).coerceIn(0f, 1f) to color)
+            }
+            add(1f to slotColors.last())
+        }.toTypedArray()
+    }
+    val highlightColor = Color.White.copy(alpha = if (isDark) 0.20f else 0.34f)
+    val rimColor = Color.White.copy(alpha = if (isDark) 0.14f else 0.50f)
+    val markerRingColor = if (isDark) Color(0xFF0E1319) else Color.White
+
+    Canvas(modifier = modifier) {
+        val barHeight = 16.dp.toPx()
+        val barTop = (size.height - barHeight) / 2f
+        val barSize = Size(size.width, barHeight)
+        val barTopLeft = Offset(0f, barTop)
+        val corner = CornerRadius(barHeight / 2f, barHeight / 2f)
+
+        // Continuous rounded capsule gradient
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colorStops = gradientStops,
+                startX = 0f,
+                endX = size.width
+            ),
+            topLeft = barTopLeft,
+            size = barSize,
+            cornerRadius = corner
+        )
+        // Glassy top highlight
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(highlightColor, Color.Transparent),
+                startY = barTop,
+                endY = barTop + barHeight
+            ),
+            topLeft = barTopLeft,
+            size = barSize,
+            cornerRadius = corner
+        )
+        // Subtle inner rim
+        val rimInset = 0.5.dp.toPx()
+        val rimCorner = CornerRadius(
+            (barHeight - rimInset * 2f) / 2f,
+            (barHeight - rimInset * 2f) / 2f
+        )
+        drawRoundRect(
+            color = rimColor,
+            topLeft = Offset(rimInset, barTop + rimInset),
+            size = Size(size.width - rimInset * 2f, barHeight - rimInset * 2f),
+            cornerRadius = rimCorner,
+            style = Stroke(width = 1.dp.toPx())
+        )
+
+        // Current time glowing indicator dot
+        val markerRadius = 4.5.dp.toPx()
+        val glowRadius = 11.dp.toPx()
+        val cx = (nowFraction.coerceIn(0f, 1f) * size.width)
+            .coerceIn(markerRadius, (size.width - markerRadius).coerceAtLeast(markerRadius))
+        val cy = barTop + barHeight / 2f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(markerColor.copy(alpha = 0.70f), markerColor.copy(alpha = 0f)),
+                center = Offset(cx, cy),
+                radius = glowRadius
+            ),
+            radius = glowRadius,
+            center = Offset(cx, cy)
+        )
+        drawCircle(
+            color = markerRingColor,
+            radius = markerRadius + 1.75.dp.toPx(),
+            center = Offset(cx, cy)
+        )
+        drawCircle(
+            color = markerColor,
+            radius = markerRadius,
+            center = Offset(cx, cy)
+        )
+    }
+}
+
+@Composable
 private fun HistoryLegendPill(
     label: String,
     duration: String,
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Surface(
+        color = color.copy(alpha = if (isDark) 0.14f else 0.09f),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, color.copy(alpha = if (isDark) 0.36f else 0.24f)),
+        modifier = modifier
     ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = duration,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            color = color.copy(alpha = 0.85f),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 2.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                )
+                Text(
+                    text = label,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = color,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = duration,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -572,27 +729,48 @@ private fun HistoryCompactPill(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(12.dp),
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shape = RoundedCornerShape(14.dp)
+    val accent = MaterialTheme.colorScheme.primary
+    val topHighlight = Color.White.copy(alpha = if (isDark) 0.10f else 0.55f)
+    val glassFill = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.60f)
+    val glassBorder = accent.copy(alpha = if (isDark) 0.26f else 0.16f)
+
+    Box(
         modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(topHighlight, glassFill)
+                )
+            )
+            .border(1.dp, glassBorder, shape)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                painter = painterResource(id = icon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = if (isDark) 0.18f else 0.10f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = icon),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
             Text(
                 text = label,
                 fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false,
@@ -600,9 +778,9 @@ private fun HistoryCompactPill(
             )
             Text(
                 text = value,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

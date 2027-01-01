@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -276,6 +279,13 @@ fun WellnessHomeTab(
     }
 
     val rhythmCard: @Composable () -> Unit = {
+        val isDarkRhythm = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val mintTop = if (isDarkRhythm) Color(0xFF6EE7B7) else Color(0xFF34D399)
+        val mintBottom = if (isDarkRhythm) Color(0xFF10B981) else Color(0xFF059669)
+        val mintText = if (isDarkRhythm) Color(0xFF6EE7B7) else Color(0xFF047857)
+        val slotFill = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDarkRhythm) 0.50f else 0.60f)
+        val slotBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkRhythm) 0.90f else 0.80f)
+        val slotShape = RoundedCornerShape(50)
         IrisCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -302,7 +312,7 @@ fun WellnessHomeTab(
 
             val maxDaily = (sevenDayPoints.maxOfOrNull { it.second } ?: 1).coerceAtLeast(3)
             Row(
-                modifier = Modifier.fillMaxWidth().height(92.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
@@ -313,32 +323,77 @@ fun WellnessHomeTab(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Bottom
                     ) {
-                        Text(
-                            text = if (count > 0) "$count" else "-",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        // Fixed-height value slot so columns stay aligned even on empty days
+                        Box(
+                            modifier = Modifier.height(14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (count > 0) {
+                                Text(
+                                    text = "$count",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isToday) mintText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.62f)
-                                .height((52 * ratio).dp)
-                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                .background(
-                                    if (count > 0) {
-                                        if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    }
-                                )
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                                .fillMaxWidth(0.58f)
+                                .height(60.dp),
+                            contentAlignment = Alignment.BottomCenter
+                        ) {
+                            // Subtle empty capsule slot for every day (consistent rhythm)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(slotShape)
+                                    .background(slotFill)
+                                    .border(1.dp, slotBorder, slotShape)
+                            )
+                            if (count > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(ratio)
+                                        .clip(slotShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = if (isToday) {
+                                                    listOf(mintTop, mintBottom)
+                                                } else {
+                                                    listOf(mintTop.copy(alpha = 0.78f), mintBottom.copy(alpha = 0.68f))
+                                                }
+                                            )
+                                        )
+                                ) {
+                                    // Top highlight for a soft 3D feel
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fillMaxHeight(0.40f)
+                                            .align(Alignment.TopCenter)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = if (isDarkRhythm) 0.42f else 0.55f),
+                                                        Color.Transparent
+                                                    )
+                                                )
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = dayLabel,
                             fontSize = 10.5.sp,
                             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isToday) mintText else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
@@ -346,7 +401,10 @@ fun WellnessHomeTab(
         }
     }
 
-    IrisAdaptiveScrollContainer(modifier = modifier) { metrics ->
+    IrisAdaptiveScrollContainer(
+        modifier = modifier,
+        inlineScrollMoreAffordance = true
+    ) { metrics ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
