@@ -1,6 +1,8 @@
 package com.example.myapplication.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -12,7 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -93,47 +98,81 @@ fun GymAndExamTab(
         !isFocusUnlocked && recommendation.modeIndex > 0
     }
 
-    IrisAdaptiveScrollContainer(modifier = modifier) { metrics ->
+    IrisAdaptiveScrollContainer(
+        modifier = modifier,
+        inlineScrollMoreAffordance = true
+    ) { metrics ->
         IrisScreenHeader(sessionModel.tr("gym_header"), sessionModel.tr("gym_sub"))
 
-        // 1. Sleek 1-Line Smart Prescription Strip with Progressive Disclosure (?) Tooltip
+        // Theme-aware palette (also reused by the hero card and secondary hub cards below)
+        val auroraPalette = rememberCareAuroraPalette()
+        val isDark = auroraPalette.isDark
+        val accentCheck = auroraPalette.accent
+        val accentFocus = auroraPalette.accent
+        val accentPursuit = auroraPalette.accent
+
+        // 1. Primary CTA Hero Card: 1-Tap Smart Prescription
+        //    Mint -> Cyan gradient surface/border + prominent gradient Play pill (replaces tiny bare ▷ icon).
+        val heroMint = if (isDark) Color(0xFF34D399) else Color(0xFF10B981)
+        val heroCyan = if (isDark) Color(0xFF22D3EE) else Color(0xFF06B6D4)
+        val heroBrush = remember(isDark) { Brush.horizontalGradient(listOf(heroMint, heroCyan)) }
+        val heroSurfaceBrush = remember(isDark, auroraPalette.glassCard) {
+            Brush.linearGradient(
+                listOf(
+                    lerp(auroraPalette.glassCard, heroMint, if (isDark) 0.22f else 0.14f),
+                    lerp(auroraPalette.glassCard, heroCyan, if (isDark) 0.18f else 0.12f)
+                )
+            )
+        }
+        val heroBorderBrush = remember(isDark) {
+            Brush.linearGradient(
+                listOf(
+                    heroMint.copy(alpha = if (isDark) 0.62f else 0.55f),
+                    heroCyan.copy(alpha = if (isDark) 0.58f else 0.50f)
+                )
+            )
+        }
+        val heroAccentText = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
+        val heroOnGradient = Color.White
+
         var showRxInfoDialog by remember { mutableStateOf(false) }
-        Surface(
+        val onHeroClick: () -> Unit = {
+            if (isRecLocked) {
+                onOpenPaywall()
+            } else if (recommendation.isPursuit) {
+                onNavigateToPursuitMode(recommendation.modeIndex)
+            } else {
+                onNavigateToGym(recommendation.modeIndex)
+            }
+        }
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable {
-                    if (isRecLocked) {
-                        onOpenPaywall()
-                    } else if (recommendation.isPursuit) {
-                        onNavigateToPursuitMode(recommendation.modeIndex)
-                    } else {
-                        onNavigateToGym(recommendation.modeIndex)
-                    }
-                },
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                .clip(RoundedCornerShape(20.dp))
+                .background(heroSurfaceBrush)
+                .border(1.5.dp, heroBorderBrush, RoundedCornerShape(20.dp))
+                .clickable(onClick = onHeroClick)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape,
-                    modifier = Modifier.size(38.dp)
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(heroBrush),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = recommendation.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = recommendation.icon,
+                        contentDescription = null,
+                        tint = heroOnGradient,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
                 Column(
                     modifier = Modifier.weight(1f),
@@ -143,13 +182,15 @@ fun GymAndExamTab(
                         text = sessionModel.tr("gym_situation_title"),
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = heroAccentText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = sessionModel.tr(recommendation.titleKey),
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = auroraPalette.primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -161,16 +202,36 @@ fun GymAndExamTab(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
                         contentDescription = sessionModel.tr("gym_situation_title"),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        tint = auroraPalette.mutedText,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
-                Icon(
-                    painter = painterResource(id = if (isRecLocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_play_arrow),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(heroBrush)
+                        .clickable(onClick = onHeroClick)
+                        .padding(horizontal = 13.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = if (isRecLocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_play_arrow),
+                            contentDescription = null,
+                            tint = heroOnGradient,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = sessionModel.tr("gym_start_pill"),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = heroOnGradient,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
         if (showRxInfoDialog) {
@@ -186,13 +247,9 @@ fun GymAndExamTab(
             )
         }
 
-        // 2~4. Start-Guide Inspired Sleek 3-Card Hub (Eye Checkup / Focus 8 / Stretch 8)
-        val auroraPalette = rememberCareAuroraPalette()
-        val isDark = auroraPalette.isDark
-        val accentCheck = auroraPalette.accent
-        val accentFocus = auroraPalette.accent
-        val accentPursuit = auroraPalette.accent
-
+        // 2~4. Secondary Hub Cards (Eye Checkup / Focus 8 / Stretch 8)
+        //      Deliberately toned down (soft border, tighter padding, outlined tinted Start pill)
+        //      so they never compete with the primary 1-tap hero card above.
         @Composable
         fun ShowcaseHubCard(
             iconRes: Int,
@@ -207,90 +264,91 @@ fun GymAndExamTab(
                 modifier = modifier
                     .fillMaxWidth()
                     .clickable(onClick = onClick),
-                shape = RoundedCornerShape(20.dp),
-                color = auroraPalette.glassCard,
-                border = BorderStroke(1.2.dp, accent.copy(alpha = if (isDark) 0.38f else 0.42f)),
-                tonalElevation = 2.dp
+                shape = RoundedCornerShape(18.dp),
+                color = auroraPalette.glassCard.copy(alpha = if (isDark) 0.78f else 0.88f),
+                border = BorderStroke(1.dp, accent.copy(alpha = if (isDark) 0.20f else 0.22f)),
+                tonalElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 15.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        color = accent.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.size(46.dp)
+                        color = accent.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(id = iconRes),
                                 contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(24.dp)
+                                tint = accent.copy(alpha = 0.9f),
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = title,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = auroraPalette.primaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = subtitle,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = auroraPalette.mutedText,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            lineHeight = 17.sp
+                            lineHeight = 16.sp
                         )
                         if (!badgeText.isNullOrBlank()) {
                             Surface(
-                                color = accent.copy(alpha = 0.14f),
+                                color = accent.copy(alpha = 0.10f),
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.padding(top = 3.dp)
+                                modifier = Modifier.padding(top = 2.dp)
                             ) {
                                 Text(
                                     text = badgeText,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = accent,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
                         }
                     }
                     Surface(
-                        color = accent,
-                        shape = RoundedCornerShape(999.dp)
+                        color = accent.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
                                 text = sessionModel.tr("gym_start_pill"),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = auroraPalette.onAccent,
+                                fontWeight = FontWeight.Bold,
+                                color = accent,
                                 maxLines = 1
                             )
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_ms_chevron_right),
                                 contentDescription = null,
-                                tint = auroraPalette.onAccent,
+                                tint = accent,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
