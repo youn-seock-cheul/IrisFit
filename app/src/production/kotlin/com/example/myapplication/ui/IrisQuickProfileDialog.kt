@@ -113,6 +113,30 @@ private fun zodiacFaceDrawableResOrNull(themeId: Int): Int? = when (themeId) {
 }
 
 /**
+ * Square head-and-shoulders window onto the transparent full-body snowman_zodiac_XX art, used for
+ * locked single-color face silhouettes. Values come from each artwork's head bounding box
+ * (ears/horns included): [scale] zooms the 512px art into the tile and [translateYFraction]
+ * re-centers the head vertically (in tile-size units) so no legs or full body show.
+ */
+private data class ZodiacLockedFaceFrame(val scale: Float, val translateYFraction: Float)
+
+private fun zodiacLockedFaceFrame(themeId: Int): ZodiacLockedFaceFrame = when (themeId) {
+    1 -> ZodiacLockedFaceFrame(1.335f, 0.140f)  // Mouse
+    2 -> ZodiacLockedFaceFrame(1.354f, 0.148f)  // Calf
+    3 -> ZodiacLockedFaceFrame(1.603f, 0.261f)  // Tiger
+    4 -> ZodiacLockedFaceFrame(1.723f, 0.300f)  // Bunny
+    5 -> ZodiacLockedFaceFrame(1.502f, 0.216f)  // Dragon
+    6 -> ZodiacLockedFaceFrame(1.576f, 0.249f)  // Snake
+    7 -> ZodiacLockedFaceFrame(1.814f, 0.357f)  // Pony
+    8 -> ZodiacLockedFaceFrame(1.131f, 0.047f)  // Lamb
+    9 -> ZodiacLockedFaceFrame(1.131f, 0.047f)  // Monkey
+    10 -> ZodiacLockedFaceFrame(1.551f, 0.238f) // Chick
+    11 -> ZodiacLockedFaceFrame(1.233f, 0.093f) // Puppy
+    12 -> ZodiacLockedFaceFrame(1.435f, 0.185f) // Piglet
+    else -> ZodiacLockedFaceFrame(1.335f, 0.140f)
+}
+
+/**
  * Circular cropped face portrait of one of the 12-Zodiac 3D Snowman characters.
  * Zooms cleanly onto the knitted-hat animal face in the upper-center of the artwork.
  */
@@ -137,8 +161,10 @@ fun ZodiacFaceAvatar(
     } else {
         spec.glowColor.copy(alpha = 0.30f)
     }
-    // Locked friends show only a clean single-color mystery silhouette (no face or colors leak).
-    val silhouetteColor = if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)
+    // Locked friends show only a clean single-color mystery silhouette (no face or colors leak),
+    // tinted in their pastel theme accent color like the Pro Lounge locked preview.
+    val silhouetteColor = spec.accentColor.copy(alpha = if (isDark) 0.48f else 0.34f)
+    val lockedFaceFrame = remember(themeId) { zodiacLockedFaceFrame(themeId) }
 
     Box(
         modifier = modifier
@@ -157,20 +183,30 @@ fun ZodiacFaceAvatar(
             else -> spec.drawableRes
         }
         // Unlocked square portraits (12-Zodiac close-up faces and No.00 3D Lumi) have a full pastel
-        // background, so they fill the rounded tile edge to edge. The 4 mood Lumi stickers and the
-        // locked single-color silhouettes stay fitted with breathing room around the artwork.
+        // background, so they fill the rounded tile edge to edge. The 4 mood Lumi stickers stay
+        // fitted with breathing room, and locked friends zoom onto the head so only a pastel face
+        // silhouette (head + ears/horns, no legs/body) fills the tile.
         val fillTile = !locked && moodDrawable == null
         Image(
             painter = painterResource(id = displayDrawable),
             contentDescription = null,
             contentScale = if (fillTile) ContentScale.Crop else ContentScale.Fit,
-            alpha = if (locked) 0.92f else 1f,
             colorFilter = if (locked) {
                 ColorFilter.tint(silhouetteColor, BlendMode.SrcIn)
             } else {
                 null
             },
-            modifier = if (fillTile) Modifier.fillMaxSize() else Modifier.fillMaxSize(0.92f)
+            modifier = when {
+                locked -> Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = lockedFaceFrame.scale
+                        scaleY = lockedFaceFrame.scale
+                        translationY = lockedFaceFrame.translateYFraction * this.size.height
+                    }
+                fillTile -> Modifier.fillMaxSize()
+                else -> Modifier.fillMaxSize(0.92f)
+            }
         )
     }
 }
