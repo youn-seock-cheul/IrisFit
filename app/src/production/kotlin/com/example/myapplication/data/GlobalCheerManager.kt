@@ -756,6 +756,11 @@ object GlobalCheerManager {
                         delivery.failureCode == "self_send" -> tr(context, "cheer_err_self_send")
                         delivery.failureCode == "handle_taken" -> tr(context, "cheer_profile_handle_taken")
                         delivery.failureCode == "recipient_device_missing" -> tr(context, "cheer_delivery_failed")
+                        delivery.failureCode == "profile_missing" -> tr(context, "cheer_err_profile_missing")
+                        delivery.failureCode == "profile_error" -> tr(context, "cheer_err_profile_error")
+                        delivery.failureCode == "handle_not_found" ->
+                            tr(context, "cheer_err_user_not_found_fmt").format(verifiedRecipient)
+                        delivery.failureCode == "invalid_message" -> tr(context, "cheer_err_invalid_message")
                         else -> tr(context, "cheer_firebase_unavailable")
                     }
                     onResult(false, feedback)
@@ -1181,5 +1186,6 @@ object GlobalCheerManager {
         _myNicknameState.value = ""
         _myTagCodeState.value = ""
         getPrefs(context).edit().clear().apply()
+        FirebaseCheerRepository.clearCachedProfileSync()
     }
 }

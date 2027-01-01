@@ -49,6 +49,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +91,7 @@ import com.example.myapplication.R
 import com.example.myapplication.data.HealthConnectManager
 import com.example.myapplication.data.ScreenTimeManager
 import com.example.myapplication.session.GuidedSessionViewModel
+import com.example.myapplication.session.LocalDataDeleteSelection
 import com.example.myapplication.session.EyeBatteryCalculator
 import com.example.myapplication.ui.theme.LegacyBatteryTheme
 import kotlinx.coroutines.delay
@@ -715,19 +718,9 @@ fun SettingsTab(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            icon = { Icon(painterResource(R.drawable.ic_ms_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(sessionModel.tr("settings_delete_dialog_title")) },
-            text = { Text(sessionModel.tr("settings_delete_dialog_body")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    sessionModel.clearAll { showDeleteDialog = false }
-                }) { Text(sessionModel.tr("btn_delete"), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(sessionModel.tr("btn_cancel")) }
-            }
+        SelectiveDeleteDialog(
+            sessionModel = sessionModel,
+            onDismiss = { showDeleteDialog = false }
         )
     }
 
@@ -778,6 +771,159 @@ fun SettingsTab(
                     initialPageOverride = 0
                 )
             }
+        }
+    }
+}
+
+/**
+ * Selective local-data delete dialog: lists exactly what each checkbox wipes.
+ * Eye records start checked; settings, cheer history, and the 3D collection start unchecked.
+ * Confirm is disabled until at least one group is selected.
+ */
+@Composable
+private fun SelectiveDeleteDialog(
+    sessionModel: GuidedSessionViewModel,
+    onDismiss: () -> Unit
+) {
+    var eyeRecordsChecked by remember { mutableStateOf(true) }
+    var settingsChecked by remember { mutableStateOf(false) }
+    var cheerHistoryChecked by remember { mutableStateOf(false) }
+    var snowmanCollectionChecked by remember { mutableStateOf(false) }
+    val hasSelection = eyeRecordsChecked || settingsChecked || cheerHistoryChecked || snowmanCollectionChecked
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(painterResource(R.drawable.ic_ms_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(sessionModel.tr("settings_delete_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = sessionModel.tr("settings_delete_dialog_body"),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                SelectiveDeleteOption(
+                    checked = eyeRecordsChecked,
+                    onCheckedChange = { eyeRecordsChecked = it },
+                    title = sessionModel.tr("settings_delete_group_eye_title"),
+                    description = sessionModel.tr("settings_delete_group_eye_desc")
+                )
+                SelectiveDeleteOption(
+                    checked = settingsChecked,
+                    onCheckedChange = { settingsChecked = it },
+                    title = sessionModel.tr("settings_delete_group_settings_title"),
+                    description = sessionModel.tr("settings_delete_group_settings_desc")
+                )
+                SelectiveDeleteOption(
+                    checked = cheerHistoryChecked,
+                    onCheckedChange = { cheerHistoryChecked = it },
+                    title = sessionModel.tr("settings_delete_group_cheer_title"),
+                    description = sessionModel.tr("settings_delete_group_cheer_desc"),
+                    cautionLabel = sessionModel.tr("settings_delete_caution_badge")
+                )
+                SelectiveDeleteOption(
+                    checked = snowmanCollectionChecked,
+                    onCheckedChange = { snowmanCollectionChecked = it },
+                    title = sessionModel.tr("settings_delete_group_snowman_title"),
+                    description = sessionModel.tr("settings_delete_group_snowman_desc"),
+                    cautionLabel = sessionModel.tr("settings_delete_caution_badge")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = hasSelection,
+                onClick = {
+                    sessionModel.clearSelected(
+                        LocalDataDeleteSelection(
+                            eyeRecords = eyeRecordsChecked,
+                            settings = settingsChecked,
+                            cheerHistory = cheerHistoryChecked,
+                            snowmanCollection = snowmanCollectionChecked
+                        )
+                    ) { onDismiss() }
+                },
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                )
+            ) {
+                Text(sessionModel.tr("btn_delete"), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(sessionModel.tr("btn_cancel")) }
+        }
+    )
+}
+
+@Composable
+private fun SelectiveDeleteOption(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    title: String,
+    description: String,
+    cautionLabel: String? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(end = 2.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = if (cautionLabel != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 10.dp, bottom = 4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (cautionLabel != null) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = cautionLabel,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = description,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = if (cautionLabel != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

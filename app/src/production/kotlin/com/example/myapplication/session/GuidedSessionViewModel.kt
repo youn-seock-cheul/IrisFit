@@ -28,6 +28,29 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Checkbox selection for [GuidedSessionViewModel.clearSelected].
+ * Defaults match the Settings dialog: only eye records start checked.
+ */
+data class LocalDataDeleteSelection(
+    val eyeRecords: Boolean = true,
+    val settings: Boolean = false,
+    val cheerHistory: Boolean = false,
+    val snowmanCollection: Boolean = false
+) {
+    val hasSelection: Boolean
+        get() = eyeRecords || settings || cheerHistory || snowmanCollection
+
+    companion object {
+        val ALL = LocalDataDeleteSelection(
+            eyeRecords = true,
+            settings = true,
+            cheerHistory = true,
+            snowmanCollection = true
+        )
+    }
+}
+
 private enum class HealthReadState(val messageKey: String? = null, val connected: Boolean = false) {
     UNCHECKED, READY(connected = true), EMPTY(connected = true),
     PERMISSION_MISSING("health_permission_denied"), FAILED("health_data_read_failed")
@@ -892,59 +915,85 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
      * 3D snowman collection, clarity check history, voice mappings, and scheduled reminders
      * in full compliance with PRIVACY_POLICY.md.
      */
-    fun clearAll(onSuccess: () -> Unit) {
-        if (busy) return
-        session.pause()
-        publish()
+    fun clearAll(onSuccess: () -> Unit) = clearSelected(LocalDataDeleteSelection.ALL, onSuccess)
+
+    /**
+     * Permanently deletes only the selected local data groups (Settings selective-delete dialog).
+     * Each flag maps to one checkbox:
+     * - eyeRecords: eye exercise/measurement/self-check records + marker and exercise prefs
+     * - settings: care/break/renewal reminders, voice mappings, color tone, font scale, Lumi outing
+     * - cheerHistory: local cheer inbox/friends/snowman stage + cached profile sync
+     * - snowmanCollection: 3D snowman & 12-zodiac collection and its overflow log
+     */
+    fun clearSelected(selection: LocalDataDeleteSelection, onSuccess: () -> Unit) {
+        if (busy || !selection.hasSelection) return
+        if (selection.eyeRecords) {
+            session.pause()
+            publish()
+        }
         busy = true
         val app = getApplication<Application>()
         viewModelScope.launch {
             try {
                 val (markerResult, repoResult) = withContext(Dispatchers.IO) {
-                    val repoRes = repository.clear()
-                    val markerRes = try { markerPreferences.clear(); true } catch (_: Exception) { false }
-
-                    // Clear all remaining local preferences, files, collections, and scheduled alarms
-                    runCatching { colorTonePreferences.save(AppColorTone.WHITE) }
-                    runCatching { measurementPreferences.edit().clear().apply() }
-                    runCatching { app.getSharedPreferences("eye_exercise_prefs", Context.MODE_PRIVATE).edit().clear().apply() }
-                    runCatching { app.getSharedPreferences("iris_voice_mappings", Context.MODE_PRIVATE).edit().clear().apply() }
-                    runCatching { app.getSharedPreferences("eye_battery_snapshot_v1", Context.MODE_PRIVATE).edit().clear().apply() }
-                    runCatching { app.getSharedPreferences("care_reminder", Context.MODE_PRIVATE).edit().clear().apply() }
-                    runCatching { app.getSharedPreferences("break_reminder", Context.MODE_PRIVATE).edit().clear().apply() }
-                    runCatching { com.example.myapplication.data.EyeCheckHistoryStore.clearAll(app) }
-                    runCatching { com.example.myapplication.data.SnowmanGalleryManager.clearCollection(app) }
-                    runCatching { GlobalCheerManager.clearAllLocalCheerData(app) }
-                    runCatching { com.example.myapplication.reminder.CareReminderScheduler.disable(app) }
-                    runCatching { com.example.myapplication.reminder.SubscriptionRenewalReminderScheduler.cancel(app) }
-                    runCatching { com.example.myapplication.service.IrisBuddyOverlayService.stop(app) }
-                    runCatching { com.example.myapplication.data.AppFontScaleManager.reset(app) }
-                    runCatching { java.io.File(app.filesDir, "snowman_overflow_log.json").delete() }
+                    var repoRes: Result<Unit> = Result.success(Unit)
+                    var markerRes = true
+                    if (selection.eyeRecords) {
+                        repoRes = repository.clear()
+                        markerRes = try { markerPreferences.clear(); true } catch (_: Exception) { false }
+                        runCatching { measurementPreferences.edit().clear().apply() }
+                        runCatching { app.getSharedPreferences("eye_exercise_prefs", Context.MODE_PRIVATE).edit().clear().apply() }
+                        runCatching { app.getSharedPreferences("eye_battery_snapshot_v1", Context.MODE_PRIVATE).edit().clear().apply() }
+                        runCatching { com.example.myapplication.data.EyeCheckHistoryStore.clearAll(app) }
+                    }
+                    if (selection.settings) {
+                        runCatching { app.getSharedPreferences("care_reminder", Context.MODE_PRIVATE).edit().clear().apply() }
+                        runCatching { app.getSharedPreferences("break_reminder", Context.MODE_PRIVATE).edit().clear().apply() }
+                        runCatching { com.example.myapplication.reminder.CareReminderScheduler.disable(app) }
+                        runCatching { com.example.myapplication.reminder.SubscriptionRenewalReminderScheduler.cancel(app) }
+                        runCatching { app.getSharedPreferences("iris_voice_mappings", Context.MODE_PRIVATE).edit().clear().apply() }
+                        runCatching { colorTonePreferences.save(AppColorTone.WHITE) }
+                        runCatching { com.example.myapplication.data.AppFontScaleManager.reset(app) }
+                        runCatching { com.example.myapplication.service.IrisBuddyOverlayService.stop(app) }
+                    }
+                    if (selection.cheerHistory) {
+                        runCatching { GlobalCheerManager.clearAllLocalCheerData(app) }
+                    }
+                    if (selection.snowmanCollection) {
+                        runCatching { com.example.myapplication.data.SnowmanGalleryManager.clearCollection(app) }
+                        runCatching { java.io.File(app.filesDir, "snowman_overflow_log.json").delete() }
+                    }
 
                     Pair(markerRes, repoRes)
                 }
-                if (repoResult.isSuccess && markerResult) {
-                    savedMarker = null
-                    preferencesLoaded = true
-                    markerSettingsMessage = null
-                    markerSpeedStep = 4
-                    markerRangeStep = 4
-                    records = emptyList()
-                    recordsReady = true
-                    pendingRecord = null
-                    activeWorkoutRoutineId = null
-                    healthConnectEnabled = false
-                    healthReadState = HealthReadState.UNCHECKED
-                    healthSignals = HealthBatterySignals()
-                    manualSleepMinutes = null
-                    colorTone = AppColorTone.WHITE
-                    session.home()
-                    publish()
+                val eyeRecordsCleared = !selection.eyeRecords || (repoResult.isSuccess && markerResult)
+                if (eyeRecordsCleared) {
+                    if (selection.eyeRecords) {
+                        savedMarker = null
+                        preferencesLoaded = true
+                        markerSettingsMessage = null
+                        markerSpeedStep = 4
+                        markerRangeStep = 4
+                        records = emptyList()
+                        recordsReady = true
+                        pendingRecord = null
+                        activeWorkoutRoutineId = null
+                        healthConnectEnabled = false
+                        healthReadState = HealthReadState.UNCHECKED
+                        healthSignals = HealthBatterySignals()
+                        manualSleepMinutes = null
+                        drainPaused = false
+                        session.home()
+                        publish()
+                    }
+                    if (selection.settings) {
+                        colorTone = AppColorTone.WHITE
+                    }
                     error = null
                     try {
                         onSuccess()
                     } catch (e: Exception) {
-                        android.util.Log.e("GuidedSessionViewModel", "onSuccess callback failed after clearAll", e)
+                        android.util.Log.e("GuidedSessionViewModel", "onSuccess callback failed after clearSelected", e)
                     }
                 } else {
                     // 삭제 부분/전체 실패 시 디스크 실제 판독 상태와 ViewModel UI 플래그(preferencesLoaded, recordsReady) 및 publish() 원자적 갱신
@@ -974,14 +1023,15 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                             preferencesLoaded = false
                         }
                     }
-                    publish()
                     error = tr("records_delete_failed")
                     publish()
                 }
             } catch (_: Exception) {
-                recordsReady = false
-                preferencesLoaded = false
-                error = tr("records_delete_failed")
+                if (selection.eyeRecords) {
+                    recordsReady = false
+                    preferencesLoaded = false
+                    error = tr("records_delete_failed")
+                }
                 publish()
             } finally {
                 busy = false
