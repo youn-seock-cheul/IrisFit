@@ -17,7 +17,9 @@ on:
         description: 'Google Play Release Track (internal, alpha, beta, production)'
         required: true
         default: 'internal'
-
+concurrency:
+  group: play-deploy-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build-and-deploy:
     name: Build & Deploy Android Release
