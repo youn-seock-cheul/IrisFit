@@ -11,6 +11,29 @@ const MIN_RETRY_WAIT_MS = 5000;
 const MAX_RETRY_WAIT_MS = 65000;
 const RETRY_WAIT_BUFFER_MS = 1000;
 const ERROR_LOG_LENGTH = 320;
+/** Per-request timeout (ms) passed to the SDK RequestOptions; overrides undici's 300s default. */
+const REQUEST_TIMEOUT_MS = 90_000;
+const REQUEST_OPTIONS = { timeout: REQUEST_TIMEOUT_MS };
+/** Network-level failures that undici/fetch surface as transient errors. */
+const TRANSIENT_NETWORK_ERROR_PATTERN =
+  /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|ECONNREFUSED|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|UND_ERR_CLOSED|AbortError|Request aborted|aborted when fetching|timed out|timeout/i;
+
+/** Walks an error's `cause` chain (bounded, cycle-safe) so wrapped fetch errors can be inspected. */
+function getErrorChain(err: unknown): any[] {
+  const chain: any[] = [];
+  const seen = new Set<unknown>();
+  let current: any = err;
+  while (current !== undefined && current !== null && chain.length < 5) {
+    if (typeof current === "object") {
+      if (seen.has(current)) break;
+      seen.add(current);
+    }
+    chain.push(current);
+    if (typeof current !== "object") break;
+    current = current.cause;
+  }
+  return chain;
+}
 
 function getErrorMessage(err: unknown): string {
   return String((err as any)?.message || err);
@@ -53,7 +76,15 @@ function isTransientOrMissingModelError(err: unknown): boolean {
   const status = getErrorStatus(err);
   if (status === 404 || status === 429 || status === 503) return true;
   const msg = getErrorMessage(err);
-  return /(404|429|503|Service Unavailable|high demand|Empty JSON)/i.test(msg);
+  if (/(404|429|503|Service Unavailable|high demand|Empty JSON)/i.test(msg)) return true;
+  if (err instanceof TypeError && /fetch failed/i.test(msg)) return true;
+  for (const item of getErrorChain(err)) {
+    const text = [item?.message, item?.code, item?.name]
+      .filter((value) => typeof value === "string")
+      .join(" ");
+    if (text && TRANSIENT_NETWORK_ERROR_PATTERN.test(text)) return true;
+  }
+  return false;
 }
 
 function parseDelaySeconds(raw: unknown): number | null {
@@ -105,7 +136,18 @@ function computeRateLimitWaitMs(err: unknown, rateLimitAttempt: number): number 
 function formatErrorForLog(err: unknown): string {
   const status = getErrorStatus(err);
   const statusPart = status !== undefined ? ` (status ${status})` : "";
-  return `${statusPart}: ${getErrorMessage(err).slice(0, ERROR_LOG_LENGTH)}`;
+  const message = getErrorMessage(err).slice(0, ERROR_LOG_LENGTH);
+  const cause = (err as any)?.cause;
+  let causePart = "";
+  if (typeof cause === "string" && cause.length > 0) {
+    causePart = ` (cause: ${cause.slice(0, ERROR_LOG_LENGTH)})`;
+  } else if (cause && typeof cause === "object") {
+    const detail = [cause.code, cause.message]
+      .filter((value) => typeof value === "string" && value.length > 0)
+      .join(" ");
+    if (detail) causePart = ` (cause: ${detail.slice(0, ERROR_LOG_LENGTH)})`;
+  }
+  return `${statusPart}: ${message}${causePart}`;
 }
 
 function parseJsonLoose<T>(raw: string): T {
@@ -207,7 +249,7 @@ export class GeminiRunner {
           temperature
         }
       });
-      const res = await model.generateContent(prompt);
+      const res = await model.generateContent(prompt, REQUEST_OPTIONS);
       return parseJsonLoose<T>(res.response.text());
     });
   }
@@ -270,7 +312,7 @@ export class GeminiRunner {
         { role: "user", parts: [{ text: prompt }] }
       ];
 
-      let response = await model.generateContent({ contents });
+      let response = await model.generateContent({ contents }, REQUEST_OPTIONS);
 
       for (let round = 0; round < maxToolRounds; round++) {
         const candidateParts = response.response.candidates?.[0]?.content?.parts || [];
@@ -306,7 +348,7 @@ export class GeminiRunner {
         });
 
         contents.push({ role: "user", parts: functionResponses });
-        response = await model.generateContent({ contents });
+        response = await model.generateContent({ contents }, REQUEST_OPTIONS);
       }
 
       const finalText = response.response.text().trim();
@@ -318,7 +360,7 @@ export class GeminiRunner {
         generationConfig: { temperature: 0.1 }
       });
       contents.push({ role: "user", parts: [{ text: "Summarize the exact file paths and design findings concisely now." }] });
-      const finalResp = await summaryModel.generateContent({ contents });
+      const finalResp = await summaryModel.generateContent({ contents }, REQUEST_OPTIONS);
       return finalResp.response.text();
     });
   }
