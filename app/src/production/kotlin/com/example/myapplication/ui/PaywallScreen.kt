@@ -2028,7 +2028,7 @@ private fun OnboardingStep5ProfileSetup(
                         shadowElevation = 8.dp
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                            painter = painterResource(id = R.drawable.lumi_origin_profile_3d),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             alignment = BiasAlignment(0f, -0.06f),

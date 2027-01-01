@@ -105,7 +105,7 @@ internal fun LumiTrainingInfoDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                    painter = painterResource(id = R.drawable.lumi_origin_profile_3d),
                     contentDescription = null,
                     modifier = Modifier
                         .size(40.dp)
