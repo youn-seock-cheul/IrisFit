@@ -128,11 +128,6 @@ fun SettingsTab(
             showHealthConnectDeniedDialog = true
         }
     }
-    // Asked once when Outing Mode starts so walking steps can tint the dust Lumi rosy red.
-    // If denied, the dust Lumi still works normally (just without the walking tint).
-    val activityRecognitionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { _ -> }
 
     val currentLangCode = sessionModel.currentLang
     val savedLangPref = remember(currentLangCode) {
@@ -418,9 +413,6 @@ fun SettingsTab(
                                     com.example.myapplication.service.IrisBuddyOverlayService.start(context)
                                     outingEnabled = true
                                     Toast.makeText(context, sessionModel.tr("lumi_outing_started_toast"), Toast.LENGTH_SHORT).show()
-                                    if (!com.example.myapplication.service.IrisBuddyOverlayService.hasActivityRecognitionPermission(context)) {
-                                        activityRecognitionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                                    }
                                 } else {
                                     outingEnabled = false
                                     Toast.makeText(context, sessionModel.tr("lumi_outing_perm_needed_toast"), Toast.LENGTH_LONG).show()

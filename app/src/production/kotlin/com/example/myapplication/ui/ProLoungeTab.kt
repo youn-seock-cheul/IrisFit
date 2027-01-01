@@ -1,9 +1,6 @@
 package com.example.myapplication.ui
 
-import android.Manifest
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -66,11 +63,6 @@ fun ProSubscriptionTab(
 
     var activeIconIndex by remember { mutableIntStateOf(DynamicIconManager.getActiveIconIndex(context)) }
     var showOutingPreviewDialog by remember { mutableStateOf(false) }
-    // Asked once when Outing Mode starts so walking steps can tint the dust Lumi rosy red.
-    // If denied, the dust Lumi still works normally (just without the walking tint).
-    val activityRecognitionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { _ -> }
     var showAiCompatDialog by remember { mutableStateOf(false) }
     var aiModelState by remember { mutableStateOf(GeminiNanoCoachManager.ModelState.UNKNOWN) }
 
@@ -869,9 +861,6 @@ fun ProSubscriptionTab(
                                 if (com.example.myapplication.service.IrisBuddyOverlayService.canDrawOverlays(context)) {
                                     com.example.myapplication.service.IrisBuddyOverlayService.start(context)
                                     Toast.makeText(context, sessionModel.tr("pro_outing_started_toast"), Toast.LENGTH_SHORT).show()
-                                    if (!com.example.myapplication.service.IrisBuddyOverlayService.hasActivityRecognitionPermission(context)) {
-                                        activityRecognitionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                                    }
                                 } else {
                                     Toast.makeText(context, sessionModel.tr("pro_outing_perm_needed_toast"), Toast.LENGTH_LONG).show()
                                     com.example.myapplication.service.IrisBuddyOverlayService.openOverlayPermissionSettings(context)

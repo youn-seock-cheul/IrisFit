@@ -1,6 +1,5 @@
 package com.example.myapplication.service
 
-import android.Manifest
 import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,7 +13,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Canvas
 import android.graphics.Color
@@ -26,17 +24,12 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -57,7 +50,6 @@ import com.example.myapplication.R
 import com.example.myapplication.data.LanguageManager
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.data.ScreenTimeManager
-import com.example.myapplication.data.WalkingStepTracker
 import com.example.myapplication.session.AppLocalization
 import com.example.myapplication.session.CompletionRecord
 import com.example.myapplication.session.FileCompletionStorage
@@ -87,8 +79,6 @@ class IrisBuddyOverlayService : Service() {
         private const val NOTIF_ID = 3042
         private const val POLL_INTERVAL_MS = 2500L
         private const val SNOOZE_MS = 60L * 60L * 1000L
-        private const val WALKING_EXPIRY_GRACE_MS = 50L
-        private const val MIN_WALKING_EXPIRY_RECHECK_MS = 200L
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
@@ -123,17 +113,6 @@ class IrisBuddyOverlayService : Service() {
         )
 
         fun canDrawOverlays(context: Context): Boolean = Settings.canDrawOverlays(context)
-
-        /**
-         * Runtime permission required on Android 10+ to listen to the hardware step detector.
-         * When it is missing the dust orb still works normally, just without the walking tint.
-         */
-        fun hasActivityRecognitionPermission(context: Context): Boolean =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACTIVITY_RECOGNITION
-                ) == PackageManager.PERMISSION_GRANTED
 
         fun openOverlayPermissionSettings(context: Context) {
             val intent = Intent(
@@ -173,10 +152,6 @@ class IrisBuddyOverlayService : Service() {
     private var miniTimer: CountDownTimer? = null
     private var lastKnownForegroundPkg: String? = null
     private var isVisibleNow = false
-    private var sensorManager: SensorManager? = null
-    private var stepSensorRegistered = false
-    private val walkingStepTracker = WalkingStepTracker()
-    private var walkingNow = false
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -198,45 +173,7 @@ class IrisBuddyOverlayService : Service() {
         override fun run() {
             if (!screenInteractive) return
             evaluateVisibility()
-            // If ACTIVITY_RECOGNITION was just granted while the dust orb is showing, attach the
-            // step detector on the next tick without making the user toggle Outing Mode again.
-            if (dustView != null && !stepSensorRegistered) {
-                startStepSensorIfPossible()
-            }
             scheduleNextPoll(POLL_INTERVAL_MS)
-        }
-    }
-
-    private val stepEventListener = object : SensorEventListener {
-        override fun onSensorChanged(event: SensorEvent?) {
-            if (event?.sensor?.type != Sensor.TYPE_STEP_DETECTOR) return
-            val now = SystemClock.elapsedRealtime()
-            val walking = walkingStepTracker.onStep(now)
-            applyWalkingTint(walking)
-            mainHandler.removeCallbacks(walkingExpiryRunnable)
-            if (walking) {
-                mainHandler.postDelayed(
-                    walkingExpiryRunnable,
-                    walkingStepTracker.remainingWalkingMs(now) + WALKING_EXPIRY_GRACE_MS
-                )
-            }
-        }
-
-        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-    }
-
-    private val walkingExpiryRunnable = object : Runnable {
-        override fun run() {
-            val now = SystemClock.elapsedRealtime()
-            val walking = walkingStepTracker.isWalking(now)
-            applyWalkingTint(walking)
-            if (walking) {
-                mainHandler.postDelayed(
-                    this,
-                    walkingStepTracker.remainingWalkingMs(now).coerceAtLeast(MIN_WALKING_EXPIRY_RECHECK_MS) +
-                        WALKING_EXPIRY_GRACE_MS
-                )
-            }
         }
     }
 
@@ -272,53 +209,10 @@ class IrisBuddyOverlayService : Service() {
         mainHandler.removeCallbacks(pollRunnable)
         miniTimer?.cancel()
         miniTimer = null
-        stopStepSensor()
         hideAllOverlays()
         runCatching { unregisterReceiver(screenReceiver) }
         _isRunning.value = false
         super.onDestroy()
-    }
-
-    private fun applyWalkingTint(walking: Boolean) {
-        walkingNow = walking
-        dustView?.setWalkingTint(walking)
-    }
-
-    /**
-     * Registers the built-in hardware step detector while the dust orb is on screen.
-     * Uses the Android framework sensor (no Play Services dependency, works offline) and only
-     * registers when ACTIVITY_RECOGNITION is granted on Android 10+; any failure is swallowed so
-     * the overlay never crashes or drains battery when the sensor/permission is unavailable.
-     */
-    private fun startStepSensorIfPossible(): Boolean {
-        if (stepSensorRegistered) return true
-        if (!hasActivityRecognitionPermission(this)) return false
-        val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
-        val detector = manager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) ?: return false
-        val registered = runCatching {
-            manager.registerListener(
-                stepEventListener,
-                detector,
-                SensorManager.SENSOR_DELAY_NORMAL,
-                mainHandler
-            )
-        }.getOrDefault(false)
-        if (registered) {
-            sensorManager = manager
-            stepSensorRegistered = true
-        }
-        return registered
-    }
-
-    private fun stopStepSensor() {
-        mainHandler.removeCallbacks(walkingExpiryRunnable)
-        if (stepSensorRegistered) {
-            runCatching { sensorManager?.unregisterListener(stepEventListener) }
-        }
-        sensorManager = null
-        stepSensorRegistered = false
-        walkingStepTracker.reset()
-        walkingNow = false
     }
 
     private fun tr(key: String): String {
@@ -476,7 +370,6 @@ class IrisBuddyOverlayService : Service() {
 
         val orb = LumiDustOrbView(this).apply {
             alpha = 0.46f
-            setWalkingTint(walkingNow, animate = false)
         }
         var startX = 0
         var startY = 0
@@ -533,7 +426,6 @@ class IrisBuddyOverlayService : Service() {
             dustView = orb
             dustParams = params
             isVisibleNow = true
-            startStepSensorIfPossible()
         }
     }
 
@@ -835,7 +727,6 @@ class IrisBuddyOverlayService : Service() {
         }
         dustView = null
         dustParams = null
-        stopStepSensor()
     }
 
     private fun removePanel() {
@@ -854,14 +745,9 @@ class IrisBuddyOverlayService : Service() {
 
     /**
      * Ultra-lightweight translucent Dust/Firefly Lumi Orb (drifts softly without blocking video!).
-     * While the user is walking and looking at the screen it cross-fades to a soft, still
-     * translucent rosy-red tint (never an opaque red circle).
      */
     private class LumiDustOrbView(context: Context) : View(context) {
         private var pulse = 0f
-        private var walkingTintOn = false
-        private var tintProgress = 0f
-        private var tintAnimator: ValueAnimator? = null
         private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 2000L
             repeatCount = ValueAnimator.INFINITE
@@ -881,78 +767,19 @@ class IrisBuddyOverlayService : Service() {
 
         fun stopAnim() {
             animator.cancel()
-            tintAnimator?.cancel()
-            tintAnimator = null
-        }
-
-        /**
-         * Cross-fades between the calm mint dust and the walking rosy-red tint.
-         * [animate] = false snaps immediately (used when the orb is re-created).
-         */
-        fun setWalkingTint(active: Boolean, animate: Boolean = true) {
-            val target = if (active) 1f else 0f
-            if (!animate) {
-                walkingTintOn = active
-                tintAnimator?.cancel()
-                tintAnimator = null
-                if (tintProgress != target) {
-                    tintProgress = target
-                    invalidate()
-                }
-                return
-            }
-            if (walkingTintOn == active) return
-            walkingTintOn = active
-            if (tintProgress == target) return
-            tintAnimator?.cancel()
-            tintAnimator = ValueAnimator.ofFloat(tintProgress, target).apply {
-                // Warm up fairly quickly when walking starts, melt back gently once standing still.
-                duration = if (active) WALK_TINT_FADE_IN_MS else WALK_TINT_FADE_OUT_MS
-                interpolator = AccelerateDecelerateInterpolator()
-                addUpdateListener {
-                    tintProgress = it.animatedValue as Float
-                    invalidate()
-                }
-                start()
-            }
-        }
-
-        private fun blendColor(from: Int, to: Int, fraction: Float): Int {
-            if (fraction <= 0f) return from
-            if (fraction >= 1f) return to
-            fun mix(a: Int, b: Int): Int = (a + (b - a) * fraction).toInt().coerceIn(0, 255)
-            return Color.argb(
-                mix(Color.alpha(from), Color.alpha(to)),
-                mix(Color.red(from), Color.red(to)),
-                mix(Color.green(from), Color.green(to)),
-                mix(Color.blue(from), Color.blue(to))
-            )
         }
 
         override fun onDraw(canvas: Canvas) {
             val cx = width * 0.5f
             val cy = height * 0.5f
             val r = min(width, height) * 0.34f
-            val tint = tintProgress
 
-            // Soft translucent glow halo: calm mint normally, rosy red while walking & looking at
-            // the screen. Alpha stays airy (view alpha 0.46 x halo alpha <= 0.69) so it reads as
-            // tinted glass, never an opaque circle.
-            val haloInner = blendColor(
-                Color.argb((125 + pulse * 55).toInt(), 110, 231, 183),
-                Color.argb((145 + pulse * 30).toInt(), 239, 68, 68),
-                tint
-            )
-            val haloMid = blendColor(
-                Color.argb((40 + pulse * 30).toInt(), 56, 189, 248),
-                Color.argb((40 + pulse * 20).toInt(), 248, 113, 113),
-                tint
-            )
+            // Soft translucent firefly glow halo
             paint.shader = RadialGradient(
                 cx, cy, r * 1.48f,
                 intArrayOf(
-                    haloInner,
-                    haloMid,
+                    Color.argb((125 + pulse * 55).toInt(), 110, 231, 183),
+                    Color.argb((40 + pulse * 30).toInt(), 56, 189, 248),
                     Color.TRANSPARENT
                 ),
                 floatArrayOf(0f, 0.58f, 1f),
@@ -960,40 +787,21 @@ class IrisBuddyOverlayService : Service() {
             )
             canvas.drawCircle(cx, cy, r * 1.48f, paint)
 
-            // Tiny pearl dust core with soft clay highlight — only gently warmed toward rosy white.
-            val coreInner = blendColor(
-                Color.argb(235, 255, 255, 255),
-                Color.argb(225, 255, 232, 232),
-                tint
-            )
-            val coreOuter = blendColor(
-                Color.argb(215, 167, 243, 208),
-                Color.argb(195, 255, 205, 205),
-                tint
-            )
+            // Tiny pearl dust core with soft clay highlight
             paint.shader = RadialGradient(
                 cx - r * 0.25f, cy - r * 0.25f, r * 1.1f,
-                intArrayOf(coreInner, coreOuter),
+                intArrayOf(Color.argb(235, 255, 255, 255), Color.argb(215, 167, 243, 208)),
                 null,
                 Shader.TileMode.CLAMP
             )
             canvas.drawCircle(cx, cy, r * (0.72f + pulse * 0.08f), paint)
 
-            // Tiny playful two dots (hinting Lumi is peeking inside the dust!) — warmed to deep rose.
+            // Tiny playful two dots (hinting Lumi is peeking inside the dust!)
             paint.shader = null
-            paint.color = blendColor(
-                Color.argb(180, 46, 26, 22),
-                Color.argb(175, 136, 19, 19),
-                tint
-            )
+            paint.color = Color.argb(180, 46, 26, 22)
             val eyeR = r * 0.13f
             canvas.drawCircle(cx - r * 0.24f, cy + r * 0.02f, eyeR, paint)
             canvas.drawCircle(cx + r * 0.24f, cy + r * 0.02f, eyeR, paint)
-        }
-
-        companion object {
-            private const val WALK_TINT_FADE_IN_MS = 450L
-            private const val WALK_TINT_FADE_OUT_MS = 900L
         }
     }
 
