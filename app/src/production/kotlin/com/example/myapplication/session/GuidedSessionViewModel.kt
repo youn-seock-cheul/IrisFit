@@ -61,15 +61,6 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
     val billingManager = BillingManager(application, entitlementManager)
     val companionGroupManager = CompanionGroupManager(entitlementManager)
 
-    init {
-        com.example.myapplication.data.RemoteAppConfigManager.init(application)
-        billingManager.startBillingConnection()
-        com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
-            application,
-            entitlementManager
-        )
-    }
-
     fun refreshRemoteConfig(force: Boolean = false) {
         val app = getApplication<Application>()
         val subState = entitlementManager.subscriptionState.value
@@ -631,6 +622,21 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
     var signalMode by mutableStateOf(EndSignalMode.VIBRATION)
         private set
     var onEndSignal: ((EndSignalMode) -> Unit)? = null
+    var markerSpeedStep by mutableStateOf(4)
+        private set
+    var markerRangeStep by mutableStateOf(4)
+        private set
+    var isMarker by mutableStateOf(false)
+        private set
+    private val workoutCompletion = WorkoutCompletion(repository)
+    var workoutSaved by mutableStateOf(false)
+        private set
+    var activityVisible by mutableStateOf(false)
+        private set
+    var activeWorkoutRoutineId by mutableStateOf<String?>(null)
+        private set
+    private var activeWorkoutPlannedSeconds: Int = 20
+
     fun selectSignal(mode: EndSignalMode) {
         if (state.phase == SessionPhase.READY) signalMode = mode
     }
@@ -638,8 +644,17 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         if (state.phase == SessionPhase.READY) onEndSignal?.invoke(signalMode)
     }
 
+    // Single consolidated init block: declared strictly after ALL backing fields and Compose
+    // `by mutableStateOf(...)` delegates so initialization order can never trigger a startup NPE.
     init {
-        getApplication<Application>().registerReceiver(
+        val app = getApplication<Application>()
+        com.example.myapplication.data.RemoteAppConfigManager.init(app)
+        billingManager.startBillingConnection()
+        com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
+            app,
+            entitlementManager
+        )
+        app.registerReceiver(
             dateChangeReceiver,
             IntentFilter().apply {
                 addAction(Intent.ACTION_DATE_CHANGED)
@@ -650,8 +665,6 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         )
         reloadRecords()
         refreshBattery(refreshHealthData = true)
-        // Runs here (not in the top init block) so all property initializers it relies on
-        // (entitlementManager, languageVersion) have already completed.
         refreshRemoteConfig(force = false)
         viewModelScope.launch {
             try {
@@ -742,10 +755,6 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    var markerSpeedStep by mutableStateOf(4)
-        private set
-    var markerRangeStep by mutableStateOf(4)
-        private set
     fun setMarkerComfort(speedStep: Int, rangeStep: Int) {
         if (!busy && isMarker && state.phase == SessionPhase.READY) {
             markerSpeedStep = speedStep.coerceIn(0, 4)
@@ -771,8 +780,6 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
             } finally { busy = false }
         }
     }
-    var isMarker by mutableStateOf(false)
-        private set
     fun prepareMarker() {
         if (busy || !recordsReady || activeWorkoutRoutineId != null) return
         pendingRecord = null
@@ -883,15 +890,6 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
             } finally { busy = false }
         }
     }
-
-    private val workoutCompletion = WorkoutCompletion(repository)
-    var workoutSaved by mutableStateOf(false)
-        private set
-    var activityVisible by mutableStateOf(false)
-        private set
-    var activeWorkoutRoutineId by mutableStateOf<String?>(null)
-        private set
-    private var activeWorkoutPlannedSeconds: Int = 20
 
     fun prepareWorkoutSession(routineId: String, plannedDurationSeconds: Int = 20): String {
         check(!busy && recordsReady) { "Records are not ready." }
