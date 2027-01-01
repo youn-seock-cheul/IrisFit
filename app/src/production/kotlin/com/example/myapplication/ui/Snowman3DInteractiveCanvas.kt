@@ -85,7 +85,7 @@ data class ZodiacSnowmanSpec(
 object SnowmanZodiacCatalog {
     val originLumi: ZodiacSnowmanSpec = ZodiacSnowmanSpec(
         themeId = 0,
-        drawableRes = R.drawable.onboarding_lumi_3d,
+        drawableRes = R.drawable.lumi_origin_profile_3d,
         titleKey = "lumi_origin_00_title",
         accentColor = Color(0xFF34D399),
         accentDark = Color(0xFF059669),

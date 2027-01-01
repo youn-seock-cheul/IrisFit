@@ -59,9 +59,10 @@ import com.example.myapplication.data.GlobalCheerManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -91,6 +92,27 @@ import com.example.myapplication.ui.theme.irisColorScheme
 val LocalQuickProfileLauncher = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
+ * Maps Zodiac theme id (1..12) to its dedicated close-up square face portrait drawable.
+ * These portraits have a full pastel background and are used only for unlocked profile avatars;
+ * the gallery and 3D screens keep using the transparent RGBA full-body snowman_zodiac_XX art.
+ */
+private fun zodiacFaceDrawableResOrNull(themeId: Int): Int? = when (themeId) {
+    1 -> R.drawable.snowman_zodiac_face_01
+    2 -> R.drawable.snowman_zodiac_face_02
+    3 -> R.drawable.snowman_zodiac_face_03
+    4 -> R.drawable.snowman_zodiac_face_04
+    5 -> R.drawable.snowman_zodiac_face_05
+    6 -> R.drawable.snowman_zodiac_face_06
+    7 -> R.drawable.snowman_zodiac_face_07
+    8 -> R.drawable.snowman_zodiac_face_08
+    9 -> R.drawable.snowman_zodiac_face_09
+    10 -> R.drawable.snowman_zodiac_face_10
+    11 -> R.drawable.snowman_zodiac_face_11
+    12 -> R.drawable.snowman_zodiac_face_12
+    else -> null
+}
+
+/**
  * Circular cropped face portrait of one of the 12-Zodiac 3D Snowman characters.
  * Zooms cleanly onto the knitted-hat animal face in the upper-center of the artwork.
  */
@@ -115,6 +137,8 @@ fun ZodiacFaceAvatar(
     } else {
         spec.glowColor.copy(alpha = 0.30f)
     }
+    // Locked friends show only a clean single-color mystery silhouette (no face or colors leak).
+    val silhouetteColor = if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)
 
     Box(
         modifier = modifier
@@ -124,14 +148,29 @@ fun ZodiacFaceAvatar(
             .border(borderWidth, borderColor, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
-        val displayDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId) ?: spec.drawableRes
+        val moodDrawable = ProfileAvatarManager.moodDrawableResOrNull(themeId)
+        val faceDrawable = if (locked) null else zodiacFaceDrawableResOrNull(themeId)
+        val displayDrawable = when {
+            locked -> spec.drawableRes
+            moodDrawable != null -> moodDrawable
+            faceDrawable != null -> faceDrawable
+            else -> spec.drawableRes
+        }
+        // Unlocked square portraits (12-Zodiac close-up faces and No.00 3D Lumi) have a full pastel
+        // background, so they fill the rounded tile edge to edge. The 4 mood Lumi stickers and the
+        // locked single-color silhouettes stay fitted with breathing room around the artwork.
+        val fillTile = !locked && moodDrawable == null
         Image(
             painter = painterResource(id = displayDrawable),
             contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxSize(0.92f)
-                .alpha(if (locked) 0.32f else 1f)
+            contentScale = if (fillTile) ContentScale.Crop else ContentScale.Fit,
+            alpha = if (locked) 0.92f else 1f,
+            colorFilter = if (locked) {
+                ColorFilter.tint(silhouetteColor, BlendMode.SrcIn)
+            } else {
+                null
+            },
+            modifier = if (fillTile) Modifier.fillMaxSize() else Modifier.fillMaxSize(0.92f)
         )
     }
 }
