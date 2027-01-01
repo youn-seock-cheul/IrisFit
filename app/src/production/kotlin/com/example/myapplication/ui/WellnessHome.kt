@@ -609,6 +609,20 @@ fun EyePedometerCard(
             val summaryCardBg = if (isDark) Color(0xFF11211E).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.94f)
             val summaryCardBorder = if (isDark) Color.White.copy(alpha = 0.08f) else statusColor.copy(alpha = 0.22f)
             val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE2EDE8)
+            var showUsageBasisDialog by remember { mutableStateOf(false) }
+
+            if (showUsageBasisDialog) {
+                AlertDialog(
+                    onDismissRequest = { showUsageBasisDialog = false },
+                    title = { Text(sessionModel.tr("home_usage_basis_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                    text = { Text(sessionModel.tr("home_usage_basis_body"), fontSize = 13.sp, lineHeight = 19.sp) },
+                    confirmButton = {
+                        TextButton(onClick = { showUsageBasisDialog = false }) {
+                            Text(sessionModel.tr("btn_close"), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                )
+            }
 
             Surface(
                 color = summaryCardBg,
@@ -620,25 +634,44 @@ fun EyePedometerCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .testTag("home_usage_basis_row")
+                            .clickable { showUsageBasisDialog = true }
                             .padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_ms_analytics),
+                            contentDescription = null,
+                            tint = statusColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_ms_analytics),
-                                contentDescription = null,
-                                tint = statusColor,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = sessionModel.tr("home_battery_usage_row_label"),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = mutedTextColor
+                                )
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_ms_info),
+                                    contentDescription = sessionModel.tr("home_usage_basis_title"),
+                                    tint = mutedTextColor,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                             Text(
-                                text = sessionModel.tr("home_battery_usage_row_label"),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = mutedTextColor
+                                text = sessionModel.tr("home_usage_basis_short"),
+                                fontSize = 10.5.sp,
+                                lineHeight = 14.sp,
+                                color = mutedTextColor.copy(alpha = 0.85f)
                             )
                         }
                         Text(
