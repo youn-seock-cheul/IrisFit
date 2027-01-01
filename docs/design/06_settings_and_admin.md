@@ -3,7 +3,7 @@
 - **문서 ID**: `SPEC-06-SETTINGS`
 - **관련 파일**: `SettingsTab.kt`, `CareReminderSettings.kt`, `ColorToneDialog.kt`, `CareReminderScheduler.kt`, `BreakReminderScheduler.kt` (부분 미사용), `ProcessStartReminderRecovery.kt`, `PreferencesManager.kt`, `UserPreferencesRepository.kt`, `LanguageManager.kt`, `AppLocalization.kt` (`Ko/En/Ja/Es/Zh/Fr`), `AdminControlTowerDialog.kt`, `AdminDebugPanel.kt`, `AdminManager.kt`
 - **데드 코드 / 스텁**: `EyeComfortSettingsTab.kt`, `PrivacyPolicyDialog.kt` (중복 2부), `production/.../BlueLightFilterService.kt` (4라인 스텁), `debug/.../YouTubeDetectionAccessibilityService.kt` (즉시 `disableSelf()`)
-- **상태**: `[x]` 설정 상단 멤버십 카드·`(?)` 3종 툴팁·릴리스 버전 표기·6개국어(+51키 추가 동기화)·케어 알림·Debug 관리자 타워 완비 (AnalyticsManager 디바운스 가드 추가)
+- **상태**: `[x]` 설정 상단 멤버십 카드·`(?)` 3종 툴팁·릴리스 버전 표기·6개국어(각 1,661키 동기화, 2027-01-01 기준)·케어 알림·Debug 관리자 타워 완비 (AnalyticsManager 디바운스 가드 추가)
 
 ---
 
@@ -35,7 +35,7 @@
 
 * **케어 알림 (`CareReminderScheduler`)**: `SharedPreferences("care_reminder")` (`enabled`, `interval` ∈ `{20,40,60}`, `hours` ∈ `0..2`, `deadline`, `boot`). 비정확 알람 `setAndAllowWhileIdle`, 채널 `"care_reminders"` ID `2010`, 3액션(원근 열기 / 20분 뒤 / 끄기). `CareReminderReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`) + `ProcessStartReminderRecovery` 복구.
 * **다국어 (`AppLocalization`)**: `iris_fit_language_pref` / `key_language` (`UserPreferencesRepository`). 폴백: 선택 언어 → `En` → `Ko` → 키.
-  - **현행 키 동기화**: `Ko`/`En`/`Ja`/`Es`/`Zh`/`Fr` **6개 언어 키 100% 일치** (총 1,269라인, 60일 체험·전면 게이트·연간 `DEFERRED`·7상태·D-30..D-1 연장 결제 알림 42키 추가 + 구 90일/삭제 문구 전수 교체, `AppLocalizationTest` 143/143 통과).
+  - **현행 키 동기화**: `Ko`/`En`/`Ja`/`Es`/`Zh`/`Fr` **6개 언어 키 100% 일치** (2027-01-01 기준 각 **1,661키**; 60일 체험·전면 게이트·연간 `DEFERRED`·7상태·D-30..D-1 연장 결제 알림 키에 이어 2027-01-01 PR #61·#62·#63·#66·#70에서 `home_usage_basis_title`·`home_usage_basis_body`, `drain_rate_{normal,fast,saving,resting,paused}`, `battery_info_drain_hint`, 응원 성장 상한 문구를 반영하고 `home_usage_basis_short`를 삭제). `AppLocalizationTest`가 6개 언어 키 집합·`%d/%s` 포맷 인자·비한국어 한글 혼입을 검증한다.
 * **전체 삭제 (`clearAll()`)**: `CompletionRepository`, `MarkerPreferences`, `ColorTonePreferences`(`WHITE`), `eye_battery_measurement_v1`, `eye_exercise_prefs`, `iris_voice_mappings`, `eye_battery_snapshot_v1`, `care_reminder`, `break_reminder`, `EyeCheckHistoryStore`, `SnowmanGalleryManager`, `GlobalCheerManager.clearAllLocalCheerData`, `CareReminderScheduler.disable`, `IrisBuddyOverlayService.stop`, `AppFontScaleManager.reset`, `snowman_overflow_log.json`.
 
 ---

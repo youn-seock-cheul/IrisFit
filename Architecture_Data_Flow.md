@@ -1,6 +1,6 @@
 # IrisFit 애플리케이션 아키텍처 및 데이터 흐름 (Architecture & Data Flow)
 
-본 문서는 **2026-12-22 현행 소스 코드 기준**으로 IrisFit(`applicationId = com.irisfit.app`, `namespace = com.example.myapplication`, `minSdk = 33`, `targetSdk/compileSdk = 36`)의 빌드 소스셋, MVVM 계층 구조, 로컬/클라우드/결제 데이터 흐름을 정의하는 단일 진실 공급원(SSOT)입니다.
+본 문서는 **2026-12-22 현행 소스 코드 기준**(2027-01-01 PR #58~#70 반영)으로 IrisFit(`applicationId = com.irisfit.app`, `namespace = com.example.myapplication`, `minSdk = 33`, `targetSdk/compileSdk = 36`)의 빌드 소스셋, MVVM 계층 구조, 로컬/클라우드/결제 데이터 흐름을 정의하는 단일 진실 공급원(SSOT)입니다.
 
 ---
 
@@ -25,7 +25,7 @@ IrisFit은 출시용 프로덕션 코드와 카메라/실험용 디버그 코드
 * **`com.example.myapplication.ui`**: Jetpack Compose Material 3 기반 5탭 쉘(`MainScreen`), 화면(`HomeTab`, `GymTab`, `CheerTab`, `ProLoungeTab`, `SettingsTab`, `EyeExamScreen`, `EyeGymGameScreen`, `SmoothPursuitGameScreen`, `PaywallScreen`), 카드/팝업(`WellnessHome`, `RestHistoryCard`, `GoalAchievementCard`, `AiCoachBottomSheet`, `IrisQuickProfileDialog`, `SmartDistanceEyeCheckDialog`, `AdminControlTowerDialog`), 디자인 시스템(`IrisComponents`, `IrisAdaptiveLayout`).
 * **`com.example.myapplication.session`**: 핵심 비즈니스 로직 및 상태 관리
   - `GuidedSessionViewModel` (861라인 — 앱 전역 상태 허브)
-  - `EyeBatteryEngine` / `EyeBatteryCalculator` / `EyeBatterySnapshotStore` / `EyePedometerCalculator`
+  - `EyeBatteryEngine` / `EyeBatteryCalculator` / `EyeBatteryDrainRate`·`EyeBatteryDrainPause` / `EyeBatterySnapshotStore` / `EyePedometerCalculator`
   - `GuidedSession` / `WorkoutCompletion` / `CompletionRepository` / `FileCompletionStorage` (`guided_sessions_v1.txt`)
   - `AppLocalization` + 6개 국어 정적 맵 (`AppLocalization{Ko,En,Ja,Es,Zh,Fr}.kt` — 자동 번역 API 미사용, 순수 정적 맵 + `En → Ko` 폴백)
 * **`com.example.myapplication.ai`**: `GeminiNanoCoachManager` (ML Kit GenAI Prompt API + 6개 국어 응급 증상 가드레일 + 로컬 폴백), `LumiActionRouter` (14종 결정론적 명령 라우터).
@@ -54,6 +54,7 @@ flowchart LR
     Snap --> Widget["IrisFitWidget1Provider<br/>(BitmapWidgetProvider)"]
 ```
 
+* **1탭 `운전·거치 중` 일시정지 (2027-01-01 PR #70 `b8d9438`)**: 홈 배터리 카드의 소모 속도 배지(`EyeBatteryDrainRate`)를 탭하면 `GuidedSessionViewModel.toggleDrainPause()`가 실행된다. 일시정지 시작 시점의 가중 사용 분·자세 누적·시각을 `eye_battery_measurement_v1`의 `drain_pause_<date>_*` 키에 저장하고, 일시정지 중에는 `EyeBatteryDrainPause.effectiveWeightedMinutes()`가 가중 화면 사용 시간을 시작 시점으로 고정하며 자세 기록도 멈춘다. 해제 시 그 사이 누적분을 `excluded_weighted`/`excluded_screen`에 합산해 이후 계산에서 제외하고 스냅샷·위젯을 갱신한다.
 * **보안/로컬 원칙**: 화면 사용 시간, 자세 센서, Health Connect 수면/걸음, 휴식/훈련 기록, 온디바이스 Gemini Nano 대화 이력은 100% 기기 내부(`SharedPreferences`, `AtomicFile`, `allowBackup="false"`)에서만 처리되며 외부 서버로 송신되지 않습니다.
 
 ### 3.2 선택적 소셜 응원 파이프라인 (Firebase)
