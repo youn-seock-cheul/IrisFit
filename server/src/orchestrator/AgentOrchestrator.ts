@@ -4,6 +4,8 @@ import { SlackBlockKit, TriageCardParams } from "../slack/SlackBlockKit.js";
 import { GitHubClient } from "../github/GitHubClient.js";
 import { GeminiTriageAgent, TriageCategory, TriageResult } from "../ai/GeminiTriageAgent.js";
 import { ReplyService, UserReplyResult } from "../services/ReplyService.js";
+import { detectFeedbackLanguage } from "../ai/InsightsReportAgent.js";
+import type { OpsStore } from "../services/OpsStore.js";
 
 export type TicketStatus =
   | 'RECEIVED'
@@ -47,6 +49,9 @@ export interface OpsTicket {
   lastRecurrenceNote?: string;
   replyResult?: UserReplyResult;
   ackSent?: boolean;
+  lang?: string;
+  koTranslation?: string;
+  customReplies?: Array<{ sentAt: string; text: string; adminEmail: string; delivered: boolean }>;
   agentReport?: {
     planSummary?: string;
     designNotes?: string;
@@ -87,6 +92,7 @@ export class AgentOrchestrator {
   private storeFilePath: string;
   private monitoringWindowMs: number;
   private ticketSeq: number = 0;
+  private opsStore: OpsStore | null = null;
 
   constructor(
     githubClient?: GitHubClient,
@@ -118,11 +124,35 @@ export class AgentOrchestrator {
     }
   }
 
-  private saveTickets(): void {
+  public attachOpsStore(store: OpsStore): void {
+    this.opsStore = store;
+  }
+
+  public mergeRemoteTickets(remoteTickets: OpsTicket[]): number {
+    let merged = 0;
+    for (const rt of remoteTickets) {
+      const existing = this.tickets.get(rt.id);
+      if (!existing || (rt.updatedAt || "") > (existing.updatedAt || "")) {
+        this.tickets.set(rt.id, rt);
+        merged += 1;
+      }
+    }
+    if (merged > 0) {
+      this.saveTickets(false);
+    }
+    return merged;
+  }
+
+  private saveTickets(syncRemote: boolean = true): void {
     try {
       fs.mkdirSync(path.dirname(this.storeFilePath), { recursive: true });
       const items = Array.from(this.tickets.values());
       fs.writeFileSync(this.storeFilePath, JSON.stringify(items, null, 2), "utf8");
+      if (syncRemote && this.opsStore?.isFirestoreEnabled()) {
+        for (const t of items) {
+          this.opsStore.syncTicket(t);
+        }
+      }
     } catch (err) {
       console.warn("[AgentOrchestrator] Failed to persist tickets:", err);
     }
@@ -239,6 +269,7 @@ export class AgentOrchestrator {
       affectedComponent: triageResult.affectedComponent,
       suggestedUserReply: triageResult.suggestedUserReply,
       status: existingLeader ? existingLeader.status : 'TRIAGED',
+      lang: detectFeedbackLanguage(rawFeedback),
       createdAt: now,
       updatedAt: now
     };
@@ -606,5 +637,77 @@ export class AgentOrchestrator {
 
   listHeldTickets(): OpsTicket[] {
     return Array.from(this.tickets.values()).filter((t) => t.status === 'ON_HOLD');
+  }
+
+  updateTicketTranslation(ticketId: string, lang: string, koTranslation: string): OpsTicket | undefined {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket) return undefined;
+    ticket.lang = lang;
+    ticket.koTranslation = koTranslation;
+    ticket.updatedAt = new Date().toISOString();
+    this.saveTickets();
+    return ticket;
+  }
+
+  async sendCustomAdminReply(
+    ticketId: string,
+    replyText: string,
+    adminEmail: string
+  ): Promise<{ ok: boolean; detail: string; ticket?: OpsTicket }> {
+    const ticket = this.tickets.get(ticketId);
+    if (!ticket) return { ok: false, detail: `티켓 #${ticketId}를 찾을 수 없습니다.` };
+    const result = await this.replyService.sendCompletionReply({
+      ticketId: ticket.id,
+      source: ticket.source,
+      userContact: ticket.userContact,
+      reviewId: ticket.reviewId,
+      replyText
+    });
+    const now = new Date().toISOString();
+    ticket.replyResult = result;
+    ticket.suggestedUserReply = replyText;
+    ticket.customReplies = [
+      ...(ticket.customReplies || []),
+      { sentAt: now, text: replyText, adminEmail, delivered: result.sent }
+    ];
+    if (ticket.category === "NON_DEV" && result.sent) {
+      ticket.status = "COMPLETED";
+    }
+    ticket.updatedAt = now;
+    this.saveTickets();
+    return { ok: true, detail: result.detail, ticket };
+  }
+
+  createManualImprovementTicket(params: {
+    title: string;
+    component: string;
+    actionPlan: string;
+    priority: "P0" | "P1" | "P2";
+    adminEmail: string;
+  }): OpsTicket {
+    this.ticketSeq += 1;
+    const now = new Date().toISOString();
+    const id = `TK-IMP-${Date.now().toString().slice(-6)}-${this.ticketSeq}`;
+    const ticket: OpsTicket = {
+      id,
+      source: "GMAIL",
+      category: "DEV",
+      topicKey: `improvement_${params.component.toLowerCase().replace(/[^a-z0-9가-힣]+/g, "_")}`,
+      rawFeedback: `[종합 리포트 개선 과제] ${params.title}\n${params.actionPlan}`,
+      koTranslation: `[종합 리포트 개선 과제] ${params.title}\n${params.actionPlan}`,
+      lang: "ko",
+      userContact: params.adminEmail,
+      severity: params.priority,
+      requirementAnalysis: params.title,
+      rootCauseAnalysis: "주간/월간 AI 종합 리포트에서 도출된 우선순위 개선 과제",
+      proposedFix: params.actionPlan,
+      affectedComponent: params.component || "기타",
+      status: "TRIAGED",
+      createdAt: now,
+      updatedAt: now
+    };
+    this.tickets.set(ticket.id, ticket);
+    this.saveTickets();
+    return ticket;
   }
 }

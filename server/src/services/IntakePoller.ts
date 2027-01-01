@@ -139,11 +139,13 @@ export class IntakePoller {
         const emailMatch = from.match(/<([^>]+)>/);
         const userContact = emailMatch ? emailMatch[1] : from;
         const snippet = detail.data.snippet || "";
+        const fullBody = this.extractPlainTextBody(detail.data.payload);
+        const effectiveText = (fullBody || snippet).trim().slice(0, 2500);
         const crashLog = await this.extractSafeDiagLogFromParts(gmail, msgId, detail.data.payload);
 
         await this.onFeedback({
           source: "GMAIL",
-          rawFeedback: `[제목: ${subject}] ${snippet}`,
+          rawFeedback: `[제목: ${subject}] ${effectiveText}`,
           userContact,
           crashLog
         });
@@ -156,6 +158,56 @@ export class IntakePoller {
       console.warn("[IntakePoller] Gmail poll failed:", err);
     }
     return ingested;
+  }
+
+  private extractPlainTextBody(payload: any): string {
+    if (!payload) return "";
+    const decodeBase64Url = (raw?: string | null): string => {
+      if (!raw) return "";
+      try {
+        const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+        return Buffer.from(b64, "base64").toString("utf8");
+      } catch {
+        return "";
+      }
+    };
+
+    const collect = (node: any, preferMime: string): string => {
+      if (!node) return "";
+      const mime = String(node.mimeType || "").toLowerCase();
+      if (mime === preferMime && node.body?.data) {
+        return decodeBase64Url(node.body.data);
+      }
+      if (Array.isArray(node.parts)) {
+        for (const p of node.parts) {
+          const found = collect(p, preferMime);
+          if (found.trim()) return found;
+        }
+      }
+      return "";
+    };
+
+    const plain = collect(payload, "text/plain");
+    if (plain.trim()) {
+      return plain.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+    const html = collect(payload, "text/html");
+    if (html.trim()) {
+      return html
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/p>/gi, "\n")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/[ \t]{2,}/g, " ")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+    return "";
   }
 
   private async markGmailAsRead(
