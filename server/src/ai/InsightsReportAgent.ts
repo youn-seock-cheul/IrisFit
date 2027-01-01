@@ -2,6 +2,9 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import type { OpsTicket } from "../orchestrator/AgentOrchestrator.js";
 import type {
   OpsBugItem,
+  OpsChurnReason,
+  OpsConversionAction,
+  OpsConversionInsight,
   OpsFeatureCluster,
   OpsImprovementAction,
   OpsInsightReport
@@ -333,5 +336,180 @@ ${clusterRows}
 |---|---|---|---|---|
 ${roadmapRows}
 `;
+  }
+
+  public async generateConversionChurnInsights(params: {
+    funnel: {
+      totalUsers: number;
+      trialUsers: number;
+      paidUsers: number;
+      paidMonthly: number;
+      paidYearly: number;
+      expiredUsers: number;
+      conversionRatePct: number;
+      churnRatePct: number;
+    };
+    byReason: Record<string, number>;
+    usageSummary: {
+      avgEyeBattery: number;
+      avgRests: number;
+      avgGymSessions: number;
+      outingAdoptionPct: number;
+      avgLumiFriends: number;
+    };
+    recentComments: OpsChurnReason[];
+    createdBy: string;
+  }): Promise<OpsConversionInsight> {
+    const now = new Date();
+    const id = `CNV-${now.toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
+
+    let headline = "";
+    let summary = "";
+    let conversionFindings: string[] = [];
+    let churnFindings: string[] = [];
+    let actionPlans: OpsConversionAction[] = [];
+
+    const reasonNamesKo: Record<string, string> = {
+      PRICE: "가격 부담",
+      LOW_USAGE: "사용 빈도 저조",
+      MISSING_FEATURE: "원하는 기능 부족",
+      BUG_OR_UX: "오류·UX 불편",
+      OTHER: "기타"
+    };
+
+    const hasSignal = params.funnel.totalUsers > 0 || params.recentComments.length > 0;
+    if (this.genAI && hasSignal) {
+      const commentLines = params.recentComments
+        .slice(0, 25)
+        .map(
+          (c, i) =>
+            `${i + 1}. [${c.eventType}/${c.reasonCode}/${c.appLang}/${c.activeBasePlanId}] 사용일 ${c.daysUsed}일, 휴식 ${c.totalRests}회, 배터리 ${c.eyeBatteryScore}%: "${(c.koTranslation || c.comment || "(사유 선택만)").slice(0, 140)}"`
+        )
+        .join("\n");
+
+      const prompt = `당신은 글로벌 구독형 눈 웰니스 앱 "IrisFit"의 그로스(Growth) 및 구독 전환/이탈 분석 총괄 PM입니다.
+아래 유료 전환 퍼널, 다각적 앱 사용 패턴, 그리고 해지/이탈 사유 데이터를 종합 분석해 한국어로 JSON 응답을 작성하세요.
+의료적 진단/치료 표현은 절대 금지하고, 웰니스·습관·UX·가격/플랜 경험 관점에서 실행 가능한 개선 방안을 제시하세요.
+
+[전환 퍼널]
+- 전체 사용자: ${params.funnel.totalUsers}명 (무료체험 ${params.funnel.trialUsers}명 / 유료구독 ${params.funnel.paidUsers}명 [월간 ${params.funnel.paidMonthly}, 연간 ${params.funnel.paidYearly}] / 만료 ${params.funnel.expiredUsers}명)
+- 체험→유료 전환율: ${params.funnel.conversionRatePct}%
+- 이탈 이벤트 비율: ${params.funnel.churnRatePct}%
+
+[사용 패턴 평균]
+- 평균 눈 배터리: ${params.usageSummary.avgEyeBattery}%, 평균 눈 휴식: ${params.usageSummary.avgRests}회, 평균 눈 운동: ${params.usageSummary.avgGymSessions}회
+- 눈먼지 외출모드 사용률: ${params.usageSummary.outingAdoptionPct}%, 평균 루미프렌즈 수집: ${params.usageSummary.avgLumiFriends}종
+
+[이탈 사유 분포]
+${JSON.stringify(params.byReason)}
+
+[최근 이탈 코멘트]
+${commentLines || "(코멘트 없음)"}
+
+반드시 아래 JSON 스키마만 출력하세요:
+{
+  "headline": "한 줄 핵심 인사이트 제목",
+  "summary": "2~3문장의 전환율·이탈 원인 종합 요약",
+  "conversionFindings": ["무료→유료 전환율 개선 포인트 2~3개"],
+  "churnFindings": ["유료/체험 이탈 핵심 원인 2~3개"],
+  "actionPlans": [
+    {
+      "id": "ACT-1",
+      "title": "구체적 개선 과제 제목",
+      "priority": "P0|P1|P2",
+      "expectedImpact": "예: 체험→유료 전환율 +3~5%p 또는 30일 유지율 개선",
+      "component": "PaywallScreen|HomeTab|GymTab|SettingsTab|OutingMode|Onboarding",
+      "detail": "앱에서 바로 적용할 수 있는 구체적 실행 방안"
+    }
+  ]
+}`;
+
+      const raw = await this.generateText(prompt, true);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          headline = String(parsed.headline || "");
+          summary = String(parsed.summary || "");
+          if (Array.isArray(parsed.conversionFindings)) {
+            conversionFindings = parsed.conversionFindings.slice(0, 4).map(String);
+          }
+          if (Array.isArray(parsed.churnFindings)) {
+            churnFindings = parsed.churnFindings.slice(0, 4).map(String);
+          }
+          if (Array.isArray(parsed.actionPlans)) {
+            actionPlans = parsed.actionPlans.slice(0, 5).map((a: any, idx: number) => ({
+              id: String(a.id || `CNV-ACT-${idx + 1}`),
+              title: String(a.title || "전환/이탈 개선 과제"),
+              priority: (["P0", "P1", "P2"].includes(a.priority) ? a.priority : "P1") as "P0" | "P1" | "P2",
+              expectedImpact: String(a.expectedImpact || "전환율·리텐션 개선"),
+              component: String(a.component || "PaywallScreen"),
+              detail: String(a.detail || "")
+            }));
+          }
+        } catch (err) {
+          console.warn("[InsightsReportAgent] conversion insights JSON parse fallback:", err);
+        }
+      }
+    }
+
+    // Deterministic fallback
+    if (!headline) {
+      const topReasonEntry = Object.entries(params.byReason).sort((a, b) => b[1] - a[1])[0];
+      const topReasonLabel = topReasonEntry ? `${reasonNamesKo[topReasonEntry[0]] || topReasonEntry[0]}(${topReasonEntry[1]}건)` : "데이터 수집 대기";
+      headline = params.recentComments.length > 0
+        ? `최다 이탈 사유 '${topReasonLabel}' 집중 개선 및 체험 D-7 리마인드 강화`
+        : "초기 전환·이탈 데이터 수집 준비 완료 — 출시 직후 7일 리텐션·페이월 점검 권장";
+    }
+    if (!summary) {
+      summary = `현재 추적된 전체 사용자 ${params.funnel.totalUsers}명 기준 체험→유료 전환율은 ${params.funnel.conversionRatePct}%, 누적 이탈 피드백은 ${params.recentComments.length}건입니다. 눈먼지 외출모드 사용률(${params.usageSummary.outingAdoptionPct}%)과 1주차 루틴 안착 여부가 유료 전환의 핵심 선행 지표로 작동합니다.`;
+    }
+    if (conversionFindings.length === 0) {
+      conversionFindings = [
+        `무료체험(${params.funnel.trialUsers}명) 중 눈 휴식·외출모드(사용률 ${params.usageSummary.outingAdoptionPct}%)를 첫 3일 내 경험한 사용자의 전환 가능성이 높습니다.`,
+        `유료 구독 중 연간 플랜 비중(${params.funnel.paidUsers > 0 ? Math.round((params.funnel.paidYearly / params.funnel.paidUsers) * 100) : 0}%)을 높이기 위해 체험 D-7 시점 월간 vs 연간 절약 비교 안내를 강화할 수 있습니다.`
+      ];
+    }
+    if (churnFindings.length === 0) {
+      const topReasonEntry = Object.entries(params.byReason).sort((a, b) => b[1] - a[1])[0];
+      churnFindings = topReasonEntry
+        ? [
+            `이탈 피드백 중 '${reasonNamesKo[topReasonEntry[0]] || topReasonEntry[0]}' 비중이 가장 높습니다(${topReasonEntry[1]}건).`,
+            `평균 눈 휴식 횟수(${params.usageSummary.avgRests}회)가 낮은 구간에서 해지가 발생하기 쉬워 20초 즉석 휴식 리마인드 최적화가 효과적입니다.`
+          ]
+        : [
+            "아직 수집된 이탈 사유가 없습니다. 앱의 구독 관리·데이터 초기화 화면에서 1-Tap 선택형 사유가 자동 수집됩니다."
+          ];
+    }
+    if (actionPlans.length === 0) {
+      actionPlans = [
+        {
+          id: "CNV-ACT-1",
+          title: "무료체험 D-3 핵심 기능(눈먼지·위젯) 안착 가이드 강화",
+          priority: "P1",
+          expectedImpact: "초기 이탈률 감소 및 체험→유료 전환율 개선",
+          component: "HomeTab",
+          detail: "첫 3일 동안 홈 위젯 추가와 눈먼지 외출모드 체험을 완료한 사용자에게 루미 축하 배너와 맞춤형 눈 배터리 리포트를 노출합니다."
+        },
+        {
+          id: "CNV-ACT-2",
+          title: "가격 부담 이탈군 대상 연간 48% 절약 리마인드 안내",
+          priority: "P2",
+          expectedImpact: "월간→연간 업그레이드 전환 확대",
+          component: "PaywallScreen",
+          detail: "체험 만료 3일 전 D-3 시점에 하루 커피 한 잔보다 저렴한 연간 플랜 혜택을 투명하게 안내합니다."
+        }
+      ];
+    }
+
+    return {
+      id,
+      createdAt: now.toISOString(),
+      createdBy: params.createdBy,
+      headline,
+      summary,
+      conversionFindings,
+      churnFindings,
+      actionPlans
+    };
   }
 }

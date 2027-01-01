@@ -1653,5 +1653,15 @@ internal val stringsFr: Map<String, String> = mapOf(
     "train_dir_forward" to "Horaire",
     "train_dir_reverse" to "Antihoraire",
     "cheer_custom_msg_label" to "Message personnalisé (optionnel)",
-    "cheer_custom_msg_hint" to "Saisissez ici pour envoyer votre texte au lieu du modèle"
+    "cheer_custom_msg_hint" to "Saisissez ici pour envoyer votre texte au lieu du modèle",
+    "churn_dialog_title" to "Un rapide avis avant de continuer ? (Optionnel)",
+    "churn_dialog_sub" to "Vous pouvez passer et continuer immédiatement. Vos retours nous aident à améliorer IrisFit.",
+    "churn_reason_price" to "Le tarif me semble un peu élevé",
+    "churn_reason_low_usage" to "Je ne l'utilise pas assez souvent",
+    "churn_reason_missing_feature" to "Il manque des fonctions utiles",
+    "churn_reason_bug_ux" to "Bugs ou problèmes d'ergonomie",
+    "churn_reason_other" to "Autre raison",
+    "churn_comment_hint" to "Ajoutez un commentaire si vous le souhaitez (optionnel)",
+    "churn_skip_continue" to "Passer et continuer",
+    "churn_submit_continue" to "Envoyer et continuer"
 )

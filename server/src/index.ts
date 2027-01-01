@@ -8,7 +8,15 @@ import { IntakePoller } from "./services/IntakePoller.js";
 import { TelegramBotAdapter } from "./telegram/TelegramBotAdapter.js";
 import { renderDashboardHtml } from "./ui/DashboardHtml.js";
 import { renderAdminConsoleHtml } from "./ui/AdminConsoleHtml.js";
-import { OpsStore, requireAdminAuth, getAdminAuthStatus, AdminPrincipal } from "./services/OpsStore.js";
+import {
+  OpsStore,
+  OpsUserSummary,
+  OpsChurnReason,
+  OpsExpenseItem,
+  requireAdminAuth,
+  getAdminAuthStatus,
+  AdminPrincipal
+} from "./services/OpsStore.js";
 import { InsightsReportAgent, detectFeedbackLanguage } from "./ai/InsightsReportAgent.js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
@@ -338,7 +346,332 @@ app.get("/api/admin/auth/status", (_req: Request, res: Response) => {
   res.json(getAdminAuthStatus());
 });
 
-app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) => {
+const MONTHLY_PRICE_USD = 3.99;
+const YEARLY_PRICE_USD = 24.99;
+const PLAY_FEE_RATE = 0.15; // Google Play 15% reduced service fee tier
+
+function computeUserAnalytics(users: OpsUserSummary[]) {
+  const nowMs = Date.now();
+  const day7Ms = 7 * 24 * 60 * 60 * 1000;
+  const day30Ms = 30 * 24 * 60 * 60 * 1000;
+
+  let active7d = 0;
+  let active30d = 0;
+  let trialUsers = 0;
+  let paidUsers = 0;
+  let paidMonthly = 0;
+  let paidYearly = 0;
+  let expiredUsers = 0;
+  let freeUsers = 0;
+
+  let sumBattery = 0;
+  let sumRests = 0;
+  let sumGym = 0;
+  let sumCheckups = 0;
+  let sumStreak = 0;
+  let sumLumiFriends = 0;
+  let outingUsers = 0;
+
+  const byLang: Record<string, number> = {};
+  const byCountry: Record<string, number> = {};
+  const byPlanStatus: Record<string, number> = {};
+  const byBasePlan: Record<string, number> = {};
+  const byAppVersion: Record<string, number> = {};
+  const byFontScale: Record<string, number> = {};
+  const byColorTone: Record<string, number> = {};
+  const byGeminiNano: Record<string, number> = {};
+
+  for (const u of users) {
+    const ts = Date.parse(u.lastActiveAt || "");
+    if (!Number.isNaN(ts)) {
+      if (nowMs - ts <= day7Ms) active7d++;
+      if (nowMs - ts <= day30Ms) active30d++;
+    }
+    const st = (u.subscriptionStatus || "NONE").toUpperCase();
+    byPlanStatus[st] = (byPlanStatus[st] || 0) + 1;
+    if (st === "PAID_ACTIVE" || st === "ACTIVE" || st === "GRACE_PERIOD") {
+      paidUsers++;
+      const plan = (u.activeBasePlanId || "monthly").toLowerCase();
+      if (plan.includes("year") || plan.includes("annual")) {
+        paidYearly++;
+        byBasePlan.yearly = (byBasePlan.yearly || 0) + 1;
+      } else {
+        paidMonthly++;
+        byBasePlan.monthly = (byBasePlan.monthly || 0) + 1;
+      }
+    } else if (st === "TRIAL_ACTIVE" || st === "TRIAL") {
+      trialUsers++;
+      byBasePlan.trial = (byBasePlan.trial || 0) + 1;
+    } else if (st === "EXPIRED" || st === "REVOKED" || st === "CANCELED") {
+      expiredUsers++;
+      byBasePlan.expired = (byBasePlan.expired || 0) + 1;
+    } else {
+      freeUsers++;
+      byBasePlan.free = (byBasePlan.free || 0) + 1;
+    }
+
+    const lang = u.appLang || "ko";
+    const country = u.countryCode || "ZZ";
+    const ver = u.appVersionName || "-";
+    const font = u.fontScaleStep || "NORMAL";
+    const tone = u.colorTone || "WHITE";
+    const nano = u.geminiNanoState || "UNKNOWN";
+
+    byLang[lang] = (byLang[lang] || 0) + 1;
+    byCountry[country] = (byCountry[country] || 0) + 1;
+    byAppVersion[ver] = (byAppVersion[ver] || 0) + 1;
+    byFontScale[font] = (byFontScale[font] || 0) + 1;
+    byColorTone[tone] = (byColorTone[tone] || 0) + 1;
+    byGeminiNano[nano] = (byGeminiNano[nano] || 0) + 1;
+
+    sumBattery += u.eyeBatteryScore || 0;
+    sumRests += u.totalRests || 0;
+    sumGym += u.totalGymSessions || 0;
+    sumCheckups += u.totalCheckups || 0;
+    sumStreak += u.streakDays || 0;
+    sumLumiFriends += u.lumiFriendsCount || 0;
+    if (u.outingModeEnabled) outingUsers++;
+  }
+
+  const n = users.length;
+  return {
+    totalUsers: n,
+    active7d,
+    active30d,
+    trialUsers,
+    paidUsers,
+    paidMonthly,
+    paidYearly,
+    expiredUsers,
+    freeUsers,
+    avgEyeBattery: n > 0 ? Math.round(sumBattery / n) : 0,
+    avgRests: n > 0 ? Number((sumRests / n).toFixed(1)) : 0,
+    avgGymSessions: n > 0 ? Number((sumGym / n).toFixed(1)) : 0,
+    avgCheckups: n > 0 ? Number((sumCheckups / n).toFixed(1)) : 0,
+    avgStreakDays: n > 0 ? Number((sumStreak / n).toFixed(1)) : 0,
+    avgLumiFriends: n > 0 ? Number((sumLumiFriends / n).toFixed(1)) : 0,
+    outingAdoptionPct: n > 0 ? Math.round((outingUsers / n) * 100) : 0,
+    featureUsageTotals: {
+      rests: sumRests,
+      gym: sumGym,
+      checkups: sumCheckups,
+      outingUsers
+    },
+    byLang,
+    byCountry,
+    byPlanStatus,
+    byBasePlan,
+    byAppVersion,
+    byFontScale,
+    byColorTone,
+    byGeminiNano
+  };
+}
+
+function computeConversionAndChurn(users: OpsUserSummary[], churnReasons: OpsChurnReason[]) {
+  const analytics = computeUserAnalytics(users);
+  const trialOrPaidPool = analytics.trialUsers + analytics.paidUsers + analytics.expiredUsers;
+  const conversionRatePct = trialOrPaidPool > 0
+    ? Number(((analytics.paidUsers / trialOrPaidPool) * 100).toFixed(1))
+    : 0;
+  const yearlySharePct = analytics.paidUsers > 0
+    ? Number(((analytics.paidYearly / analytics.paidUsers) * 100).toFixed(1))
+    : 0;
+  const churnEvents = churnReasons.length;
+  const churnRatePct = trialOrPaidPool > 0
+    ? Number(((churnEvents / trialOrPaidPool) * 100).toFixed(1))
+    : 0;
+
+  const byReason: Record<string, number> = {
+    PRICE: 0,
+    LOW_USAGE: 0,
+    MISSING_FEATURE: 0,
+    BUG_OR_UX: 0,
+    OTHER: 0
+  };
+  const byEventType: Record<string, number> = {};
+  const byLang: Record<string, number> = {};
+  let sumDays = 0;
+  let sumBattery = 0;
+
+  for (const c of churnReasons) {
+    byReason[c.reasonCode] = (byReason[c.reasonCode] || 0) + 1;
+    byEventType[c.eventType] = (byEventType[c.eventType] || 0) + 1;
+    byLang[c.appLang || "ko"] = (byLang[c.appLang || "ko"] || 0) + 1;
+    sumDays += c.daysUsed || 0;
+    sumBattery += c.eyeBatteryScore || 0;
+  }
+
+  return {
+    funnel: {
+      totalUsers: analytics.totalUsers,
+      trialUsers: analytics.trialUsers,
+      paidUsers: analytics.paidUsers,
+      paidMonthly: analytics.paidMonthly,
+      paidYearly: analytics.paidYearly,
+      expiredUsers: analytics.expiredUsers,
+      churnEvents,
+      conversionRatePct,
+      yearlySharePct,
+      churnRatePct
+    },
+    byReason,
+    byEventType,
+    byLang,
+    avgDaysUsedBeforeChurn: churnEvents > 0 ? Number((sumDays / churnEvents).toFixed(1)) : 0,
+    avgBatteryBeforeChurn: churnEvents > 0 ? Math.round(sumBattery / churnEvents) : 0,
+    usageSummary: {
+      avgEyeBattery: analytics.avgEyeBattery,
+      avgRests: analytics.avgRests,
+      avgGymSessions: analytics.avgGymSessions,
+      outingAdoptionPct: analytics.outingAdoptionPct,
+      avgLumiFriends: analytics.avgLumiFriends
+    }
+  };
+}
+
+function computeFinanceSummary(
+  users: OpsUserSummary[],
+  expenses: OpsExpenseItem[],
+  focusYear: number,
+  usdToKrw: number
+) {
+  const analytics = computeUserAnalytics(users);
+  const mrrGrossUsd = Number(
+    (analytics.paidMonthly * MONTHLY_PRICE_USD + analytics.paidYearly * (YEARLY_PRICE_USD / 12)).toFixed(2)
+  );
+  const arrGrossUsd = Number((mrrGrossUsd * 12).toFixed(2));
+  const playFeeMrrUsd = Number((mrrGrossUsd * PLAY_FEE_RATE).toFixed(2));
+  const netMrrUsd = Number((mrrGrossUsd - playFeeMrrUsd).toFixed(2));
+  const netArrUsd = Number((netMrrUsd * 12).toFixed(2));
+
+  const mrrGrossKrw = Math.round(mrrGrossUsd * usdToKrw);
+  const netMrrKrw = Math.round(netMrrUsd * usdToKrw);
+  const netArrKrw = Math.round(netArrUsd * usdToKrw);
+  const playFeeMrrKrw = Math.round(playFeeMrrUsd * usdToKrw);
+
+  const byCategoryKrw: Record<string, number> = {
+    CLOUD: 0,
+    AI_API: 0,
+    ADS_GOOGLE: 0,
+    ADS_SNS: 0,
+    ETC: 0
+  };
+  let totalExpenseKrw = 0;
+  let marketingSpendKrw = 0;
+  let infraSpendKrw = 0;
+
+  const monthlyExpensesKrw = Array(12).fill(0);
+  for (const e of expenses) {
+    const krw = e.amountKrw || Math.round((e.amountUsd || 0) * usdToKrw);
+    totalExpenseKrw += krw;
+    byCategoryKrw[e.category] = (byCategoryKrw[e.category] || 0) + krw;
+    if (e.category === "ADS_GOOGLE" || e.category === "ADS_SNS") {
+      marketingSpendKrw += krw;
+    } else {
+      infraSpendKrw += krw;
+    }
+    if (e.month.startsWith(`${focusYear}-`)) {
+      const m = Number(e.month.slice(5, 7));
+      if (m >= 1 && m <= 12) monthlyExpensesKrw[m - 1] += krw;
+    }
+  }
+
+  const totalExpenseUsd = Number((totalExpenseKrw / usdToKrw).toFixed(2));
+  const currentMonthIdx = new Date().getFullYear() === focusYear ? new Date().getMonth() : 11;
+  const currentMonthExpenseKrw = monthlyExpensesKrw[currentMonthIdx] || 0;
+  const currentMonthNetProfitKrw = netMrrKrw - currentMonthExpenseKrw;
+  const ytdEstimatedNetRevKrw = netMrrKrw * (currentMonthIdx + 1);
+  const ytdNetProfitKrw = ytdEstimatedNetRevKrw - totalExpenseKrw;
+
+  const estimatedCacKrw = analytics.paidUsers > 0 ? Math.round(marketingSpendKrw / analytics.paidUsers) : 0;
+  const estimatedRoasPct = marketingSpendKrw > 0
+    ? Number(((ytdEstimatedNetRevKrw / marketingSpendKrw) * 100).toFixed(1))
+    : 0;
+  const arpuUsd = analytics.paidUsers > 0 ? Number((mrrGrossUsd / analytics.paidUsers).toFixed(2)) : 0;
+
+  const monthlySeries = Array.from({ length: 12 }, (_, idx) => {
+    const monthStr = `${focusYear}-${String(idx + 1).padStart(2, "0")}`;
+    const revKrw = idx <= currentMonthIdx ? netMrrKrw : 0;
+    const expKrw = monthlyExpensesKrw[idx] || 0;
+    return {
+      month: monthStr,
+      netRevenueKrw: revKrw,
+      expenseKrw: expKrw,
+      netProfitKrw: revKrw - expKrw
+    };
+  });
+
+  return {
+    usdToKrw,
+    playFeeRatePct: Math.round(PLAY_FEE_RATE * 100),
+    pricing: {
+      monthlyUsd: MONTHLY_PRICE_USD,
+      yearlyUsd: YEARLY_PRICE_USD
+    },
+    subscribers: {
+      paidTotal: analytics.paidUsers,
+      paidMonthly: analytics.paidMonthly,
+      paidYearly: analytics.paidYearly,
+      trialActive: analytics.trialUsers
+    },
+    revenue: {
+      mrrGrossUsd,
+      mrrGrossKrw,
+      playFeeMrrUsd,
+      playFeeMrrKrw,
+      netMrrUsd,
+      netMrrKrw,
+      arrGrossUsd,
+      netArrUsd,
+      netArrKrw,
+      arpuUsd
+    },
+    expensesSummary: {
+      totalExpenseKrw,
+      totalExpenseUsd,
+      marketingSpendKrw,
+      infraSpendKrw,
+      currentMonthExpenseKrw,
+      byCategoryKrw
+    },
+    profitability: {
+      currentMonthNetProfitKrw,
+      ytdEstimatedNetRevKrw,
+      ytdNetProfitKrw,
+      estimatedCacKrw,
+      estimatedRoasPct
+    },
+    monthlySeries
+  };
+}
+
+app.post("/webhook/churn-reason", (req: Request, res: Response) => {
+  const b = req.body || {};
+  const evRaw = String(b.eventType || "CANCEL_SUBSCRIPTION").toUpperCase();
+  const rcRaw = String(b.reasonCode || "OTHER").toUpperCase();
+  const comment = String(b.comment || "").trim().slice(0, 400);
+  const detectedLang = String(b.appLang || (comment ? detectFeedbackLanguage(comment) : "ko")).toLowerCase().slice(0, 8);
+
+  const entry = opsStore.addChurnReason({
+    uid: b.uid ? String(b.uid).slice(0, 80) : undefined,
+    eventType: (["CANCEL_SUBSCRIPTION", "DELETE_DATA", "OTHER"].includes(evRaw) ? evRaw : "OTHER") as OpsChurnReason["eventType"],
+    reasonCode: (["PRICE", "LOW_USAGE", "MISSING_FEATURE", "BUG_OR_UX", "OTHER"].includes(rcRaw) ? rcRaw : "OTHER") as OpsChurnReason["reasonCode"],
+    comment,
+    appLang: detectedLang,
+    countryCode: String(b.countryCode || "ZZ").toUpperCase().slice(0, 8),
+    subscriptionStatus: String(b.subscriptionStatus || "NONE").slice(0, 32),
+    activeBasePlanId: String(b.activeBasePlanId || "none").slice(0, 32),
+    daysUsed: Number(b.daysUsed || 0),
+    eyeBatteryScore: Number(b.eyeBatteryScore || 0),
+    totalRests: Number(b.totalRests || 0),
+    totalGymSessions: Number(b.totalGymSessions || 0)
+  });
+
+  res.json({ ok: true, id: entry.id });
+});
+
+app.get("/api/admin/overview", requireAdminAuth, async (req: Request, res: Response) => {
   const admin = (req as any).adminPrincipal as AdminPrincipal;
   const all = orchestrator.listTickets();
   const allLeaders = all.filter((t) => !t.groupLeaderId);
@@ -448,6 +781,15 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
     previousMonthly: prevRow?.monthlyCounts || Array(12).fill(0)
   };
 
+  const { users, source: userSource } = await opsStore.listAppUsersFromFirestore();
+  const userAnalytics = computeUserAnalytics(users);
+  const churnData = computeConversionAndChurn(users, opsStore.listChurnReasons());
+  const usdKrw = Number(process.env.USD_TO_KRW || 1400);
+  const yearExpenses = opsStore.listExpenses(selectedYear);
+  const financeSummary = computeFinanceSummary(users, yearExpenses, focusYear, usdKrw);
+  const latestReport = opsStore.listReports()[0] || null;
+  const latestConvInsight = opsStore.listConversionInsights()[0] || null;
+
   res.json({
     admin,
     server: {
@@ -463,8 +805,218 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
     counts,
     bySource,
     byLanguage,
-    byCategory
+    byCategory,
+    userSource,
+    userAnalytics,
+    conversionSnapshot: {
+      funnel: churnData.funnel,
+      byReason: churnData.byReason,
+      latestInsightHeadline: latestConvInsight?.headline || null
+    },
+    financeSnapshot: {
+      usdToKrw: financeSummary.usdToKrw,
+      netMrrKrw: financeSummary.revenue.netMrrKrw,
+      netMrrUsd: financeSummary.revenue.netMrrUsd,
+      netArrKrw: financeSummary.revenue.netArrKrw,
+      netArrUsd: financeSummary.revenue.netArrUsd,
+      totalExpenseKrw: financeSummary.expensesSummary.totalExpenseKrw,
+      currentMonthNetProfitKrw: financeSummary.profitability.currentMonthNetProfitKrw,
+      estimatedRoasPct: financeSummary.profitability.estimatedRoasPct,
+      monthlySeries: financeSummary.monthlySeries
+    },
+    reportSnapshot: {
+      reportCount: opsStore.listReports().length,
+      latestTitle: latestReport?.periodLabel || null,
+      latestSummary: latestReport?.executiveSummary || null,
+      openActions: latestReport?.improvementRoadmap?.filter((a) => !a.convertedTicketId).length || 0
+    }
   });
+});
+
+app.get("/api/admin/users", requireAdminAuth, async (req: Request, res: Response) => {
+  const forceRefresh = String(req.query.refresh || "") === "1";
+  const { users, source } = await opsStore.listAppUsersFromFirestore(forceRefresh);
+  const analytics = computeUserAnalytics(users);
+
+  const search = String(req.query.search || "").trim().toLowerCase();
+  const langFilter = String(req.query.lang || "ALL").trim().toLowerCase();
+  const statusFilter = String(req.query.status || "ALL").trim().toUpperCase();
+  const countryFilter = String(req.query.country || "ALL").trim().toUpperCase();
+
+  const filtered = users.filter((u) => {
+    if (langFilter !== "all" && u.appLang.toLowerCase() !== langFilter) return false;
+    if (statusFilter !== "ALL" && u.subscriptionStatus.toUpperCase() !== statusFilter) return false;
+    if (countryFilter !== "ALL" && u.countryCode.toUpperCase() !== countryFilter) return false;
+    if (search) {
+      const hay = `${u.uid} ${u.emailMasked} ${u.countryCode} ${u.appLang} ${u.deviceModel} ${u.appVersionName}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  res.json({
+    source,
+    analytics,
+    totalFiltered: filtered.length,
+    users: filtered.slice(0, 200)
+  });
+});
+
+app.get("/api/admin/churn", requireAdminAuth, async (_req: Request, res: Response) => {
+  const { users, source } = await opsStore.listAppUsersFromFirestore();
+  const reasons = opsStore.listChurnReasons();
+  const summary = computeConversionAndChurn(users, reasons);
+  res.json({
+    source,
+    ...summary,
+    reasons: reasons.slice(0, 150),
+    insights: opsStore.listConversionInsights()
+  });
+});
+
+app.post("/api/admin/churn/:id/translate", requireAdminAuth, async (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const id = String(req.params.id || "");
+  const target = opsStore.listChurnReasons().find((c) => c.id === id);
+  if (!target) {
+    res.status(404).json({ error: "이탈 피드백을 찾을 수 없습니다." });
+    return;
+  }
+  const result = await insightsAgent.translateFeedbackToKorean(target.comment || "");
+  opsStore.updateChurnTranslation(id, result.koTranslation);
+  opsStore.recordAudit(admin.email, "TRANSLATE_CHURN", id, `이탈 사유(${result.lang}) 한국어 번역`);
+  res.json({ ok: true, ...result });
+});
+
+app.post("/api/admin/churn/insights", requireAdminAuth, async (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const { users } = await opsStore.listAppUsersFromFirestore();
+  const reasons = opsStore.listChurnReasons();
+  const summary = computeConversionAndChurn(users, reasons);
+
+  const insight = await insightsAgent.generateConversionChurnInsights({
+    funnel: summary.funnel,
+    byReason: summary.byReason,
+    usageSummary: summary.usageSummary,
+    recentComments: reasons.slice(0, 30),
+    createdBy: admin.email
+  });
+  opsStore.saveConversionInsight(insight);
+  opsStore.recordAudit(admin.email, "GENERATE_CHURN_INSIGHT", insight.id, insight.headline.slice(0, 100));
+  res.json({ ok: true, insight });
+});
+
+app.post("/api/admin/churn/action-to-ticket", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const insightId = String(req.body?.insightId || "");
+  const actionId = String(req.body?.actionId || "");
+  const insight = opsStore.getConversionInsight(insightId);
+  if (!insight) {
+    res.status(404).json({ error: "인사이트를 찾을 수 없습니다." });
+    return;
+  }
+  const action = insight.actionPlans.find((a) => a.id === actionId);
+  if (!action) {
+    res.status(404).json({ error: "개선 항목을 찾을 수 없습니다." });
+    return;
+  }
+  if (action.convertedTicketId) {
+    res.json({ ok: true, ticket: orchestrator.getTicket(action.convertedTicketId), alreadyConverted: true });
+    return;
+  }
+  const ticket = orchestrator.createManualImprovementTicket({
+    title: action.title,
+    component: action.component,
+    actionPlan: `${action.detail} (기대 효과: ${action.expectedImpact})`,
+    priority: action.priority,
+    adminEmail: admin.email
+  });
+  action.convertedTicketId = ticket.id;
+  opsStore.saveConversionInsight(insight);
+  opsStore.recordAudit(admin.email, "CHURN_ACTION_TO_TICKET", ticket.id, `전환/이탈 인사이트 ${insight.id} → 티켓 등록`);
+  res.json({ ok: true, ticket });
+});
+
+app.get("/api/admin/finance", requireAdminAuth, async (req: Request, res: Response) => {
+  const LAUNCH_YEAR = Number(process.env.APP_LAUNCH_YEAR || 2026);
+  const nowYear = Math.max(LAUNCH_YEAR, new Date().getFullYear());
+  const requestedYear = String(req.query.year || String(nowYear)).trim().toUpperCase();
+  const focusYear = requestedYear === "ALL" ? nowYear : (Number(requestedYear) || nowYear);
+  const usdToKrw = Math.max(500, Math.min(3000, Number(req.query.usdKrw || process.env.USD_TO_KRW || 1400)));
+
+  const { users, source } = await opsStore.listAppUsersFromFirestore();
+  const expenses = opsStore.listExpenses(requestedYear === "ALL" ? "ALL" : String(focusYear));
+  const summary = computeFinanceSummary(users, expenses, focusYear, usdToKrw);
+
+  res.json({
+    source,
+    year: requestedYear,
+    focusYear,
+    summary,
+    expenses
+  });
+});
+
+app.post("/api/admin/finance/expenses", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const b = req.body || {};
+  const month = String(b.month || new Date().toISOString().slice(0, 7)).trim();
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    res.status(400).json({ error: "월 형식은 YYYY-MM 이어야 합니다." });
+    return;
+  }
+  const catRaw = String(b.category || "ETC").toUpperCase();
+  const category = (["CLOUD", "AI_API", "ADS_GOOGLE", "ADS_SNS", "ETC"].includes(catRaw) ? catRaw : "ETC") as OpsExpenseItem["category"];
+  const title = String(b.title || "").trim();
+  if (!title) {
+    res.status(400).json({ error: "지출 항목명을 입력해 주세요." });
+    return;
+  }
+  const usdRate = Math.max(500, Number(b.usdKrw || process.env.USD_TO_KRW || 1400));
+  const rawKrw = Number(b.amountKrw || 0);
+  const rawUsd = Number(b.amountUsd || 0);
+  const amountKrw = rawKrw > 0 ? Math.round(rawKrw) : Math.round(rawUsd * usdRate);
+  const amountUsd = rawUsd > 0 ? Number(rawUsd.toFixed(2)) : Number((amountKrw / usdRate).toFixed(2));
+
+  const item = opsStore.addExpense({
+    month,
+    category,
+    title,
+    amountKrw,
+    amountUsd,
+    note: b.note ? String(b.note) : undefined,
+    createdBy: admin.email
+  });
+  opsStore.recordAudit(admin.email, "ADD_EXPENSE", item.id, `${item.month} [${item.category}] ${item.title} (₩${item.amountKrw.toLocaleString()})`);
+  res.json({ ok: true, expense: item });
+});
+
+app.delete("/api/admin/finance/expenses/:id", requireAdminAuth, (req: Request, res: Response) => {
+  const admin = (req as any).adminPrincipal as AdminPrincipal;
+  const id = String(req.params.id || "");
+  const ok = opsStore.deleteExpense(id);
+  if (!ok) {
+    res.status(404).json({ error: "지출 항목을 찾을 수 없습니다." });
+    return;
+  }
+  opsStore.recordAudit(admin.email, "DELETE_EXPENSE", id, "지출 항목 삭제");
+  res.json({ ok: true });
+});
+
+app.get("/api/admin/finance/export.csv", requireAdminAuth, async (req: Request, res: Response) => {
+  const year = String(req.query.year || "ALL").trim().toUpperCase();
+  const expenses = opsStore.listExpenses(year);
+  const csvEsc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const header = ["ID", "Month", "Category", "Title", "Amount_KRW", "Amount_USD", "Note", "CreatedBy", "CreatedAt"].join(",");
+  const rows = expenses.map((e) =>
+    [e.id, e.month, e.category, e.title, e.amountKrw, e.amountUsd, e.note || "", e.createdBy, e.createdAt]
+      .map(csvEsc)
+      .join(",")
+  );
+  const bom = "\uFEFF";
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="irisfit_finance_${year.toLowerCase()}.csv"`);
+  res.send(bom + [header, ...rows].join("\r\n"));
 });
 
 app.get("/api/admin/tickets", requireAdminAuth, (_req: Request, res: Response) => {

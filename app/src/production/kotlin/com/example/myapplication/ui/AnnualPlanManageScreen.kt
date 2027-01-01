@@ -495,13 +495,12 @@ fun AnnualPlanManageScreen(
                         )
 
                         // Row 2: Cancel plan or change payment method in Google Play
+                        var showChurnFeedbackDialog by remember { mutableStateOf(false) }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (!BillingManager.openPlaySubscriptionManagement(context)) {
-                                        Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
-                                    }
+                                    showChurnFeedbackDialog = true
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -535,6 +534,20 @@ fun AnnualPlanManageScreen(
                                 contentDescription = null,
                                 tint = PlanTextMuted,
                                 modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        if (showChurnFeedbackDialog) {
+                            ChurnFeedbackDialog(
+                                sessionModel = sessionModel,
+                                eventType = "CANCEL_SUBSCRIPTION",
+                                onDismiss = { showChurnFeedbackDialog = false },
+                                onContinue = {
+                                    showChurnFeedbackDialog = false
+                                    if (!BillingManager.openPlaySubscriptionManagement(context)) {
+                                        Toast.makeText(context, sessionModel.tr("privacy_open_web_failed"), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                             )
                         }
                     }

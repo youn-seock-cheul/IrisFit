@@ -540,9 +540,62 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
                 }
                 recordsReady = true
                 error = null
+                syncOpsProfileSummary()
             } catch (_: Exception) {
                 error = tr("records_load_failed")
             } finally { busy = false }
+        }
+    }
+
+    /**
+     * Computes non-PII multi-faceted app usage metrics and syncs a lightweight summary
+     * to Firestore (`users/{uid}`) for the Global Ops Dashboard (throttled in repository).
+     */
+    fun syncOpsProfileSummary(force: Boolean = false) {
+        runCatching {
+            val subState = entitlementManager.subscriptionState.value
+            val totalRests = records.count { it.routineId == "screen_rest" }
+            val totalGym = records.count { it.routineId == "eye_gym" || it.routineId == "smooth_pursuit" }
+            val totalCheckups = com.example.myapplication.data.EyeCheckHistoryStore.records.value.size
+            val distinctDates = records.mapNotNull { runCatching { LocalDate.parse(it.completedLocalDate) }.getOrNull() }
+                .distinct()
+                .sortedDescending()
+            var streak = 0
+            var cursor = currentDate
+            if (distinctDates.firstOrNull() == cursor.minusDays(1)) {
+                cursor = cursor.minusDays(1)
+            }
+            for (d in distinctDates) {
+                if (d == cursor) {
+                    streak++
+                    cursor = cursor.minusDays(1)
+                } else if (d.isBefore(cursor)) {
+                    break
+                }
+            }
+            val country = java.util.Locale.getDefault().country.ifBlank { "ZZ" }
+            val lumiFriendsCount = com.example.myapplication.data.SnowmanGalleryManager.collectionList.value.size
+            val fontScaleStep = com.example.myapplication.data.AppFontScaleManager.currentStep.value.name
+            val outingEnabled = com.example.myapplication.service.IrisBuddyOverlayService.isRunning.value
+
+            com.example.myapplication.billing.FirebaseSubscriptionRepository.syncUserOpsProfileSummary(
+                appLang = currentLang,
+                countryCode = country,
+                appVersionCode = com.example.myapplication.BuildConfig.VERSION_CODE,
+                appVersionName = com.example.myapplication.BuildConfig.VERSION_NAME,
+                subscriptionStatus = subState.status.name,
+                activeBasePlanId = subState.activeBasePlanId ?: "none",
+                eyeBatteryScore = eyeBatteryStats.eyeHealthScore,
+                totalRests = totalRests,
+                totalGymSessions = totalGym,
+                totalCheckups = totalCheckups,
+                streakDays = streak,
+                fontScaleStep = fontScaleStep,
+                colorTone = colorTone.name,
+                lumiFriendsCount = lumiFriendsCount,
+                outingModeEnabled = outingEnabled,
+                force = force
+            )
         }
     }
 

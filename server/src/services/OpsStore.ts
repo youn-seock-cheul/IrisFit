@@ -66,6 +66,82 @@ export interface OpsInsightReport {
   markdownReport: string;
 }
 
+export interface OpsUserSummary {
+  uid: string;
+  emailMasked: string;
+  appLang: string;
+  countryCode: string;
+  appVersionCode: number;
+  appVersionName: string;
+  subscriptionStatus: string;
+  activeBasePlanId: string;
+  eyeBatteryScore: number;
+  totalRests: number;
+  totalGymSessions: number;
+  totalCheckups: number;
+  streakDays: number;
+  fontScaleStep: string;
+  colorTone: string;
+  lumiFriendsCount: number;
+  outingModeEnabled: boolean;
+  geminiNanoState: string;
+  deviceManufacturer: string;
+  deviceModel: string;
+  sdkInt: number;
+  lastActiveAt: string;
+}
+
+export interface OpsChurnReason {
+  id: string;
+  uid?: string;
+  eventType: "CANCEL_SUBSCRIPTION" | "DELETE_DATA" | "OTHER";
+  reasonCode: "PRICE" | "LOW_USAGE" | "MISSING_FEATURE" | "BUG_OR_UX" | "OTHER";
+  comment: string;
+  koTranslation?: string;
+  appLang: string;
+  countryCode: string;
+  subscriptionStatus: string;
+  activeBasePlanId: string;
+  daysUsed: number;
+  eyeBatteryScore: number;
+  totalRests: number;
+  totalGymSessions: number;
+  createdAt: string;
+}
+
+export interface OpsExpenseItem {
+  id: string;
+  month: string; // YYYY-MM
+  category: "CLOUD" | "AI_API" | "ADS_GOOGLE" | "ADS_SNS" | "ETC";
+  title: string;
+  amountKrw: number;
+  amountUsd: number;
+  note?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface OpsConversionAction {
+  id: string;
+  title: string;
+  priority: "P0" | "P1" | "P2";
+  expectedImpact: string;
+  component: string;
+  detail: string;
+  convertedTicketId?: string;
+}
+
+export interface OpsConversionInsight {
+  id: string;
+  createdAt: string;
+  createdBy: string;
+  headline: string;
+  summary: string;
+  conversionFindings: string[];
+  churnFindings: string[];
+  actionPlans: OpsConversionAction[];
+}
+
 export interface AdminPrincipal {
   email: string;
   method: "FIREBASE_ID_TOKEN" | "ADMIN_TOKEN" | "LOCAL_DEV";
@@ -191,16 +267,26 @@ export class OpsStore {
   private dataDir: string;
   private reportsFilePath: string;
   private auditFilePath: string;
+  private churnFilePath: string;
+  private expensesFilePath: string;
+  private conversionInsightsFilePath: string;
   private projectId: string;
   private firestoreReady: boolean = false;
   private googleAuth: InstanceType<typeof google.auth.GoogleAuth> | null = null;
   private reports: OpsInsightReport[] = [];
   private auditLogs: OpsAuditLog[] = [];
+  private churnReasons: OpsChurnReason[] = [];
+  private expenses: OpsExpenseItem[] = [];
+  private conversionInsights: OpsConversionInsight[] = [];
+  private cachedUsers: { fetchedAt: number; users: OpsUserSummary[]; source: "firestore" | "empty_local" } | null = null;
 
   constructor(dataDir?: string) {
     this.dataDir = dataDir || path.resolve(process.cwd(), "data");
     this.reportsFilePath = path.join(this.dataDir, "ops_reports.json");
     this.auditFilePath = path.join(this.dataDir, "ops_audit_logs.json");
+    this.churnFilePath = path.join(this.dataDir, "ops_churn_reasons.json");
+    this.expensesFilePath = path.join(this.dataDir, "ops_expenses.json");
+    this.conversionInsightsFilePath = path.join(this.dataDir, "ops_conversion_insights.json");
     this.projectId = (
       process.env.FIREBASE_PROJECT_ID ||
       process.env.GOOGLE_CLOUD_PROJECT ||
@@ -312,6 +398,126 @@ export class OpsStore {
     }
   }
 
+  private async deleteFirestoreDoc(collection: string, docId: string): Promise<void> {
+    if (!this.isFirestoreEnabled()) return;
+    try {
+      const token = await this.getAccessToken();
+      if (!token) return;
+      await fetch(this.docUrl(collection, docId), {
+        method: "DELETE",
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+    } catch (err: any) {
+      console.warn(`[OpsStore] Firestore delete failed (${collection}/${docId}):`, err?.message || err);
+    }
+  }
+
+  private parseFirestoreValue(val: any): any {
+    if (!val || typeof val !== "object") return undefined;
+    if (val.stringValue !== undefined) return String(val.stringValue);
+    if (val.integerValue !== undefined) return Number(val.integerValue);
+    if (val.doubleValue !== undefined) return Number(val.doubleValue);
+    if (val.booleanValue !== undefined) return Boolean(val.booleanValue);
+    if (val.timestampValue !== undefined) return String(val.timestampValue);
+    if (val.nullValue !== undefined) return null;
+    if (val.mapValue?.fields) {
+      const out: Record<string, any> = {};
+      for (const [k, v] of Object.entries(val.mapValue.fields)) {
+        out[k] = this.parseFirestoreValue(v);
+      }
+      return out;
+    }
+    if (val.arrayValue?.values) {
+      return (val.arrayValue.values as any[]).map((item) => this.parseFirestoreValue(item));
+    }
+    return undefined;
+  }
+
+  private parseFirestoreDocFields(doc: any): { docId: string; fields: Record<string, any> } {
+    const name = String(doc?.name || "");
+    const docId = name.split("/").pop() || "";
+    const out: Record<string, any> = {};
+    const rawFields = doc?.fields || {};
+    for (const [k, v] of Object.entries(rawFields)) {
+      out[k] = this.parseFirestoreValue(v);
+    }
+    if (doc?.updateTime && !out._updateTime) {
+      out._updateTime = String(doc.updateTime);
+    }
+    return { docId, fields: out };
+  }
+
+  private maskEmail(rawEmail: string): string {
+    const s = (rawEmail || "").trim();
+    const at = s.indexOf("@");
+    if (at <= 0) return s ? "***" : "-";
+    const local = s.slice(0, at);
+    const domain = s.slice(at + 1);
+    const visible = local.slice(0, Math.min(3, local.length));
+    return `${visible}***@${domain}`;
+  }
+
+  private async loadRawFirestoreCollection(collection: string, pageSize: number = 200): Promise<any[]> {
+    if (!this.isFirestoreEnabled()) return [];
+    try {
+      const token = await this.getAccessToken();
+      if (!token) return [];
+      const resp = await fetch(this.listUrl(collection, pageSize), {
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+      if (!resp.ok) return [];
+      const data: any = await resp.json();
+      return Array.isArray(data?.documents) ? data.documents : [];
+    } catch (err: any) {
+      console.warn(`[OpsStore] Firestore raw list failed (${collection}):`, err?.message || err);
+      return [];
+    }
+  }
+
+  public async listAppUsersFromFirestore(forceRefresh: boolean = false): Promise<{
+    users: OpsUserSummary[];
+    source: "firestore" | "empty_local";
+  }> {
+    if (!this.isFirestoreEnabled()) {
+      return { users: [], source: "empty_local" };
+    }
+    const now = Date.now();
+    if (!forceRefresh && this.cachedUsers && now - this.cachedUsers.fetchedAt < 30_000) {
+      return { users: this.cachedUsers.users, source: this.cachedUsers.source };
+    }
+    const docs = await this.loadRawFirestoreCollection("users", 300);
+    const users: OpsUserSummary[] = docs.map((doc) => {
+      const { docId, fields } = this.parseFirestoreDocFields(doc);
+      return {
+        uid: docId,
+        emailMasked: this.maskEmail(String(fields.email || "")),
+        appLang: String(fields.appLang || "ko").toLowerCase().slice(0, 8),
+        countryCode: String(fields.countryCode || "ZZ").toUpperCase().slice(0, 8),
+        appVersionCode: Number(fields.appVersionCode || 0),
+        appVersionName: String(fields.appVersionName || "-"),
+        subscriptionStatus: String(fields.subscriptionStatus || "NONE").toUpperCase(),
+        activeBasePlanId: String(fields.activeBasePlanId || "none").toLowerCase(),
+        eyeBatteryScore: Number(fields.eyeBatteryScore ?? 0),
+        totalRests: Number(fields.totalRests ?? 0),
+        totalGymSessions: Number(fields.totalGymSessions ?? 0),
+        totalCheckups: Number(fields.totalCheckups ?? 0),
+        streakDays: Number(fields.streakDays ?? 0),
+        fontScaleStep: String(fields.fontScaleStep || "NORMAL").toUpperCase(),
+        colorTone: String(fields.colorTone || "WHITE").toUpperCase(),
+        lumiFriendsCount: Number(fields.lumiFriendsCount ?? 0),
+        outingModeEnabled: Boolean(fields.outingModeEnabled),
+        geminiNanoState: String(fields.geminiNanoState || "UNKNOWN"),
+        deviceManufacturer: String(fields.deviceManufacturer || "-"),
+        deviceModel: String(fields.deviceModel || "-"),
+        sdkInt: Number(fields.sdkInt ?? 0),
+        lastActiveAt: String(fields.lastActiveAt || fields._updateTime || "")
+      };
+    });
+    users.sort((a, b) => (b.lastActiveAt || "").localeCompare(a.lastActiveAt || ""));
+    this.cachedUsers = { fetchedAt: now, users, source: "firestore" };
+    return { users, source: "firestore" };
+  }
+
   private loadLocalFiles(): void {
     try {
       if (fs.existsSync(this.reportsFilePath)) {
@@ -326,6 +532,27 @@ export class OpsStore {
       }
     } catch {
       this.auditLogs = [];
+    }
+    try {
+      if (fs.existsSync(this.churnFilePath)) {
+        this.churnReasons = JSON.parse(fs.readFileSync(this.churnFilePath, "utf8")) as OpsChurnReason[];
+      }
+    } catch {
+      this.churnReasons = [];
+    }
+    try {
+      if (fs.existsSync(this.expensesFilePath)) {
+        this.expenses = JSON.parse(fs.readFileSync(this.expensesFilePath, "utf8")) as OpsExpenseItem[];
+      }
+    } catch {
+      this.expenses = [];
+    }
+    try {
+      if (fs.existsSync(this.conversionInsightsFilePath)) {
+        this.conversionInsights = JSON.parse(fs.readFileSync(this.conversionInsightsFilePath, "utf8")) as OpsConversionInsight[];
+      }
+    } catch {
+      this.conversionInsights = [];
     }
   }
 
@@ -342,10 +569,13 @@ export class OpsStore {
     if (!this.isFirestoreEnabled()) {
       return { tickets: [] };
     }
-    const [remoteTickets, remoteReports, remoteLogs] = await Promise.all([
+    const [remoteTickets, remoteReports, remoteLogs, rawChurnDocs, remoteExpenses, remoteConvInsights] = await Promise.all([
       this.loadFirestoreCollection<OpsTicket>("ops_tickets", 300),
       this.loadFirestoreCollection<OpsInsightReport>("ops_reports", 50),
-      this.loadFirestoreCollection<OpsAuditLog>("ops_audit_logs", 100)
+      this.loadFirestoreCollection<OpsAuditLog>("ops_audit_logs", 100),
+      this.loadRawFirestoreCollection("ops_churn_reasons", 200),
+      this.loadFirestoreCollection<OpsExpenseItem>("ops_expenses", 200),
+      this.loadFirestoreCollection<OpsConversionInsight>("ops_conversion_insights", 30)
     ]);
 
     if (remoteReports.length > 0) {
@@ -361,6 +591,57 @@ export class OpsStore {
         .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
         .slice(0, 200);
       this.saveLocalFile(this.auditFilePath, this.auditLogs);
+    }
+    if (rawChurnDocs.length > 0) {
+      const parsedChurn: OpsChurnReason[] = [];
+      for (const doc of rawChurnDocs) {
+        const { docId, fields } = this.parseFirestoreDocFields(doc);
+        if (typeof fields.jsonPayload === "string") {
+          try {
+            parsedChurn.push(JSON.parse(fields.jsonPayload) as OpsChurnReason);
+            continue;
+          } catch {
+            // fallback to native fields
+          }
+        }
+        const ev = String(fields.eventType || "CANCEL_SUBSCRIPTION").toUpperCase();
+        const rc = String(fields.reasonCode || "OTHER").toUpperCase();
+        parsedChurn.push({
+          id: docId || `CHN-${Date.now()}`,
+          uid: fields.uid ? String(fields.uid) : undefined,
+          eventType: (["CANCEL_SUBSCRIPTION", "DELETE_DATA", "OTHER"].includes(ev) ? ev : "OTHER") as OpsChurnReason["eventType"],
+          reasonCode: (["PRICE", "LOW_USAGE", "MISSING_FEATURE", "BUG_OR_UX", "OTHER"].includes(rc) ? rc : "OTHER") as OpsChurnReason["reasonCode"],
+          comment: String(fields.comment || ""),
+          koTranslation: fields.koTranslation ? String(fields.koTranslation) : undefined,
+          appLang: String(fields.appLang || "ko").toLowerCase(),
+          countryCode: String(fields.countryCode || "ZZ").toUpperCase(),
+          subscriptionStatus: String(fields.subscriptionStatus || "NONE"),
+          activeBasePlanId: String(fields.activeBasePlanId || "none"),
+          daysUsed: Number(fields.daysUsed ?? 0),
+          eyeBatteryScore: Number(fields.eyeBatteryScore ?? 0),
+          totalRests: Number(fields.totalRests ?? 0),
+          totalGymSessions: Number(fields.totalGymSessions ?? 0),
+          createdAt: String(fields.createdAt || fields._updateTime || new Date().toISOString())
+        });
+      }
+      const merged = new Map<string, OpsChurnReason>();
+      for (const c of [...this.churnReasons, ...parsedChurn]) merged.set(c.id, c);
+      this.churnReasons = Array.from(merged.values())
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 500);
+      this.saveLocalFile(this.churnFilePath, this.churnReasons);
+    }
+    if (remoteExpenses.length > 0) {
+      const merged = new Map<string, OpsExpenseItem>();
+      for (const e of [...this.expenses, ...remoteExpenses]) merged.set(e.id, e);
+      this.expenses = Array.from(merged.values()).sort((a, b) => b.month.localeCompare(a.month) || b.createdAt.localeCompare(a.createdAt));
+      this.saveLocalFile(this.expensesFilePath, this.expenses);
+    }
+    if (remoteConvInsights.length > 0) {
+      const merged = new Map<string, OpsConversionInsight>();
+      for (const ci of [...this.conversionInsights, ...remoteConvInsights]) merged.set(ci.id, ci);
+      this.conversionInsights = Array.from(merged.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
+      this.saveLocalFile(this.conversionInsightsFilePath, this.conversionInsights);
     }
     return { tickets: remoteTickets };
   }
@@ -387,6 +668,95 @@ export class OpsStore {
     this.reports = this.reports.slice(0, 60);
     this.saveLocalFile(this.reportsFilePath, this.reports);
     void this.upsertFirestoreJson("ops_reports", report.id, report, report.createdAt);
+  }
+
+  public listChurnReasons(): OpsChurnReason[] {
+    return this.churnReasons.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  public addChurnReason(input: Omit<OpsChurnReason, "id" | "createdAt"> & { id?: string; createdAt?: string }): OpsChurnReason {
+    const entry: OpsChurnReason = {
+      id: input.id || `CHN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      uid: input.uid,
+      eventType: input.eventType,
+      reasonCode: input.reasonCode,
+      comment: input.comment.slice(0, 400),
+      koTranslation: input.koTranslation,
+      appLang: input.appLang || "ko",
+      countryCode: input.countryCode || "ZZ",
+      subscriptionStatus: input.subscriptionStatus || "NONE",
+      activeBasePlanId: input.activeBasePlanId || "none",
+      daysUsed: Math.max(0, Number(input.daysUsed || 0)),
+      eyeBatteryScore: Math.max(0, Math.min(100, Number(input.eyeBatteryScore || 0))),
+      totalRests: Math.max(0, Number(input.totalRests || 0)),
+      totalGymSessions: Math.max(0, Number(input.totalGymSessions || 0)),
+      createdAt: input.createdAt || new Date().toISOString()
+    };
+    this.churnReasons.unshift(entry);
+    this.churnReasons = this.churnReasons.slice(0, 500);
+    this.saveLocalFile(this.churnFilePath, this.churnReasons);
+    void this.upsertFirestoreJson("ops_churn_reasons", entry.id, entry, entry.createdAt);
+    return entry;
+  }
+
+  public updateChurnTranslation(id: string, koTranslation: string): OpsChurnReason | undefined {
+    const item = this.churnReasons.find((c) => c.id === id);
+    if (!item) return undefined;
+    item.koTranslation = koTranslation;
+    this.saveLocalFile(this.churnFilePath, this.churnReasons);
+    void this.upsertFirestoreJson("ops_churn_reasons", item.id, item, new Date().toISOString());
+    return item;
+  }
+
+  public listExpenses(year?: string): OpsExpenseItem[] {
+    const all = this.expenses.slice().sort((a, b) => b.month.localeCompare(a.month) || b.createdAt.localeCompare(a.createdAt));
+    if (!year || year === "ALL") return all;
+    return all.filter((e) => e.month.startsWith(`${year}-`));
+  }
+
+  public addExpense(input: Omit<OpsExpenseItem, "id" | "createdAt">): OpsExpenseItem {
+    const item: OpsExpenseItem = {
+      id: `EXP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      month: input.month,
+      category: input.category,
+      title: input.title.slice(0, 120),
+      amountKrw: Math.max(0, Math.round(Number(input.amountKrw || 0))),
+      amountUsd: Math.max(0, Number(Number(input.amountUsd || 0).toFixed(2))),
+      note: input.note ? input.note.slice(0, 240) : undefined,
+      createdBy: input.createdBy,
+      createdAt: new Date().toISOString()
+    };
+    this.expenses.unshift(item);
+    this.expenses = this.expenses.slice(0, 500);
+    this.saveLocalFile(this.expensesFilePath, this.expenses);
+    void this.upsertFirestoreJson("ops_expenses", item.id, item, item.createdAt);
+    return item;
+  }
+
+  public deleteExpense(id: string): boolean {
+    const before = this.expenses.length;
+    this.expenses = this.expenses.filter((e) => e.id !== id);
+    if (this.expenses.length === before) return false;
+    this.saveLocalFile(this.expensesFilePath, this.expenses);
+    void this.deleteFirestoreDoc("ops_expenses", id);
+    return true;
+  }
+
+  public listConversionInsights(): OpsConversionInsight[] {
+    return this.conversionInsights.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  public getConversionInsight(id: string): OpsConversionInsight | undefined {
+    return this.conversionInsights.find((i) => i.id === id);
+  }
+
+  public saveConversionInsight(insight: OpsConversionInsight): void {
+    const idx = this.conversionInsights.findIndex((i) => i.id === insight.id);
+    if (idx >= 0) this.conversionInsights[idx] = insight;
+    else this.conversionInsights.unshift(insight);
+    this.conversionInsights = this.conversionInsights.slice(0, 30);
+    this.saveLocalFile(this.conversionInsightsFilePath, this.conversionInsights);
+    void this.upsertFirestoreJson("ops_conversion_insights", insight.id, insight, insight.createdAt);
   }
 
   public listAuditLogs(limit: number = 60): OpsAuditLog[] {

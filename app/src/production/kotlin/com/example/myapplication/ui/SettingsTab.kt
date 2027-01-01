@@ -695,18 +695,47 @@ fun SettingsTab(
     }
 
     if (showDeleteDialog) {
+        var deleteReason by remember { mutableStateOf<String?>(null) }
+        var deleteComment by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             icon = { Icon(painterResource(R.drawable.ic_ms_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(sessionModel.tr("settings_delete_dialog_title")) },
-            text = { Text(sessionModel.tr("settings_delete_dialog_body")) },
+            title = { AppScaledDensity { Text(sessionModel.tr("settings_delete_dialog_title")) } },
+            text = {
+                AppScaledDensity {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(sessionModel.tr("settings_delete_dialog_body"))
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChurnReasonPickerContent(
+                            sessionModel = sessionModel,
+                            selectedReason = deleteReason,
+                            onSelectReason = { deleteReason = if (deleteReason == it) null else it },
+                            comment = deleteComment,
+                            onCommentChange = { if (it.length <= 300) deleteComment = it },
+                            modifier = Modifier.heightIn(max = 280.dp)
+                        )
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    sessionModel.clearAll { showDeleteDialog = false }
-                }) { Text(sessionModel.tr("btn_delete"), color = MaterialTheme.colorScheme.error) }
+                AppScaledDensity {
+                    TextButton(onClick = {
+                        if (deleteReason != null || deleteComment.isNotBlank()) {
+                            submitChurnFeedbackFromSession(
+                                sessionModel = sessionModel,
+                                eventType = "DELETE_DATA",
+                                reasonCode = deleteReason ?: "OTHER",
+                                comment = deleteComment
+                            )
+                        }
+                        sessionModel.clearAll { showDeleteDialog = false }
+                    }) { Text(sessionModel.tr("btn_delete"), color = MaterialTheme.colorScheme.error) }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(sessionModel.tr("btn_cancel")) }
+                AppScaledDensity {
+                    TextButton(onClick = { showDeleteDialog = false }) { Text(sessionModel.tr("btn_cancel")) }
+                }
             }
         )
     }

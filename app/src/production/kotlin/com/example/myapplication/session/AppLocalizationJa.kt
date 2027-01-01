@@ -1653,5 +1653,15 @@ internal val stringsJa: Map<String, String> = mapOf(
     "train_dir_forward" to "時計回り",
     "train_dir_reverse" to "反時計回り",
     "cheer_custom_msg_label" to "自由メッセージ入力（任意）",
-    "cheer_custom_msg_hint" to "入力すると下の定型文の代わりにこのメッセージが送られます"
+    "cheer_custom_msg_hint" to "入力すると下の定型文の代わりにこのメッセージが送られます",
+    "churn_dialog_title" to "よろしければご意見をお聞かせください（任意）",
+    "churn_dialog_sub" to "選択せずにそのまま進むこともできます。いただいたご意見はアプリ改善に役立てます。",
+    "churn_reason_price" to "料金が少し高く感じる",
+    "churn_reason_low_usage" to "あまり使う機会がない",
+    "churn_reason_missing_feature" to "欲しい機能が足りない",
+    "churn_reason_bug_ux" to "不具合や使いにくい点があった",
+    "churn_reason_other" to "その他の理由",
+    "churn_comment_hint" to "自由にご意見をご記入ください（任意）",
+    "churn_skip_continue" to "スキップして進む",
+    "churn_submit_continue" to "送信して進む"
 )

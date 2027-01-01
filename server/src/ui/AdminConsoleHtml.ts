@@ -4,7 +4,7 @@ export function renderAdminConsoleHtml(): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IrisFit Global Ops Control Tower</title>
+  <title>IrisFit Global Ops & Finance Control Tower</title>
   <style>
     :root {
       --bg: #071312;
@@ -12,7 +12,7 @@ export function renderAdminConsoleHtml(): string {
       --panel: #102421;
       --panel-2: #152e2a;
       --border: rgba(110, 231, 183, 0.16);
-      --border-strong: rgba(110, 231, 183, 0.36);
+      --border-strong: rgba(110, 231, 183, 0.38);
       --text: #eefaf6;
       --muted: #93b8ad;
       --mint: #34d399;
@@ -21,6 +21,7 @@ export function renderAdminConsoleHtml(): string {
       --amber: #fbbf24;
       --red: #f87171;
       --purple: #a78bfa;
+      --pink: #f472b6;
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
     }
     body.light {
@@ -29,7 +30,7 @@ export function renderAdminConsoleHtml(): string {
       --panel: #ffffff;
       --panel-2: #f4fbf8;
       --border: rgba(15, 118, 86, 0.16);
-      --border-strong: rgba(15, 118, 86, 0.38);
+      --border-strong: rgba(15, 118, 86, 0.42);
       --text: #0b261f;
       --muted: #4b7066;
       --mint: #059669;
@@ -38,6 +39,7 @@ export function renderAdminConsoleHtml(): string {
       --amber: #d97706;
       --red: #dc2626;
       --purple: #7c3aed;
+      --pink: #db2777;
       --shadow: 0 8px 24px rgba(11, 59, 46, 0.08);
     }
     * { box-sizing: border-box; }
@@ -51,70 +53,40 @@ export function renderAdminConsoleHtml(): string {
     }
     .app-shell { display: flex; min-height: 100vh; }
     aside {
-      width: 256px;
+      width: 264px;
       flex-shrink: 0;
       background: var(--bg-2);
       border-right: 1px solid var(--border);
       padding: 20px 14px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
       position: sticky;
       top: 0;
       height: 100vh;
       overflow-y: auto;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 4px 10px;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px; cursor: pointer; }
     .eye-logo {
-      width: 32px;
-      height: 20px;
-      border-radius: 999px;
-      background: var(--mint);
-      position: relative;
-      flex-shrink: 0;
+      width: 32px; height: 20px; border-radius: 999px; background: var(--mint);
+      position: relative; flex-shrink: 0;
     }
     .eye-logo::after {
-      content: "";
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: #061814;
-      position: absolute;
-      top: 4.5px;
-      left: 10.5px;
+      content: ""; width: 11px; height: 11px; border-radius: 50%; background: #061814;
+      position: absolute; top: 4.5px; left: 10.5px;
     }
     .brand-title { font-weight: 800; font-size: 16px; letter-spacing: -0.2px; }
     .brand-sub { font-size: 11px; color: var(--muted); }
     .nav-group-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--muted);
-      padding: 0 12px;
-      margin-bottom: 4px;
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--muted); padding: 0 12px; margin-bottom: 4px;
     }
     .nav-list { display: flex; flex-direction: column; gap: 4px; }
     .nav-btn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      text-align: left;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px;
+      border: 1px solid transparent; background: transparent; color: var(--text);
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
     }
     .nav-btn:hover { background: var(--panel-2); border-color: var(--border); }
     .nav-btn.active {
@@ -122,213 +94,165 @@ export function renderAdminConsoleHtml(): string {
       border-color: var(--border-strong);
       color: var(--mint-bright);
     }
-    .nav-btn.locked { opacity: 0.55; cursor: default; }
+    .nav-btn.locked { opacity: 0.52; cursor: default; }
     .nav-pill {
-      font-size: 10px;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
     }
     .sidebar-footer {
-      margin-top: auto;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
+      margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--muted);
     }
     main {
-      flex: 1;
-      min-width: 0;
-      padding: 22px 26px 48px;
-      max-width: 1340px;
+      flex: 1; min-width: 0; padding: 22px 26px 56px; max-width: 1400px;
     }
     .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 12px; margin-bottom: 18px;
     }
-    .topbar h1 { margin: 0; font-size: 22px; font-weight: 800; }
+    .topbar h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
     .topbar-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .breadcrumb-row {
+      display: none; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: var(--muted);
+    }
+    .breadcrumb-row.show { display: flex; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button.btn {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 13px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 13px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
     }
     button.btn:hover { border-color: var(--mint); }
     button.btn.primary {
-      background: var(--mint);
-      border-color: var(--mint);
-      color: #05221a;
-      font-weight: 800;
+      background: var(--mint); border-color: var(--mint); color: #05221a; font-weight: 800;
     }
     body.light button.btn.primary { color: #ffffff; }
     button.btn.danger { color: var(--red); border-color: rgba(248, 113, 113, 0.4); }
+    button.btn.amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
     button.btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
-    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px; margin-bottom: 16px;
     }
     .kpi {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      box-shadow: var(--shadow);
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 15px 16px; box-shadow: var(--shadow); transition: all 0.16s ease;
     }
-    .kpi .k-label { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .kpi .k-val { font-size: 28px; font-weight: 800; margin-top: 6px; letter-spacing: -0.5px; }
-    .kpi .k-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 16px;
-      margin-bottom: 20px;
-    }
+    .kpi.clickable { cursor: pointer; }
+    .kpi.clickable:hover { border-color: var(--mint); transform: translateY(-2px); }
+    .kpi .k-label { font-size: 12px; color: var(--muted); font-weight: 600; display:flex; justify-content:space-between; align-items:center; }
+    .kpi .k-val { font-size: 26px; font-weight: 800; margin-top: 5px; letter-spacing: -0.5px; }
+    .kpi .k-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin-bottom: 16px; }
     .panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: var(--shadow);
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px;
     }
-    .panel h2 { margin: 0 0 12px; font-size: 15.5px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; }
-    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 12.5px; }
-    .bar-label { width: 88px; color: var(--muted); flex-shrink: 0; font-weight: 600; }
-    .bar-track { flex: 1; height: 10px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+    .grid-2 .panel, .grid-3 .panel { margin-bottom: 0; }
+    .dash-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; box-shadow: var(--shadow); transition: all 0.16s ease;
+      display: flex; flex-direction: column; gap: 12px; cursor: pointer;
+    }
+    .dash-card:hover { border-color: var(--mint); transform: translateY(-2px); }
+    .dash-card-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .dash-card-title { font-size: 15px; font-weight: 800; margin: 0; }
+    .dash-card-sub { font-size: 11.5px; color: var(--muted); }
+    .drill-link {
+      font-size: 11.5px; font-weight: 700; color: var(--mint-bright);
+      background: rgba(52, 211, 153, 0.12); border: 1px solid var(--border-strong);
+      padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12.5px; }
+    .bar-label { width: 104px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { flex: 1; height: 9px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--mint), var(--blue)); }
-    .bar-val { width: 42px; text-align: right; font-weight: 700; }
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
+    .bar-fill.amber { background: linear-gradient(90deg, var(--amber), var(--red)); }
+    .bar-fill.purple { background: linear-gradient(90deg, var(--purple), var(--blue)); }
+    .bar-val { width: 44px; text-align: right; font-weight: 700; font-size: 12px; }
+    .funnel-step {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
     }
+    .funnel-label { width: 118px; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .funnel-bar-wrap { flex: 1; background: var(--panel-2); border-radius: 8px; height: 24px; overflow: hidden; position: relative; }
+    .funnel-bar { height: 100%; border-radius: 8px; display: flex; align-items: center; padding-left: 10px; font-size: 11.5px; font-weight: 800; color: #05221a; min-width: 32px; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
     input.ctrl, select.ctrl, textarea.ctrl {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-family: inherit;
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 11px; font-size: 13px; font-family: inherit;
     }
-    input.ctrl:focus, select.ctrl:focus, textarea.ctrl:focus {
-      outline: none;
-      border-color: var(--mint);
-    }
+    input.ctrl:focus, select.ctrl:focus, textarea.ctrl:focus { outline: none; border-color: var(--mint); }
     .ticket-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 12px;
-      box-shadow: var(--shadow);
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 15px; margin-bottom: 12px;
     }
-    .t-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 10px; }
-    .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ticket-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .badge {
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
     }
-    .b-mint { color: var(--mint-bright); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
-    .b-blue { color: var(--blue); border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
-    .b-amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12); }
-    .b-red { color: var(--red); border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
-    .b-purple { color: var(--purple); border-color: rgba(167, 139, 250, 0.45); background: rgba(167, 139, 250, 0.12); }
-    .feedback-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .b-mint { background: rgba(52, 211, 153, 0.18); color: var(--mint-bright); }
+    .b-blue { background: rgba(56, 189, 248, 0.18); color: var(--blue); }
+    .b-amber { background: rgba(251, 191, 36, 0.18); color: var(--amber); }
+    .b-red { background: rgba(248, 113, 113, 0.18); color: var(--red); }
+    .b-purple { background: rgba(167, 139, 250, 0.2); color: var(--purple); }
+    .b-muted { background: var(--panel); color: var(--muted); border: 1px solid var(--border); }
     .quote-box {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 13px;
-      white-space: pre-wrap;
-      word-break: break-word;
+      background: var(--panel); border-left: 3px solid var(--mint); border-radius: 8px;
+      padding: 10px 12px; font-size: 13px; white-space: pre-wrap; margin: 8px 0;
     }
-    .quote-label { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-bottom: 4px; text-transform: uppercase; }
-    .meta-line { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .quote-box.orig { border-left-color: var(--blue); }
+    .quote-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .meta-line { font-size: 12px; color: var(--muted); margin: 4px 0; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .report-layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
     .report-item {
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      cursor: pointer;
-      margin-bottom: 8px;
+      padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--panel-2); cursor: pointer; margin-bottom: 8px;
     }
     .report-item.active { border-color: var(--mint); background: rgba(52, 211, 153, 0.12); }
     table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     table.tbl th, table.tbl td {
-      padding: 10px 10px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
+      padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top;
     }
     table.tbl th { color: var(--muted); font-size: 11.5px; font-weight: 700; }
+    table.tbl tbody tr.clickable-row { cursor: pointer; transition: background 0.12s ease; }
+    table.tbl tbody tr.clickable-row:hover { background: rgba(52, 211, 153, 0.08); }
+    .mini-stat-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px;
+    }
+    .mini-stat {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+    }
+    .mini-stat .ms-lbl { font-size: 11px; color: var(--muted); }
+    .mini-stat .ms-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(3, 12, 10, 0.78);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 100;
-      padding: 16px;
+      position: fixed; inset: 0; background: rgba(3, 12, 10, 0.78);
+      display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-box {
-      width: 100%;
-      max-width: 560px;
-      background: var(--panel);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
-      padding: 22px;
-      box-shadow: var(--shadow);
+      width: 100%; max-width: 600px; max-height: 88vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border-strong);
+      border-radius: 20px; padding: 22px; box-shadow: var(--shadow);
     }
     .toast {
-      position: fixed;
-      bottom: 22px;
-      right: 22px;
-      background: var(--panel);
-      border: 1px solid var(--mint);
-      color: var(--text);
-      padding: 12px 16px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 600;
-      box-shadow: var(--shadow);
-      display: none;
-      z-index: 200;
+      position: fixed; bottom: 22px; right: 22px; background: var(--panel);
+      border: 1px solid var(--mint); color: var(--text); padding: 12px 16px;
+      border-radius: 12px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow);
+      display: none; z-index: 200;
     }
-    .empty { padding: 36px; text-align: center; color: var(--muted); font-size: 13.5px; }
-    @media (max-width: 900px) {
+    .empty { padding: 30px; text-align: center; color: var(--muted); font-size: 13px; }
+    @media (max-width: 920px) {
       .app-shell { flex-direction: column; }
       aside { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
       .nav-list { flex-direction: row; flex-wrap: wrap; }
       .nav-btn { width: auto; }
       .report-layout { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
       main { padding: 16px; }
     }
   </style>
@@ -336,18 +260,27 @@ export function renderAdminConsoleHtml(): string {
 <body>
 <div class="app-shell">
   <aside>
-    <div class="brand">
+    <div class="brand" onclick="switchTab('overview')">
       <div class="eye-logo"></div>
       <div>
         <div class="brand-title">IrisFit Ops</div>
-        <div class="brand-sub">Global Control Tower · Phase 1</div>
+        <div class="brand-sub">Global Control Tower · Phase 2</div>
       </div>
     </div>
 
     <div>
-      <div class="nav-group-label">Operations (Phase 1)</div>
+      <div class="nav-group-label">Executive Hub</div>
       <div class="nav-list">
-        <button class="nav-btn active" data-tab="overview"><span>📊 종합 현황</span></button>
+        <button class="nav-btn active" data-tab="overview"><span>📊 종합 대시보드</span></button>
+      </div>
+    </div>
+
+    <div>
+      <div class="nav-group-label">Detail Screens (드릴다운)</div>
+      <div class="nav-list">
+        <button class="nav-btn" data-tab="users"><span>👥 사용자 · 사용 패턴</span><span class="nav-pill" id="nav-user-count">0</span></button>
+        <button class="nav-btn" data-tab="churn"><span>🔄 전환율 · 이탈 분석</span><span class="nav-pill" id="nav-churn-count">0</span></button>
+        <button class="nav-btn" data-tab="finance"><span>💰 재무 · 수익 · ROAS</span></button>
         <button class="nav-btn" data-tab="voc"><span>📥 통합 VOC · 버그함</span><span class="nav-pill" id="nav-open-count">0</span></button>
         <button class="nav-btn" data-tab="reports"><span>📑 종합 리포트 · 개선안</span><span class="nav-pill" id="nav-report-count">0</span></button>
         <button class="nav-btn" data-tab="aiops"><span>🛡️ AI Ops · 감사 로그</span></button>
@@ -355,10 +288,8 @@ export function renderAdminConsoleHtml(): string {
     </div>
 
     <div>
-      <div class="nav-group-label">Roadmap (Phase 2~3)</div>
+      <div class="nav-group-label">Next Phase</div>
       <div class="nav-list">
-        <button class="nav-btn locked" type="button" title="Phase 2에서 활성화 예정"><span>👥 글로벌 사용자 관리</span><span class="nav-pill">P2</span></button>
-        <button class="nav-btn locked" type="button" title="Phase 2에서 활성화 예정"><span>💰 재무 · 수익 관제</span><span class="nav-pill">P2</span></button>
         <button class="nav-btn locked" type="button" title="Phase 3에서 활성화 예정"><span>📢 글로벌 원격 공지</span><span class="nav-pill">P3</span></button>
       </div>
     </div>
@@ -367,26 +298,35 @@ export function renderAdminConsoleHtml(): string {
       <div id="admin-identity">인증 확인 중...</div>
       <div id="storage-badge">저장소: 확인 중</div>
       <div style="display:flex; gap:6px;">
-        <button class="btn sm" id="btn-theme" style="flex:1;">☀️ 테마 전환</button>
+        <button class="btn sm" id="btn-theme" style="flex:1;">☀️ 테마</button>
+        <button class="btn sm" id="btn-currency" style="flex:1;">₩ KRW</button>
         <button class="btn sm danger" id="btn-logout" style="display:none;">로그아웃</button>
       </div>
     </div>
   </aside>
 
   <main>
+    <div class="breadcrumb-row" id="breadcrumb-row">
+      <button class="btn sm" onclick="switchTab('overview')">← 종합 대시보드</button>
+      <span>/</span>
+      <span id="breadcrumb-current" style="color:var(--text); font-weight:700;"></span>
+    </div>
     <div class="topbar">
       <div>
-        <h1 id="page-title">종합 운영 현황</h1>
-        <div class="topbar-sub" id="page-sub">글로벌 VOC · 버그 · AI 개선 리포트 통합 관제</div>
+        <h1 id="page-title">종합 대시보드</h1>
+        <div class="topbar-sub" id="page-sub">글로벌 사용자 · 앱 사용 패턴 · 전환/이탈 · 재무 · VOC를 한눈에 보고 클릭해 상세 분석으로 이동합니다</div>
       </div>
       <div class="actions">
         <button class="btn" id="btn-poll">📥 채널 즉시 수집</button>
-        <button class="btn primary" id="btn-quick-report">✨ 주간 종합 리포트 생성</button>
+        <button class="btn primary" id="btn-quick-report">✨ 주간 리포트 생성</button>
         <button class="btn" id="btn-refresh">🔄 새로고침</button>
       </div>
     </div>
 
     <section id="tab-overview"></section>
+    <section id="tab-users" style="display:none;"></section>
+    <section id="tab-churn" style="display:none;"></section>
+    <section id="tab-finance" style="display:none;"></section>
     <section id="tab-voc" style="display:none;"></section>
     <section id="tab-reports" style="display:none;"></section>
     <section id="tab-aiops" style="display:none;"></section>
@@ -409,6 +349,17 @@ export function renderAdminConsoleHtml(): string {
       <div id="login-error" style="color:var(--red); font-size:12px; display:none;"></div>
       <button class="btn primary" id="btn-login-submit" style="padding:11px;">관리자 콘솔 접속</button>
     </div>
+  </div>
+</div>
+
+<!-- User 360 Detail Modal (2nd-level drill-down) -->
+<div class="modal-backdrop" id="user-modal">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:17px;">👤 사용자 360° 상세 프로파일</h2>
+      <button class="btn sm" onclick="closeUserModal()">닫기</button>
+    </div>
+    <div id="user-modal-body"></div>
   </div>
 </div>
 
@@ -449,6 +400,27 @@ export function renderAdminConsoleHtml(): string {
 
 <script>
 const LANG_NAMES = { ko: "한국어", en: "영어", ja: "일본어", es: "스페인어", zh: "중국어", fr: "프랑스어" };
+const REASON_LABELS = {
+  PRICE: "가격 부담",
+  LOW_USAGE: "사용 빈도 저조",
+  MISSING_FEATURE: "원하는 기능 부족",
+  BUG_OR_UX: "오류 · UX 불편",
+  OTHER: "기타 의견"
+};
+const EVENT_LABELS = {
+  CANCEL_SUBSCRIPTION: "구독 해지 시도",
+  DELETE_DATA: "데이터 초기화",
+  OTHER: "기타"
+};
+const EXPENSE_CAT_LABELS = {
+  CLOUD: "클라우드 · Firebase",
+  AI_API: "Gemini AI API",
+  ADS_GOOGLE: "Google 앱 광고",
+  ADS_SNS: "SNS · YouTube 광고",
+  ETC: "기타 운영비"
+};
+const FONT_LABELS = { NORMAL: "보통", LARGE: "크게", EXTRA_LARGE: "매우 크게" };
+const TONE_LABELS = { WHITE: "화이트", BEIGE: "베이지", DARK: "다크" };
 const STATUS_LABELS = {
   TRIAGED: "승인 대기",
   ON_HOLD: "보류 중",
@@ -461,21 +433,46 @@ const STATUS_LABELS = {
   FIX_FAILED: "수정 실패",
   REJECTED: "반려"
 };
+const PLAN_STATUS_LABELS = {
+  PAID_ACTIVE: "유료 구독",
+  ACTIVE: "유료 구독",
+  TRIAL_ACTIVE: "30일 무료체험",
+  GRACE_PERIOD: "유예 기간",
+  EXPIRED: "만료됨",
+  NONE: "무료/미가입"
+};
 
 let state = {
   tab: "overview",
   selectedYear: "ALL",
+  currency: localStorage.getItem("irisfit_admin_currency") || "KRW",
+  usdKrw: 1400,
   overview: null,
+  usersData: null,
+  churnData: null,
+  financeData: null,
   tickets: [],
   reports: [],
   selectedReportId: null,
   auditLogs: [],
+  userFilters: { search: "", lang: "ALL", status: "ALL", country: "ALL" },
   filters: { q: "", status: "ALL", source: "ALL", lang: "ALL", category: "ALL" },
+  roasSim: { adBudgetKrw: 500000, cpiKrw: 1500, trialToPaidPct: 8, yearlySharePct: 35 },
   replyTicket: null
 };
 
 function esc(s) {
   return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function fmtMoney(krwVal, usdVal) {
+  const rate = state.usdKrw || 1400;
+  if (state.currency === "USD") {
+    const u = usdVal !== undefined && usdVal !== null ? Number(usdVal) : (Number(krwVal || 0) / rate);
+    return "$" + u.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  const k = Math.round(krwVal !== undefined && krwVal !== null ? Number(krwVal) : (Number(usdVal || 0) * rate));
+  return "₩" + k.toLocaleString();
 }
 
 function showToast(msg) {
@@ -510,25 +507,58 @@ async function apiFetch(url, opts = {}) {
 }
 
 function statusBadgeClass(st) {
-  if (["COMPLETED", "DEPLOYED", "RELEASE_APPROVED"].includes(st)) return "b-mint";
-  if (["FIX_APPROVED", "PR_CREATED", "TESTED_INTERNAL"].includes(st)) return "b-purple";
-  if (["ON_HOLD", "TRIAGED"].includes(st)) return "b-amber";
-  if (["FIX_FAILED", "REJECTED"].includes(st)) return "b-red";
+  if (["COMPLETED", "DEPLOYED", "RELEASE_APPROVED", "PAID_ACTIVE", "ACTIVE"].includes(st)) return "b-mint";
+  if (["FIX_APPROVED", "PR_CREATED", "TESTED_INTERNAL", "TRIAL_ACTIVE"].includes(st)) return "b-purple";
+  if (["ON_HOLD", "TRIAGED", "GRACE_PERIOD"].includes(st)) return "b-amber";
+  if (["FIX_FAILED", "REJECTED", "EXPIRED"].includes(st)) return "b-red";
   return "b-blue";
 }
 
-function renderBars(mapObj, labelFn) {
-  const entries = Object.entries(mapObj || {}).sort((a, b) => b[1] - a[1]);
-  if (!entries.length) return '<div class="empty" style="padding:18px;">데이터 없음</div>';
-  const maxVal = Math.max(1, ...entries.map((e) => e[1]));
-  return entries.map(([k, v]) => {
-    const pct = Math.max(6, Math.round((v / maxVal) * 100));
+function renderBars(mapObj, labelFn, fillClass = "") {
+  const entries = Object.entries(mapObj || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) return '<div class="empty" style="padding:14px;">아직 수집된 데이터가 없습니다.</div>';
+  const maxVal = Math.max(1, ...entries.map((e) => Number(e[1])));
+  return entries.slice(0, 8).map(([k, v]) => {
+    const pct = Math.max(6, Math.round((Number(v) / maxVal) * 100));
     return \`<div class="bar-row">
-      <div class="bar-label">\${esc(labelFn ? labelFn(k) : k)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:\${pct}%"></div></div>
-      <div class="bar-val">\${v}</div>
+      <div class="bar-label" title="\${esc(labelFn ? labelFn(k) : k)}">\${esc(labelFn ? labelFn(k) : k)}</div>
+      <div class="bar-track"><div class="bar-fill \${fillClass}" style="width:\${pct}%"></div></div>
+      <div class="bar-val">\${Number(v).toLocaleString()}</div>
     </div>\`;
   }).join("");
+}
+
+function renderDonutSvg(mapObj, labelFn, colors = ["#34d399", "#38bdf8", "#a78bfa", "#fbbf24", "#f472b6", "#94a3b8"]) {
+  const entries = Object.entries(mapObj || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const total = entries.reduce((s, [, v]) => s + Number(v), 0);
+  if (total === 0) {
+    return '<div style="display:flex;align-items:center;gap:14px;"><svg width="92" height="92" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="5"/></svg><div style="font-size:12px;color:var(--muted);">데이터 유입 시 자동 시각화됩니다</div></div>';
+  }
+  const circ = 2 * Math.PI * 14;
+  let offset = 0;
+  const arcs = entries.map(([k, v], i) => {
+    const frac = Number(v) / total;
+    const len = frac * circ;
+    const seg = \`<circle cx="18" cy="18" r="14" fill="none" stroke="\${colors[i % colors.length]}" stroke-width="5" stroke-dasharray="\${len.toFixed(2)} \${circ.toFixed(2)}" stroke-dashoffset="\${(-offset).toFixed(2)}" transform="rotate(-90 18 18)" />\`;
+    offset += len;
+    return seg;
+  }).join("");
+  const legend = entries.map(([k, v], i) => {
+    const pct = Math.round((Number(v) / total) * 100);
+    return \`<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;margin-bottom:3px;">
+      <span style="width:9px;height:9px;border-radius:3px;background:\${colors[i % colors.length]};display:inline-block;"></span>
+      <span style="color:var(--muted);flex:1;">\${esc(labelFn ? labelFn(k) : k)}</span>
+      <strong>\${v} (\${pct}%)</strong>
+    </div>\`;
+  }).join("");
+  return \`<div style="display:flex;align-items:center;gap:16px;">
+    <svg width="96" height="96" viewBox="0 0 36 36" style="flex-shrink:0;">
+      <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="5"/>
+      \${arcs}
+      <text x="18" y="19.5" text-anchor="middle" fill="currentColor" font-size="6.5" font-weight="800">\${total}</text>
+    </svg>
+    <div style="flex:1;min-width:0;">\${legend}</div>
+  </div>\`;
 }
 
 function formatDelta(val, suffix = "") {
@@ -540,25 +570,24 @@ function formatDelta(val, suffix = "") {
 function renderMonthlyYoYChart(yoy) {
   if (!yoy) return "";
   if (!yoy.hasPreviousYear) {
-    // Launch year (no previous year yet): show clean monthly Dev vs CS breakdown
     const dev = yoy.currentMonthlyDev || [];
     const cs = yoy.currentMonthlyCs || [];
     const maxVal = Math.max(1, ...dev, ...cs);
     return \`
-      <div style="display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-bottom:10px;">
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--mint);margin-right:5px;"></span>\${yoy.currentYear}년 개발/버그</span>
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--blue);margin-right:5px;"></span>\${yoy.currentYear}년 CS/문의</span>
+      <div style="display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-bottom:8px;">
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--mint);margin-right:4px;"></span>\${yoy.currentYear}년 개발/버그</span>
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--blue);margin-right:4px;"></span>\${yoy.currentYear}년 CS/문의</span>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(12, 1fr); gap:6px; align-items:end; height:128px; padding-top:8px;">
+      <div style="display:grid; grid-template-columns:repeat(12, 1fr); gap:5px; align-items:end; height:112px; padding-top:4px;">
         \${Array.from({ length: 12 }, (_, idx) => {
-          const dH = Math.max(dev[idx] > 0 ? 8 : 2, Math.round((dev[idx] / maxVal) * 92));
-          const cH = Math.max(cs[idx] > 0 ? 8 : 2, Math.round((cs[idx] / maxVal) * 92));
-          return \`<div style="display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;" title="\${idx + 1}월 · 개발/버그 \${dev[idx]}건 / CS \${cs[idx]}건">
-            <div style="display:flex; align-items:flex-end; gap:2px; height:96px;">
-              <div style="width:9px; height:\${dH}px; border-radius:3px 3px 0 0; background:var(--mint);"></div>
-              <div style="width:9px; height:\${cH}px; border-radius:3px 3px 0 0; background:var(--blue);"></div>
+          const dH = Math.max(dev[idx] > 0 ? 8 : 2, Math.round((dev[idx] / maxVal) * 80));
+          const cH = Math.max(cs[idx] > 0 ? 8 : 2, Math.round((cs[idx] / maxVal) * 80));
+          return \`<div style="display:flex; flex-direction:column; align-items:center; gap:3px; height:100%; justify-content:flex-end;" title="\${idx + 1}월 · 개발 \${dev[idx]}건 / CS \${cs[idx]}건">
+            <div style="display:flex; align-items:flex-end; gap:2px; height:84px;">
+              <div style="width:8px; height:\${dH}px; border-radius:3px 3px 0 0; background:var(--mint);"></div>
+              <div style="width:8px; height:\${cH}px; border-radius:3px 3px 0 0; background:var(--blue);"></div>
             </div>
-            <div style="font-size:10.5px; color:var(--muted);">\${idx + 1}월</div>
+            <div style="font-size:10px; color:var(--muted);">\${idx + 1}월</div>
           </div>\`;
         }).join("")}
       </div>
@@ -568,130 +597,703 @@ function renderMonthlyYoYChart(yoy) {
   const prev = yoy.previousMonthly || [];
   const maxVal = Math.max(1, ...cur, ...prev);
   return \`
-    <div style="display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-bottom:10px;">
-      <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--mint);margin-right:5px;"></span>\${yoy.currentYear}년</span>
-      <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:rgba(148,163,184,0.45);margin-right:5px;"></span>\${yoy.previousYear}년 (전년)</span>
+    <div style="display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-bottom:8px;">
+      <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--mint);margin-right:4px;"></span>\${yoy.currentYear}년</span>
+      <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(148,163,184,0.45);margin-right:4px;"></span>\${yoy.previousYear}년 (전년)</span>
     </div>
-    <div style="display:grid; grid-template-columns:repeat(12, 1fr); gap:6px; align-items:end; height:128px; padding-top:8px;">
+    <div style="display:grid; grid-template-columns:repeat(12, 1fr); gap:5px; align-items:end; height:112px; padding-top:4px;">
       \${Array.from({ length: 12 }, (_, idx) => {
-        const cH = Math.max(cur[idx] > 0 ? 8 : 2, Math.round((cur[idx] / maxVal) * 92));
-        const pH = Math.max(prev[idx] > 0 ? 8 : 2, Math.round((prev[idx] / maxVal) * 92));
-        return \`<div style="display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end;" title="\${idx + 1}월 · \${yoy.currentYear}년: \${cur[idx]}건 / \${yoy.previousYear}년: \${prev[idx]}건">
-          <div style="display:flex; align-items:flex-end; gap:2px; height:96px;">
-            <div style="width:9px; height:\${pH}px; border-radius:3px 3px 0 0; background:rgba(148,163,184,0.45);"></div>
-            <div style="width:9px; height:\${cH}px; border-radius:3px 3px 0 0; background:var(--mint);"></div>
+        const cH = Math.max(cur[idx] > 0 ? 8 : 2, Math.round((cur[idx] / maxVal) * 80));
+        const pH = Math.max(prev[idx] > 0 ? 8 : 2, Math.round((prev[idx] / maxVal) * 80));
+        return \`<div style="display:flex; flex-direction:column; align-items:center; gap:3px; height:100%; justify-content:flex-end;" title="\${idx + 1}월 · \${yoy.currentYear}년: \${cur[idx]}건 / \${yoy.previousYear}년: \${prev[idx]}건">
+          <div style="display:flex; align-items:flex-end; gap:2px; height:84px;">
+            <div style="width:8px; height:\${pH}px; border-radius:3px 3px 0 0; background:rgba(148,163,184,0.45);"></div>
+            <div style="width:8px; height:\${cH}px; border-radius:3px 3px 0 0; background:var(--mint);"></div>
           </div>
-          <div style="font-size:10.5px; color:var(--muted);">\${idx + 1}월</div>
+          <div style="font-size:10px; color:var(--muted);">\${idx + 1}월</div>
         </div>\`;
       }).join("")}
     </div>
   \`;
 }
 
+function renderFinanceMonthlyChart(series) {
+  if (!series || !series.length) return '<div class="empty" style="padding:14px;">데이터 없음</div>';
+  const maxVal = Math.max(1, ...series.map((s) => Math.max(s.netRevenueKrw || 0, s.expenseKrw || 0)));
+  return \`
+    <div style="display:flex; gap:14px; font-size:11.5px; color:var(--muted); margin-bottom:8px;">
+      <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--mint);margin-right:4px;"></span>추정 순수익 (Play 15% 차감)</span>
+      <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--amber);margin-right:4px;"></span>월별 지출</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(12, 1fr); gap:5px; align-items:end; height:112px; padding-top:4px;">
+      \${series.map((s, idx) => {
+        const rH = Math.max(s.netRevenueKrw > 0 ? 8 : 2, Math.round((s.netRevenueKrw / maxVal) * 80));
+        const eH = Math.max(s.expenseKrw > 0 ? 8 : 2, Math.round((s.expenseKrw / maxVal) * 80));
+        return \`<div style="display:flex; flex-direction:column; align-items:center; gap:3px; height:100%; justify-content:flex-end;" title="\${s.month} · 순수익 \${fmtMoney(s.netRevenueKrw)} / 지출 \${fmtMoney(s.expenseKrw)}">
+          <div style="display:flex; align-items:flex-end; gap:2px; height:84px;">
+            <div style="width:8px; height:\${rH}px; border-radius:3px 3px 0 0; background:var(--mint);"></div>
+            <div style="width:8px; height:\${eH}px; border-radius:3px 3px 0 0; background:var(--amber);"></div>
+          </div>
+          <div style="font-size:10px; color:var(--muted);">\${idx + 1}월</div>
+        </div>\`;
+      }).join("")}
+    </div>
+  \`;
+}
+
+function renderFunnelBars(funnel) {
+  if (!funnel) return "";
+  const base = Math.max(1, funnel.totalUsers || 1);
+  const steps = [
+    { label: "전체 사용자", val: funnel.totalUsers || 0, color: "#38bdf8" },
+    { label: "체험 · 구독 풀", val: (funnel.trialUsers || 0) + (funnel.paidUsers || 0) + (funnel.expiredUsers || 0), color: "#a78bfa" },
+    { label: "유료 구독자", val: funnel.paidUsers || 0, color: "#34d399" },
+    { label: "이탈 피드백", val: funnel.churnEvents || 0, color: "#f87171" }
+  ];
+  return steps.map((st) => {
+    const pct = Math.max(st.val > 0 ? 12 : 4, Math.round((st.val / base) * 100));
+    return \`<div class="funnel-step">
+      <div class="funnel-label">\${st.label}</div>
+      <div class="funnel-bar-wrap">
+        <div class="funnel-bar" style="width:\${pct}%; background:\${st.color};">\${st.val}</div>
+      </div>
+    </div>\`;
+  }).join("");
+}
+
+/* ===========================
+   1. EXECUTIVE DASHBOARD HUB
+   =========================== */
 function renderOverview() {
   const ov = state.overview;
   if (!ov) return;
   const c = ov.counts;
-  const yoy = ov.yoy || {};
-  const years = ov.availableYears || [];
-  const rows = ov.yearlyComparison || [];
+  const u = ov.userAnalytics || {};
+  const conv = ov.conversionSnapshot || {};
+  const fin = ov.financeSnapshot || {};
+  const rep = ov.reportSnapshot || {};
   const resolvedPct = c.total > 0 ? Math.round(((c.completed + c.deployed) / c.total) * 100) : 100;
-  const yearLabel = state.selectedYear === "ALL" ? "전체 누적" : \`\${state.selectedYear}년\`;
-  const chartTitle = yoy.hasPreviousYear
-    ? \`🗓️ 월별 VOC 추이 비교 (\${yoy.currentYear}년 vs \${yoy.previousYear}년)\`
-    : \`🗓️ \${yoy.currentYear}년 월별 VOC 추이 (개발/버그 vs CS)\`;
+  const years = ov.availableYears || [];
+  const yoy = ov.yoy || {};
+  const yearLabel = state.selectedYear === "ALL" ? "전체 누적" : (state.selectedYear + "년");
+  const vocChartTitle = yoy.hasPreviousYear
+    ? \`📊 월별 VOC 추이 비교 (\${yoy.currentYear} vs \${yoy.previousYear})\`
+    : \`📊 \${yoy.currentYear || new Date().getFullYear()}년 월별 VOC · 버그 추이\`;
 
   document.getElementById("tab-overview").innerHTML = \`
-    <div class="panel" style="margin-bottom:16px; padding:12px 16px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
-      <div style="font-size:13px; font-weight:700;">📅 조회 연도 선택 <span style="color:var(--muted); font-weight:500;">(현재: \${esc(yearLabel)})</span></div>
-      <div class="actions">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+      <div style="font-size:12.5px; color:var(--muted);">
+        💡 각 KPI와 그래프 카드를 클릭하면 <strong>상세 분석 화면</strong>으로 즉시 이동합니다.
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
         <button class="btn sm \${state.selectedYear==='ALL'?'primary':''}" onclick="selectOverviewYear('ALL')">전체 누적</button>
         \${years.map(yr => \`<button class="btn sm \${state.selectedYear===String(yr)?'primary':''}" onclick="selectOverviewYear('\${yr}')">\${yr}년</button>\`).join("")}
       </div>
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi">
-        <div class="k-label">\${esc(yearLabel)} 티켓</div>
-        <div class="k-val">\${c.total}</div>
-        <div class="k-sub">\${yoy.hasPreviousYear ? \`\${yoy.currentYear} vs \${yoy.previousYear}: \${formatDelta(yoy.totalDelta || 0, "건")}\` : "유사 이슈 묶음 기준"}</div>
+      <div class="kpi clickable" onclick="switchTab('users')">
+        <div class="k-label"><span>👥 글로벌 사용자</span><span>→</span></div>
+        <div class="k-val" style="color:var(--mint-bright)">\${u.totalUsers || 0}명</div>
+        <div class="k-sub">7일 활성 \${u.active7d || 0} · 체험 \${u.trialUsers || 0} · 유료 \${u.paidUsers || 0}</div>
       </div>
-      <div class="kpi"><div class="k-label">승인 / 조치 대기</div><div class="k-val" style="color:var(--amber)">\${c.triaged + c.onHold}</div><div class="k-sub">대기 \${c.triaged} · 보류 \${c.onHold}</div></div>
-      <div class="kpi"><div class="k-label">AI 개발 · 테스트 중</div><div class="k-val" style="color:var(--purple)">\${c.inProgress}</div><div class="k-sub">PR 및 내부 검증</div></div>
-      <div class="kpi">
-        <div class="k-label">해결 · 배포 완료</div>
-        <div class="k-val" style="color:var(--mint-bright)">\${c.completed + c.deployed}</div>
-        <div class="k-sub">해결률 \${resolvedPct}%\${yoy.hasPreviousYear ? \` (전년 대비 \${formatDelta(yoy.resolvedRateDelta || 0, "%p")})\` : ""}</div>
+      <div class="kpi clickable" onclick="switchTab('churn')">
+        <div class="k-label"><span>🔄 체험→유료 전환율</span><span>→</span></div>
+        <div class="k-val" style="color:var(--purple)">\${conv.funnel?.conversionRatePct ?? 0}%</div>
+        <div class="k-sub">연간 비중 \${conv.funnel?.yearlySharePct ?? 0}% · 이탈 피드백 \${conv.funnel?.churnEvents ?? 0}건</div>
       </div>
-      <div class="kpi"><div class="k-label">생성된 종합 리포트</div><div class="k-val" style="color:var(--blue)">\${state.reports.length}</div><div class="k-sub">주간/월간 개선안</div></div>
+      <div class="kpi clickable" onclick="switchTab('finance')">
+        <div class="k-label"><span>💰 순정산 MRR (15% 차감)</span><span>→</span></div>
+        <div class="k-val" style="color:var(--mint)">\${fmtMoney(fin.netMrrKrw || 0, fin.netMrrUsd || 0)}</div>
+        <div class="k-sub">당월 순이익 \${fmtMoney(fin.currentMonthNetProfitKrw || 0)} · 지출 \${fmtMoney(fin.totalExpenseKrw || 0)}</div>
+      </div>
+      <div class="kpi clickable" onclick="switchTab('voc')">
+        <div class="k-label"><span>📥 VOC · 버그 (\${esc(yearLabel)})</span><span>→</span></div>
+        <div class="k-val" style="color:var(--amber)">\${c.triaged + c.onHold}건 대기</div>
+        <div class="k-sub">총 \${c.total}건 · 해결률 \${resolvedPct}%</div>
+      </div>
+      <div class="kpi clickable" onclick="switchTab('reports')">
+        <div class="k-label"><span>📑 AI 종합 리포트</span><span>→</span></div>
+        <div class="k-val" style="color:var(--blue)">\${rep.reportCount || 0}건</div>
+        <div class="k-sub">미등록 개선안 \${rep.openActions || 0}건</div>
+      </div>
     </div>
 
     <div class="grid-2">
-      <div class="panel">
-        <h2>📈 연도별 종합 비교 (YoY)</h2>
-        <div style="overflow-x:auto;">
-          <table class="tbl">
-            <thead><tr><th>연도</th><th>총 접수</th><th>개발/버그</th><th>CS/문의</th><th>해결률</th><th>해외 비중</th><th>전년 대비</th></tr></thead>
-            <tbody>
-              \${rows.map((r, i) => {
-                const prev = rows[i + 1];
-                const delta = prev ? r.total - prev.total : null;
-                return \`<tr style="\${state.selectedYear===String(r.year)?'background:rgba(52,211,153,0.10);':''}">
-                  <td><strong>\${r.year}년</strong></td>
-                  <td><strong>\${r.total}건</strong></td>
-                  <td>\${r.devCount}건</td>
-                  <td>\${r.nonDevCount}건</td>
-                  <td><span class="badge b-mint">\${r.resolvedRatePct}%</span></td>
-                  <td>\${r.globalNonKoPct}%</td>
-                  <td>\${delta === null ? '<span style="color:var(--muted);">기준 연도</span>' : formatDelta(delta, "건")}</td>
-                </tr>\`;
-              }).join("")}
-            </tbody>
-          </table>
+      <!-- Card 1: Global Users & Multi-Faceted Usage -->
+      <div class="dash-card" onclick="switchTab('users')">
+        <div class="dash-card-head">
+          <div>
+            <div class="dash-card-title">👥 글로벌 사용자 · 다각적 앱 사용 패턴</div>
+            <div class="dash-card-sub">6개국어 분포 · 핵심 눈 케어 기능 · 접근성 선호 패턴</div>
+          </div>
+          <span class="drill-link">상세 분석 →</span>
+        </div>
+        \${renderDonutSvg(u.byLang, (k) => LANG_NAMES[k] || k.toUpperCase())}
+        <div class="mini-stat-grid">
+          <div class="mini-stat"><div class="ms-lbl">평균 눈 배터리</div><div class="ms-val" style="color:var(--mint-bright)">\${u.avgEyeBattery || 0}%</div></div>
+          <div class="mini-stat"><div class="ms-lbl">평균 휴식 / 운동</div><div class="ms-val">\${u.avgRests || 0} / \${u.avgGymSessions || 0}</div></div>
+          <div class="mini-stat"><div class="ms-lbl">눈먼지 외출모드</div><div class="ms-val" style="color:var(--blue)">\${u.outingAdoptionPct || 0}%</div></div>
+          <div class="mini-stat"><div class="ms-lbl">루미프렌즈 평균</div><div class="ms-val" style="color:var(--amber)">\${u.avgLumiFriends || 0}종</div></div>
         </div>
       </div>
-      <div class="panel">
-        <h2>\${chartTitle}</h2>
-        \${renderMonthlyYoYChart(yoy)}
+
+      <!-- Card 2: Conversion Funnel & Churn Reasons -->
+      <div class="dash-card" onclick="switchTab('churn')">
+        <div class="dash-card-head">
+          <div>
+            <div class="dash-card-title">🔄 무료→유료 전환 퍼널 & 이탈 사유</div>
+            <div class="dash-card-sub">구독 전환 추이 · 1-Tap 이탈 사유 · AI 개선 인사이트</div>
+          </div>
+          <span class="drill-link">상세 분석 →</span>
+        </div>
+        \${renderFunnelBars(conv.funnel)}
+        <div style="border-top:1px solid var(--border); padding-top:10px;">
+          <div style="font-size:11.5px; color:var(--muted); font-weight:700; margin-bottom:6px;">주요 이탈 사유 분포</div>
+          \${renderBars(conv.byReason, (k) => REASON_LABELS[k] || k, "amber")}
+        </div>
+        \${conv.latestInsightHeadline ? \`<div style="font-size:12px; background:rgba(167,139,250,0.12); border:1px solid rgba(167,139,250,0.3); border-radius:10px; padding:8px 10px;">✨ <strong>최신 AI 인사이트:</strong> \${esc(conv.latestInsightHeadline)}</div>\` : ""}
       </div>
     </div>
 
     <div class="grid-2">
-      <div class="panel">
-        <h2>🌍 글로벌 언어별 VOC 분포 (\${esc(yearLabel)})</h2>
-        \${renderBars(ov.byLanguage, (k) => LANG_NAMES[k] || k.toUpperCase())}
+      <!-- Card 3: Finance & Unit Economics -->
+      <div class="dash-card" onclick="switchTab('finance')">
+        <div class="dash-card-head">
+          <div>
+            <div class="dash-card-title">💰 재무 · 순정산 · 월별 매출/비용 추이</div>
+            <div class="dash-card-sub">Play 15% 수수료 차감 순수익 · 지출 원장 · ROAS 시뮬레이터</div>
+          </div>
+          <span class="drill-link">재무 상세 →</span>
+        </div>
+        \${renderFinanceMonthlyChart(fin.monthlySeries)}
+        <div class="mini-stat-grid">
+          <div class="mini-stat"><div class="ms-lbl">연간 순정산 ARR</div><div class="ms-val" style="color:var(--mint-bright)">\${fmtMoney(fin.netArrKrw || 0, fin.netArrUsd || 0)}</div></div>
+          <div class="mini-stat"><div class="ms-lbl">누적 지출</div><div class="ms-val" style="color:var(--amber)">\${fmtMoney(fin.totalExpenseKrw || 0)}</div></div>
+          <div class="mini-stat"><div class="ms-lbl">추정 ROAS</div><div class="ms-val" style="color:var(--blue)">\${fin.estimatedRoasPct || 0}%</div></div>
+        </div>
       </div>
-      <div class="panel">
-        <h2>📡 유입 채널별 현황 (\${esc(yearLabel)})</h2>
-        \${renderBars(ov.bySource)}
+
+      <!-- Card 4: Global VOC & Bugs YoY -->
+      <div class="dash-card" onclick="switchTab('voc')">
+        <div class="dash-card-head">
+          <div>
+            <div class="dash-card-title">\${vocChartTitle}</div>
+            <div class="dash-card-sub">Play 리뷰 · Gmail · 인앱 피드백 · Crashlytics 통합</div>
+          </div>
+          <span class="drill-link">VOC함 열기 →</span>
+        </div>
+        \${renderMonthlyYoYChart(yoy)}
+        <div style="display:flex; flex-wrap:wrap; gap:6px; padding-top:4px;">
+          \${(ov.yearlyComparison || []).map(r => \`<span class="badge b-muted">\${r.year}년: 총 \${r.total}건 (해결 \${r.resolvedRatePct}%)</span>\`).join("")}
+        </div>
       </div>
     </div>
+
     <div class="grid-2">
-      <div class="panel">
-        <h2>⚡ 최근 처리 필요 티켓</h2>
-        \${(state.tickets.filter(t => ["TRIAGED","ON_HOLD","FIX_FAILED"].includes(t.status)).slice(0,5).map(t => \`
-          <div style="padding:10px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; gap:10px; align-items:center;">
-            <div style="min-width:0;">
-              <div style="font-weight:700; font-size:13px;">\${esc(t.id)} · <span class="badge \${statusBadgeClass(t.status)}">\${esc(STATUS_LABELS[t.status] || t.status)}</span></div>
-              <div style="font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">\${esc(t.koTranslation || t.rawFeedback)}</div>
-            </div>
-            <button class="btn sm" onclick="switchTab('voc')">보기</button>
+      <div class="dash-card" onclick="switchTab('reports')">
+        <div class="dash-card-head">
+          <div>
+            <div class="dash-card-title">📑 최신 AI 종합 리포트 & 개선 로드맵</div>
+            <div class="dash-card-sub">주간/월간 VOC 자동 종합 및 우선순위 개선안</div>
           </div>
-        \`).join("")) || '<div class="empty" style="padding:18px;">현재 대기 중인 티켓이 없습니다.</div>'}
+          <span class="drill-link">리포트 상세 →</span>
+        </div>
+        <div style="font-size:13px; color:var(--text);">
+          \${rep.latestTitle ? \`<strong>\${esc(rep.latestTitle)}</strong><div style="color:var(--muted); margin-top:4px;">\${esc((rep.latestSummary || "").slice(0, 180))}</div>\` : '<div style="color:var(--muted);">아직 생성된 종합 리포트가 없습니다. 상단 [✨ 주간 리포트 생성] 버튼으로 첫 리포트를 만들어 보세요.</div>'}
+        </div>
       </div>
-      <div class="panel">
-        <h2>🧾 최근 관리자 작업 로그</h2>
-        \${(state.auditLogs.slice(0,5).map(l => \`
-          <div style="padding:9px 0; border-bottom:1px solid var(--border); font-size:12px;">
-            <div><strong>\${esc(l.action)}</strong> · <code>\${esc(l.targetId)}</code></div>
-            <div style="color:var(--muted);">\${esc(l.summary)} (\${esc(l.adminEmail)} · \${esc((l.timestamp||"").replace("T"," ").slice(0,16))})</div>
+      <div class="dash-card" onclick="switchTab('aiops')">
+        <div class="dash-card-head">
+          <div>
+            <div class="dash-card-title">🛡️ AI Ops · 보안 가드레일 · 감사 로그</div>
+            <div class="dash-card-sub">DevAgent 유료화 3중 보호 · 관리자 작업 이력</div>
           </div>
-        \`).join("")) || '<div class="empty" style="padding:18px;">기록된 작업 로그가 없습니다.</div>'}
+          <span class="drill-link">감사 로그 →</span>
+        </div>
+        <div style="font-size:12.5px; color:var(--muted);">
+          • AI 모델: <strong style="color:var(--text)">\${esc(ov.server?.geminiModel || "-")}</strong> · 저장소: <strong style="color:var(--text)">\${ov.server?.firestoreEnabled ? "Firestore 영속" : "로컬 JSON"}</strong><br/>
+          • 유료화 보호: <span class="badge b-mint">3중 차단 활성화</span> · 최근 감사 로그 \${state.auditLogs.length}건
+        </div>
       </div>
     </div>
   \`;
 }
 
+/* ===========================
+   2. DETAIL SCREEN: GLOBAL USERS & MULTI-FACETED USAGE
+   =========================== */
+async function loadUsersDetail(force = false) {
+  const f = state.userFilters;
+  const qs = new URLSearchParams({
+    search: f.search,
+    lang: f.lang,
+    status: f.status,
+    country: f.country,
+    ...(force ? { refresh: "1" } : {})
+  });
+  state.usersData = await apiFetch("/api/admin/users?" + qs.toString());
+  document.getElementById("nav-user-count").textContent = String(state.usersData?.analytics?.totalUsers || 0);
+  renderUsersDetail();
+}
+
+function renderUsersDetail() {
+  const d = state.usersData;
+  if (!d) {
+    document.getElementById("tab-users").innerHTML = '<div class="empty">글로벌 사용자 데이터를 불러오는 중...</div>';
+    return;
+  }
+  const a = d.analytics || {};
+  const users = d.users || [];
+  const countries = Object.keys(a.byCountry || {}).sort();
+  const featMap = {
+    "눈 휴식(회)": a.featureUsageTotals?.rests || 0,
+    "16종 눈 운동(회)": a.featureUsageTotals?.gym || 0,
+    "6단계 자가점검(회)": a.featureUsageTotals?.checkups || 0,
+    "외출모드 활성(명)": a.featureUsageTotals?.outingUsers || 0
+  };
+
+  document.getElementById("tab-users").innerHTML = \`
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <div style="font-size:12.5px; color:var(--muted);">
+        데이터 소스: <strong>\${d.source === "firestore" ? "🔥 Firestore 실시간 연동" : "💾 로컬 모드 (Firestore 연동 시 실사용자 표시)"}</strong> · 사용자 행을 클릭하면 <strong>360° 상세 프로파일</strong>을 볼 수 있습니다.
+      </div>
+      <button class="btn sm" onclick="loadUsersDetail(true).then(() => showToast('🔄 사용자 목록 동기화 완료'))">🔄 Firestore 강제 새로고침</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-label">전체 추적 사용자</div><div class="k-val">\${a.totalUsers || 0}명</div><div class="k-sub">7일 활성 \${a.active7d || 0} · 30일 활성 \${a.active30d || 0}</div></div>
+      <div class="kpi"><div class="k-label">유료 구독자</div><div class="k-val" style="color:var(--mint-bright)">\${a.paidUsers || 0}명</div><div class="k-sub">월간 \${a.paidMonthly || 0} · 연간 \${a.paidYearly || 0}</div></div>
+      <div class="kpi"><div class="k-label">30일 무료체험</div><div class="k-val" style="color:var(--purple)">\${a.trialUsers || 0}명</div><div class="k-sub">만료 \${a.expiredUsers || 0} · 미가입 \${a.freeUsers || 0}</div></div>
+      <div class="kpi"><div class="k-label">평균 눈 배터리</div><div class="k-val" style="color:var(--blue)">\${a.avgEyeBattery || 0}%</div><div class="k-sub">평균 연속일 \${a.avgStreakDays || 0}일</div></div>
+      <div class="kpi"><div class="k-label">눈먼지 외출모드</div><div class="k-val" style="color:var(--amber)">\${a.outingAdoptionPct || 0}%</div><div class="k-sub">루미프렌즈 평균 \${a.avgLumiFriends || 0}종</div></div>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel"><h2>🌍 언어별 분포</h2>\${renderDonutSvg(a.byLang, (k) => LANG_NAMES[k] || k.toUpperCase())}</div>
+      <div class="panel"><h2>🏳️ 국가별 분포</h2>\${renderBars(a.byCountry)}</div>
+      <div class="panel"><h2>💳 구독 상태 · 플랜</h2>\${renderBars(a.byPlanStatus, (k) => PLAN_STATUS_LABELS[k] || k, "purple")}</div>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel"><h2>🎯 핵심 기능 누적 활용량</h2>\${renderBars(featMap)}</div>
+      <div class="panel">
+        <h2>🎨 UI · 접근성 선호 패턴</h2>
+        <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;font-weight:700;">글씨 크기 설정</div>
+        \${renderBars(a.byFontScale, (k) => FONT_LABELS[k] || k)}
+        <div style="font-size:11.5px;color:var(--muted);margin:10px 0 6px;font-weight:700;">화면 색상 톤</div>
+        \${renderBars(a.byColorTone, (k) => TONE_LABELS[k] || k, "purple")}
+      </div>
+      <div class="panel">
+        <h2>🤖 온디바이스 AI & 앱 버전</h2>
+        <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;font-weight:700;">Gemini Nano 호환성</div>
+        \${renderBars(a.byGeminiNano)}
+        <div style="font-size:11.5px;color:var(--muted);margin:10px 0 6px;font-weight:700;">앱 버전 분포</div>
+        \${renderBars(a.byAppVersion, (k) => "v" + k, "amber")}
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>🔎 글로벌 사용자 검색 (총 \${d.totalFiltered || 0}명 · 이메일 마스킹 보호)</h2>
+      <div class="filter-bar">
+        <input class="ctrl" style="flex:1; min-width:200px;" placeholder="UID, 이메일, 국가, 기기 모델, 버전 검색..." value="\${esc(state.userFilters.search)}" onchange="state.userFilters.search=this.value; loadUsersDetail();" />
+        <select class="ctrl" onchange="state.userFilters.lang=this.value; loadUsersDetail();">
+          <option value="ALL">전체 언어</option>
+          \${Object.entries(LANG_NAMES).map(([k,v]) => \`<option value="\${k}" \${state.userFilters.lang===k?"selected":""}>\${v}</option>\`).join("")}
+        </select>
+        <select class="ctrl" onchange="state.userFilters.status=this.value; loadUsersDetail();">
+          <option value="ALL">전체 구독상태</option>
+          \${Object.entries(PLAN_STATUS_LABELS).map(([k,v]) => \`<option value="\${k}" \${state.userFilters.status===k?"selected":""}>\${v}</option>\`).join("")}
+        </select>
+        <select class="ctrl" onchange="state.userFilters.country=this.value; loadUsersDetail();">
+          <option value="ALL">전체 국가</option>
+          \${countries.map(c => \`<option value="\${esc(c)}" \${state.userFilters.country===c?"selected":""}>\${esc(c)}</option>\`).join("")}
+        </select>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="tbl">
+          <thead>
+            <tr><th>사용자 (UID/이메일)</th><th>언어/국가</th><th>구독/플랜</th><th>배터리</th><th>휴식·운동·점검</th><th>연속/프렌즈</th><th>UI·AI</th><th>최근 접속</th></tr>
+          </thead>
+          <tbody>
+            \${users.length ? users.map((u, idx) => \`
+              <tr class="clickable-row" onclick="openUserModal(\${idx})">
+                <td><code>\${esc(u.uid.slice(0,12))}</code><div style="font-size:11.5px;color:var(--muted);">\${esc(u.emailMasked)}</div></td>
+                <td><span class="badge b-blue">\${esc(LANG_NAMES[u.appLang] || u.appLang)}</span> \${esc(u.countryCode)}</td>
+                <td><span class="badge \${statusBadgeClass(u.subscriptionStatus)}">\${esc(PLAN_STATUS_LABELS[u.subscriptionStatus] || u.subscriptionStatus)}</span><div style="font-size:11px;color:var(--muted);">\${esc(u.activeBasePlanId)}</div></td>
+                <td><strong>\${u.eyeBatteryScore}%</strong></td>
+                <td>\${u.totalRests} / \${u.totalGymSessions} / \${u.totalCheckups}</td>
+                <td>\${u.streakDays}일 · \${u.lumiFriendsCount}종</td>
+                <td style="font-size:11.5px;">\${esc(FONT_LABELS[u.fontScaleStep] || u.fontScaleStep)} · \${esc(TONE_LABELS[u.colorTone] || u.colorTone)}<div style="color:var(--muted);">\${u.outingModeEnabled ? "외출ON" : "외출OFF"} · \${esc(u.geminiNanoState)}</div></td>
+                <td style="white-space:nowrap; font-size:11.5px; color:var(--muted);">\${esc((u.lastActiveAt || "-").replace("T"," ").slice(0,16))}</td>
+              </tr>
+            \`).join("") : '<tr><td colspan="8" class="empty">아직 동기화된 사용자가 없습니다. 최신 앱 실행 시 자동으로 다각적 사용 지표가 수집됩니다.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  \`;
+}
+
+window.openUserModal = (idx) => {
+  const u = (state.usersData?.users || [])[idx];
+  if (!u) return;
+  document.getElementById("user-modal-body").innerHTML = \`
+    <div class="mini-stat-grid" style="margin-bottom:14px;">
+      <div class="mini-stat"><div class="ms-lbl">눈 배터리</div><div class="ms-val" style="color:var(--mint-bright)">\${u.eyeBatteryScore}%</div></div>
+      <div class="mini-stat"><div class="ms-lbl">연속 케어</div><div class="ms-val">\${u.streakDays}일</div></div>
+      <div class="mini-stat"><div class="ms-lbl">눈 휴식 / 운동</div><div class="ms-val">\${u.totalRests} / \${u.totalGymSessions}</div></div>
+      <div class="mini-stat"><div class="ms-lbl">자가점검</div><div class="ms-val">\${u.totalCheckups}회</div></div>
+    </div>
+    <table class="tbl">
+      <tbody>
+        <tr><th>UID</th><td><code>\${esc(u.uid)}</code></td></tr>
+        <tr><th>이메일 (마스킹)</th><td>\${esc(u.emailMasked)}</td></tr>
+        <tr><th>언어 / 국가</th><td>\${esc(LANG_NAMES[u.appLang] || u.appLang)} (\${esc(u.countryCode)})</td></tr>
+        <tr><th>구독 상태 / 플랜</th><td><span class="badge \${statusBadgeClass(u.subscriptionStatus)}">\${esc(PLAN_STATUS_LABELS[u.subscriptionStatus] || u.subscriptionStatus)}</span> · \${esc(u.activeBasePlanId)}</td></tr>
+        <tr><th>루미프렌즈 수집</th><td>\${u.lumiFriendsCount}종</td></tr>
+        <tr><th>눈먼지 외출모드</th><td>\${u.outingModeEnabled ? "✅ 활성화" : "비활성화"}</td></tr>
+        <tr><th>글씨 크기 / 색상 톤</th><td>\${esc(FONT_LABELS[u.fontScaleStep] || u.fontScaleStep)} / \${esc(TONE_LABELS[u.colorTone] || u.colorTone)}</td></tr>
+        <tr><th>기기 / Android SDK</th><td>\${esc(u.deviceManufacturer)} \${esc(u.deviceModel)} (API \${u.sdkInt || "-"})</td></tr>
+        <tr><th>Gemini Nano 호환</th><td><span class="badge b-blue">\${esc(u.geminiNanoState)}</span></td></tr>
+        <tr><th>앱 버전</th><td>v\${esc(u.appVersionName)} (\${u.appVersionCode || "-"})</td></tr>
+        <tr><th>최근 활동</th><td>\${esc((u.lastActiveAt || "-").replace("T"," ").slice(0,19))}</td></tr>
+      </tbody>
+    </table>
+  \`;
+  document.getElementById("user-modal").classList.add("open");
+};
+window.closeUserModal = () => document.getElementById("user-modal").classList.remove("open");
+
+/* ===========================
+   3. DETAIL SCREEN: CONVERSION FUNNEL & CHURN INSIGHTS
+   =========================== */
+async function loadChurnDetail() {
+  state.churnData = await apiFetch("/api/admin/churn");
+  document.getElementById("nav-churn-count").textContent = String(state.churnData?.funnel?.churnEvents || 0);
+  renderChurnDetail();
+}
+
+function renderChurnDetail() {
+  const d = state.churnData;
+  if (!d) {
+    document.getElementById("tab-churn").innerHTML = '<div class="empty">전환·이탈 데이터를 불러오는 중...</div>';
+    return;
+  }
+  const f = d.funnel || {};
+  const reasons = d.reasons || [];
+  const latestInsight = (d.insights || [])[0] || null;
+
+  document.getElementById("tab-churn").innerHTML = \`
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <div style="font-size:12.5px; color:var(--muted);">
+        구독 해지 시도·데이터 초기화 시 수집된 <strong>선택형 1-Tap 이탈 사유</strong>와 앱 사용 패턴을 교차 분석합니다. (Google Play 정책 준수)
+      </div>
+      <button class="btn primary" onclick="generateChurnInsight()">✨ AI 전환·이탈 개선 인사이트 생성</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-label">체험→유료 전환율</div><div class="k-val" style="color:var(--mint-bright)">\${f.conversionRatePct ?? 0}%</div><div class="k-sub">유료 \${f.paidUsers || 0} / 풀 \${(f.trialUsers||0)+(f.paidUsers||0)+(f.expiredUsers||0)}</div></div>
+      <div class="kpi"><div class="k-label">연간 플랜 비중</div><div class="k-val" style="color:var(--purple)">\${f.yearlySharePct ?? 0}%</div><div class="k-sub">월간 \${f.paidMonthly || 0} · 연간 \${f.paidYearly || 0}</div></div>
+      <div class="kpi"><div class="k-label">누적 이탈 피드백</div><div class="k-val" style="color:var(--red)">\${f.churnEvents || 0}건</div><div class="k-sub">이탈 이벤트 비율 \${f.churnRatePct ?? 0}%</div></div>
+      <div class="kpi"><div class="k-label">이탈 전 평균 사용일</div><div class="k-val" style="color:var(--amber)">\${d.avgDaysUsedBeforeChurn || 0}일</div><div class="k-sub">이탈 시점 평균 배터리 \${d.avgBatteryBeforeChurn || 0}%</div></div>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel"><h2>📊 무료→유료 전환 퍼널</h2>\${renderFunnelBars(f)}</div>
+      <div class="panel"><h2>📉 이탈 사유 TOP 5</h2>\${renderBars(d.byReason, (k) => REASON_LABELS[k] || k, "amber")}</div>
+      <div class="panel">
+        <h2>🌐 이탈 채널 · 언어 분포</h2>
+        \${renderBars(d.byEventType, (k) => EVENT_LABELS[k] || k, "purple")}
+        <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+          \${renderBars(d.byLang, (k) => LANG_NAMES[k] || k.toUpperCase())}
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h2 style="margin:0;">✨ AI 전환율 상승 · 이탈 방어 전략 인사이트</h2>
+        \${latestInsight ? \`<span class="badge b-purple">\${esc(latestInsight.id)} · \${esc((latestInsight.createdAt||"").replace("T"," ").slice(0,16))}</span>\` : ""}
+      </div>
+      \${latestInsight ? \`
+        <div class="quote-box">
+          <div style="font-weight:800; font-size:15px; margin-bottom:6px;">\${esc(latestInsight.headline)}</div>
+          <div>\${esc(latestInsight.summary)}</div>
+        </div>
+        <div class="grid-2" style="margin-top:12px;">
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div style="font-weight:800; font-size:13px; color:var(--mint-bright); margin-bottom:6px;">🚀 유료 전환율 개선 포인트</div>
+            \${(latestInsight.conversionFindings || []).map(x => \`<div style="font-size:12.5px; margin-bottom:4px;">• \${esc(x)}</div>\`).join("")}
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
+            <div style="font-weight:800; font-size:13px; color:var(--amber); margin-bottom:6px;">🛡️ 이탈 핵심 원인 분석</div>
+            \${(latestInsight.churnFindings || []).map(x => \`<div style="font-size:12.5px; margin-bottom:4px;">• \${esc(x)}</div>\`).join("")}
+          </div>
+        </div>
+        <h3 style="font-size:13.5px; margin:14px 0 8px;">📌 실행 과제 (원클릭 티켓 등록)</h3>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead><tr><th>우선</th><th>개선 과제</th><th>영역</th><th>기대 효과</th><th>실행 방안</th><th>연동</th></tr></thead>
+            <tbody>
+              \${(latestInsight.actionPlans || []).map(a => \`
+                <tr>
+                  <td><span class="badge \${a.priority==='P0'?'b-red':a.priority==='P1'?'b-amber':'b-blue'}">\${esc(a.priority)}</span></td>
+                  <td><strong>\${esc(a.title)}</strong></td>
+                  <td><code>\${esc(a.component)}</code></td>
+                  <td style="font-size:12px;color:var(--mint-bright);">\${esc(a.expectedImpact)}</td>
+                  <td style="font-size:12px;color:var(--muted);">\${esc(a.detail)}</td>
+                  <td>
+                    \${a.convertedTicketId
+                      ? \`<span class="badge b-mint">등록됨 (\${esc(a.convertedTicketId)})</span>\`
+                      : \`<button class="btn sm primary" onclick="convertChurnAction('\${esc(latestInsight.id)}','\${esc(a.id)}')">+ 티켓 등록</button>\`}
+                  </td>
+                </tr>
+              \`).join("")}
+            </tbody>
+          </table>
+        </div>
+      \` : '<div class="empty">아직 생성된 전환·이탈 인사이트가 없습니다. 우측 상단 [✨ AI 전환·이탈 개선 인사이트 생성]을 눌러 분석을 시작해 보세요.</div>'}
+    </div>
+
+    <div class="panel">
+      <h2>🗒️ 수집된 이탈 피드백 상세 (\${reasons.length}건)</h2>
+      \${reasons.length ? reasons.map(r => \`
+        <div class="ticket-card">
+          <div class="ticket-top">
+            <div>
+              <span class="badge b-red">\${esc(REASON_LABELS[r.reasonCode] || r.reasonCode)}</span>
+              <span class="badge b-purple">\${esc(EVENT_LABELS[r.eventType] || r.eventType)}</span>
+              <span class="badge b-blue">\${esc(LANG_NAMES[r.appLang] || r.appLang)} · \${esc(r.countryCode)}</span>
+              <span class="badge b-muted">플랜: \${esc(r.activeBasePlanId)} (\${esc(r.subscriptionStatus)})</span>
+            </div>
+            <div style="font-size:11.5px; color:var(--muted);">\${esc((r.createdAt || "").replace("T"," ").slice(0,16))}</div>
+          </div>
+          <div class="meta-line">• 이탈 당시 사용 지표: 사용일 <strong>\${r.daysUsed}일</strong> · 눈 배터리 <strong>\${r.eyeBatteryScore}%</strong> · 휴식 \${r.totalRests}회 · 운동 \${r.totalGymSessions}회</div>
+          \${r.comment ? \`
+            <div class="quote-box orig"><div class="quote-label">사용자 코멘트 (\${esc(LANG_NAMES[r.appLang] || r.appLang)})</div>\${esc(r.comment)}</div>
+            \${r.koTranslation && r.appLang !== "ko" ? \`<div class="quote-box"><div class="quote-label">🇰🇷 한국어 번역</div>\${esc(r.koTranslation)}</div>\` : ""}
+            \${r.appLang !== "ko" && !r.koTranslation ? \`<button class="btn sm" onclick="translateChurnItem('\${esc(r.id)}')">🌐 한국어 번역</button>\` : ""}
+          \` : '<div style="font-size:12px;color:var(--muted);margin-top:4px;">(1-Tap 사유만 선택, 별도 코멘트 없음)</div>'}
+        </div>
+      \`).join("") : '<div class="empty">아직 수집된 이탈 피드백이 없습니다. 사용자가 앱에서 구독 해지 또는 데이터 초기화를 선택할 때 선택형 사유가 이곳에 자동 집계됩니다.</div>'}
+    </div>
+  \`;
+}
+
+window.generateChurnInsight = async () => {
+  try {
+    showToast("✨ AI 전환·이탈 인사이트 분석 중...");
+    await apiFetch("/api/admin/churn/insights", { method: "POST", body: "{}" });
+    await loadChurnDetail();
+    showToast("✅ AI 전환·이탈 인사이트 생성 완료");
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.translateChurnItem = async (id) => {
+  try {
+    showToast("🌐 코멘트 한국어 번역 중...");
+    await apiFetch(\`/api/admin/churn/\${encodeURIComponent(id)}/translate\`, { method: "POST" });
+    await loadChurnDetail();
+    showToast("✅ 번역 완료");
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.convertChurnAction = async (insightId, actionId) => {
+  try {
+    const res = await apiFetch("/api/admin/churn/action-to-ticket", {
+      method: "POST",
+      body: JSON.stringify({ insightId, actionId })
+    });
+    showToast("✅ 개선 티켓 등록 완료: " + res.ticket?.id);
+    await Promise.all([loadChurnDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+/* ===========================
+   4. DETAIL SCREEN: FINANCE, EXPENSES & ROAS SIMULATOR
+   =========================== */
+async function loadFinanceDetail() {
+  const qs = new URLSearchParams({ year: state.selectedYear, usdKrw: String(state.usdKrw) });
+  state.financeData = await apiFetch("/api/admin/finance?" + qs.toString());
+  renderFinanceDetail();
+}
+
+function renderRoasSimulationResult() {
+  const s = state.roasSim;
+  const rate = state.usdKrw || 1400;
+  const installs = s.cpiKrw > 0 ? Math.floor(s.adBudgetKrw / s.cpiKrw) : 0;
+  const paidConverted = Math.round(installs * (s.trialToPaidPct / 100));
+  const yearlyUsers = Math.round(paidConverted * (s.yearlySharePct / 100));
+  const monthlyUsers = Math.max(0, paidConverted - yearlyUsers);
+  // Assume average monthly subscriber retains 4 months, yearly pays 12 months upfront, Play 15% fee deducted
+  const grossLtvUsd = monthlyUsers * (3.99 * 4) + yearlyUsers * 24.99;
+  const netLtvUsd = grossLtvUsd * 0.85;
+  const netLtvKrw = Math.round(netLtvUsd * rate);
+  const cacKrw = paidConverted > 0 ? Math.round(s.adBudgetKrw / paidConverted) : 0;
+  const roasPct = s.adBudgetKrw > 0 ? Number(((netLtvKrw / s.adBudgetKrw) * 100).toFixed(1)) : 0;
+  const monthlyNetPerUserKrw = paidConverted > 0
+    ? Math.round((((monthlyUsers * 3.99 + yearlyUsers * (24.99 / 12)) * 0.85) * rate) / paidConverted)
+    : 0;
+  const paybackMonths = monthlyNetPerUserKrw > 0 ? (cacKrw / monthlyNetPerUserKrw).toFixed(1) : "-";
+  return { installs, paidConverted, netLtvKrw, netLtvUsd, cacKrw, roasPct, paybackMonths };
+}
+
+function renderFinanceDetail() {
+  const d = state.financeData;
+  if (!d) {
+    document.getElementById("tab-finance").innerHTML = '<div class="empty">재무 데이터를 불러오는 중...</div>';
+    return;
+  }
+  const s = d.summary;
+  const rev = s.revenue;
+  const exp = s.expensesSummary;
+  const prof = s.profitability;
+  const expenses = d.expenses || [];
+  const defaultMonth = new Date().toISOString().slice(0, 7);
+  const sim = renderRoasSimulationResult();
+
+  document.getElementById("tab-finance").innerHTML = \`
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:12.5px; color:var(--muted);">환율 (USD→KRW):</span>
+        <input class="ctrl" type="number" style="width:92px;" value="\${state.usdKrw}" onchange="state.usdKrw=Math.max(500,Number(this.value)||1400); loadFinanceDetail();" />
+        <button class="btn sm" onclick="toggleCurrency()">통화 전환: \${state.currency}</button>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn primary" onclick="downloadFinanceCsv()">📥 회계 원장 CSV 다운로드</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-label">총매출 MRR (Gross)</div><div class="k-val">\${fmtMoney(rev.mrrGrossKrw, rev.mrrGrossUsd)}</div><div class="k-sub">월간 \${s.subscribers.paidMonthly}명($3.99) · 연간 \${s.subscribers.paidYearly}명($24.99)</div></div>
+      <div class="kpi"><div class="k-label">Google Play 수수료 (15%)</div><div class="k-val" style="color:var(--red)">-\${fmtMoney(rev.playFeeMrrKrw, rev.playFeeMrrUsd)}</div><div class="k-sub">중소 개발사 15% 구간 기준</div></div>
+      <div class="kpi"><div class="k-label">월간 순정산 (Net MRR)</div><div class="k-val" style="color:var(--mint-bright)">\${fmtMoney(rev.netMrrKrw, rev.netMrrUsd)}</div><div class="k-sub">연간 순정산 ARR \${fmtMoney(rev.netArrKrw, rev.netArrUsd)}</div></div>
+      <div class="kpi"><div class="k-label">누적 운영 · 광고 지출</div><div class="k-val" style="color:var(--amber)">\${fmtMoney(exp.totalExpenseKrw, exp.totalExpenseUsd)}</div><div class="k-sub">광고비 \${fmtMoney(exp.marketingSpendKrw)} · 인프라 \${fmtMoney(exp.infraSpendKrw)}</div></div>
+      <div class="kpi"><div class="k-label">당월 추정 순이익</div><div class="k-val" style="color:\${prof.currentMonthNetProfitKrw>=0?'var(--mint-bright)':'var(--red)'}">\${fmtMoney(prof.currentMonthNetProfitKrw)}</div><div class="k-sub">추정 CAC \${fmtMoney(prof.estimatedCacKrw)} · ROAS \${prof.estimatedRoasPct}%</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>📊 \${d.focusYear}년 월별 순수익 vs 지출 추이</h2>
+        \${renderFinanceMonthlyChart(s.monthlySeries)}
+      </div>
+      <div class="panel">
+        <h2>🧾 카테고리별 지출 비중 (\${state.currency})</h2>
+        \${renderBars(exp.byCategoryKrw, (k) => EXPENSE_CAT_LABELS[k] || k, "amber")}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>➕ 월별 비용 · 광고비 등록</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <input class="ctrl" id="exp-month" type="month" value="\${defaultMonth}" />
+          <select class="ctrl" id="exp-cat">
+            <option value="ADS_GOOGLE">Google 앱 광고</option>
+            <option value="ADS_SNS">SNS · YouTube 광고</option>
+            <option value="CLOUD">클라우드 · Firebase</option>
+            <option value="AI_API">Gemini AI API</option>
+            <option value="ETC">기타 운영비</option>
+          </select>
+        </div>
+        <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px; margin-bottom:8px;">
+          <input class="ctrl" id="exp-title" placeholder="항목명 (예: 7월 Google UAC 캠페인)" />
+          <input class="ctrl" id="exp-krw" type="number" placeholder="금액 (원 ₩)" />
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input class="ctrl" id="exp-note" style="flex:1;" placeholder="메모 (선택)" />
+          <button class="btn primary" onclick="submitExpense()">지출 추가</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>🧮 광고 ROAS · CAC · 손익분기 시뮬레이터</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; font-size:12px;">
+          <label>월 광고 예산 (₩)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.adBudgetKrw}" oninput="state.roasSim.adBudgetKrw=Number(this.value)||0; renderFinanceDetail();" /></label>
+          <label>예상 설치단가 CPI (₩)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.cpiKrw}" oninput="state.roasSim.cpiKrw=Number(this.value)||1; renderFinanceDetail();" /></label>
+          <label>유료 전환율 (%)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" step="0.5" value="\${state.roasSim.trialToPaidPct}" oninput="state.roasSim.trialToPaidPct=Number(this.value)||0; renderFinanceDetail();" /></label>
+          <label>연간 플랜 비중 (%)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.yearlySharePct}" oninput="state.roasSim.yearlySharePct=Number(this.value)||0; renderFinanceDetail();" /></label>
+        </div>
+        <div class="mini-stat-grid">
+          <div class="mini-stat"><div class="ms-lbl">예상 설치 / 유료전환</div><div class="ms-val">\${sim.installs.toLocaleString()} / \${sim.paidConverted}명</div></div>
+          <div class="mini-stat"><div class="ms-lbl">예상 유료 획득단가 CAC</div><div class="ms-val">\${fmtMoney(sim.cacKrw)}</div></div>
+          <div class="mini-stat"><div class="ms-lbl">예상 순수익 (Play 15% 차감)</div><div class="ms-val" style="color:var(--mint-bright)">\${fmtMoney(sim.netLtvKrw, sim.netLtvUsd)}</div></div>
+          <div class="mini-stat"><div class="ms-lbl">예상 ROAS / 회수기간</div><div class="ms-val" style="color:\${sim.roasPct>=100?'var(--mint-bright)':'var(--amber)'}">\${sim.roasPct}% / \${sim.paybackMonths}개월</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>📒 지출 원장 내역 (\${expenses.length}건)</h2>
+      <div style="overflow-x:auto;">
+        <table class="tbl">
+          <thead><tr><th>월</th><th>카테고리</th><th>항목명</th><th>금액 (KRW / USD)</th><th>메모</th><th>등록자</th><th>관리</th></tr></thead>
+          <tbody>
+            \${expenses.length ? expenses.map(e => \`
+              <tr>
+                <td><strong>\${esc(e.month)}</strong></td>
+                <td><span class="badge b-amber">\${esc(EXPENSE_CAT_LABELS[e.category] || e.category)}</span></td>
+                <td>\${esc(e.title)}</td>
+                <td><strong>₩\${Number(e.amountKrw||0).toLocaleString()}</strong> <span style="color:var(--muted);font-size:11.5px;">($\${Number(e.amountUsd||0).toFixed(2)})</span></td>
+                <td style="color:var(--muted);">\${esc(e.note || "-")}</td>
+                <td style="font-size:11.5px;color:var(--muted);">\${esc(e.createdBy)}</td>
+                <td><button class="btn sm danger" onclick="deleteExpense('\${esc(e.id)}')">삭제</button></td>
+              </tr>
+            \`).join("") : '<tr><td colspan="7" class="empty">등록된 지출 내역이 없습니다. 위 폼에서 Cloud/AI/광고비를 기록해 순이익과 ROAS를 추적하세요.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  \`;
+}
+
+window.submitExpense = async () => {
+  const month = document.getElementById("exp-month").value;
+  const category = document.getElementById("exp-cat").value;
+  const title = document.getElementById("exp-title").value.trim();
+  const amountKrw = Number(document.getElementById("exp-krw").value || 0);
+  const note = document.getElementById("exp-note").value.trim();
+  if (!title || amountKrw <= 0) {
+    showToast("항목명과 금액(원)을 입력해 주세요.");
+    return;
+  }
+  try {
+    await apiFetch("/api/admin/finance/expenses", {
+      method: "POST",
+      body: JSON.stringify({ month, category, title, amountKrw, note, usdKrw: state.usdKrw })
+    });
+    showToast("✅ 지출 항목이 저장되었습니다.");
+    await Promise.all([loadFinanceDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.deleteExpense = async (id) => {
+  try {
+    await apiFetch("/api/admin/finance/expenses/" + encodeURIComponent(id), { method: "DELETE" });
+    showToast("🗑️ 지출 항목 삭제 완료");
+    await Promise.all([loadFinanceDetail(), refreshAll()]);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+window.downloadFinanceCsv = async () => {
+  try {
+    const res = await fetch("/api/admin/finance/export.csv?year=" + encodeURIComponent(state.selectedYear), {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error("CSV 다운로드 실패");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "irisfit_finance_" + state.selectedYear.toLowerCase() + ".csv";
+    a.click();
+    showToast("📥 CSV 회계 원장 다운로드 완료");
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
+/* ===========================
+   5. DETAIL SCREEN: VOC & BUGS
+   =========================== */
 function renderVoc() {
   const f = state.filters;
   const filtered = state.tickets.filter((t) => {
@@ -700,153 +1302,160 @@ function renderVoc() {
     if (f.lang !== "ALL" && (t.lang || "ko") !== f.lang) return false;
     if (f.category !== "ALL" && (t.category || "DEV") !== f.category) return false;
     if (f.q) {
-      const hay = \`\${t.id} \${t.rawFeedback} \${t.koTranslation||""} \${t.userContact||""} \${t.affectedComponent||""}\`.toLowerCase();
+      const hay = (t.id + " " + t.rawFeedback + " " + (t.koTranslation || "") + " " + (t.userContact || "") + " " + (t.affectedComponent || "")).toLowerCase();
       if (!hay.includes(f.q.toLowerCase())) return false;
     }
     return true;
   });
 
   document.getElementById("tab-voc").innerHTML = \`
-    <div class="filter-bar">
-      <input class="ctrl" id="f-q" style="flex:1; min-width:200px;" placeholder="티켓 ID, 내용, 이메일, 컴포넌트 검색..." value="\${esc(f.q)}" />
-      <select class="ctrl" id="f-status">
-        <option value="ALL">모든 상태</option>
-        \${Object.entries(STATUS_LABELS).map(([k,v]) => \`<option value="\${k}" \${f.status===k?"selected":""}>\${v}</option>\`).join("")}
-      </select>
-      <select class="ctrl" id="f-source">
-        <option value="ALL">모든 채널</option>
-        <option value="GMAIL" \${f.source==="GMAIL"?"selected":""}>Gmail</option>
-        <option value="PLAY_STORE" \${f.source==="PLAY_STORE"?"selected":""}>Play Store</option>
-        <option value="CRASHLYTICS" \${f.source==="CRASHLYTICS"?"selected":""}>Crashlytics</option>
-      </select>
-      <select class="ctrl" id="f-lang">
-        <option value="ALL">모든 언어</option>
-        \${Object.entries(LANG_NAMES).map(([k,v]) => \`<option value="\${k}" \${f.lang===k?"selected":""}>\${v}</option>\`).join("")}
-      </select>
-      <select class="ctrl" id="f-cat">
-        <option value="ALL">모든 분류</option>
-        <option value="DEV" \${f.category==="DEV"?"selected":""}>개발(DEV)</option>
-        <option value="NON_DEV" \${f.category==="NON_DEV"?"selected":""}>CS/비개발</option>
-      </select>
-    </div>
-    <div>
-      \${filtered.length ? filtered.map(t => {
+    <div class="panel">
+      <div class="filter-bar">
+        <input class="ctrl" style="flex:1; min-width:200px;" placeholder="티켓 ID, 원문, 번역, 컴포넌트, 이메일 검색..." value="\${esc(f.q)}" oninput="state.filters.q=this.value; renderVoc();" />
+        <select class="ctrl" onchange="state.filters.status=this.value; renderVoc();">
+          <option value="ALL">전체 상태</option>
+          \${Object.entries(STATUS_LABELS).map(([k,v]) => \`<option value="\${k}" \${f.status===k?"selected":""}>\${v}</option>\`).join("")}
+        </select>
+        <select class="ctrl" onchange="state.filters.source=this.value; renderVoc();">
+          <option value="ALL">전체 채널</option>
+          \${["GMAIL","PLAY_REVIEW","IN_APP_FEEDBACK","CRASHLYTICS","TELEGRAM","OPS_CONSOLE"].map(s => \`<option value="\${s}" \${f.source===s?"selected":""}>\${s}</option>\`).join("")}
+        </select>
+        <select class="ctrl" onchange="state.filters.lang=this.value; renderVoc();">
+          <option value="ALL">전체 언어</option>
+          \${Object.entries(LANG_NAMES).map(([k,v]) => \`<option value="\${k}" \${f.lang===k?"selected":""}>\${v}</option>\`).join("")}
+        </select>
+        <select class="ctrl" onchange="state.filters.category=this.value; renderVoc();">
+          <option value="ALL">개발+CS 전체</option>
+          <option value="DEV" \${f.category==="DEV"?"selected":""}>개발/버그 (DEV)</option>
+          <option value="CS" \${f.category==="CS"?"selected":""}>CS/문의</option>
+          <option value="INQUIRY" \${f.category==="INQUIRY"?"selected":""}>일반 문의</option>
+        </select>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:12px;">검색 결과: <strong>\${filtered.length}건</strong></div>
+      \${filtered.length ? filtered.map((t) => {
         const lang = t.lang || "ko";
-        const needsTrans = lang !== "ko";
-        return \`
-        <div class="ticket-card">
-          <div class="t-head">
-            <div class="badges">
-              <strong style="font-size:14.5px;">\${esc(t.id)}</strong>
+        const needsKo = lang !== "ko";
+        return \`<div class="ticket-card">
+          <div class="ticket-top">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+              <strong>\${esc(t.id)}</strong>
               <span class="badge \${statusBadgeClass(t.status)}">\${esc(STATUS_LABELS[t.status] || t.status)}</span>
               <span class="badge b-blue">\${esc(t.source)}</span>
-              <span class="badge">\${esc(LANG_NAMES[lang] || lang)}</span>
-              <span class="badge">\${esc(t.category || "DEV")} · \${esc(t.severity || "P2")}</span>
-              \${t.groupedCount > 1 ? \`<span class="badge b-purple">유사 묶음 \${t.groupedCount}건</span>\` : ""}
+              <span class="badge b-purple">\${esc(LANG_NAMES[lang] || lang.toUpperCase())}</span>
+              <span class="badge b-muted">\${esc(t.category || "DEV")}</span>
+              \${t.affectedComponent ? \`<span class="badge b-muted">\${esc(t.affectedComponent)}</span>\` : ""}
+              \${t.groupedCount > 1 ? \`<span class="badge b-amber">유사 \${t.groupedCount}건 묶음</span>\` : ""}
             </div>
-            <div style="font-size:11.5px; color:var(--muted);">\${esc((t.updatedAt||"").replace("T"," ").slice(0,16))}</div>
+            <div style="font-size:11.5px; color:var(--muted);">\${esc(t.userContact || "익명")} · \${esc((t.updatedAt||"").replace("T"," ").slice(0,16))}</div>
           </div>
-          <div class="meta-line">대상: <strong>\${esc(t.affectedComponent || "미지정")}</strong> · 제보자: \${esc(t.userContact || "익명")} \${t.prUrl ? \`· <a href="\${esc(t.prUrl)}" target="_blank" style="color:var(--mint-bright);">PR 보기 ↗</a>\` : ""}</div>
-          <div class="feedback-grid">
-            <div class="quote-box"><div class="quote-label">원문 (\${esc(LANG_NAMES[lang] || lang)})</div>\${esc(t.rawFeedback)}</div>
-            \${needsTrans ? \`<div class="quote-box"><div class="quote-label">한국어 번역</div>\${t.koTranslation ? esc(t.koTranslation) : '<span style="color:var(--muted);">아직 번역되지 않았습니다. 아래 [한국어 번역]을 눌러주세요.</span>'}</div>\` : ""}
+
+          <div class="quote-box orig">
+            <div class="quote-label">원문 (\${esc(LANG_NAMES[lang] || lang)})</div>
+            \${esc(t.rawFeedback)}
           </div>
-          <div class="meta-line">🤖 AI 분석: \${esc(t.requirementAnalysis || "-")} / 제안 조치: \${esc(t.proposedFix || "-")}</div>
-          <div class="actions" style="margin-top:10px;">
-            \${needsTrans ? \`<button class="btn sm" onclick="translateTicket('\${esc(t.id)}')">🌐 한국어 번역</button>\` : ""}
-            <button class="btn sm" onclick="openReplyModal('\${esc(t.id)}')">💬 다국어 답변 작성</button>
-            \${t.status === "TRIAGED" || t.status === "FIX_FAILED" ? \`<button class="btn sm primary" onclick="ticketAction('\${esc(t.id)}','approve_fix')">🛠️ DevAgent 수정 승인</button>\` : ""}
-            \${t.status === "PR_CREATED" || t.status === "TESTED_INTERNAL" ? \`<button class="btn sm primary" onclick="ticketAction('\${esc(t.id)}','approve_release')">🚀 프로덕션 배포 승인</button>\` : ""}
-            \${t.status === "ON_HOLD" ? \`<button class="btn sm" onclick="ticketAction('\${esc(t.id)}','release_hold')">▶️ 보류 해제</button>\` : (t.status === "TRIAGED" ? \`<button class="btn sm" onclick="ticketAction('\${esc(t.id)}','hold')">⏸️ 보류</button>\` : "")}
-            \${!["COMPLETED","REJECTED"].includes(t.status) ? \`<button class="btn sm danger" onclick="ticketAction('\${esc(t.id)}','reject')">✕ 반려</button>\` : ""}
+          \${t.koTranslation && needsKo ? \`<div class="quote-box"><div class="quote-label">🇰🇷 한국어 번역</div>\${esc(t.koTranslation)}</div>\` : ""}
+          \${t.requirementAnalysis ? \`<div class="meta-line">• <strong>요구사항 분석:</strong> \${esc(t.requirementAnalysis)}</div>\` : ""}
+          \${t.proposedFix ? \`<div class="meta-line">• <strong>개선 방향:</strong> \${esc(t.proposedFix)}</div>\` : ""}
+          \${t.adminReplySent ? \`<div class="meta-line" style="color:var(--mint-bright);">• <strong>발송된 답변:</strong> \${esc(t.adminReplySent.slice(0,180))}</div>\` : ""}
+          \${t.prUrl ? \`<div class="meta-line">• <strong>PR:</strong> <a href="\${esc(t.prUrl)}" target="_blank" style="color:var(--blue)">\${esc(t.prUrl)}</a></div>\` : ""}
+
+          <div class="btn-row">
+            \${needsKo ? \`<button class="btn sm" onclick="translateTicket('\${esc(t.id)}')">🌐 한국어 번역</button>\` : ""}
+            <button class="btn sm" onclick="openReplyModal('\${esc(t.id)}')">💬 다국어 답변 발송</button>
+            \${t.status === "TRIAGED" ? \`
+              <button class="btn sm primary" onclick="ticketAction('\${esc(t.id)}','approve_fix')">🛠️ AI 수정 승인</button>
+              <button class="btn sm amber" onclick="ticketAction('\${esc(t.id)}','hold')">⏸️ 보류</button>
+              <button class="btn sm danger" onclick="ticketAction('\${esc(t.id)}','reject')">❌ 반려</button>
+            \` : ""}
+            \${t.status === "ON_HOLD" ? \`<button class="btn sm primary" onclick="ticketAction('\${esc(t.id)}','release_hold')">▶️ 보류 해제</button>\` : ""}
+            \${t.status === "TESTED_INTERNAL" ? \`<button class="btn sm primary" onclick="ticketAction('\${esc(t.id)}','approve_release')">🚀 배포 승인</button>\` : ""}
           </div>
         </div>\`;
-      }).join("") : '<div class="panel empty">조건에 맞는 VOC/버그 티켓이 없습니다.</div>'}
+      }).join("") : '<div class="empty">조건에 맞는 VOC/버그 티켓이 없습니다.</div>'}
     </div>
   \`;
-
-  document.getElementById("f-q").oninput = (e) => { state.filters.q = e.target.value; renderVoc(); };
-  document.getElementById("f-status").onchange = (e) => { state.filters.status = e.target.value; renderVoc(); };
-  document.getElementById("f-source").onchange = (e) => { state.filters.source = e.target.value; renderVoc(); };
-  document.getElementById("f-lang").onchange = (e) => { state.filters.lang = e.target.value; renderVoc(); };
-  document.getElementById("f-cat").onchange = (e) => { state.filters.category = e.target.value; renderVoc(); };
 }
 
+/* ===========================
+   6. DETAIL SCREEN: AI REPORTS
+   =========================== */
 function renderReports() {
-  const reports = state.reports;
-  if (!state.selectedReportId && reports.length) state.selectedReportId = reports[0].id;
-  const active = reports.find((r) => r.id === state.selectedReportId) || reports[0];
+  const reports = state.reports || [];
+  const active = reports.find((r) => r.id === state.selectedReportId) || reports[0] || null;
+  if (active && !state.selectedReportId) state.selectedReportId = active.id;
 
   document.getElementById("tab-reports").innerHTML = \`
-    <div class="panel" style="margin-bottom:16px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+    <div class="panel" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
       <div>
-        <div style="font-weight:800; font-size:15px;">AI 종합 리포트 & 개선 방안 자동 수립</div>
-        <div style="font-size:12px; color:var(--muted);">기간 내 모든 글로벌 리뷰·메일·버그를 분석해 우선순위 개선 로드맵을 도출합니다.</div>
+        <strong>✨ AI 종합 리포트 생성</strong>
+        <div style="font-size:12px; color:var(--muted);">선택한 기간의 글로벌 VOC·버그를 AI가 종합 요약하고 우선순위 개선 방안을 도출합니다.</div>
       </div>
-      <div class="actions">
-        <button class="btn primary" onclick="generateReport('WEEKLY', 7)">✨ 주간 리포트 (7일)</button>
-        <button class="btn" onclick="generateReport('MONTHLY', 30)">📆 월간 리포트 (30일)</button>
-        <button class="btn" onclick="generateReport('CUSTOM', 0)">📚 전체 누적 리포트</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn primary" onclick="generateReport('WEEKLY', 7)">주간 리포트 (최근 7일)</button>
+        <button class="btn" onclick="generateReport('MONTHLY', 30)">월간 리포트 (최근 30일)</button>
+        <button class="btn" onclick="generateReport('CUSTOM', 0)">전체 누적 종합</button>
       </div>
     </div>
+
     <div class="report-layout">
-      <div class="panel" style="padding:14px;">
-        <h2 style="font-size:14px;">저장된 리포트 (\${reports.length})</h2>
-        \${reports.length ? reports.map(r => \`
-          <div class="report-item \${active && active.id === r.id ? "active" : ""}" onclick="selectReport('\${esc(r.id)}')">
-            <div style="font-weight:700; font-size:13px;">\${esc(r.periodLabel)}</div>
-            <div style="font-size:11px; color:var(--muted); margin-top:4px;">총 \${r.stats.total}건 · 해결률 \${r.stats.resolvedRatePct}% · \${esc(r.createdAt.slice(0,10))}</div>
+      <div class="panel">
+        <h2>📚 리포트 히스토리 (\${reports.length})</h2>
+        \${reports.length ? reports.map((r) => \`
+          <div class="report-item \${active && active.id === r.id ? 'active' : ''}" onclick="selectReport('\${esc(r.id)}')">
+            <div style="font-weight:800; font-size:13px;">\${esc(r.periodLabel)}</div>
+            <div style="font-size:11.5px; color:var(--muted); margin-top:3px;">
+              \${esc(r.id)} · 총 \${r.stats.total}건 (해결 \${r.stats.resolvedRatePct}%)
+            </div>
           </div>
-        \`).join("") : '<div class="empty" style="padding:20px;">상단 버튼으로 첫 종합 리포트를 생성해 보세요.</div>'}
+        \`).join("") : '<div class="empty">아직 생성된 리포트가 없습니다.</div>'}
       </div>
+
       <div class="panel">
         \${active ? \`
-          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; align-items:center; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
             <div>
-              <h2 style="margin:0; font-size:18px;">\${esc(active.periodLabel)}</h2>
-              <div style="font-size:12px; color:var(--muted); margin-top:2px;">\${esc(active.id)} · 생성: \${esc(active.createdAt.replace("T"," ").slice(0,16))} (\${esc(active.createdBy)})</div>
+              <h2 style="margin:0;">\${esc(active.periodLabel)}</h2>
+              <div style="font-size:12px; color:var(--muted);">기간: \${esc(active.rangeStart)} ~ \${esc(active.rangeEnd)} · 생성: \${esc(active.createdBy)}</div>
             </div>
             <button class="btn sm" onclick="downloadReportMd('\${esc(active.id)}')">⬇️ Markdown 다운로드</button>
           </div>
-          <div class="quote-box" style="margin-bottom:16px; border-color:var(--border-strong);">
-            <div class="quote-label">핵심 요약 (Executive Summary)</div>
-            \${esc(active.executiveSummary)}
-          </div>
-          <div class="grid-2" style="margin-bottom:16px;">
+          <div class="quote-box"><div class="quote-label">핵심 요약 (Executive Summary)</div>\${esc(active.executiveSummary)}</div>
+          <div class="grid-2" style="margin-top:14px;">
             <div>
-              <div class="quote-label" style="margin-bottom:8px;">🐞 주요 버그 TOP 5</div>
+              <h3 style="font-size:13.5px; margin:0 0 8px;">🐞 주요 버그 TOP 5</h3>
               \${active.topBugs.length ? active.topBugs.map(b => \`
-                <div style="padding:8px 10px; border:1px solid var(--border); border-radius:10px; margin-bottom:6px; font-size:12.5px;">
-                  <span class="badge \${b.severity==='P0'?'b-red':(b.severity==='P1'?'b-amber':'b-blue')}">\${esc(b.severity)}</span>
+                <div style="padding:8px 10px; border-radius:10px; background:var(--panel-2); border:1px solid var(--border); margin-bottom:6px; font-size:12.5px;">
+                  <span class="badge \${b.severity==='P0'?'b-red':b.severity==='P1'?'b-amber':'b-blue'}">\${esc(b.severity)}</span>
                   <strong>\${esc(b.title)}</strong>
-                  <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">\${esc(b.component)} · \${b.count}건 · \${esc(b.statusSummary)}</div>
+                  <div style="font-size:11.5px; color:var(--muted);">\${esc(b.component)} · \${b.count}건 · \${esc(b.statusSummary)}</div>
                 </div>
-              \`).join("") : '<div class="meta-line">기간 내 주요 버그 없음</div>'}
+              \`).join("") : '<div class="empty" style="padding:14px;">주요 버그 없음</div>'}
             </div>
             <div>
-              <div class="quote-label" style="margin-bottom:8px;">💡 글로벌 개선 의견 클러스터</div>
-              \${active.featureClusters.length ? active.featureClusters.map(c => \`
-                <div style="padding:8px 10px; border:1px solid var(--border); border-radius:10px; margin-bottom:6px; font-size:12.5px;">
-                  <strong>\${esc(c.topic)}</strong> <span class="badge">\${c.count}건 · \${esc(c.sentiment)}</span>
-                  <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">"\${esc(c.sampleQuote)}"</div>
+              <h3 style="font-size:13.5px; margin:0 0 8px;">💡 글로벌 개선 요청 클러스터</h3>
+              \${active.featureClusters.length ? active.featureClusters.map(fc => \`
+                <div style="padding:8px 10px; border-radius:10px; background:var(--panel-2); border:1px solid var(--border); margin-bottom:6px; font-size:12.5px;">
+                  <strong>\${esc(fc.topic)}</strong> <span class="badge b-mint">\${fc.count}건</span>
+                  <div style="font-size:11.5px; color:var(--muted);">"\${esc(fc.sampleQuote)}"</div>
                 </div>
-              \`).join("") : '<div class="meta-line">클러스터링된 기능 요청 없음</div>'}
+              \`).join("") : '<div class="empty" style="padding:14px;">클러스터 없음</div>'}
             </div>
           </div>
-          <div class="quote-label" style="margin-bottom:8px;">🚀 우선순위 개선 방안 로드맵</div>
+
+          <h3 style="font-size:14px; margin:16px 0 8px;">🚀 우선순위 개선 방안 로드맵</h3>
           <div style="overflow-x:auto;">
             <table class="tbl">
-              <thead><tr><th>우선순위</th><th>개선 과제</th><th>영향/난이도</th><th>구체적 실행 방안</th><th>연동</th></tr></thead>
+              <thead><tr><th>우선</th><th>개선 과제</th><th>영역</th><th>실행 방안</th><th>티켓 연동</th></tr></thead>
               <tbody>
                 \${active.improvementRoadmap.length ? active.improvementRoadmap.map(a => \`
                   <tr>
-                    <td><span class="badge \${a.priority==='P0'?'b-red':(a.priority==='P1'?'b-amber':'b-blue')}">\${esc(a.priority)}</span></td>
-                    <td><strong>\${esc(a.title)}</strong><div style="font-size:11px; color:var(--muted);">\${esc(a.component)}</div></td>
-                    <td>\${esc(a.impact)} / \${esc(a.effort)}</td>
-                    <td>\${esc(a.actionPlan)}<div style="font-size:11px; color:var(--muted); margin-top:3px;">근거: \${esc(a.rationale)}</div></td>
+                    <td><span class="badge \${a.priority==='P0'?'b-red':a.priority==='P1'?'b-amber':'b-blue'}">\${esc(a.priority)}</span></td>
+                    <td><strong>\${esc(a.title)}</strong><div style="font-size:11px;color:var(--muted);">영향:\${esc(a.impact)} · 난이도:\${esc(a.effort)}</div></td>
+                    <td>\${esc(a.component)}</td>
+                    <td style="font-size:12px;">\${esc(a.actionPlan)}</td>
                     <td>
                       \${a.convertedTicketId
-                        ? \`<span class="badge b-mint">\${esc(a.convertedTicketId)}</span>\`
+                        ? \`<span class="badge b-mint">등록됨 (\${esc(a.convertedTicketId)})</span>\`
                         : \`<button class="btn sm primary" onclick="convertActionToTicket('\${esc(active.id)}','\${esc(a.id)}')">+ 티켓 등록</button>\`}
                     </td>
                   </tr>
@@ -860,6 +1469,9 @@ function renderReports() {
   \`;
 }
 
+/* ===========================
+   7. DETAIL SCREEN: AI OPS & AUDIT LOGS
+   =========================== */
 function renderAiOps() {
   const ov = state.overview;
   document.getElementById("tab-aiops").innerHTML = \`
@@ -873,10 +1485,10 @@ function renderAiOps() {
         <div class="meta-line">• 유료화 코드 보호 가드레일: <span class="badge b-mint">3중 차단 활성화됨 (Billing/Paywall/Entitlement 수정 금지)</span></div>
       </div>
       <div class="panel">
-        <h2>📌 Phase 2~3 확장 예정 기능</h2>
-        <div class="meta-line">• <strong>Phase 2 (글로벌 사용자):</strong> 6개국 사용자 360° 검색 · 구독 상태 · AI 호환 기기 분석</div>
-        <div class="meta-line">• <strong>Phase 2 (재무 · 수익 관제):</strong> MRR/ARR · Play 수수료(15%) 차감 순정산 · 광고 ROAS/순이익 계산기</div>
-        <div class="meta-line">• <strong>Phase 3 (원격 운영):</strong> 6개국어 원격 인앱 공지 배너 · Play RTDN 자동 원장 · 세무 CSV 다운로드</div>
+        <h2>✅ Phase 1~2 적용 완료 & Phase 3 로드맵</h2>
+        <div class="meta-line">• <strong>Phase 1 (완료):</strong> 글로벌 VOC · 6개국어 번역/답변 · AI 종합 리포트 · 연도별 비교</div>
+        <div class="meta-line">• <strong>Phase 2 (완료):</strong> 그래프 중심 대시보드→상세 드릴다운 · 다각적 사용자 360° · 전환/이탈 AI 인사이트 · 재무/Play 15%/ROAS/CSV</div>
+        <div class="meta-line">• <strong>Phase 3 (예정):</strong> 6개국어 원격 인앱 공지 배너 · Google Play RTDN 자동 매출 원장 연동</div>
       </div>
     </div>
     <div class="panel">
@@ -901,29 +1513,55 @@ function renderAiOps() {
   \`;
 }
 
+/* ===========================
+   NAVIGATION & BOOTSTRAP
+   =========================== */
 function renderActiveTab() {
   const titles = {
-    overview: ["종합 운영 현황", "글로벌 VOC · 버그 · AI 개선 리포트 통합 관제"],
-    voc: ["통합 VOC · 버그함", "Play 리뷰 · Gmail · 인앱 피드백 · Crashlytics 원스톱 처리"],
-    reports: ["종합 리포트 & 개선 방안", "기간별 글로벌 사용자 의견을 종합해 실행 가능한 개선 로드맵 수립"],
-    aiops: ["AI Ops · 보안 · 감사 로그", "DevAgent 안전 경계 및 관리자 작업 이력 관제"]
+    overview: ["종합 대시보드", "글로벌 사용자 · 다각적 사용 패턴 · 전환/이탈 · 재무 · VOC를 한눈에 보고 클릭해 상세 화면으로 이동합니다"],
+    users: ["글로벌 사용자 · 다각적 사용 패턴 상세", "6개국어·국가·구독·기능 활용도·접근성·AI 호환성 및 사용자 360° 프로파일"],
+    churn: ["전환율 · 이탈 사유 & AI 인사이트 상세", "무료→유료 전환 퍼널과 1-Tap 해지/초기화 사유 기반 그로스 개선안"],
+    finance: ["재무 · 수익 · 지출 · ROAS 상세", "MRR/ARR · Google Play 15% 수수료 순정산 · 지출 원장 · ROAS 시뮬레이터 · CSV 내보내기"],
+    voc: ["통합 VOC · 버그함 상세", "Play 리뷰 · Gmail · 인앱 피드백 · Crashlytics 원스톱 처리"],
+    reports: ["AI 종합 리포트 & 개선 로드맵 상세", "기간별 글로벌 사용자 의견을 종합해 실행 가능한 개선 로드맵 수립"],
+    aiops: ["AI Ops · 보안 · 감사 로그 상세", "DevAgent 안전 경계 및 관리자 작업 이력 관제"]
   };
   document.getElementById("page-title").textContent = titles[state.tab][0];
   document.getElementById("page-sub").textContent = titles[state.tab][1];
-  ["overview", "voc", "reports", "aiops"].forEach((t) => {
+
+  const bc = document.getElementById("breadcrumb-row");
+  if (state.tab === "overview") {
+    bc.classList.remove("show");
+  } else {
+    bc.classList.add("show");
+    document.getElementById("breadcrumb-current").textContent = titles[state.tab][0];
+  }
+
+  ["overview", "users", "churn", "finance", "voc", "reports", "aiops"].forEach((t) => {
     document.getElementById("tab-" + t).style.display = t === state.tab ? "block" : "none";
   });
   document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === state.tab);
   });
+
   if (state.tab === "overview") renderOverview();
+  if (state.tab === "users") { renderUsersDetail(); loadUsersDetail().catch((e) => showToast("❌ " + e.message)); }
+  if (state.tab === "churn") { renderChurnDetail(); loadChurnDetail().catch((e) => showToast("❌ " + e.message)); }
+  if (state.tab === "finance") { renderFinanceDetail(); loadFinanceDetail().catch((e) => showToast("❌ " + e.message)); }
   if (state.tab === "voc") renderVoc();
   if (state.tab === "reports") renderReports();
   if (state.tab === "aiops") renderAiOps();
 }
 
-window.switchTab = (tab) => { state.tab = tab; renderActiveTab(); };
+window.switchTab = (tab) => { state.tab = tab; window.scrollTo({ top: 0, behavior: "smooth" }); renderActiveTab(); };
 window.selectReport = (id) => { state.selectedReportId = id; renderReports(); };
+window.toggleCurrency = () => {
+  state.currency = state.currency === "KRW" ? "USD" : "KRW";
+  localStorage.setItem("irisfit_admin_currency", state.currency);
+  document.getElementById("btn-currency").textContent = state.currency === "KRW" ? "₩ KRW" : "$ USD";
+  if (state.tab === "overview") renderOverview();
+  if (state.tab === "finance") renderFinanceDetail();
+};
 
 window.translateTicket = async (id) => {
   try {
@@ -1015,6 +1653,8 @@ async function refreshAll() {
   const openCnt = state.tickets.filter((t) => ["TRIAGED", "ON_HOLD", "FIX_FAILED"].includes(t.status)).length;
   document.getElementById("nav-open-count").textContent = String(openCnt);
   document.getElementById("nav-report-count").textContent = String(state.reports.length);
+  document.getElementById("nav-user-count").textContent = String(ov.userAnalytics?.totalUsers || 0);
+  document.getElementById("nav-churn-count").textContent = String(ov.conversionSnapshot?.funnel?.churnEvents || 0);
   document.getElementById("admin-identity").textContent = \`👤 \${ov.admin?.email || "관리자"} (\${ov.admin?.method || ""})\`;
   document.getElementById("storage-badge").textContent = ov.server?.firestoreEnabled ? "🔥 Firestore 영속 저장" : "💾 로컬 JSON 모드";
   if (ov.admin?.method && ov.admin.method !== "LOCAL_DEV") {
@@ -1029,6 +1669,9 @@ document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
 
 document.getElementById("btn-refresh").addEventListener("click", () => refreshAll().then(() => showToast("🔄 최신 데이터 동기화 완료")).catch((e) => showToast("❌ " + e.message)));
 document.getElementById("btn-quick-report").addEventListener("click", () => generateReport("WEEKLY", 7));
+document.getElementById("btn-currency").addEventListener("click", () => toggleCurrency());
+document.getElementById("btn-currency").textContent = state.currency === "KRW" ? "₩ KRW" : "$ USD";
+
 document.getElementById("btn-poll").addEventListener("click", async () => {
   try {
     showToast("📥 Gmail · Play 리뷰 수집 중...");
@@ -1081,21 +1724,21 @@ document.getElementById("btn-translate-reply").addEventListener("click", async (
       body: JSON.stringify({ mode: "reply", text: koText, targetLang })
     });
     document.getElementById("reply-final-input").value = res.translated || koText;
-    showToast("✅ 번역 완료! 내용을 확인 후 발송하세요.");
+    showToast("✅ 번역 완료 — 내용을 확인한 뒤 발송하세요.");
   } catch (err) { showToast("❌ " + err.message); }
 });
 
 document.getElementById("btn-reply-send").addEventListener("click", async () => {
   const t = state.replyTicket;
-  const text = document.getElementById("reply-final-input").value.trim();
-  if (!t || !text) { showToast("발송할 답변 내용을 입력해 주세요."); return; }
+  const replyText = document.getElementById("reply-final-input").value.trim();
+  if (!t || !replyText) { showToast("발송할 답변 내용을 입력해 주세요."); return; }
   try {
     const res = await apiFetch(\`/api/admin/tickets/\${encodeURIComponent(t.id)}/reply\`, {
       method: "POST",
-      body: JSON.stringify({ replyText: text })
+      body: JSON.stringify({ replyText })
     });
     document.getElementById("reply-modal").classList.remove("open");
-    showToast("✅ " + (res.detail || "답변 발송 완료"));
+    showToast("✅ 답변 발송 완료 (" + (res.detail || "OK") + ")");
     await refreshAll();
   } catch (err) { showToast("❌ " + err.message); }
 });

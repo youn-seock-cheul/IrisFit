@@ -1653,5 +1653,15 @@ internal val stringsEn: Map<String, String> = mapOf(
     "train_dir_forward" to "Clockwise",
     "train_dir_reverse" to "Counter-CW",
     "cheer_custom_msg_label" to "Custom Cheer Message (Optional)",
-    "cheer_custom_msg_hint" to "Typing here sends your custom message instead of a preset"
+    "cheer_custom_msg_hint" to "Typing here sends your custom message instead of a preset",
+    "churn_dialog_title" to "Quick feedback before you go? (Optional)",
+    "churn_dialog_sub" to "You can skip and continue right away. Any feedback helps us make IrisFit better.",
+    "churn_reason_price" to "Price feels a bit high",
+    "churn_reason_low_usage" to "I don't use it often enough",
+    "churn_reason_missing_feature" to "Missing features I need",
+    "churn_reason_bug_ux" to "Experienced bugs or UX issues",
+    "churn_reason_other" to "Other reason",
+    "churn_comment_hint" to "Share any extra thoughts (optional)",
+    "churn_skip_continue" to "Skip & Continue",
+    "churn_submit_continue" to "Send & Continue"
 )
