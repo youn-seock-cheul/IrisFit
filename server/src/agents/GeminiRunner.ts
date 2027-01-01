@@ -3,10 +3,109 @@ import { RepoTools } from "./RepoTools.js";
 
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
+/** Base backoff delays (ms) for transient errors such as 503. */
+const BASE_RETRY_DELAYS_MS = [0, 3000, 6000, 12000];
+/** Fallback backoff delays (ms) for 429 responses that carry no retryDelay. */
+const RATE_LIMIT_RETRY_DELAYS_MS = [15000, 30000, 45000];
+const MIN_RETRY_WAIT_MS = 5000;
+const MAX_RETRY_WAIT_MS = 65000;
+const RETRY_WAIT_BUFFER_MS = 1000;
+const ERROR_LOG_LENGTH = 320;
+
+function getErrorMessage(err: unknown): string {
+  return String((err as any)?.message || err);
+}
+
+function getErrorStatus(err: unknown): number | undefined {
+  const anyErr = err as any;
+  const statuses = [anyErr?.status, anyErr?.cause?.status];
+  for (const status of statuses) {
+    if (typeof status === "number" && Number.isFinite(status)) return status;
+    if (typeof status === "string" && /^\d{3}$/.test(status)) return Number(status);
+  }
+  const msg = getErrorMessage(err);
+  const bracketed = /\[(\d{3})\s+[^\]]*\]/.exec(msg);
+  if (bracketed) return Number(bracketed[1]);
+  const plain = /\b(404|429|503)\b/.exec(msg);
+  return plain ? Number(plain[1]) : undefined;
+}
+
+function isModelNotFoundError(err: unknown): boolean {
+  if (err instanceof SyntaxError) return false;
+  const status = getErrorStatus(err);
+  if (status === 404) return true;
+  if (status === 429 || status === 503) return false;
+  const msg = getErrorMessage(err);
+  return /models\/[^\s"']+\s+is not found|is not found for API version|model[^.]{0,80}not found|not supported for generateContent/i.test(msg);
+}
+
+function isRateLimitError(err: unknown): boolean {
+  if (err instanceof SyntaxError) return false;
+  const status = getErrorStatus(err);
+  if (status === 429) return true;
+  if (status !== undefined) return false;
+  const msg = getErrorMessage(err);
+  return /\b429\b|Too Many Requests|RESOURCE_EXHAUSTED|rate limit|quota exceeded/i.test(msg);
+}
+
 function isTransientOrMissingModelError(err: unknown): boolean {
   if (err instanceof SyntaxError) return true;
-  const msg = String((err as any)?.message || err);
+  const status = getErrorStatus(err);
+  if (status === 404 || status === 429 || status === 503) return true;
+  const msg = getErrorMessage(err);
   return /(404|429|503|Service Unavailable|high demand|Empty JSON)/i.test(msg);
+}
+
+function parseDelaySeconds(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) return raw;
+  if (typeof raw !== "string") return null;
+  const match = /^\s*([\d.]+)\s*s\s*$/i.exec(raw);
+  if (!match) return null;
+  const seconds = Number(match[1]);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+/** Extracts Google's RetryInfo.retryDelay (e.g. "38s") from a 429 error, in milliseconds. */
+function parseRetryDelayMs(err: unknown): number | null {
+  const anyErr = err as any;
+  const detailSources = [anyErr?.errorDetails, anyErr?.cause?.errorDetails, anyErr?.details, anyErr?.cause?.details];
+  for (const details of detailSources) {
+    if (!Array.isArray(details)) continue;
+    for (const detail of details) {
+      const seconds = parseDelaySeconds(detail?.retryDelay);
+      if (seconds !== null) return Math.round(seconds * 1000);
+    }
+  }
+
+  const msg = getErrorMessage(err);
+  const retryIn = /retry in\s+([\d.]+)\s*s/i.exec(msg);
+  if (retryIn) {
+    const seconds = Number(retryIn[1]);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.round(seconds * 1000);
+  }
+  const rawField = /"retryDelay"\s*:\s*"([\d.]+)s"/i.exec(msg);
+  if (rawField) {
+    const seconds = Number(rawField[1]);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.round(seconds * 1000);
+  }
+  return null;
+}
+
+/** Computes how long to wait after a 429: Google's retryDelay (+1s buffer, clamped to 5s..65s), else 15s -> 30s -> 45s. */
+function computeRateLimitWaitMs(err: unknown, rateLimitAttempt: number): number {
+  const retryDelayMs = parseRetryDelayMs(err);
+  if (retryDelayMs !== null) {
+    const buffered = retryDelayMs + RETRY_WAIT_BUFFER_MS;
+    return Math.min(MAX_RETRY_WAIT_MS, Math.max(MIN_RETRY_WAIT_MS, buffered));
+  }
+  const idx = Math.min(rateLimitAttempt, RATE_LIMIT_RETRY_DELAYS_MS.length - 1);
+  return RATE_LIMIT_RETRY_DELAYS_MS[idx];
+}
+
+function formatErrorForLog(err: unknown): string {
+  const status = getErrorStatus(err);
+  const statusPart = status !== undefined ? ` (status ${status})` : "";
+  return `${statusPart}: ${getErrorMessage(err).slice(0, ERROR_LOG_LENGTH)}`;
 }
 
 function parseJsonLoose<T>(raw: string): T {
@@ -27,6 +126,8 @@ function parseJsonLoose<T>(raw: string): T {
 export class GeminiRunner {
   private genAI: GoogleGenerativeAI;
   private primaryModel: string;
+  /** Models that returned 404 / not found; skipped for the rest of this runner session. */
+  private unavailableModels = new Set<string>();
 
   constructor(apiKey: string, modelName: string = process.env.GEMINI_MODEL || "gemini-3.6-flash") {
     this.genAI = new GoogleGenerativeAI(apiKey);
@@ -34,28 +135,66 @@ export class GeminiRunner {
   }
 
   private async callWithFallback<T>(fn: (modelId: string) => Promise<T>): Promise<T> {
-    const models = this.primaryModel === FALLBACK_MODEL
+    const candidates = this.primaryModel === FALLBACK_MODEL
       ? [this.primaryModel]
       : [this.primaryModel, FALLBACK_MODEL];
-    const delaysMs = [0, 3000, 6000, 12000];
+    const maxAttempts = BASE_RETRY_DELAYS_MS.length;
     let lastErr: unknown;
+    let rateLimitAttempt = 0;
 
-    for (let attempt = 0; attempt < delaysMs.length; attempt++) {
-      if (delaysMs[attempt] > 0) {
-        console.warn(`[GeminiRunner] Waiting ${delaysMs[attempt]}ms before retry ${attempt + 1}/${delaysMs.length}...`);
-        await new Promise((r) => setTimeout(r, delaysMs[attempt]));
-      }
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const models = candidates.filter((modelId) => !this.unavailableModels.has(modelId));
+      if (models.length === 0) break;
+
+      let rateLimitWaitMs: number | null = null;
+
       for (const modelId of models) {
         try {
           return await fn(modelId);
         } catch (err) {
           lastErr = err;
+
+          if (isModelNotFoundError(err)) {
+            this.unavailableModels.add(modelId);
+            console.warn(
+              `[GeminiRunner] ${modelId} model not found${formatErrorForLog(err)} — skipping this model for the rest of the session`
+            );
+            continue;
+          }
+
           if (!isTransientOrMissingModelError(err)) throw err;
-          console.warn(`[GeminiRunner] ${modelId} transient/404 error on attempt ${attempt + 1}: ${String((err as any)?.message || err).slice(0, 120)}`);
+
+          if (isRateLimitError(err)) {
+            const waitMs = computeRateLimitWaitMs(err, rateLimitAttempt);
+            rateLimitWaitMs = Math.max(rateLimitWaitMs ?? 0, waitMs);
+            console.warn(
+              `[GeminiRunner] ${modelId} rate limited on attempt ${attempt + 1}/${maxAttempts}${formatErrorForLog(err)}`
+            );
+          } else {
+            console.warn(
+              `[GeminiRunner] ${modelId} transient error on attempt ${attempt + 1}/${maxAttempts}${formatErrorForLog(err)}`
+            );
+          }
         }
       }
+
+      if (attempt + 1 >= maxAttempts) break;
+      if (!candidates.some((modelId) => !this.unavailableModels.has(modelId))) break;
+
+      const waitMs = rateLimitWaitMs !== null
+        ? rateLimitWaitMs
+        : BASE_RETRY_DELAYS_MS[attempt + 1];
+      if (waitMs > 0) {
+        console.warn(`[GeminiRunner] Waiting ${waitMs}ms before retry ${attempt + 2}/${maxAttempts}...`);
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
+      if (rateLimitWaitMs !== null) rateLimitAttempt++;
     }
-    throw lastErr;
+
+    if (lastErr !== undefined) throw lastErr;
+    throw new Error(
+      `[GeminiRunner] No Gemini model available (unavailable: ${Array.from(this.unavailableModels).join(", ") || candidates.join(", ")})`
+    );
   }
 
   async generateJson<T>(systemPersona: string, prompt: string, temperature: number = 0.15): Promise<T> {
