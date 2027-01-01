@@ -39,4 +39,15 @@ class GlobalCheerStageATest {
         assertTrue(recipient.contains("#"))
         assertTrue(message.isNotBlank())
     }
+
+    @Test
+    fun testDailyGrowthCaps_AllowTwoSendGrowthWithinDailyTotalTwo() {
+        // Sending cheers (direct send or link share) can grow the snowman up to twice a day,
+        // while the reply/receive bonus (+1) only applies while today's total growth is below 2.
+        assertEquals(2, GlobalCheerManager.MAX_DAILY_SEND_GROWTH)
+        assertEquals(1, GlobalCheerManager.MAX_DAILY_REPLY_GROWTH)
+        assertEquals(2, GlobalCheerManager.MAX_DAILY_TOTAL_GROWTH)
+        assertTrue(GlobalCheerManager.MAX_DAILY_REPLY_GROWTH < GlobalCheerManager.MAX_DAILY_TOTAL_GROWTH)
+        assertEquals(GlobalCheerManager.MAX_DAILY_TOTAL_GROWTH, GlobalCheerManager.MAX_DAILY_SEND_GROWTH)
+    }
 }

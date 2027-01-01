@@ -34,14 +34,14 @@
   5. **휴대폰 시스템 알림음 설정**: `ACTION_CHANNEL_NOTIFICATION_SETTINGS` (`irisfit_cheer_channel_v2`).
 
 ### 2.3 응원 보내기 & 받은 응원 수신함 바텀시트 (`CheerTab.kt:656-1114`)
-* **보내기 시트**: 닉네임 입력 + `[검색]`(`handles/{sha256}` 조회) + 최근 친구 칩 + 상호배타 단일 상태 배너 + 4종 고정 프리셋 라디오 카드 + `[응원 보내고 눈사람 키우기]`(Firestore 전송 + `+1` 성장) + `[다른 폰으로 응원 링크 보내기]`(`ACTION_SEND` `irisfit://cheer?from=...&msg=...`).
+* **보내기 시트**: 닉네임 입력 + `[검색]`(`handles/{sha256}` 조회) + 최근 친구 칩 + 상호배타 단일 상태 배너 + 4종 고정 프리셋 라디오 카드 + `[응원 보내고 눈사람 키우기]`(Firestore 전송 + 성장, 하루 보내기 최대 `+2`) + `[다른 폰으로 응원 링크 보내기]`(`ACTION_SEND` `irisfit://cheer?from=...&msg=...`).
 * **수신함 시트 (최대 2슬롯)**: 발신자/시간/메시지 + `[❤️ 감사 답장 (+1)]` + `[링크로 답장하기]`.
 
 ---
 
 ## 3. 데이터 & 백엔드 설계
 
-* **성장 & 보관 규칙**: 일일 최대 `+2/일`(보내기 `+1` + 답장 `+1`), 최소 3일/사이클, Stage 5 + 당일 눈 습관 1건 이상 시 개봉. 12종 모두 수집 후에는 `★1→★3` 업그레이드. **구독 취소·만료 시에도 Lumi Friends 소장 데이터를 절대 삭제하지 않고 영구 보존**하며(`SnowmanGalleryManager.enforceProCollectionPolicy` 7일 삭제 제거), Google 계정 연결 시 `users/{uid}/vault/lumi_friends`에 경량 백업·재설치 복원을 지원합니다.
+* **성장 & 보관 규칙**: 일일 최대 `+2/일`(보내기 최대 `+2`(`MAX_DAILY_SEND_GROWTH`), 답장/수신 보너스 `+1`(`MAX_DAILY_REPLY_GROWTH`)은 오늘 총 성장이 `2` 미만일 때만), 최소 3일/사이클, Stage 5 + 당일 눈 습관 1건 이상 시 개봉. 12종 모두 수집 후에는 `★1→★3` 업그레이드. **구독 취소·만료 시에도 Lumi Friends 소장 데이터를 절대 삭제하지 않고 영구 보존**하며(`SnowmanGalleryManager.enforceProCollectionPolicy` 7일 삭제 제거), Google 계정 연결 시 `users/{uid}/vault/lumi_friends`에 경량 백업·재설치 복원을 지원합니다.
 * **쿨다운/큐 상수**: `COOLDOWN_MS = 10_000L`, `MAX_INBOX_SLOTS = 2`, `MAX_PENDING_QUEUE = 10`, `QUEUE_TTL_MS = 7일`.
 * **사운드 (`SnowmanSoundManager`)**: 44.1kHz PCM 합성 (0 눈 밟기 / 1~2 마림바 / 3 실로폰 / 4 크리스탈 / 5 오르골), `RINGER_MODE_NORMAL` 준수.
 * **SharedPreferences**: `iris_global_cheer_prefs`, `iris_snowman_gallery_prefs`, `eye_exercise_prefs`.
