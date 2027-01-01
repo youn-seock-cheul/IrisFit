@@ -31,7 +31,8 @@ import org.json.JSONObject
 /**
  * 12-Zodiac 3D Snowman Cheer Relay Manager (v3.0)
  * - Strict verified-recipient check: rejects typos, unregistered handles, and self-sends.
- * - Fair daily snowman growth caps (+1 send/link growth + +1 mutual reply/receive bonus = max +2/day)
+ * - Fair daily snowman growth caps (up to +2 send/link growth, +1 mutual reply/receive bonus only while
+ *   today's total growth is below +2 = max +2/day)
  *   while keeping warm cheer messages unrestricted across different verified friends.
  * - Persists snowman stage across days (never wiped at midnight) and guards completed Stage 5.
  * - Uses MainActivity::class.java for reliable notifications with POST_NOTIFICATIONS checks & 6-language text.
@@ -57,8 +58,9 @@ object GlobalCheerManager {
 
     const val MAX_INBOX_SLOTS = 2
     const val MAX_PENDING_QUEUE = 10
-    const val MAX_DAILY_SEND_GROWTH = 1
+    const val MAX_DAILY_SEND_GROWTH = 2
     const val MAX_DAILY_REPLY_GROWTH = 1
+    const val MAX_DAILY_TOTAL_GROWTH = 2
     const val QUEUE_TTL_MS = 7 * 24 * 60 * 60 * 1000L
     const val COOLDOWN_MS = 10 * 1000L
 
@@ -172,8 +174,11 @@ object GlobalCheerManager {
         }
         _snowmanStage.value = persistedStage
         _sentCheersCount.value = prefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0)
-        _dailySendGrowthUsed.value = prefs.getInt(KEY_DAILY_SEND_GROWTH, 0).coerceIn(0, MAX_DAILY_SEND_GROWTH)
-        _dailyReplyGrowthUsed.value = prefs.getInt(KEY_DAILY_REPLY_GROWTH, 0).coerceIn(0, MAX_DAILY_REPLY_GROWTH)
+        val storedSendGrowth = prefs.getInt(KEY_DAILY_SEND_GROWTH, 0).coerceIn(0, MAX_DAILY_SEND_GROWTH)
+        val storedReplyGrowth = prefs.getInt(KEY_DAILY_REPLY_GROWTH, 0).coerceIn(0, MAX_DAILY_REPLY_GROWTH)
+        val clampedSendGrowth = storedSendGrowth.coerceAtMost(MAX_DAILY_TOTAL_GROWTH)
+        _dailySendGrowthUsed.value = clampedSendGrowth
+        _dailyReplyGrowthUsed.value = storedReplyGrowth.coerceAtMost((MAX_DAILY_TOTAL_GROWTH - clampedSendGrowth).coerceAtLeast(0))
         _isReceivingEnabled.value = prefs.getBoolean(KEY_CHEER_RECEIVING_ENABLED, true)
         _cooldownSeconds.value = getRemainingCooldownSeconds(context)
 
@@ -598,7 +603,8 @@ object GlobalCheerManager {
 
     /**
      * Advances the sender's 3D snowman (+1 up to Stage 5) when sharing a cross-phone cheer link,
-     * strictly bounded by MAX_DAILY_SEND_GROWTH (1/day) so sharing cannot be spammed to farm collections.
+     * strictly bounded by MAX_DAILY_SEND_GROWTH (2/day) and MAX_DAILY_TOTAL_GROWTH (2/day) so sharing
+     * cannot be spammed to farm collections.
      * Returns true if the snowman grew +1 stage.
      */
     fun advanceSnowmanOnLinkShare(context: Context, targetName: String? = null): Boolean {
@@ -609,7 +615,11 @@ object GlobalCheerManager {
 
         val currentStage = prefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
         val sendGrowthUsed = prefs.getInt(KEY_DAILY_SEND_GROWTH, _dailySendGrowthUsed.value)
-        val canGrow = currentStage < 5 && sendGrowthUsed < MAX_DAILY_SEND_GROWTH
+        val replyGrowthUsed = prefs.getInt(KEY_DAILY_REPLY_GROWTH, _dailyReplyGrowthUsed.value)
+        val totalGrowthUsed = sendGrowthUsed + replyGrowthUsed
+        val canGrow = currentStage < 5 &&
+            sendGrowthUsed < MAX_DAILY_SEND_GROWTH &&
+            totalGrowthUsed < MAX_DAILY_TOTAL_GROWTH
 
         val nextStage = if (canGrow) currentStage + 1 else currentStage
         val nextSendGrowth = if (canGrow) sendGrowthUsed + 1 else sendGrowthUsed
@@ -756,7 +766,11 @@ object GlobalCheerManager {
                 resetDailyCountIfNeeded(updatedPrefs)
                 val stage = updatedPrefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
                 val sendGrowthUsed = updatedPrefs.getInt(KEY_DAILY_SEND_GROWTH, _dailySendGrowthUsed.value)
-                val canGrowToday = stage < 5 && sendGrowthUsed < MAX_DAILY_SEND_GROWTH
+                val replyGrowthUsed = updatedPrefs.getInt(KEY_DAILY_REPLY_GROWTH, _dailyReplyGrowthUsed.value)
+                val totalGrowthUsed = sendGrowthUsed + replyGrowthUsed
+                val canGrowToday = stage < 5 &&
+                    sendGrowthUsed < MAX_DAILY_SEND_GROWTH &&
+                    totalGrowthUsed < MAX_DAILY_TOTAL_GROWTH
                 val nextStage = if (canGrowToday) (stage + 1).coerceAtMost(5) else stage
                 val nextSendGrowth = if (canGrowToday) sendGrowthUsed + 1 else sendGrowthUsed
                 val updatedToday = updatedPrefs.getInt(KEY_CHEER_SENT_COUNT_TODAY, 0) + 1
@@ -818,7 +832,11 @@ object GlobalCheerManager {
 
             val currentStage = prefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
             val replyGrowthUsed = prefs.getInt(KEY_DAILY_REPLY_GROWTH, _dailyReplyGrowthUsed.value)
-            val canGrow = currentStage < 5 && replyGrowthUsed < MAX_DAILY_REPLY_GROWTH
+            val sendGrowthUsed = prefs.getInt(KEY_DAILY_SEND_GROWTH, _dailySendGrowthUsed.value)
+            val totalGrowthUsed = sendGrowthUsed + replyGrowthUsed
+            val canGrow = currentStage < 5 &&
+                replyGrowthUsed < MAX_DAILY_REPLY_GROWTH &&
+                totalGrowthUsed < MAX_DAILY_TOTAL_GROWTH
             val nextStage = if (canGrow) (currentStage + 1).coerceAtMost(5) else currentStage
             val nextReplyGrowth = if (canGrow) replyGrowthUsed + 1 else replyGrowthUsed
 
@@ -901,7 +919,12 @@ object GlobalCheerManager {
         resetDailyCountIfNeeded(prefs)
         val currentStage = prefs.getInt(KEY_SNOWMAN_STAGE, _snowmanStage.value).coerceIn(0, 5)
         val replyGrowthUsed = prefs.getInt(KEY_DAILY_REPLY_GROWTH, _dailyReplyGrowthUsed.value)
-        if (currentStage < 5 && replyGrowthUsed < MAX_DAILY_REPLY_GROWTH) {
+        val sendGrowthUsed = prefs.getInt(KEY_DAILY_SEND_GROWTH, _dailySendGrowthUsed.value)
+        val totalGrowthUsed = sendGrowthUsed + replyGrowthUsed
+        if (currentStage < 5 &&
+            replyGrowthUsed < MAX_DAILY_REPLY_GROWTH &&
+            totalGrowthUsed < MAX_DAILY_TOTAL_GROWTH
+        ) {
             val nextStage = (currentStage + 1).coerceAtMost(5)
             val nextReplyGrowth = replyGrowthUsed + 1
             prefs.edit()

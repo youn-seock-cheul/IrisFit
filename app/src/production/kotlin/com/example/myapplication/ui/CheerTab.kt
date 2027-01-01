@@ -259,7 +259,7 @@ fun CheerTab(
                     }
                 }
 
-                // Transparent Daily Growth Rhythm Pill (+1 Send / +1 Mutual Reply = max +2/day)
+                // Transparent Daily Growth Rhythm Pill (up to +2 Send / +1 Mutual Reply, total max +2/day)
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     shape = RoundedCornerShape(10.dp),
@@ -272,7 +272,7 @@ fun CheerTab(
                     ) {
                         Text(
                             text = sessionModel.tr("cheer_daily_growth_pill_fmt").format(
-                                (dailySendGrowth + dailyReplyGrowth).coerceAtMost(2),
+                                (dailySendGrowth + dailyReplyGrowth).coerceAtMost(GlobalCheerManager.MAX_DAILY_TOTAL_GROWTH),
                                 dailySendGrowth,
                                 dailyReplyGrowth
                             ),
