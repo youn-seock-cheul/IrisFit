@@ -158,6 +158,26 @@ fun SettingsTab(
         val subscriptionState by sessionModel.entitlementManager.subscriptionState.collectAsState()
         var googleEmail by remember { mutableStateOf(com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail()) }
         var isGoogleLinked by remember { mutableStateOf(com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()) }
+        var showGoogleSwitchDialog by remember { mutableStateOf(false) }
+
+        fun launchGoogleSignIn() {
+            val activity = context as? android.app.Activity ?: return
+            com.example.myapplication.data.GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
+                if (success && user != null) {
+                    googleAuthError = null
+                    googleEmail = com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail() ?: user.email
+                    isGoogleLinked = com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()
+                    com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
+                        context,
+                        sessionModel.entitlementManager
+                    )
+                    sessionModel.billingManager.queryPurchases()
+                } else if (!err.isNullOrBlank()) {
+                    googleAuthError = err
+                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
         // Top Membership, Google Account & Renewal Notice Card (billing.md §2 & §4)
         IrisSettingsGroup {
@@ -197,25 +217,25 @@ fun SettingsTab(
                     sessionModel.tr("settings_google_disconnected_sub")
                 },
                 onClick = {
-                    val activity = context as? android.app.Activity ?: return@IrisSettingsRow
-                    com.example.myapplication.data.GoogleAuthManager.signInWithGoogle(activity) { success, user, err ->
-                        if (success && user != null) {
-                            googleAuthError = null
-                            googleEmail = com.example.myapplication.data.GoogleAuthManager.currentGoogleEmail() ?: user.email
-                            isGoogleLinked = com.example.myapplication.data.GoogleAuthManager.isGoogleSignedIn()
-                            com.example.myapplication.billing.FirebaseSubscriptionRepository.startObservingForCurrentUser(
-                                context,
-                                sessionModel.entitlementManager
-                            )
-                            sessionModel.billingManager.queryPurchases()
-                        } else if (!err.isNullOrBlank()) {
-                            googleAuthError = err
-                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                        }
+                    if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
+                        showGoogleSwitchDialog = true
+                    } else {
+                        launchGoogleSignIn()
                     }
                 },
                 trailing = { IrisChevron() }
             )
+            if (showGoogleSwitchDialog) {
+                GoogleAccountSwitchDialog(
+                    sessionModel = sessionModel,
+                    googleEmail = googleEmail,
+                    onDismiss = { showGoogleSwitchDialog = false },
+                    onConfirm = {
+                        showGoogleSwitchDialog = false
+                        launchGoogleSignIn()
+                    }
+                )
+            }
             if (!googleAuthError.isNullOrBlank()) {
                 IrisRowDivider()
                 Row(

@@ -140,6 +140,7 @@ fun PaywallScreen(
     var googleEmail by remember { mutableStateOf(GoogleAuthManager.currentGoogleEmail()) }
     var isGoogleLinked by remember { mutableStateOf(GoogleAuthManager.isGoogleSignedIn()) }
     var isConnectingGoogle by remember { mutableStateOf(false) }
+    var showGoogleSwitchDialog by remember { mutableStateOf(false) }
 
     val initialPurchaseSuccessCount = remember { sessionModel.billingManager.purchaseSuccessCount.value }
     val purchaseSuccessCount by sessionModel.billingManager.purchaseSuccessCount.collectAsState()
@@ -339,12 +340,29 @@ fun PaywallScreen(
                     googleEmail = googleEmail,
                     isConnectingGoogle = isConnectingGoogle,
                     billingError = billingError,
-                    onConnectGoogle = { connectGoogleAccount(signOutFirst = isGoogleLinked) },
+                    onConnectGoogle = {
+                        if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
+                            showGoogleSwitchDialog = true
+                        } else {
+                            connectGoogleAccount(signOutFirst = isGoogleLinked)
+                        }
+                    },
                     onBackToStep4 = { scope.launch { pagerState.animateScrollToPage(4) } },
                     onCompleteAndStart = { handleCompleteProfileAndEnter() },
                     onClose = onClose
                 )
             }
+        }
+        if (showGoogleSwitchDialog) {
+            GoogleAccountSwitchDialog(
+                sessionModel = sessionModel,
+                googleEmail = googleEmail,
+                onDismiss = { showGoogleSwitchDialog = false },
+                onConfirm = {
+                    showGoogleSwitchDialog = false
+                    connectGoogleAccount(signOutFirst = true)
+                }
+            )
         }
     }
 }

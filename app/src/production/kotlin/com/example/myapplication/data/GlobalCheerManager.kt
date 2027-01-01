@@ -758,6 +758,7 @@ object GlobalCheerManager {
                         delivery.failureCode == "recipient_device_missing" -> tr(context, "cheer_delivery_failed")
                         delivery.failureCode == "profile_missing" -> tr(context, "cheer_err_profile_missing")
                         delivery.failureCode == "profile_error" -> tr(context, "cheer_err_profile_error")
+                        delivery.failureCode == "profile_changed" -> tr(context, "cheer_err_profile_changed")
                         delivery.failureCode == "handle_not_found" ->
                             tr(context, "cheer_err_user_not_found_fmt").format(verifiedRecipient)
                         delivery.failureCode == "invalid_message" -> tr(context, "cheer_err_invalid_message")
