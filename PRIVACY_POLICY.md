@@ -40,6 +40,8 @@ IrisFit offers monthly and annual Pro subscriptions (with a 30-day free trial of
 ### 5. Data Retention and Deletion
 You can delete your account linkage and local app data at any time via **Settings > Delete Account & Data** inside the app, or by uninstalling IrisFit. You may also revoke permissions through your Android system settings. Active Google Play subscriptions must be canceled separately in Google Play Store subscription settings.
 
+**Cloud backup vault retention:** If your subscription expires, is revoked/refunded, or otherwise has no active entitlement, the Lumi Friends collection backed up to the Firestore cloud vault (`users/{uid}/vault/lumi_friends`) is kept for **1 year (365 days)** from the expiration date so it can be restored if you resubscribe. If you do not resubscribe within that period, the cloud vault document is automatically deleted by a Firestore TTL policy. Resubscribing removes the scheduled deletion. This applies only to the cloud backup; locally stored data on your device is never deleted by this process.
+
 ### 6. Children's Privacy
 IrisFit is intended for users aged 13 and older and does not knowingly collect personal information from children under 13.
 
@@ -82,6 +84,8 @@ Google 계정 연결, '응원(Cheer)' 기능, 푸시 알림 및 앱 안정성 �
 
 ### 5. 데이터 보관 및 파기 (계정 삭제)
 사용자는 언제든지 앱 내 **설정 > 계정 및 데이터 삭제** 기능을 통해 계정 연동 해제 및 기기 내 데이터를 삭제하거나, 앱을 삭제(제거)하여 로컬 데이터를 파기할 수 있습니다. 시스템 설정에서 권한을 철회할 수도 있으며, Google Play 정기 구독 해지는 Google Play 스토어 구독 관리에서 별도로 진행해야 합니다.
+
+**클라우드 백업 보관함 보관 기간:** 구독이 만료·환불·취소 등으로 유효한 이용 권한이 없어진 경우, Firestore 클라우드 백업 보관함(`users/{uid}/vault/lumi_friends`)에 저장된 Lumi Friends 소장 데이터는 재구독 시 복원할 수 있도록 만료일로부터 **1년(365일)** 동안 보관됩니다. 해당 기간 내에 재구독하지 않으면 Firestore TTL 정책에 따라 클라우드 보관함 문서가 자동 삭제됩니다. 재구독 시 예약된 삭제가 해제됩니다. 이는 클라우드 백업에만 적용되며, 기기에 저장된 로컬 데이터는 이 과정에서 삭제되지 않습니다.
 
 ### 6. 아동의 개인정보 보호
 IrisFit은 만 13세 이상 사용자를 대상으로 하며, 만 13세 미만 아동의 개인정보를 고의로 수집하지 않습니다.

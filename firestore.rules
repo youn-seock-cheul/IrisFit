@@ -161,12 +161,21 @@ service cloud.firestore {
       }
 
       // Lumi Friends backup vault (preserves collection across reinstalls/device changes)
+      // `vaultExpireAt` is a server-written TTL field (1-year post-expiry retention, functions/index.js).
+      // Clients may not add or change it, but their merge writes keep the server-set value.
       match /vault/{docId} {
         allow get: if signedIn() && request.auth.uid == uid;
-        allow create, update: if signedIn() &&
+        allow create: if signedIn() &&
           request.auth.uid == uid &&
           docId == 'lumi_friends' &&
           request.resource.data.keys().hasOnly(['collectionJson', 'updatedAt']) &&
+          request.resource.data.collectionJson is string &&
+          request.resource.data.collectionJson.size() <= 65536;
+        allow update: if signedIn() &&
+          request.auth.uid == uid &&
+          docId == 'lumi_friends' &&
+          request.resource.data.keys().hasOnly(['collectionJson', 'updatedAt', 'vaultExpireAt']) &&
+          request.resource.data.get('vaultExpireAt', null) == resource.data.get('vaultExpireAt', null) &&
           request.resource.data.collectionJson is string &&
           request.resource.data.collectionJson.size() <= 65536;
         allow list, delete: if false;

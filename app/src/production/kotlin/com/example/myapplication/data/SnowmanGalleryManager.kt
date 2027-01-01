@@ -239,10 +239,13 @@ object SnowmanGalleryManager {
     }
 
     /**
-     * Permanent Lumi Friends collection preservation policy (billing.md §2-3 & §4):
-     * - Subscription cancellation or expiration NEVER deletes collected Lumi Friends.
-     * - Expired users keep all collected data intact in local storage (and cloud vault when signed in),
-     *   and regain immediate access upon resubscribing.
+     * Lumi Friends collection preservation policy (billing.md §2-3 & §4):
+     * - Subscription cancellation or expiration NEVER deletes locally stored Lumi Friends.
+     * - Expired users keep all collected data intact in local storage and regain immediate access
+     *   upon resubscribing.
+     * - The optional Firestore cloud vault (`users/{uid}/vault/lumi_friends`) is retained for
+     *   1 year (365 days) after entitlement ends via the server-written `vaultExpireAt` field
+     *   (Firestore TTL policy). Resubscribing clears `vaultExpireAt`; local data is never touched.
      */
     fun enforceProCollectionPolicy(context: Context, isPro: Boolean) {
         val prefs = getPrefs(context)
