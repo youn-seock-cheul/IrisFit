@@ -143,6 +143,20 @@ private fun zodiacLockedFaceFrame(themeId: Int): ZodiacLockedFaceFrame = when (t
 }
 
 /**
+ * Readable check-mark ink for a filled accent badge: dark ink on bright pastel accents,
+ * white on deep accents. Keeps the selected check legible for every character color.
+ */
+private fun selectedCheckTint(accent: Color): Color =
+    if (accent.luminance() > 0.20f) Color(0xFF0F172A) else Color.White
+
+/**
+ * Selected-state label/accent text color paired with a character's accent color, tuned per
+ * theme so it stays legible on light surfaces (deep accentDark) and dark surfaces (lightened accent).
+ */
+private fun selectedAccentText(spec: ZodiacSnowmanSpec, isDark: Boolean): Color =
+    if (isDark) lerp(spec.accentColor, Color.White, 0.22f) else spec.accentDark
+
+/**
  * Circular cropped face portrait of one of the 12-Zodiac 3D Snowman characters.
  * Zooms cleanly onto the knitted-hat animal face in the upper-center of the artwork.
  */
@@ -157,7 +171,7 @@ fun ZodiacFaceAvatar(
     val spec = remember(themeId) { SnowmanZodiacCatalog.forThemeId(themeId) }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val borderColor = when {
-        selected -> MaterialTheme.colorScheme.primary
+        selected -> spec.accentColor
         locked -> MaterialTheme.colorScheme.outlineVariant
         else -> spec.accentColor.copy(alpha = if (isDark) 0.72f else 0.55f)
     }
@@ -597,7 +611,7 @@ fun IrisQuickProfileDialog(
                         },
                         border = BorderStroke(
                             width = if (isOriginSelected) 1.6.dp else 1.dp,
-                            color = if (isOriginSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            color = if (isOriginSelected) originSpec.accentColor else MaterialTheme.colorScheme.outlineVariant
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -625,13 +639,13 @@ fun IrisQuickProfileDialog(
                                     modifier = Modifier
                                         .size(20.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
+                                        .background(originSpec.accentColor),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        tint = selectedCheckTint(originSpec.accentColor),
                                         modifier = Modifier.size(13.dp)
                                     )
                                 }
@@ -646,6 +660,7 @@ fun IrisQuickProfileDialog(
                     ) {
                         ProfileAvatarManager.MOOD_AVATAR_IDS.forEach { moodId ->
                             val isMoodSelected = effectiveId == moodId
+                            val moodSpec = SnowmanZodiacCatalog.forThemeId(moodId)
                             val moodTitle = sessionModel.tr(ProfileAvatarManager.moodTitleKey(moodId))
                             Surface(
                                 onClick = {
@@ -664,7 +679,7 @@ fun IrisQuickProfileDialog(
                                 },
                                 border = BorderStroke(
                                     width = if (isMoodSelected) 1.6.dp else 1.dp,
-                                    color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    color = if (isMoodSelected) moodSpec.accentColor else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -682,7 +697,7 @@ fun IrisQuickProfileDialog(
                                         text = moodTitle.substringBefore(" ("),
                                         fontSize = 10.5.sp,
                                         fontWeight = if (isMoodSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        color = if (isMoodSelected) selectedAccentText(moodSpec, isDark) else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -735,13 +750,13 @@ fun IrisQuickProfileDialog(
                                                 .padding(2.dp)
                                                 .size(18.dp)
                                                 .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primary),
+                                                .background(spec.accentColor),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Check,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                tint = selectedCheckTint(spec.accentColor),
                                                 modifier = Modifier.size(12.dp)
                                             )
                                         }
@@ -827,7 +842,7 @@ fun IrisQuickProfileDialog(
                                 },
                                 border = BorderStroke(
                                     width = if (isSelected) 1.6.dp else 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    color = if (isSelected) activeSpec.accentColor else MaterialTheme.colorScheme.outlineVariant
                                 )
                             ) {
                                 Column(
@@ -843,7 +858,7 @@ fun IrisQuickProfileDialog(
                                             AppFontScaleStep.EXTRA_LARGE -> 14.sp
                                         },
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        color = if (isSelected) selectedAccentText(activeSpec, isDark) else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
