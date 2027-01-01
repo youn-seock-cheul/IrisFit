@@ -341,7 +341,32 @@ app.get("/api/admin/auth/status", (_req: Request, res: Response) => {
 app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) => {
   const admin = (req as any).adminPrincipal as AdminPrincipal;
   const all = orchestrator.listTickets();
-  const leaders = all.filter((t) => !t.groupLeaderId);
+  const allLeaders = all.filter((t) => !t.groupLeaderId);
+
+  const nowYear = new Date().getFullYear();
+  const yearOf = (t: OpsTicket): number => {
+    const raw = t.createdAt || t.updatedAt || "";
+    const parsed = Number(raw.slice(0, 4));
+    return Number.isFinite(parsed) && parsed >= 2020 && parsed <= 2100 ? parsed : nowYear;
+  };
+  const monthIdxOf = (t: OpsTicket): number => {
+    const raw = t.createdAt || t.updatedAt || "";
+    const m = Number(raw.slice(5, 7));
+    return Number.isFinite(m) && m >= 1 && m <= 12 ? m - 1 : 0;
+  };
+
+  const yearSet = new Set<number>([nowYear, nowYear - 1]);
+  for (const t of allLeaders) yearSet.add(yearOf(t));
+  const availableYears = Array.from(yearSet).sort((a, b) => b - a);
+
+  const requestedYearRaw = String(req.query.year || "ALL").trim().toUpperCase();
+  const selectedYearNum = requestedYearRaw === "ALL" ? null : Number(requestedYearRaw);
+  const selectedYear = selectedYearNum && Number.isFinite(selectedYearNum) ? String(selectedYearNum) : "ALL";
+
+  const leaders = selectedYearNum
+    ? allLeaders.filter((t) => yearOf(t) === selectedYearNum)
+    : allLeaders;
+
   const bySource: Record<string, number> = {};
   const byLanguage: Record<string, number> = {};
   const byCategory: Record<string, number> = {};
@@ -354,6 +379,7 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
     byCategory[cat] = (byCategory[cat] || 0) + 1;
   }
 
+  const resolvedSet = new Set(["RELEASE_APPROVED", "DEPLOYED", "COMPLETED"]);
   const counts = {
     total: leaders.length,
     triaged: leaders.filter((t) => t.status === "TRIAGED").length,
@@ -366,6 +392,42 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
     failed: leaders.filter((t) => t.status === "FIX_FAILED").length
   };
 
+  // Build per-year comparison rows (newest -> oldest) + 12-month trend arrays
+  const yearlyComparison = availableYears.map((yr) => {
+    const items = allLeaders.filter((t) => yearOf(t) === yr);
+    const devCount = items.filter((t) => (t.category || "DEV") === "DEV").length;
+    const nonDevCount = items.length - devCount;
+    const resolved = items.filter((t) => resolvedSet.has(t.status)).length;
+    const resolvedRatePct = items.length > 0 ? Math.round((resolved / items.length) * 100) : 100;
+    const nonKoCount = items.filter((t) => (t.lang || detectFeedbackLanguage(t.rawFeedback)) !== "ko").length;
+    const globalNonKoPct = items.length > 0 ? Math.round((nonKoCount / items.length) * 100) : 0;
+    const monthlyCounts = Array(12).fill(0);
+    for (const t of items) monthlyCounts[monthIdxOf(t)] += 1;
+    return {
+      year: yr,
+      total: items.length,
+      devCount,
+      nonDevCount,
+      resolved,
+      resolvedRatePct,
+      globalNonKoPct,
+      monthlyCounts
+    };
+  });
+
+  const focusYear = selectedYearNum ?? nowYear;
+  const curRow = yearlyComparison.find((r) => r.year === focusYear);
+  const prevRow = yearlyComparison.find((r) => r.year === focusYear - 1);
+  const yoy = {
+    currentYear: focusYear,
+    previousYear: focusYear - 1,
+    totalDelta: (curRow?.total || 0) - (prevRow?.total || 0),
+    resolvedRateDelta: (curRow?.resolvedRatePct || 0) - (prevRow?.resolvedRatePct || 0),
+    globalPctDelta: (curRow?.globalNonKoPct || 0) - (prevRow?.globalNonKoPct || 0),
+    currentMonthly: curRow?.monthlyCounts || Array(12).fill(0),
+    previousMonthly: prevRow?.monthlyCounts || Array(12).fill(0)
+  };
+
   res.json({
     admin,
     server: {
@@ -374,6 +436,10 @@ app.get("/api/admin/overview", requireAdminAuth, (req: Request, res: Response) =
       baseBranch: githubBaseBranch,
       firestoreEnabled: opsStore.isFirestoreEnabled()
     },
+    selectedYear,
+    availableYears,
+    yearlyComparison,
+    yoy,
     counts,
     bySource,
     byLanguage,
