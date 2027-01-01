@@ -59,9 +59,10 @@ import com.example.myapplication.data.GlobalCheerManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -115,6 +116,8 @@ fun ZodiacFaceAvatar(
     } else {
         spec.glowColor.copy(alpha = 0.30f)
     }
+    // Locked friends show only a clean single-color mystery silhouette (no face or colors leak).
+    val silhouetteColor = if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)
 
     Box(
         modifier = modifier
@@ -129,9 +132,13 @@ fun ZodiacFaceAvatar(
             painter = painterResource(id = displayDrawable),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxSize(0.92f)
-                .alpha(if (locked) 0.32f else 1f)
+            alpha = if (locked) 0.92f else 1f,
+            colorFilter = if (locked) {
+                ColorFilter.tint(silhouetteColor, BlendMode.SrcIn)
+            } else {
+                null
+            },
+            modifier = Modifier.fillMaxSize(0.92f)
         )
     }
 }
