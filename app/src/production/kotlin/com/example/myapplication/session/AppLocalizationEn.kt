@@ -1571,6 +1571,8 @@ internal val stringsEn: Map<String, String> = mapOf(
     "focus_m6_when" to "Ideal for a true 20-20-20 break during deep work or study.",
     "focus_m6_how" to "Rest your gaze far away when the chime sounds; return on the finish chime.",
     "focus_m6_benefit" to "Resets near-work fatigue quickly using distant focus and gentle rest.",
+    "focus_m6_sec_unit" to "s",
+    "focus_m6_away_hint" to "Look away from the screen · Your phone vibrates when time's up",
     "focus_m7_title" to "Warm Closed-Eye Rest",
     "focus_m7_tag" to "Tired eyes at night",
     "focus_m7_live" to "Close both eyes and rest until the warm chime",

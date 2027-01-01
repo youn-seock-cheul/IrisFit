@@ -1571,6 +1571,8 @@ internal val stringsKo: Map<String, String> = mapOf(
     "focus_m6_when" to "장시간 화면 작업 중 20분마다 20초씩 쉬어야 할 때 가장 좋아요.",
     "focus_m6_how" to "시작 소리가 울리면 화면에서 눈을 떼고 가장 먼 곳을 바라보다가 종료 소리에 돌아오세요.",
     "focus_m6_benefit" to "가까운 거리 때문에 쌓인 눈 피로를 자연광과 먼 시선으로 빠르게 덜어줘요.",
+    "focus_m6_sec_unit" to "초",
+    "focus_m6_away_hint" to "화면 보지 마세요 · 끝나면 진동으로 알려 드려요",
     "focus_m7_title" to "따뜻한 눈 감기 휴식",
     "focus_m7_tag" to "밤에 눈이 따갑고 지쳤을 때",
     "focus_m7_live" to "두 눈을 감고 따뜻한 종소리가 끝날 때까지 쉬세요",

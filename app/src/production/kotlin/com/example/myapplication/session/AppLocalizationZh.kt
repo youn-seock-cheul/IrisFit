@@ -1571,6 +1571,8 @@ internal val stringsZh: Map<String, String> = mapOf(
     "focus_m6_when" to "工作学习中想做真正20-20-20休息时。",
     "focus_m6_how" to "响铃后看窗外远处，结束铃声再回看。",
     "focus_m6_benefit" to "借助自然远眺快速缓解近看疲劳。",
+    "focus_m6_sec_unit" to "秒",
+    "focus_m6_away_hint" to "请勿盯着屏幕 · 结束时震动提醒",
     "focus_m7_title" to "温热闭眼休憩",
     "focus_m7_tag" to "夜间怕光疲惫时",
     "focus_m7_live" to "闭上双眼静候温暖铃声结束",
