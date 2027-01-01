@@ -372,6 +372,8 @@ const PLAY_PACKAGE_NAME = "com.irisfit.app";
 const SUBSCRIPTION_TOKENS = "subscription_tokens";
 const RTDN_TOPIC = "play-billing-rtdn";
 const RTDN_SUBSCRIPTION_REVOKED = 12;
+const VAULT_RETENTION_DAYS = 365;
+const VAULT_RETENTION_MS = VAULT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 const playAuth = new GoogleAuth({
     scopes: ["https://www.googleapis.com/auth/androidpublisher"]
@@ -449,6 +451,58 @@ async function queryPlaySubscriptionV2(purchaseToken, notificationType = 0) {
         playSubscriptionState: playState,
         obfuscatedExternalAccountId: data.externalAccountIdentifiers?.obfuscatedExternalAccountId || ""
     };
+}
+
+/**
+ * Mirrors SubscriptionState.isUnlocked on the server: TRIAL/ACTIVE, CANCELED within the paid
+ * period, and BILLING_RETRY in the grace period keep full entitlement. NONE, EXPIRED, REFUNDED
+ * and on-hold BILLING_RETRY (outside grace) have none.
+ */
+function hasVaultRetentionEntitlement(status, isInGracePeriod, expiryTimeMillis) {
+    switch (status) {
+        case "TRIAL":
+        case "ACTIVE":
+            return true;
+        case "CANCELED":
+            return expiryTimeMillis > Date.now();
+        case "BILLING_RETRY":
+            return isInGracePeriod === true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * Enforces the 1-year post-expiry retention rule on the cloud vault
+ * `users/{uid}/vault/lumi_friends`:
+ * - Entitled (active / trial / grace / resubscribed): clears `vaultExpireAt` so the TTL never deletes it.
+ * - Not entitled (expired / revoked / refunded / on-hold): sets `vaultExpireAt` to now + 365 days,
+ *   only when it is not already set, so repeated RTDN events never extend the deadline.
+ * Actual deletion is done by the Firestore TTL policy on field `vaultExpireAt` (enabled once in
+ * Firebase Console); local device data is never deleted here.
+ */
+async function syncVaultRetention(uid, status, isInGracePeriod, expiryTimeMillis) {
+    if (!uid) return;
+    const entitled = hasVaultRetentionEntitlement(status, isInGracePeriod, expiryTimeMillis);
+    const vaultRef = db.collection("users").doc(uid).collection("vault").doc("lumi_friends");
+    try {
+        await db.runTransaction(async (tx) => {
+            const snap = await tx.get(vaultRef);
+            if (entitled) {
+                if (snap.exists && snap.get("vaultExpireAt") !== undefined) {
+                    tx.update(vaultRef, { vaultExpireAt: FieldValue.delete() });
+                }
+                return;
+            }
+            const current = snap.exists ? snap.get("vaultExpireAt") : undefined;
+            if (typeof current?.toMillis === "function") return;
+            tx.set(vaultRef, {
+                vaultExpireAt: Timestamp.fromMillis(Date.now() + VAULT_RETENTION_MS)
+            }, { merge: true });
+        });
+    } catch (error) {
+        console.error("Vault retention update failed", { uid, errorCode: safeErrorCode(error) });
+    }
 }
 
 /**
@@ -543,6 +597,8 @@ exports.verifyPlaySubscription = onRequest(async (req, res) => {
             return;
         }
 
+        await syncVaultRetention(uid, verified.status, verified.isInGracePeriod, verified.expiryTimeMillis);
+
         res.status(200).json({
             status: verified.status,
             basePlanId: verified.basePlanId,
@@ -609,6 +665,8 @@ exports.handlePlayRtdn = onMessagePublished(RTDN_TOPIC, async (event) => {
             basePlanId: verified.basePlanId,
             updatedAt: FieldValue.serverTimestamp()
         }, { merge: true });
+
+        await syncVaultRetention(ownerUid, verified.status, verified.isInGracePeriod, verified.expiryTimeMillis);
     } catch (error) {
         console.error("handlePlayRtdn processing failed", {
             tokenHash,
