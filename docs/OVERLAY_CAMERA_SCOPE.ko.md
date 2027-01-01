@@ -6,6 +6,8 @@
 
 앱 내 20초 마커 체험을 production 소스에 구현했다. 새 경로 단위 검사 4개를 포함한 총 22개, 마커/기존 안내 실기기 UI 3개가 통과했다. 아래 표와 범위는 구현 전 검토 기록이며 최신 결과는 [마커 체험 구현](MARKER_EXPERIENCE_IMPLEMENTATION.ko.md)과 Walkthrough를 따른다.
 
+2027-01-01 갱신: 외출 모드 먼지 루미 오버레이(`IrisBuddyOverlayService`)의 팝업 아바타가 선택된 프로필 얼굴(`lumi_origin_profile_3d`, `snowman_zodiac_face_01..12`, 무드 스티커 101~104)과 일치하도록 수정됐다(PR #67, `c9e208f`). 보행(`TYPE_STEP_DETECTOR`) 감지 시 먼지 루미를 반투명 레드 톤으로 표시하는 경고는 PR 진행 중이며 2027-01-01 기준 미머지다. 활성 설계는 [08_widgets_and_system.md](design/08_widgets_and_system.md)를 따른다.
+
 ## 비교 — 구현 전 검토
 
 | 후보 | 더할 수 있는 가치(가설) | 현재 구현과 부족한 점 | 순서 |
