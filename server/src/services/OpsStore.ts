@@ -205,7 +205,7 @@ export const DEFAULT_REMOTE_CONFIG: OpsRemoteConfig = {
   version: 1,
   minVersionCode: 0,
   recommendedVersionCode: 0,
-  playStoreUrl: "https://play.google.com/store/apps/details?id=com.example.myapplication",
+  playStoreUrl: "https://play.google.com/store/apps/details?id=com.irisfit.app",
   maintenanceMode: false,
   maintenanceMessages: {
     ko: "보다 안정적인 눈 케어 서비스를 위해 잠시 점검 중입니다. 잠시 후 다시 이용해 주세요.",
