@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,8 +60,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -79,6 +82,9 @@ import com.example.myapplication.data.EyeCheckHistoryStore
 import com.example.myapplication.data.EyeCheckRecord
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.RingDirection
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -402,71 +408,141 @@ private fun VisionIntroScreen(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Lumi Care Memory Greeting Card
+        // Unified airy hero card: Lumi's Eye Care Note + single-line 40cm distance tip
+        val heroMint = lerp(palette.accent, Color(0xFF5FF2E4), 0.42f)
         Surface(
-            color = palette.glassCard,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.40f)),
+            color = Color.Transparent,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.26f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.onboarding_lumi_3d),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .border(1.5.dp, palette.accent.copy(alpha = 0.55f), CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = tr("care_lumi_card_title"),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = palette.accent
-                        )
-                        Text(
-                            text = lumiBriefing,
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp,
-                            color = palette.primaryText
-                        )
-                    }
-                }
-                if (hasHistory) {
-                    Surface(
-                        onClick = onOpenHistory,
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.iconBoxBg,
-                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.History,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(16.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                if (palette.isDark) lerp(palette.glassCard, palette.accent, 0.10f) else Color.White,
+                                palette.glassCard
                             )
-                            Spacer(Modifier.width(6.dp))
+                        )
+                    )
+            ) {
+                // Soft luminous halo behind Lumi avatar
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val haloRadius = size.width * 0.42f
+                    val haloCenter = Offset(size.width * 0.12f, size.height * 0.26f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                heroMint.copy(alpha = if (palette.isDark) 0.16f else 0.11f),
+                                Color.Transparent
+                            ),
+                            center = haloCenter,
+                            radius = haloRadius
+                        ),
+                        radius = haloRadius,
+                        center = haloCenter
+                    )
+                }
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.onboarding_lumi_3d),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .border(1.5.dp, heroMint.copy(alpha = 0.75f), CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                text = tr("care_history_btn"),
+                                text = tr("care_lumi_card_title"),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = if (palette.isDark) palette.accentBright else palette.accent
                             )
+                            Text(
+                                text = lumiBriefing,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                color = palette.primaryText
+                            )
+                        }
+                    }
+
+                    if (!isLiveCameraDistanceSupported) {
+                        // Subtle hairline divider instead of a second bordered box
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            palette.accent.copy(alpha = 0.26f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = heroMint,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = tr("care_distance_40cm_title"),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (hasHistory) {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                            Surface(
+                                onClick = onOpenHistory,
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.accent.copy(alpha = if (palette.isDark) 0.18f else 0.09f),
+                                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.24f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.History,
+                                        contentDescription = null,
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = tr("care_history_btn"),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (palette.isDark) palette.accentBright else palette.accent
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -566,60 +642,132 @@ private fun VisionIntroScreen(
                     }
                 }
             }
-        } else {
-            IrisInfoBanner(
-                icon = R.drawable.ic_ms_visibility,
-                title = tr("care_distance_40cm_title"),
-                text = tr("care_distance_40cm_body")
-            )
         }
 
-        IrisPrimaryButton(
-            text = tr("care_start_6step_btn"),
-            icon = R.drawable.ic_ms_arrow_forward,
-            enabled = true,
-            onClick = onStart
-        )
+        // Cohesive mint→cyan gradient primary CTA (PR #78/#79 style)
+        val ctaStart = if (palette.isDark) Color(0xFF5EEAD4) else Color(0xFF047857)
+        val ctaEnd = if (palette.isDark) Color(0xFF67E8F9) else Color(0xFF0E7490)
+        val ctaTextColor = if (palette.isDark) Color(0xFF06231F) else Color.White
+        val ctaBorder = if (palette.isDark) {
+            Color.White.copy(alpha = 0.38f)
+        } else {
+            Color(0xFF047857).copy(alpha = 0.35f)
+        }
+        Surface(
+            onClick = onStart,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, ctaBorder),
+            shadowElevation = if (palette.isDark) 0.dp else 2.dp
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.horizontalGradient(listOf(ctaStart, ctaEnd)))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.16f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_ms_arrow_forward),
+                        contentDescription = null,
+                        tint = ctaTextColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = tr("care_start_6step_btn"),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ctaTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
 
-        // Direct 3x2 quick jump grid across all 6 care checks
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Direct 3x2 quick jump grid across all 6 care checks (luminous Canvas mini visuals)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = tr("care_quick_jump_label"),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.mutedText
+                color = palette.mutedText,
+                modifier = Modifier.padding(start = 2.dp)
             )
             val shortNames = listOf(
-                "01 · ${tr("care_step1_short")}",
-                "02 · ${tr("care_step2_short")}",
-                "03 · ${tr("care_step3_short")}",
-                "04 · ${tr("care_step4_short")}",
-                "05 · ${tr("care_step5_short")}",
-                "06 · ${tr("care_step6_short")}"
+                tr("care_step1_short"),
+                tr("care_step2_short"),
+                tr("care_step3_short"),
+                tr("care_step4_short"),
+                tr("care_step5_short"),
+                tr("care_step6_short")
             )
             shortNames.chunked(2).forEachIndexed { rowIdx, rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     rowItems.forEachIndexed { colIdx, label ->
                         val stepIdx = rowIdx * 2 + colIdx
                         Surface(
                             onClick = { onJumpStep(stepIdx) },
-                            modifier = Modifier.weight(1f).height(42.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 78.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = palette.tileBg,
-                            border = BorderStroke(1.dp, palette.tileBorder)
+                            border = BorderStroke(1.dp, palette.tileBorder.copy(alpha = 0.45f))
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.primaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                SelfCheckMiniVisual(
+                                    step = stepIdx,
+                                    palette = palette,
+                                    modifier = Modifier.size(36.dp)
                                 )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "%02d".format(stepIdx + 1),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.mutedText
+                                    )
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = palette.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -627,6 +775,175 @@ private fun VisionIntroScreen(
             }
         }
     }
+}
+
+/* ---------------------------------------------------------------------------
+ * Luminous mint/cyan Canvas mini visuals for the 6 quick-check step cards
+ * ------------------------------------------------------------------------- */
+
+@Composable
+private fun SelfCheckMiniVisual(
+    step: Int,
+    palette: CareAuroraPalette,
+    modifier: Modifier = Modifier
+) {
+    val mint = lerp(palette.accent, Color(0xFF5FF2E4), 0.42f)
+    val cyan = lerp(palette.accent, Color(0xFF67E8F9), 0.52f)
+    val stroke = if (palette.isDark) mint else lerp(palette.accent, mint, 0.55f)
+    val accentDot = if (palette.isDark) cyan else lerp(palette.accent, Color(0xFF0E7490), 0.35f)
+    val glow = stroke.copy(alpha = if (palette.isDark) 0.22f else 0.13f)
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val cx = w / 2f
+        val cy = h / 2f
+        val minSide = minOf(w, h)
+        val width = 1.8.dp.toPx()
+
+        // Soft luminous halo behind every mini icon
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    mint.copy(alpha = if (palette.isDark) 0.20f else 0.12f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = minSide * 0.62f
+            ),
+            radius = minSide * 0.62f,
+            center = Offset(cx, cy)
+        )
+
+        when (step.coerceIn(0, 5)) {
+            0 -> { // 01 또렷함 — crisp concentric acuity target ring
+                selfCheckRing(Offset(cx, cy), minSide * 0.34f, stroke, glow, width)
+                selfCheckRing(Offset(cx, cy), minSide * 0.21f, stroke.copy(alpha = 0.85f), Color.Transparent, width * 0.85f)
+                selfCheckDot(Offset(cx, cy), minSide * 0.065f, accentDot, glow)
+            }
+            1 -> { // 02 선 번짐 — clean astigmatism radial fan
+                val radius = minSide * 0.36f
+                for (deg in listOf(0, 45, 90, 135)) {
+                    val rad = deg * PI.toFloat() / 180f
+                    val dx = radius * cos(rad)
+                    val dy = radius * sin(rad)
+                    val path = Path().apply {
+                        moveTo(cx - dx, cy - dy)
+                        lineTo(cx + dx, cy + dy)
+                    }
+                    val isKeyLine = deg == 90
+                    selfCheckStroke(
+                        path = path,
+                        color = if (isKeyLine) accentDot else stroke.copy(alpha = if (deg % 90 == 0) 0.95f else 0.68f),
+                        glow = if (isKeyLine) glow else Color.Transparent,
+                        width = if (isKeyLine) width else width * 0.85f
+                    )
+                }
+                selfCheckDot(Offset(cx, cy), minSide * 0.055f, accentDot, glow)
+            }
+            2 -> { // 03 바둑판 선 — tidy 3x3 Amsler mini grid
+                val left = cx - minSide * 0.32f
+                val right = cx + minSide * 0.32f
+                val top = cy - minSide * 0.32f
+                val bottom = cy + minSide * 0.32f
+                val cell = (right - left) / 3f
+                for (i in 0..3) {
+                    val edge = i == 0 || i == 3
+                    val lineX = left + cell * i
+                    selfCheckStroke(
+                        path = Path().apply { moveTo(lineX, top); lineTo(lineX, bottom) },
+                        color = stroke.copy(alpha = if (edge) 0.95f else 0.72f),
+                        glow = Color.Transparent,
+                        width = width * 0.85f
+                    )
+                    val lineY = top + cell * i
+                    selfCheckStroke(
+                        path = Path().apply { moveTo(left, lineY); lineTo(right, lineY) },
+                        color = stroke.copy(alpha = if (edge) 0.95f else 0.72f),
+                        glow = Color.Transparent,
+                        width = width * 0.85f
+                    )
+                }
+                selfCheckDot(Offset(cx, cy), minSide * 0.06f, accentDot, glow)
+            }
+            3 -> { // 04 흐린 글자·초점 — soft-halo blur + sharp center focus
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            mint.copy(alpha = if (palette.isDark) 0.42f else 0.30f),
+                            mint.copy(alpha = 0f)
+                        ),
+                        center = Offset(cx, cy),
+                        radius = minSide * 0.40f
+                    ),
+                    radius = minSide * 0.40f,
+                    center = Offset(cx, cy)
+                )
+                selfCheckRing(Offset(cx, cy), minSide * 0.24f, stroke.copy(alpha = 0.55f), Color.Transparent, width * 0.8f)
+                selfCheckDot(Offset(cx, cy), minSide * 0.085f, accentDot, glow)
+            }
+            4 -> { // 05 색감 구분 — three harmonious color dots (mint / amber / coral)
+                val dotRadius = minSide * 0.125f
+                val topDot = Offset(cx, cy - minSide * 0.18f)
+                val leftDot = Offset(cx - minSide * 0.20f, cy + minSide * 0.17f)
+                val rightDot = Offset(cx + minSide * 0.20f, cy + minSide * 0.17f)
+                selfCheckDot(topDot, dotRadius, Color(0xFF34D399), glow)
+                selfCheckDot(leftDot, dotRadius, Color(0xFFFBBF24), glow)
+                selfCheckDot(rightDot, dotRadius, Color(0xFFFB7185), glow)
+            }
+            else -> { // 06 깜빡임·건조 — soft curved eyelid blink arc
+                val left = cx - minSide * 0.30f
+                val right = cx + minSide * 0.30f
+                val baseY = cy + minSide * 0.04f
+                val upper = Path().apply {
+                    moveTo(left, baseY)
+                    selfCheckQuadToCubic(left, baseY, cx, cy - minSide * 0.42f, right, baseY)
+                }
+                val lower = Path().apply {
+                    moveTo(left, baseY)
+                    selfCheckQuadToCubic(left, baseY, cx, cy + minSide * 0.32f, right, baseY)
+                }
+                selfCheckStroke(upper, stroke, glow, width)
+                selfCheckStroke(lower, stroke.copy(alpha = 0.72f), Color.Transparent, width * 0.85f)
+                selfCheckDot(Offset(cx, cy + minSide * 0.02f), minSide * 0.06f, accentDot, glow)
+            }
+        }
+    }
+}
+
+private fun DrawScope.selfCheckStroke(path: Path, color: Color, glow: Color, width: Float) {
+    if (glow.alpha > 0f) {
+        drawPath(
+            path = path,
+            color = glow,
+            style = Stroke(width * 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+}
+
+private fun DrawScope.selfCheckRing(center: Offset, radius: Float, color: Color, glow: Color, width: Float) {
+    if (glow.alpha > 0f) {
+        drawCircle(color = glow, radius = radius, center = center, style = Stroke(width * 3.2f, cap = StrokeCap.Round))
+    }
+    drawCircle(color = color, radius = radius, center = center, style = Stroke(width, cap = StrokeCap.Round))
+}
+
+private fun DrawScope.selfCheckDot(center: Offset, radius: Float, color: Color, glow: Color) {
+    if (glow.alpha > 0f) drawCircle(color = glow, radius = radius * 2.4f, center = center)
+    drawCircle(color = color, radius = radius, center = center)
+}
+
+private fun Path.selfCheckQuadToCubic(x0: Float, y0: Float, cx: Float, cy: Float, x1: Float, y1: Float) {
+    val c1x = x0 + 2f / 3f * (cx - x0)
+    val c1y = y0 + 2f / 3f * (cy - y0)
+    val c2x = x1 + 2f / 3f * (cx - x1)
+    val c2y = y1 + 2f / 3f * (cy - y1)
+    cubicTo(c1x, c1y, c2x, c2y, x1, y1)
 }
 
 private enum class AcuityOptotype { LANDOLT, NUMBER, ANIMAL }
