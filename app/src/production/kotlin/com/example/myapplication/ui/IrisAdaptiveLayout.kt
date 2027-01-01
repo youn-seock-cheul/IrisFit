@@ -321,11 +321,16 @@ fun IrisAdaptiveScrollContainer(
     maxContentWidth: Dp? = null,
     bottomExtraPadding: Dp = 88.dp,
     showScrollMoreAffordance: Boolean = true,
+    inlineScrollMoreAffordance: Boolean = false,
     fadeColor: Color = MaterialTheme.colorScheme.background,
     content: @Composable ColumnScope.(IrisAdaptiveMetrics) -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val inlineScope = rememberCoroutineScope()
     var viewportHeightPx by remember { mutableIntStateOf(0) }
+    val canScrollInline by remember(scrollState) {
+        derivedStateOf { scrollState.maxValue > 0 && scrollState.value < scrollState.maxValue - 8 }
+    }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -352,9 +357,26 @@ fun IrisAdaptiveScrollContainer(
                 verticalArrangement = Arrangement.spacedBy(metrics.sectionSpacing)
             ) {
                 content(metrics)
+                if (inlineScrollMoreAffordance) {
+                    // Inline "더 보기" pill rendered below the content instead of floating over the last card.
+                    AnimatedVisibility(
+                        visible = canScrollInline,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        ScrollMorePill(
+                            label = rememberScrollMoreLabel(),
+                            onClick = {
+                                val delta = (viewportHeightPx * 0.65f).coerceAtLeast(240f)
+                                inlineScope.launch { scrollState.animateScrollBy(delta) }
+                            }
+                        )
+                    }
+                }
             }
 
-            if (showScrollMoreAffordance) {
+            if (showScrollMoreAffordance && !inlineScrollMoreAffordance) {
                 IrisScrollMoreOverlay(
                     scrollState = scrollState,
                     viewportHeightPx = viewportHeightPx,
