@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -35,6 +36,9 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -1810,7 +1815,16 @@ private fun OnboardingStep5ProfileSetup(
         }
     }
     var isSaving by remember { mutableStateOf(false) }
-    val isReadyToStart = isGoogleLinked && nicknameInput.trim().isNotBlank() && !isSaving
+    val hasProfileName = nicknameInput.trim().isNotBlank()
+    val isReadyToStart = isGoogleLinked && hasProfileName && !isSaving
+    val nameFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val ctaShape = RoundedCornerShape(27.dp)
+    val ctaGateLabel = when {
+        !isGoogleLinked -> sessionModel.tr("onb_s5_cta_need_google")
+        !hasProfileName -> sessionModel.tr("onb_s5_cta_need_name")
+        else -> sessionModel.tr("onb_s5_cta_start_trial_0")
+    }
 
     Box(
         modifier = Modifier
@@ -1871,44 +1885,25 @@ private fun OnboardingStep5ProfileSetup(
                         )
                     }
 
-                    // Friendly inline guidance when Google account or profile name is still missing
-                    if (!isReadyToStart) {
-                        Surface(
-                            color = Color(0xFF132420),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (!isGoogleLinked) {
-                                    Text(
-                                        text = "• ${sessionModel.tr("onb_s5_need_google")}",
-                                        color = Color(0xFFFDE68A),
-                                        fontSize = 12.sp,
-                                        lineHeight = 17.sp
-                                    )
-                                }
-                                if (nicknameInput.trim().isBlank()) {
-                                    Text(
-                                        text = "• ${sessionModel.tr("onb_s5_need_name")}",
-                                        color = AuroraMintBright,
-                                        fontSize = 12.sp,
-                                        lineHeight = 17.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Primary CTA: Enabled ONLY once Google account is linked AND profile name is entered
+                    // Smart CTA gate: dims until both steps are complete and labels exactly what is missing
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
-                            .clip(RoundedCornerShape(27.dp))
+                            .then(
+                                if (isReadyToStart) {
+                                    Modifier.shadow(
+                                        elevation = 10.dp,
+                                        shape = ctaShape,
+                                        clip = false,
+                                        ambientColor = AuroraMint.copy(alpha = 0.55f),
+                                        spotColor = AuroraMint.copy(alpha = 0.55f)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clip(ctaShape)
                             .background(
                                 if (isReadyToStart) {
                                     Brush.horizontalGradient(
@@ -1916,17 +1911,25 @@ private fun OnboardingStep5ProfileSetup(
                                     )
                                 } else {
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF192824), Color(0xFF192824))
+                                        listOf(Color(0xFF152320), Color(0xFF152320))
                                     )
                                 }
                             )
-                            .clickable(enabled = !isSaving) {
+                            .then(
+                                if (isReadyToStart) {
+                                    Modifier
+                                } else {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = AuroraMint.copy(alpha = 0.28f),
+                                        shape = ctaShape
+                                    )
+                                }
+                            )
+                            .clickable(enabled = !isSaving && !isConnectingGoogle) {
                                 if (!isGoogleLinked) {
-                                    Toast.makeText(
-                                        context,
-                                        sessionModel.tr("onb_s5_need_google"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    // Gate tap launches the Google sign-in prompt directly
+                                    onConnectGoogle()
                                     return@clickable
                                 }
                                 val clean = nicknameInput.trim()
@@ -1936,6 +1939,8 @@ private fun OnboardingStep5ProfileSetup(
                                         sessionModel.tr("onb_s5_need_name"),
                                         Toast.LENGTH_SHORT
                                     ).show()
+                                    nameFocusRequester.requestFocus()
+                                    keyboardController?.show()
                                     return@clickable
                                 }
                                 // Save locally immediately and sync Firestore asynchronously so transition never hangs
@@ -1953,9 +1958,9 @@ private fun OnboardingStep5ProfileSetup(
                             )
                         } else {
                             Text(
-                                text = sessionModel.tr("onb_s5_cta_start_trial_0"),
-                                color = if (isReadyToStart) AuroraMintOnBtn else AuroraTextMuted,
-                                fontSize = 15.5.sp,
+                                text = ctaGateLabel,
+                                color = if (isReadyToStart) AuroraMintOnBtn else Color(0xFFA9C6BB),
+                                fontSize = if (isReadyToStart) 15.5.sp else 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1973,7 +1978,7 @@ private fun OnboardingStep5ProfileSetup(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Top Back / Close bar
                 Row(
@@ -2054,72 +2059,10 @@ private fun OnboardingStep5ProfileSetup(
                     }
                 }
 
-                // Clickable Google Account Connection Pill directly below the 3D Lumi avatar
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable(enabled = !isConnectingGoogle, onClick = onConnectGoogle),
-                    color = if (isGoogleLinked) Color(0xFF132922) else Color(0xFFF4FBF8),
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(
-                        1.2.dp,
-                        if (isGoogleLinked) AuroraMint.copy(alpha = 0.55f) else AuroraMint
-                    ),
-                    shadowElevation = if (isGoogleLinked) 2.dp else 4.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        if (isConnectingGoogle) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(15.dp),
-                                strokeWidth = 2.dp,
-                                color = if (isGoogleLinked) AuroraMint else AuroraMintDeep
-                            )
-                        } else {
-                            FourColorGoogleLogo(modifier = Modifier.size(16.dp))
-                        }
-                        Text(
-                            text = if (isGoogleLinked && !googleEmail.isNullOrBlank()) {
-                                googleEmail
-                            } else {
-                                sessionModel.tr("onb_s5_google_connect_cta")
-                            },
-                            color = if (isGoogleLinked) Color(0xFFD5F9EC) else AuroraMintOnBtn,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (isGoogleLinked) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = AuroraMint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Surface(
-                                color = AuroraMint.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
-                                Text(
-                                    text = sessionModel.tr("onb_s5_change_account"),
-                                    color = AuroraMintBright,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Headline & Subcopy
+                // Headline & crisp one-line helper
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = sessionModel.tr("onb_s5_title"),
@@ -2129,15 +2072,15 @@ private fun OnboardingStep5ProfileSetup(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = sessionModel.tr("onb_s5_sub"),
-                        color = AuroraTextSecondary,
+                        text = sessionModel.tr("onb_s5_two_steps_hint"),
+                        color = AuroraMintBright,
                         fontSize = 13.5.sp,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 20.sp
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
                     )
                 }
 
-                // Frosted Glass Profile Name Input Card
+                // Unified 2-step card: Step 1 Google account, Step 2 Profile name
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
@@ -2149,58 +2092,218 @@ private fun OnboardingStep5ProfileSetup(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = sessionModel.tr("onb_s5_name_label"),
-                            color = AuroraMintBright,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        OutlinedTextField(
-                            value = nicknameInput,
-                            onValueChange = { if (it.length <= 16) nicknameInput = it },
-                            placeholder = {
+                        // Step 1: Google account
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OnboardingStepNumberCircle(number = 1)
                                 Text(
-                                    text = sessionModel.tr("onb_s5_name_placeholder"),
-                                    color = AuroraTextMuted,
-                                    fontSize = 14.5.sp
+                                    text = sessionModel.tr("onb_s5_step1_google"),
+                                    color = AuroraMintBright,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
-                            },
-                            singleLine = true,
-                            trailingIcon = {
-                                if (nicknameInput.isNotEmpty()) {
-                                    IconButton(onClick = { nicknameInput = "" }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = null,
-                                            tint = AuroraTextMuted,
-                                            modifier = Modifier.size(18.dp)
+                            }
+                            if (!isGoogleLinked) {
+                                // Prominent mint connect button
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable(enabled = !isConnectingGoogle, onClick = onConnectGoogle),
+                                    color = AuroraMint,
+                                    shape = RoundedCornerShape(14.dp),
+                                    shadowElevation = 4.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (isConnectingGoogle) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                                color = AuroraMintOnBtn
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.White),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                FourColorGoogleLogo(modifier = Modifier.size(15.dp))
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(9.dp))
+                                        Text(
+                                            text = sessionModel.tr("onb_s5_google_connect_cta"),
+                                            color = AuroraMintOnBtn,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
-                            },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = AuroraTextPrimary,
-                                unfocusedTextColor = AuroraTextPrimary,
-                                focusedBorderColor = AuroraMint,
-                                unfocusedBorderColor = AuroraGlassBorder,
-                                focusedContainerColor = Color(0xFF0A1413),
-                                unfocusedContainerColor = Color(0xFF0A1413),
-                                cursorColor = AuroraMint
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            text = sessionModel.tr("onb_s5_name_hint"),
-                            color = AuroraTextMuted,
-                            fontSize = 11.5.sp
-                        )
+                            } else {
+                                // Linked account row: G logo + email + mint check + bright outlined Change button
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF0A1413),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.35f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FourColorGoogleLogo(modifier = Modifier.size(16.dp))
+                                        Text(
+                                            text = if (!googleEmail.isNullOrBlank()) {
+                                                googleEmail
+                                            } else {
+                                                sessionModel.tr("onb_s5_google_connect_cta")
+                                            },
+                                            color = Color(0xFFD5F9EC),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = AuroraMint,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Surface(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable(enabled = !isConnectingGoogle, onClick = onConnectGoogle),
+                                            color = AuroraMint.copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(999.dp),
+                                            border = BorderStroke(1.3.dp, AuroraMint)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (isConnectingGoogle) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(12.dp),
+                                                        strokeWidth = 1.8.dp,
+                                                        color = AuroraMintBright
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = sessionModel.tr("onb_s5_change_account"),
+                                                        color = AuroraMintBright,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.ExtraBold
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = AuroraGlassBorder.copy(alpha = 0.85f))
+
+                        // Step 2: Profile name
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OnboardingStepNumberCircle(number = 2)
+                                Text(
+                                    text = sessionModel.tr("onb_s5_name_label"),
+                                    color = AuroraMintBright,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            OutlinedTextField(
+                                value = nicknameInput,
+                                onValueChange = { if (it.length <= 16) nicknameInput = it },
+                                placeholder = {
+                                    Text(
+                                        text = sessionModel.tr("onb_s5_name_placeholder"),
+                                        color = AuroraTextMuted,
+                                        fontSize = 14.5.sp
+                                    )
+                                },
+                                singleLine = true,
+                                trailingIcon = {
+                                    if (nicknameInput.isNotEmpty()) {
+                                        IconButton(onClick = { nicknameInput = "" }) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = null,
+                                                tint = AuroraTextMuted,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = AuroraTextPrimary,
+                                    unfocusedTextColor = AuroraTextPrimary,
+                                    focusedBorderColor = AuroraMint,
+                                    unfocusedBorderColor = AuroraGlassBorder,
+                                    focusedContainerColor = Color(0xFF0A1413),
+                                    unfocusedContainerColor = Color(0xFF0A1413),
+                                    cursorColor = AuroraMint
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(nameFocusRequester)
+                            )
+                            Text(
+                                text = sessionModel.tr("onb_s5_name_hint"),
+                                color = AuroraTextMuted,
+                                fontSize = 11.5.sp
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OnboardingStepNumberCircle(number: Int) {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(AuroraMint.copy(alpha = 0.16f))
+            .border(1.dp, AuroraMint.copy(alpha = 0.45f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = number.toString(),
+            color = AuroraMintBright,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
     }
 }
 
