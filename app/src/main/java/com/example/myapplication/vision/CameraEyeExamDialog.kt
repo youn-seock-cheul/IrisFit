@@ -39,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.example.myapplication.R
 import com.example.myapplication.session.GuidedSessionViewModel
+import com.example.myapplication.ui.ScaledAlertDialog
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
@@ -77,7 +78,7 @@ fun CameraEyeExamDialog(
     var currentTargetDirection by remember { mutableStateOf(OptotypeDirection.entries.random()) }
     var correctCount by remember { mutableIntStateOf(0) }
 
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(

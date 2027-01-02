@@ -317,7 +317,7 @@ fun RestHistoryCard(
 
     // High-End Clinical Deep Analysis Report Dialog
     if (showFatigueReportDialog) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showFatigueReportDialog = false },
             title = {
                 Row(

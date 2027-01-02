@@ -1,6 +1,5 @@
 package com.example.myapplication.ui
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -13,7 +12,7 @@ internal fun UsageAccessDisclosureDialog(
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(sessionModel.tr("usage_access_title")) },
         text = { Text(sessionModel.tr("usage_access_body")) },

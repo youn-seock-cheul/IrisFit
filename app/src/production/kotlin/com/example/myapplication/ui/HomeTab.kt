@@ -145,6 +145,7 @@ fun WellnessHomeTab(
             onDismissRequest = { showFatigueStartupDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
+            AppScaledDensity {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth(0.9f)
@@ -274,6 +275,7 @@ fun WellnessHomeTab(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -500,6 +502,7 @@ fun WellnessHomeTab(
             onDismissRequest = {},
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
+            AppScaledDensity {
             Surface(
                 modifier = Modifier.fillMaxWidth(0.9f).wrapContentHeight(),
                 shape = RoundedCornerShape(24.dp),
@@ -509,6 +512,7 @@ fun WellnessHomeTab(
                 Box(modifier = Modifier.padding(20.dp)) {
                     GuidedSessionCard(sessionModel)
                 }
+            }
             }
         }
     }

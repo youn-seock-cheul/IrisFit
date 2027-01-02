@@ -40,7 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -417,7 +416,7 @@ fun EyePedometerCard(
                         )
                     }
                     if (showBatteryInfoDialog) {
-                        AlertDialog(
+                        ScaledAlertDialog(
                             onDismissRequest = { showBatteryInfoDialog = false },
                             title = { Text(sessionModel.tr("battery_info_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                             text = {
@@ -649,7 +648,7 @@ fun EyePedometerCard(
             var showUsageBasisDialog by remember { mutableStateOf(false) }
 
             if (showUsageBasisDialog) {
-                AlertDialog(
+                ScaledAlertDialog(
                     onDismissRequest = { showUsageBasisDialog = false },
                     title = { Text(sessionModel.tr("home_usage_basis_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                     text = { Text(sessionModel.tr("home_usage_basis_body"), fontSize = 13.sp, lineHeight = 19.sp) },
@@ -965,7 +964,7 @@ fun EyePedometerCard(
             }
 
             if (showHealthDisclosureDialog) {
-                AlertDialog(
+                ScaledAlertDialog(
                     onDismissRequest = { showHealthDisclosureDialog = false },
                     title = { Text(sessionModel.tr("health_connect_disclosure_title")) },
                     text = { Text(sessionModel.tr("health_connect_disclosure_body")) },
@@ -986,7 +985,7 @@ fun EyePedometerCard(
             }
 
             if (showHealthDeniedDialog) {
-                AlertDialog(
+                ScaledAlertDialog(
                     onDismissRequest = { showHealthDeniedDialog = false },
                     title = { Text(sessionModel.tr("health_connect_settings_title")) },
                     text = { Text(sessionModel.tr("health_permission_denied")) },

@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -210,7 +209,7 @@ internal fun LumiEasyInfoDialog(
     onDismiss: () -> Unit
 ) {
     val palette = rememberCareAuroraPalette()
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = if (palette.isDark) Color(0xFF10201C) else Color.White,
         title = {
@@ -323,6 +322,7 @@ internal fun LumiCareHistoryDialog(
 ) {
     val palette = rememberCareAuroraPalette()
     Dialog(onDismissRequest = onDismiss) {
+        AppScaledDensity {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -451,6 +451,7 @@ internal fun LumiCareHistoryDialog(
                     }
                 }
             }
+        }
         }
     }
 }

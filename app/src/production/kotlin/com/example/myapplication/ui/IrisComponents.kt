@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -40,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.example.myapplication.R
 import com.example.myapplication.data.AppFontScaleManager
 import com.example.myapplication.data.AppFontScaleStep
@@ -770,3 +774,56 @@ fun AppScaledDensity(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaledDensity, content = content)
 }
 
+/**
+ * Drop-in for [AlertDialog] that applies [AppScaledDensity] inside every dialog slot.
+ * Compose's AlertDialog opens its own Android dialog window, whose composition locals reset
+ * LocalDensity, so the user's in-app font scale (100% / 115% / 130%) would otherwise be lost.
+ * Prefer this over calling [AlertDialog] directly.
+ */
+@Composable
+fun ScaledAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    shape: Shape = AlertDialogDefaults.shape,
+    containerColor: Color = AlertDialogDefaults.containerColor,
+    iconContentColor: Color = AlertDialogDefaults.iconContentColor,
+    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+    textContentColor: Color = AlertDialogDefaults.textContentColor,
+    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+    properties: DialogProperties = DialogProperties()
+) {
+    val scaledDismissButton: (@Composable () -> Unit)? = if (dismissButton != null) {
+        { AppScaledDensity(content = dismissButton) }
+    } else null
+    val scaledIcon: (@Composable () -> Unit)? = if (icon != null) {
+        { AppScaledDensity(content = icon) }
+    } else null
+    val scaledTitle: (@Composable () -> Unit)? = if (title != null) {
+        { AppScaledDensity(content = title) }
+    } else null
+    val scaledText: (@Composable () -> Unit)? = if (text != null) {
+        { AppScaledDensity(content = text) }
+    } else null
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = { AppScaledDensity(content = confirmButton) },
+        modifier = modifier,
+        dismissButton = scaledDismissButton,
+        icon = scaledIcon,
+        title = scaledTitle,
+        text = scaledText,
+        shape = shape,
+        containerColor = containerColor,
+        iconContentColor = iconContentColor,
+        titleContentColor = titleContentColor,
+        textContentColor = textContentColor,
+        tonalElevation = tonalElevation,
+        properties = properties
+    )
+}
