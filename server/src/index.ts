@@ -1637,10 +1637,13 @@ app.post("/ops/poll", async (req: Request, res: Response) => {
   res.json({ success: true, ...counts });
 });
 
+poller.attachOpsStore(opsStore);
+
 app.post("/api/admin/poll", requireAdminAuth, async (req: Request, res: Response) => {
   const admin = (req as any).adminPrincipal as AdminPrincipal;
-  const counts = await poller.pollOnce();
-  opsStore.recordAudit(admin.email, "MANUAL_POLL", "INTAKE", `수동 수집 (Gmail ${counts.gmailCount}건 · Play ${counts.playReviewCount}건)`);
+  const days = Math.max(1, Math.min(30, Number(req.body?.days || 14)));
+  const counts = await poller.pollOnce({ includeReadGmail: true, days });
+  opsStore.recordAudit(admin.email, "MANUAL_POLL", "INTAKE", `수동 수집 (최근 ${days}일 읽은 메일 포함 · Gmail ${counts.gmailCount}건 · Play ${counts.playReviewCount}건)`);
   res.json({ ok: true, gmail: counts.gmailCount, playReviews: counts.playReviewCount, ...counts });
 });
 
@@ -1663,7 +1666,6 @@ setInterval(async () => {
   }
 }, SWEEP_INTERVAL_MS);
 
-poller.start();
 if (telegramBot && process.env.TELEGRAM_WEBHOOK_ENABLED !== "true") {
   telegramBot.startPolling();
 }
@@ -1675,9 +1677,11 @@ if (telegramBot && process.env.TELEGRAM_WEBHOOK_ENABLED !== "true") {
       const mergedCount = orchestrator.mergeRemoteTickets(hydrated.tickets);
       console.log(`[OpsStore] Hydrated ${mergedCount} persisted tickets from Firestore.`);
     }
+    await poller.hydrateState();
   } catch (err) {
     console.warn("[OpsStore] Startup hydration skipped:", err);
   }
+  poller.start();
 
   if (isRealSlackToken && slackApp) {
     try {

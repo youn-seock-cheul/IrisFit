@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { google } from "googleapis";
+import type { OpsStore } from "./OpsStore.js";
 
 export interface PolledFeedback {
   source: "GMAIL" | "PLAY_STORE";
@@ -20,6 +21,7 @@ export class IntakePoller {
   private stateFilePath: string;
   private state: PollerState = { seenGmailIds: [], seenReviewIds: [] };
   private timer: NodeJS.Timeout | null = null;
+  private opsStore: OpsStore | null = null;
   private onFeedback: (item: PolledFeedback) => Promise<void>;
 
   constructor(onFeedback: (item: PolledFeedback) => Promise<void>, storeDir?: string) {
@@ -27,6 +29,22 @@ export class IntakePoller {
     const dir = storeDir || path.resolve(process.cwd(), "data");
     this.stateFilePath = path.join(dir, "poller_state.json");
     this.loadState();
+  }
+
+  attachOpsStore(store: OpsStore): void {
+    this.opsStore = store;
+  }
+
+  async hydrateState(): Promise<void> {
+    if (!this.opsStore) return;
+    const remote = await this.opsStore.loadPollerState();
+    if (!remote) return;
+    const gSet = new Set([...this.state.seenGmailIds, ...remote.seenGmailIds]);
+    const rSet = new Set([...this.state.seenReviewIds, ...remote.seenReviewIds]);
+    this.state = {
+      seenGmailIds: Array.from(gSet).slice(-500),
+      seenReviewIds: Array.from(rSet).slice(-500)
+    };
   }
 
   private loadState(): void {
@@ -50,7 +68,9 @@ export class IntakePoller {
         seenGmailIds: this.state.seenGmailIds.slice(-500),
         seenReviewIds: this.state.seenReviewIds.slice(-500)
       };
+      this.state = trimmed;
       fs.writeFileSync(this.stateFilePath, JSON.stringify(trimmed, null, 2), "utf8");
+      this.opsStore?.savePollerState(trimmed);
     } catch (err) {
       console.warn("[IntakePoller] Failed to save state:", err);
     }
@@ -72,8 +92,8 @@ export class IntakePoller {
     }
   }
 
-  async pollOnce(): Promise<{ gmailCount: number; playReviewCount: number }> {
-    const gmailCount = await this.pollGmail();
+  async pollOnce(options?: { includeReadGmail?: boolean; days?: number }): Promise<{ gmailCount: number; playReviewCount: number }> {
+    const gmailCount = await this.pollGmail(options?.includeReadGmail ?? true, options?.days ?? 7);
     const playReviewCount = await this.pollPlayReviews();
     if (gmailCount > 0 || playReviewCount > 0) {
       this.saveState();
@@ -81,7 +101,7 @@ export class IntakePoller {
     return { gmailCount, playReviewCount };
   }
 
-  private async pollGmail(): Promise<number> {
+  private async pollGmail(includeRead: boolean = true, days: number = 7): Promise<number> {
     const clientId = process.env.GMAIL_CLIENT_ID;
     const clientSecret = process.env.GMAIL_CLIENT_SECRET;
     const refreshToken = process.env.GMAIL_REFRESH_TOKEN;
@@ -95,14 +115,16 @@ export class IntakePoller {
       oauth2Client.setCredentials({ refresh_token: refreshToken });
       const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
+      const safeDays = Math.max(1, Math.min(30, Math.round(days)));
+      const unreadPrefix = includeRead ? "" : "is:unread ";
       const gmailQuery =
         process.env.GMAIL_POLL_QUERY ||
-        "is:unread newer_than:7d category:primary -from:noreply -from:no-reply";
+        `${unreadPrefix}in:inbox newer_than:${safeDays}d (category:primary OR subject:IrisFit) -from:noreply -from:no-reply`;
 
       const listRes = await gmail.users.messages.list({
         userId: "me",
         q: gmailQuery,
-        maxResults: 10
+        maxResults: includeRead ? 25 : 10
       });
 
       const messages = listRes.data.messages || [];
@@ -127,7 +149,8 @@ export class IntakePoller {
           precedence === "list" ||
           (Boolean(autoSubmitted) && autoSubmitted !== "no") ||
           /noreply|no-reply|newsletter|marketing|mailer-daemon|discover@/i.test(from) ||
-          /^\s*(\[광고\]|\(광고\)|광고:|AD:)/i.test(subject);
+          /^\s*(\[광고\]|\(광고\)|광고:|AD:)/i.test(subject) ||
+          /^\s*Re:\s*\[IrisFit/i.test(subject);
 
         if (isAutomatedOrPromo) {
           console.log(`[IntakePoller] Skipped promotional/automated email: ${subject} (${from})`);

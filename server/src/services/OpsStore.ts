@@ -1240,4 +1240,19 @@ export class OpsStore {
     }
     return best;
   }
+
+  public async loadPollerState(): Promise<{ seenGmailIds: string[]; seenReviewIds: string[] } | null> {
+    if (!this.isFirestoreEnabled()) return null;
+    const docs = await this.loadFirestoreCollection<{ seenGmailIds?: string[]; seenReviewIds?: string[] }>("ops_poller_state", 5);
+    const first = docs[0];
+    if (!first) return null;
+    return {
+      seenGmailIds: Array.isArray(first.seenGmailIds) ? first.seenGmailIds : [],
+      seenReviewIds: Array.isArray(first.seenReviewIds) ? first.seenReviewIds : []
+    };
+  }
+
+  public savePollerState(state: { seenGmailIds: string[]; seenReviewIds: string[] }): void {
+    void this.upsertFirestoreJson("ops_poller_state", "global", state, new Date().toISOString());
+  }
 }
