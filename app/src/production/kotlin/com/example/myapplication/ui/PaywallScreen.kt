@@ -1447,16 +1447,37 @@ private fun OnboardingStep4Paywall(
                             )
                         }
                     } else {
-                        // Reassuring 1-line note right above the CTA: nothing is charged on this step
-                        Text(
-                            text = sessionModel.tr("onb_s4_no_charge_now"),
-                            color = Color(0xFFBFE3D6),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 16.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        )
+                        // Highlighted soft mint pill badge right above the CTA: nothing is charged on this step
+                        Surface(
+                            color = AuroraMint.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, AuroraMint.copy(alpha = 0.55f)),
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = AuroraMintBright,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = sessionModel.tr("onb_s4_no_charge_now"),
+                                    color = Color(0xFFD5F9EC),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineHeight = 17.sp,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                            }
+                        }
                         // Fresh user (or replay guide): Go to Step 5 Profile Setup
                         Box(
                             modifier = Modifier
