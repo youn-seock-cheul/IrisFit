@@ -992,6 +992,8 @@ internal val stringsEn: Map<String, String> = mapOf(
     "lumi_outing_open_gym_btn" to "Open IrisFit Eye Training",
     "lumi_outing_snooze_btn" to "Hide 1h",
     "lumi_outing_stop_btn" to "Turn Off",
+    "lumi_outing_snowflake_btn" to "Snowflake Share",
+    "lumi_outing_cheer_btn" to "Cheer Request",
     "lumi_outing_cue_far_fmt" to "Look far away (6m) to relax focus · %ds",
     "lumi_outing_cue_blink_fmt" to "Blink gently and fully every 2 seconds · %ds",
     "lumi_outing_cue_relax_fmt" to "Unclench shoulders and soften your gaze · %ds",

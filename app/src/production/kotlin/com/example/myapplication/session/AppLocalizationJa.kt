@@ -992,6 +992,8 @@ internal val stringsJa: Map<String, String> = mapOf(
     "lumi_outing_open_gym_btn" to "IrisFitトレーニングを開く",
     "lumi_outing_snooze_btn" to "1時間非表示",
     "lumi_outing_stop_btn" to "終了",
+    "lumi_outing_snowflake_btn" to "雪の結晶共有",
+    "lumi_outing_cheer_btn" to "エール依頼",
     "lumi_outing_cue_far_fmt" to "遠く（6m先）を見てピントを緩めましょう · 残り%d秒",
     "lumi_outing_cue_blink_fmt" to "2秒ごとにゆっくり完全にまばたき · 残り%d秒",
     "lumi_outing_cue_relax_fmt" to "肩と目の周りの力を抜きましょう · 残り%d秒",
