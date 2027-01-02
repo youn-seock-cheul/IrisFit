@@ -3,12 +3,12 @@ package com.example.myapplication.ui
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -126,7 +126,6 @@ fun RestHistoryCard(
     val currentHourStr = "%02d:%02d".format(nowTime.hour, nowTime.minute)
 
     val currentStatus = sessionModel.eyeBatteryStats.fatigueStatus
-    val currentStatusText = sessionModel.tr(currentStatus.labelKey)
     val stats = sessionModel.eyeBatteryStats
     val totalRecordsCount = sessionModel.records.size
 
@@ -139,14 +138,27 @@ fun RestHistoryCard(
         EyeFatigueStatus.UNMEASURED -> MaterialTheme.colorScheme.outline
     }
 
+    // Legend entries for the 4 fatigue states. Zero-duration states are hidden while any state has elapsed time.
+    val legendItems = listOf(
+        HistoryLegendItem(sessionModel.tr("status_danger"), dangerStr, dangerColor, dangerMins),
+        HistoryLegendItem(sessionModel.tr("status_warning"), warningStr, warningColor, warningMins),
+        HistoryLegendItem(sessionModel.tr("status_caution"), cautionStr, cautionColor, cautionMins),
+        HistoryLegendItem(sessionModel.tr("status_optimal"), optimalStr, optimalColor, optimalMins)
+    )
+    val visibleLegendItems = if (legendItems.any { it.minutes > 0 }) {
+        legendItems.filter { it.minutes > 0 }
+    } else {
+        legendItems
+    }
+
     IrisCard {
         IrisCardHeader(
             icon = R.drawable.ic_ms_history,
             title = sessionModel.tr("history_card_title"),
-            subtitle = sessionModel.tr("timeline_card_sub_fmt").format(currentHourStr, elapsedStr)
+            subtitle = "00:00 ~ $currentHourStr · $elapsedStr"
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TimelineGradientBar(
                     slotColors = slotColors,
@@ -169,84 +181,28 @@ fun RestHistoryCard(
                     Text("24:00", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    HistoryLegendPill(sessionModel.tr("status_danger"), dangerStr, dangerColor, Modifier.weight(1f))
-                    HistoryLegendPill(sessionModel.tr("status_warning"), warningStr, warningColor, Modifier.weight(1f))
-                    HistoryLegendPill(sessionModel.tr("status_caution"), cautionStr, cautionColor, Modifier.weight(1f))
-                    HistoryLegendPill(sessionModel.tr("status_optimal"), optimalStr, optimalColor, Modifier.weight(1f))
-                }
+                // Borderless dot legend: one compact row that wraps gracefully on narrow / large-font screens
+                HistoryLegendDotRow(items = visibleLegendItems)
             }
 
-            // Status-aware insight callout (soft tinted accent bar)
-            Surface(
-                color = currentStatusAccent.copy(alpha = if (isDarkSurface) 0.13f else 0.08f),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, currentStatusAccent.copy(alpha = if (isDarkSurface) 0.30f else 0.20f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(26.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(currentStatusAccent)
+            // Slim borderless mini-metric strip (faint divider + 3 equal columns + hairline dividers)
+            HistoryMetricStrip(
+                items = listOf(
+                    HistoryMetricItem(
+                        label = sessionModel.tr("metric_today_rest"),
+                        value = sessionModel.tr("fmt_rests_exercises").format(todayCounts.rests, todayCounts.rests * 30)
+                    ),
+                    HistoryMetricItem(
+                        label = sessionModel.tr("metric_monthly_streak"),
+                        value = sessionModel.tr("fmt_streak_days").format(thisMonth.activeDays)
+                    ),
+                    HistoryMetricItem(
+                        label = sessionModel.tr("metric_total_training"),
+                        value = sessionModel.tr("fmt_activities").format(thisMonth.exercises)
                     )
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_ms_lightbulb),
-                        contentDescription = null,
-                        tint = currentStatusAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    val calloutText = when (currentStatus) {
-                        EyeFatigueStatus.UNMEASURED ->
-                            sessionModel.tr("history_unmeasured_callout")
-                        EyeFatigueStatus.OPTIMAL ->
-                            sessionModel.tr("history_optimal_callout_fmt").format(currentHourStr, optimalStr)
-                        else ->
-                            sessionModel.tr("history_danger_callout_fmt").format(currentHourStr, currentStatusText, dangerStr)
-                    }
-                    Text(
-                        text = calloutText,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-
-            // 3. Responsive 1-Row Summary Pills
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                HistoryCompactPill(
-                    icon = R.drawable.ic_ms_schedule,
-                    label = sessionModel.tr("metric_today_rest"),
-                    value = sessionModel.tr("fmt_rests_exercises").format(todayCounts.rests, todayCounts.rests * 30),
-                    modifier = Modifier.weight(1f)
-                )
-                HistoryCompactPill(
-                    icon = R.drawable.ic_ms_local_fire_department,
-                    label = sessionModel.tr("metric_monthly_streak"),
-                    value = sessionModel.tr("fmt_streak_days").format(thisMonth.activeDays),
-                    modifier = Modifier.weight(1f)
-                )
-                HistoryCompactPill(
-                    icon = R.drawable.ic_ms_target,
-                    label = sessionModel.tr("metric_total_training"),
-                    value = sessionModel.tr("fmt_activities").format(thisMonth.exercises),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                ),
+                isDark = isDarkSurface
+            )
 
             // 4. AI 24h Deep Fatigue Analysis Report CTA (airy pastel mint→cyan pill, flat & modern)
             val ctaStart = if (isDarkSurface) Color(0xFF123A32) else Color(0xFFA7F3D0)
@@ -282,7 +238,7 @@ fun RestHistoryCard(
                         onOpenPaywall()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(16.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, ctaBorder),
@@ -292,7 +248,7 @@ fun RestHistoryCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Brush.horizontalGradient(listOf(ctaStart, ctaEnd)))
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -668,122 +624,120 @@ private fun TimelineGradientBar(
     }
 }
 
+private data class HistoryLegendItem(
+    val label: String,
+    val duration: String,
+    val color: Color,
+    val minutes: Int
+)
+
+private data class HistoryMetricItem(
+    val label: String,
+    val value: String
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HistoryLegendPill(
-    label: String,
-    duration: String,
-    color: Color,
+private fun HistoryLegendDotRow(
+    items: List<HistoryLegendItem>,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Surface(
-        color = color.copy(alpha = if (isDark) 0.14f else 0.09f),
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, color.copy(alpha = if (isDark) 0.36f else 0.24f)),
-        modifier = modifier
+    // Borderless one-line legend: colored dot + short label + bold compact duration.
+    // FlowRow lets items wrap cleanly on narrow screens or large font scales without boxes.
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        items.forEach { item ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(horizontal = 2.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
-                        .background(color)
+                        .background(item.color)
                 )
                 Text(
-                    text = label,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = color,
+                    text = item.label,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
+                )
+                Text(
+                    text = item.duration,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = item.color,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
-            Text(
-                text = duration,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
 
 @Composable
-private fun HistoryCompactPill(
-    @DrawableRes icon: Int,
-    label: String,
-    value: String,
+private fun HistoryMetricStrip(
+    items: List<HistoryMetricItem>,
+    isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(14.dp)
+    // Slim borderless strip: faint hairline above, 3 equal columns, thin vertical hairlines between them.
+    val hairline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.70f)
     val accent = MaterialTheme.colorScheme.primary
-    val topHighlight = Color.White.copy(alpha = if (isDark) 0.10f else 0.55f)
-    val glassFill = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.60f)
-    val glassBorder = accent.copy(alpha = if (isDark) 0.26f else 0.16f)
-
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(topHighlight, glassFill)
-                )
-            )
-            .border(1.dp, glassBorder, shape)
-    ) {
-        Column(
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 1.dp, color = hairline)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(top = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = if (isDark) 0.18f else 0.10f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = icon),
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(15.dp)
-                )
+            items.forEachIndexed { index, item ->
+                if (index > 0) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(30.dp)
+                            .background(hairline)
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = item.label,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = item.value,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-            Text(
-                text = label,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = value,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = accent,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
