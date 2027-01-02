@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,6 +86,7 @@ import com.example.myapplication.data.EyeCheckHistoryStore
 import com.example.myapplication.data.EyeCheckRecord
 import com.example.myapplication.session.GuidedSessionViewModel
 import com.example.myapplication.session.RingDirection
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -157,15 +159,46 @@ fun EyeExamScreen(
         }
     }
 
-    BackHandler(onBack = {
-        if (currentPhase > 0) currentPhase = 0 else onBack()
-    })
+    // Focus Mode pager state is hoisted so both the header back arrow and the system
+    // back gesture can step backward one exam page at a time.
+    val totalSteps = 6
+    val safePage = currentAssessmentIndex.coerceIn(0, totalSteps - 1)
+    val pagerState = rememberPagerState(initialPage = safePage, pageCount = { totalSteps })
+    val coroutineScope = rememberCoroutineScope()
+
+    // Snap the pager to the selected step whenever the 6-step flow is (re)entered.
+    LaunchedEffect(currentPhase) {
+        if (currentPhase == 1) {
+            pagerState.scrollToPage(currentAssessmentIndex.coerceIn(0, totalSteps - 1))
+        }
+    }
+
+    // Unified back behavior: step back through the 6-step flow one page at a time,
+    // then return to the exam intro, and finally leave the exam screen.
+    val handleExamBack: () -> Unit = {
+        when {
+            currentPhase == 1 -> {
+                val previousPage = pagerState.currentPage - 1
+                if (previousPage >= 0) {
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(previousPage)
+                    }
+                } else {
+                    currentPhase = 0
+                }
+            }
+            currentPhase > 0 -> currentPhase = 0
+            else -> onBack()
+        }
+    }
+
+    BackHandler(onBack = handleExamBack)
 
     Scaffold(
         topBar = {
             // Focus Mode hides the stacked IrisTopBar during the active 6-step exam.
             if (currentPhase != 1) {
-                IrisTopBar(tr("gym_exam_title"), tr("gym_back"), onBack)
+                IrisTopBar(tr("gym_exam_title"), tr("gym_back"), handleExamBack)
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -179,12 +212,9 @@ fun EyeExamScreen(
                 tr("care_step5_header"),
                 tr("care_step6_header")
             )
-            val totalSteps = 6
-            val safePage = currentAssessmentIndex.coerceIn(0, totalSteps - 1)
             val prevHint = EyeCheckHistoryStore.stepPreviousHint(currentAssessmentIndex, latestSnapRecord, tr)
 
             // Focus Mode pager: grab and swipe left/right between the 6 check steps.
-            val pagerState = rememberPagerState(initialPage = safePage, pageCount = { totalSteps })
             // User swipe (pager) -> selected step
             LaunchedEffect(pagerState.currentPage) {
                 val page = pagerState.currentPage
@@ -229,7 +259,7 @@ fun EyeExamScreen(
                         stepCount = totalSteps,
                         progress = progress,
                         backLabel = tr("gym_back"),
-                        onBack = onBack
+                        onBack = handleExamBack
                     )
 
                     HorizontalPager(
