@@ -1372,6 +1372,7 @@ internal val stringsZh: Map<String, String> = mapOf(
     "onb_s5_cta_complete" to "保存并开启 30 天免费试用",
     "onb_s5_name_required_toast" to "请输入您的个人昵称。",
     "onb_s4_cta_go_profile" to "去设置个人资料",
+    "onb_s4_no_charge_now" to "当前不会扣费 · 之后可随时选择",
     "onb_s5_google_connect_cta" to "关联 Google 账号",
     "onb_s5_cta_start_trial_0" to "0 元开启 30 天免费试用",
     "settings_replay_guide_title" to "重新查看新手引导",

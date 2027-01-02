@@ -1372,6 +1372,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "onb_s5_cta_complete" to "Enregistrer et démarrer 30 jours gratuits",
     "onb_s5_name_required_toast" to "Veuillez saisir un nom de profil.",
     "onb_s4_cta_go_profile" to "Configurer mon profil",
+    "onb_s4_no_charge_now" to "Aucun paiement maintenant · Vous pourrez choisir plus tard",
     "onb_s5_google_connect_cta" to "Connecter un compte Google",
     "onb_s5_cta_start_trial_0" to "Démarrez 30 jours gratuits à 0 $",
     "settings_replay_guide_title" to "Revoir le guide de démarrage",
