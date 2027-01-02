@@ -992,6 +992,8 @@ internal val stringsZh: Map<String, String> = mapOf(
     "lumi_outing_open_gym_btn" to "打开 IrisFit 眼部训练",
     "lumi_outing_snooze_btn" to "隐藏 1 小时",
     "lumi_outing_stop_btn" to "关闭外出",
+    "lumi_outing_snowflake_btn" to "分享雪花",
+    "lumi_outing_cheer_btn" to "应援请求",
     "lumi_outing_cue_far_fmt" to "望向 6 米远处放松调焦 · %d秒",
     "lumi_outing_cue_blink_fmt" to "每 2 秒轻柔完整地闭眼眨眼 · %d秒",
     "lumi_outing_cue_relax_fmt" to "放松双肩与眼周肌肉 · %d秒",

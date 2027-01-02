@@ -43,16 +43,23 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.myapplication.MainActivity
 import com.example.myapplication.R
+import com.example.myapplication.data.GlobalCheerManager
 import com.example.myapplication.data.LanguageManager
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.data.ScreenTimeManager
+import com.example.myapplication.data.repository.EyeBatteryRepository
 import com.example.myapplication.session.AppLocalization
 import com.example.myapplication.session.CompletionRecord
+import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.FileCompletionStorage
+import com.example.myapplication.ui.buildLumiCheerRequestBody
+import com.example.myapplication.ui.buildLumiSnowflakeCardBody
+import java.net.URLEncoder
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.abs
@@ -596,6 +603,48 @@ class IrisBuddyOverlayService : Service() {
         }
         container.addView(quickRow)
 
+        // Quick Cheer Row: Snowflake card share + 1-tap cheer request (same actions as floating Lumi quick menu)
+        val cheerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6f) }
+        }
+        val snowflakeBtn = createPillButton(
+            label = tr("lumi_outing_snowflake_btn"),
+            bgColor = Color.parseColor("#1F2937"),
+            textColor = Color.WHITE,
+            borderColor = Color.parseColor("#5510B981")
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(36f), 1f).apply { marginEnd = dp(4f) }
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(4f), 0, dp(4f), 0)
+            setOnClickListener {
+                shareLumiSnowflakeCardFromOverlay()
+            }
+        }
+        val cheerBtn = createPillButton(
+            label = tr("lumi_outing_cheer_btn"),
+            bgColor = Color.parseColor("#1F2937"),
+            textColor = Color.WHITE,
+            borderColor = Color.parseColor("#5538BDF8")
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(36f), 1f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(4f), 0, dp(4f), 0)
+            setOnClickListener {
+                shareLumiCheerRequestFromOverlay()
+            }
+        }
+        cheerRow.addView(snowflakeBtn)
+        cheerRow.addView(cheerBtn)
+        container.addView(cheerRow)
+
         // Bottom Row: 1h Snooze + Stop Outing Mode
         val footerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -641,6 +690,97 @@ class IrisBuddyOverlayService : Service() {
             panelParams = params
             isVisibleNow = true
         }
+    }
+
+    /**
+     * Safely reads today's saved eye battery snapshot (non-blocking). Returns -1 / UNMEASURED
+     * when today has no measured snapshot yet, matching the floating quick menu fallback.
+     */
+    private fun readOverlayEyeBattery(): Pair<Int, EyeFatigueStatus> {
+        val snapshot = runCatching { EyeBatteryRepository.readToday(this) }.getOrNull()
+        val score = snapshot?.score?.takeIf { it in 0..100 } ?: -1
+        return score to EyeFatigueStatus.fromScore(score)
+    }
+
+    /** Collapses the overlay card back to the floating dust orb so the share sheet stays clear. */
+    private fun collapsePanelForShare() {
+        miniTimer?.cancel()
+        miniTimer = null
+        removePanel()
+        showDustOrb()
+    }
+
+    /**
+     * ACTION_SEND share sheet from a Service context: the chooser MUST carry
+     * FLAG_ACTIVITY_NEW_TASK because a Service has no Activity task.
+     */
+    private fun shareLumiTextFromOverlay(subject: String, body: String, chooserTitle: String) {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        runCatching {
+            val chooser = Intent.createChooser(shareIntent, chooserTitle).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(chooser)
+        }.onFailure {
+            Toast.makeText(this, tr("share_no_app_toast"), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 눈송이 카드 공유 — same body builder and link-share growth logic as the floating quick menu. */
+    private fun shareLumiSnowflakeCardFromOverlay() {
+        val prefs = PreferencesManager(this)
+        val liveNick = GlobalCheerManager.myNicknameState.value
+        val myNick = liveNick.ifBlank { prefs.userNickname.ifBlank { tr("cheer_default_user") } }
+        val myHandle = GlobalCheerManager.getMyHandle(this)
+        val cardMsg = tr("lumi_quick_snowflake_msg")
+        val deepLink = "irisfit://cheer?from=${URLEncoder.encode(myNick, "UTF-8")}&msg=${URLEncoder.encode(cardMsg, "UTF-8")}"
+        val body = buildLumiSnowflakeCardBody(
+            shareBodyTemplate = tr("cheer_share_body_fmt"),
+            myNick = myNick,
+            snowflakeMessage = cardMsg,
+            deepLink = deepLink,
+            handleLine = myHandle.takeIf { it.isNotBlank() }?.let {
+                tr("lumi_quick_card_handle_fmt").format(it)
+            },
+            downloadLabel = tr("share_download")
+        )
+        if (GlobalCheerManager.getRemainingCooldownSeconds(this) <= 0L) {
+            GlobalCheerManager.advanceSnowmanOnLinkShare(this)
+        }
+        collapsePanelForShare()
+        shareLumiTextFromOverlay(
+            subject = tr("cheer_share_subject"),
+            body = body,
+            chooserTitle = tr("cheer_share_chooser")
+        )
+    }
+
+    /** 1탭 응원 요청 — shares current eye battery % and status, or the unmeasured fallback line. */
+    private fun shareLumiCheerRequestFromOverlay() {
+        val (score, status) = readOverlayEyeBattery()
+        val requestMsg = if (status == EyeFatigueStatus.UNMEASURED || score < 0) {
+            tr("lumi_quick_cheer_request_msg_unmeasured")
+        } else {
+            tr("lumi_quick_cheer_request_msg_fmt").format(score, tr(status.labelKey))
+        }
+        val myHandle = GlobalCheerManager.getMyHandle(this)
+        val body = buildLumiCheerRequestBody(
+            requestMessage = requestMsg,
+            howToLine = myHandle.takeIf { it.isNotBlank() }?.let {
+                tr("lumi_quick_cheer_request_howto_fmt").format(it)
+            },
+            downloadLabel = tr("share_download")
+        )
+        collapsePanelForShare()
+        shareLumiTextFromOverlay(
+            subject = tr("lumi_quick_cheer_request_subject"),
+            body = body,
+            chooserTitle = tr("lumi_quick_cheer_request_chooser")
+        )
     }
 
     private fun startInPlace20sMiniBreak(cueView: TextView, actionBtn: TextView, avatarIv: ImageView) {

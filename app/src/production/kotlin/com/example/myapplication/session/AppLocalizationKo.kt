@@ -992,6 +992,8 @@ internal val stringsKo: Map<String, String> = mapOf(
     "lumi_outing_open_gym_btn" to "IrisFit 눈동자 훈련 열기",
     "lumi_outing_snooze_btn" to "1시간 숨기기",
     "lumi_outing_stop_btn" to "외출 끄기",
+    "lumi_outing_snowflake_btn" to "눈송이 공유",
+    "lumi_outing_cheer_btn" to "응원 요청",
     "lumi_outing_cue_far_fmt" to "먼 곳(6m)을 바라보며 긴장을 푸세요 · %d초",
     "lumi_outing_cue_blink_fmt" to "눈을 부드럽게 2초씩 꼭 감았다 뜨세요 · %d초",
     "lumi_outing_cue_relax_fmt" to "어깨와 눈 주변 힘을 편하게 빼세요 · %d초",
