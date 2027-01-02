@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -159,16 +162,15 @@ fun EyeExamScreen(
     })
 
     Scaffold(
-        topBar = { IrisTopBar(tr("gym_exam_title"), tr("gym_back"), onBack) },
+        topBar = {
+            // Focus Mode hides the stacked IrisTopBar during the active 6-step exam.
+            if (currentPhase != 1) {
+                IrisTopBar(tr("gym_exam_title"), tr("gym_back"), onBack)
+            }
+        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (currentPhase == 1) {
-            val palette = rememberCareAuroraPalette()
-            val accentColor = palette.accent
-            val accentEnd = palette.accentBright
-            val trackColor = palette.border
-            val mutedColor = palette.mutedText
-
             val stepHeaders = listOf(
                 tr("care_step1_header"),
                 tr("care_step2_header"),
@@ -177,145 +179,131 @@ fun EyeExamScreen(
                 tr("care_step5_header"),
                 tr("care_step6_header")
             )
+            val totalSteps = 6
+            val safePage = currentAssessmentIndex.coerceIn(0, totalSteps - 1)
             val prevHint = EyeCheckHistoryStore.stepPreviousHint(currentAssessmentIndex, latestSnapRecord, tr)
 
-            CareAuroraBackgroundBox(
-                modifier = Modifier.padding(padding)
-            ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val isLandscape = maxHeight < 500.dp
-
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .widthIn(max = if (isLandscape) 820.dp else 520.dp)
-                            .fillMaxSize()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // 6-step header + clickable mini jump pills
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stepHeaders.getOrElse(currentAssessmentIndex) { stepHeaders[0] },
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    (0..5).forEach { idx ->
-                                        val selected = idx == currentAssessmentIndex
-                                        Box(
-                                            modifier = Modifier
-                                                .size(22.dp)
-                                                .clip(CircleShape)
-                                                .background(if (selected) accentColor else trackColor)
-                                                .clickable { currentAssessmentIndex = idx },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "${idx + 1}",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = if (selected) palette.onAccent else mutedColor
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(trackColor)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth((currentAssessmentIndex + 1) / 6f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(Brush.horizontalGradient(listOf(accentColor, accentEnd)))
-                                )
-                            }
-                        }
-
-                    val stepModifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-
-                    when (currentAssessmentIndex) {
-                        0 -> VisualAcuity3DAssessmentScreen(
-                            tr = tr,
-                            prevHint = prevHint,
-                            modifier = stepModifier,
-                            onNext = { lDetail, rDetail ->
-                                leftClarityShort = EyeCheckHistoryStore.parseLeadingAcuityValue(lDetail)?.toString() ?: "0.2"
-                                rightClarityShort = EyeCheckHistoryStore.parseLeadingAcuityValue(rDetail)?.toString() ?: "0.2"
-                                clarityDetail = "$rDetail · $lDetail"
-                                currentAssessmentIndex = 1
-                            }
-                        )
-                        1 -> LineBalanceCareStepScreen(
-                            tr = tr,
-                            prevHint = prevHint,
-                            modifier = stepModifier,
-                            onNext = { status, detail ->
-                                lineStatus = status
-                                lineDetail = detail
-                                currentAssessmentIndex = 2
-                            }
-                        )
-                        2 -> AmslerGridCareStepScreen(
-                            tr = tr,
-                            prevHint = prevHint,
-                            modifier = stepModifier,
-                            onNext = { status, detail ->
-                                gridStatus = status
-                                gridDetail = detail
-                                currentAssessmentIndex = 3
-                            }
-                        )
-                        3 -> ContrastFocusCareStepScreen(
-                            tr = tr,
-                            prevHint = prevHint,
-                            modifier = stepModifier,
-                            onNext = { status, detail ->
-                                contrastStatus = status
-                                contrastDetail = detail
-                                currentAssessmentIndex = 4
-                            }
-                        )
-                        4 -> ColorPlateCareStepScreen(
-                            tr = tr,
-                            prevHint = prevHint,
-                            modifier = stepModifier,
-                            onNext = { status, detail ->
-                                colorStatus = status
-                                colorDetail = detail
-                                currentAssessmentIndex = 5
-                            }
-                        )
-                        else -> BlinkDrynessCareStepScreen(
-                            tr = tr,
-                            prevHint = prevHint,
-                            modifier = stepModifier,
-                            onComplete = { status, detail ->
-                                blinkStatus = status
-                                blinkDetail = detail
-                                currentPhase = 2
-                            }
-                        )
-                    }
+            // Focus Mode pager: grab and swipe left/right between the 6 check steps.
+            val pagerState = rememberPagerState(initialPage = safePage, pageCount = { totalSteps })
+            // User swipe (pager) -> selected step
+            LaunchedEffect(pagerState.currentPage) {
+                val page = pagerState.currentPage
+                if (page != currentAssessmentIndex) currentAssessmentIndex = page
+            }
+            // Step completion button (selected step) -> animate pager to the new step
+            LaunchedEffect(currentAssessmentIndex) {
+                val target = currentAssessmentIndex.coerceIn(0, totalSteps - 1)
+                if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+                    pagerState.animateScrollToPage(target)
                 }
+            }
+
+            val currentHeader = stepHeaders.getOrElse(safePage) { stepHeaders[0] }
+            val currentTitle = currentHeader.substringAfter("·", currentHeader).trim().ifBlank { currentHeader }
+            // Read inside the header only, so the swipe offset refreshes just the 3dp line.
+            val progress: () -> Float = {
+                val continuousPage = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                    .coerceIn(0f, (totalSteps - 1).toFloat())
+                (continuousPage + 1f) / totalSteps
+            }
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(padding)
+            ) {
+                val isLandscape = maxHeight < 500.dp
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = if (isLandscape) 820.dp else 520.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FocusExamHeader(
+                        title = currentTitle,
+                        stepNumber = safePage + 1,
+                        stepCount = totalSteps,
+                        progress = progress,
+                        backLabel = tr("gym_back"),
+                        onBack = onBack
+                    )
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        beyondViewportPageCount = 1
+                    ) { page ->
+                        val stepModifier = Modifier.fillMaxSize()
+                        when (page) {
+                            0 -> VisualAcuity3DAssessmentScreen(
+                                tr = tr,
+                                prevHint = prevHint,
+                                modifier = stepModifier,
+                                onNext = { lDetail, rDetail ->
+                                    leftClarityShort = EyeCheckHistoryStore.parseLeadingAcuityValue(lDetail)?.toString() ?: "0.2"
+                                    rightClarityShort = EyeCheckHistoryStore.parseLeadingAcuityValue(rDetail)?.toString() ?: "0.2"
+                                    clarityDetail = "$rDetail · $lDetail"
+                                    currentAssessmentIndex = 1
+                                }
+                            )
+                            1 -> LineBalanceCareStepScreen(
+                                tr = tr,
+                                prevHint = prevHint,
+                                modifier = stepModifier,
+                                onNext = { status, detail ->
+                                    lineStatus = status
+                                    lineDetail = detail
+                                    currentAssessmentIndex = 2
+                                }
+                            )
+                            2 -> AmslerGridCareStepScreen(
+                                tr = tr,
+                                prevHint = prevHint,
+                                modifier = stepModifier,
+                                onNext = { status, detail ->
+                                    gridStatus = status
+                                    gridDetail = detail
+                                    currentAssessmentIndex = 3
+                                }
+                            )
+                            3 -> ContrastFocusCareStepScreen(
+                                tr = tr,
+                                prevHint = prevHint,
+                                modifier = stepModifier,
+                                onNext = { status, detail ->
+                                    contrastStatus = status
+                                    contrastDetail = detail
+                                    currentAssessmentIndex = 4
+                                }
+                            )
+                            4 -> ColorPlateCareStepScreen(
+                                tr = tr,
+                                prevHint = prevHint,
+                                modifier = stepModifier,
+                                onNext = { status, detail ->
+                                    colorStatus = status
+                                    colorDetail = detail
+                                    currentAssessmentIndex = 5
+                                }
+                            )
+                            else -> BlinkDrynessCareStepScreen(
+                                tr = tr,
+                                prevHint = prevHint,
+                                modifier = stepModifier,
+                                onComplete = { status, detail ->
+                                    blinkStatus = status
+                                    blinkDetail = detail
+                                    currentPhase = 2
+                                }
+                            )
+                        }
+                    }
                 }
             }
         } else {
@@ -387,6 +375,72 @@ fun EyeExamScreen(
             tr = tr,
             onDismiss = { showHistoryDialog = false }
         )
+    }
+}
+
+/**
+ * Ultra-slim Focus Mode top bar shown only during the active 6-step self-check:
+ * a single back arrow, the concise current step title, a clean "N / 6" counter,
+ * and one thin 3dp progress line right beneath.
+ */
+@Composable
+private fun FocusExamHeader(
+    title: String,
+    stepNumber: Int,
+    stepCount: Int,
+    progress: () -> Float,
+    backLabel: String,
+    onBack: () -> Unit
+) {
+    val palette = rememberCareAuroraPalette()
+    val progressFraction = progress().coerceIn(0f, 1f)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ms_arrow_back),
+                    contentDescription = backLabel,
+                    tint = palette.primaryText,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "$stepNumber / $stepCount",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
+                color = if (palette.isDark) palette.accentBright else palette.accent,
+                maxLines = 1
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.border.copy(alpha = if (palette.isDark) 0.45f else 0.55f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progressFraction)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Brush.horizontalGradient(listOf(palette.accent, palette.accentBright)))
+            )
+        }
     }
 }
 
