@@ -1372,6 +1372,7 @@ internal val stringsKo: Map<String, String> = mapOf(
     "onb_s5_cta_complete" to "프로필 저장하고 30일 무료 체험 시작",
     "onb_s5_name_required_toast" to "프로필 이름을 입력해 주세요.",
     "onb_s4_cta_go_profile" to "프로필 설정하러 가기",
+    "onb_s4_no_charge_now" to "지금은 결제되지 않아요 · 나중에 언제든 선택할 수 있어요",
     "onb_s5_google_connect_cta" to "Google 계정 연결하기",
     "onb_s5_cta_start_trial_0" to "0원으로 30일 무료체험 시작하세요",
     "settings_replay_guide_title" to "시작 안내 다시 보기",

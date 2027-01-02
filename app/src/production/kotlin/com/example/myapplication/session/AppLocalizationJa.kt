@@ -1372,6 +1372,7 @@ internal val stringsJa: Map<String, String> = mapOf(
     "onb_s5_cta_complete" to "保存して30日間無料体験を始める",
     "onb_s5_name_required_toast" to "プロフィール名を入力してください。",
     "onb_s4_cta_go_profile" to "プロフィール設定へ進む",
+    "onb_s4_no_charge_now" to "今すぐ課金されません・あとからいつでも選べます",
     "onb_s5_google_connect_cta" to "Googleアカウントを連携",
     "onb_s5_cta_start_trial_0" to "0円で30日間無料体験を始めましょう",
     "settings_replay_guide_title" to "スタートガイドをもう一度見る",

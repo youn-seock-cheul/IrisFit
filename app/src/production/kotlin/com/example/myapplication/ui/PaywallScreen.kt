@@ -1442,6 +1442,16 @@ private fun OnboardingStep4Paywall(
                             )
                         }
                     } else {
+                        // Reassuring 1-line note right above the CTA: nothing is charged on this step
+                        Text(
+                            text = sessionModel.tr("onb_s4_no_charge_now"),
+                            color = Color(0xFFBFE3D6),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 16.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
                         // Fresh user (or replay guide): Go to Step 5 Profile Setup
                         Box(
                             modifier = Modifier
@@ -1559,7 +1569,9 @@ private fun OnboardingStep4Paywall(
                     }
                 }
 
-                // Showcase Plan Intro Cards matching AnnualPlanManageScreen style (display-only, no radio buttons)
+                // Showcase Plan Intro Cards matching AnnualPlanManageScreen style (display-only info cards).
+                // Both plans share the same calm neutral surface and thin subtle border so neither
+                // looks pre-selected — this onboarding step is information only and charges nothing.
                 @Composable
                 fun IntroPlanShowcaseCard(
                     isMonthly: Boolean,
@@ -1571,12 +1583,12 @@ private fun OnboardingStep4Paywall(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
-                        color = if (isMonthly) Color(0xFF162723) else giftCardBg,
+                        color = giftCardBg,
                         border = BorderStroke(
-                            width = if (isMonthly) 1.5.dp else 1.dp,
-                            color = if (isMonthly) AuroraMint.copy(alpha = 0.78f) else AuroraMint.copy(alpha = 0.28f)
+                            width = 1.dp,
+                            color = AuroraMint.copy(alpha = 0.28f)
                         ),
-                        shadowElevation = if (isMonthly) 6.dp else 2.dp
+                        shadowElevation = 2.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -1656,7 +1668,7 @@ private fun OnboardingStep4Paywall(
                     }
                 }
 
-                // 1. Monthly Plan Intro Card (highlighted with 3D gift box & free trial badge)
+                // 1. Monthly Plan Intro Card (3D gift box & free trial badge, neutral card style)
                 IntroPlanShowcaseCard(
                     isMonthly = true,
                     title = sessionModel.tr("sub_plan_monthly_title"),
