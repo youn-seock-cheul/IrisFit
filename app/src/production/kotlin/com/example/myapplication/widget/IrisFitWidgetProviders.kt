@@ -24,6 +24,7 @@ import com.example.myapplication.session.EyeBatteryStats
 import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.FileCompletionStorage
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 open class BitmapWidgetProvider(private val layoutResId: Int, private val widgetIndex: Int) : AppWidgetProvider() {
 
@@ -121,22 +122,21 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
         lang: String,
         recordsSuccess: Boolean = true
     ): Bitmap {
-        val width = 560
-        val height = 220
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val logicalWidth = 560f
+        val logicalHeight = 220f
+        // Render up to 2x so the vector status icon and text stay crisp on high-density launchers.
+        val renderScale = context.resources.displayMetrics.density.coerceIn(1f, 2f)
+        val bitmapWidth = (logicalWidth * renderScale).roundToInt()
+        val bitmapHeight = (logicalHeight * renderScale).roundToInt()
+        val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        canvas.scale(renderScale, renderScale)
         val paint = Paint().apply { isAntiAlias = true }
 
         val fatigue = EyeFatigueStatus.fromScore(score)
-        val (topHex, bottomHex, moodResId, emoji, headlineKey) = when (fatigue) {
-            EyeFatigueStatus.OPTIMAL -> listOf("#059669", "#34D399", R.drawable.lumi_mood_1_optimal, "✨", "widget_lumi_optimal")
-            EyeFatigueStatus.CAUTION -> listOf("#0284C7", "#38BDF8", R.drawable.lumi_mood_2_caution, "👀", "widget_lumi_caution")
-            EyeFatigueStatus.WARNING -> listOf("#D97706", "#FBBF24", R.drawable.lumi_mood_3_warning, "😪", "widget_lumi_warning")
-            EyeFatigueStatus.DANGER -> listOf("#DC2626", "#F87171", R.drawable.lumi_mood_4_danger, "🔥", "widget_lumi_danger")
-            EyeFatigueStatus.UNMEASURED -> listOf("#334155", "#64748B", R.drawable.lumi_mood_2_caution, "🔋", "widget_lumi_unmeasured")
-        }
+        val visual = WidgetStatusVisuals.forStatus(fatigue)
 
-        val cardRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val cardRect = RectF(0f, 0f, logicalWidth, logicalHeight)
         val cardPath = android.graphics.Path().apply {
             addRoundRect(cardRect, 36f, 36f, android.graphics.Path.Direction.CW)
         }
@@ -145,9 +145,9 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
 
         // Vibrant 2-stop gradient matching battery status
         paint.shader = android.graphics.LinearGradient(
-            0f, 0f, width.toFloat(), height.toFloat(),
-            Color.parseColor(topHex as String),
-            Color.parseColor(bottomHex as String),
+            0f, 0f, logicalWidth, logicalHeight,
+            Color.parseColor(visual.topColor),
+            Color.parseColor(visual.bottomColor),
             android.graphics.Shader.TileMode.CLAMP
         )
         canvas.drawRect(cardRect, paint)
@@ -155,12 +155,12 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
 
         // Subtle luminous glow behind Lumi on the right
         paint.shader = android.graphics.RadialGradient(
-            width * 0.78f, height * 0.68f, 145f,
+            logicalWidth * 0.78f, logicalHeight * 0.68f, 145f,
             Color.argb(65, 255, 255, 255),
             Color.TRANSPARENT,
             android.graphics.Shader.TileMode.CLAMP
         )
-        canvas.drawCircle(width * 0.78f, height * 0.68f, 145f, paint)
+        canvas.drawCircle(logicalWidth * 0.78f, logicalHeight * 0.68f, 145f, paint)
         paint.shader = null
 
         // Left side: Brand + Big Score + 1-line playful headline
@@ -171,29 +171,57 @@ open class BitmapWidgetProvider(private val layoutResId: Int, private val widget
         val careSuffix = if (recordsSuccess) " · ${rests}휴식 ${games}훈련" else ""
         canvas.drawText("IrisFit$careSuffix", 28f, 42f, paint)
 
+        // Score row: draw the white VectorDrawable status icon instead of an OS emoji glyph.
+        val scoreBaselineY = 112f
         val scoreStr = if (score < 0) AppLocalization.get(lang, "not_measured") else "${score}%"
+        val iconSize = if (score < 0) 36f else 44f
+        val iconGap = 10f
+        val scoreX = 28f + iconSize + iconGap
+        val baseScoreSize = if (score < 0) 34f else 52f
         paint.color = Color.WHITE
-        paint.textSize = if (score < 0) 34f else 52f
+        paint.textSize = baseScoreSize
         paint.typeface = Typeface.DEFAULT_BOLD
-        canvas.drawText("$emoji $scoreStr", 28f, 112f, paint)
+        // Long "not measured" translations must never run under Lumi.
+        val maxScoreWidth = logicalWidth * 0.56f - 12f - scoreX
+        var scoreSize = baseScoreSize
+        while (scoreSize > 20f && paint.measureText(scoreStr) > maxScoreWidth) {
+            scoreSize -= 1f
+            paint.textSize = scoreSize
+        }
+
+        val statusIcon = runCatching { context.getDrawable(visual.iconResId) }.getOrNull()
+        if (statusIcon != null) {
+            // Center the icon on the cap height of the score text.
+            val iconCenterY = scoreBaselineY - scoreSize * 0.36f
+            val iconTop = iconCenterY - iconSize / 2f
+            statusIcon.setBounds(
+                28f.roundToInt(),
+                iconTop.roundToInt(),
+                (28f + iconSize).roundToInt(),
+                (iconTop + iconSize).roundToInt()
+            )
+            statusIcon.setTint(Color.WHITE)
+            statusIcon.draw(canvas)
+        }
+        canvas.drawText(scoreStr, scoreX, scoreBaselineY, paint)
 
         paint.textSize = 22f
         paint.typeface = Typeface.DEFAULT_BOLD
         paint.color = Color.argb(242, 255, 255, 255)
-        val headline = AppLocalization.get(lang, headlineKey as String)
+        val headline = AppLocalization.get(lang, visual.headlineKey)
         canvas.drawText(headline, 28f, 166f, paint)
 
         // Right side: Peeking 3D Lumi mascot anchored at bottom-right
         val lumiBitmap = runCatching {
-            android.graphics.BitmapFactory.decodeResource(context.resources, moodResId as Int)
+            android.graphics.BitmapFactory.decodeResource(context.resources, visual.moodResId)
         }.getOrNull()
         if (lumiBitmap != null) {
             val targetH = 192f
             val targetW = targetH * (lumiBitmap.width.toFloat() / lumiBitmap.height.coerceAtLeast(1).toFloat())
             val rightMargin = 16f
-            val left = (width - targetW - rightMargin).coerceAtLeast(width * 0.56f)
-            val top = height - targetH
-            val dstRect = RectF(left, top, left + targetW, height.toFloat())
+            val left = (logicalWidth - targetW - rightMargin).coerceAtLeast(logicalWidth * 0.56f)
+            val top = logicalHeight - targetH
+            val dstRect = RectF(left, top, left + targetW, logicalHeight)
             canvas.drawBitmap(lumiBitmap, null, dstRect, Paint(Paint.FILTER_BITMAP_FLAG))
             lumiBitmap.recycle()
         }
