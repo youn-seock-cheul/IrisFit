@@ -1,0 +1,11 @@
+{
+  "ticketId": "TK-867364-1",
+  "appliedCount": 0,
+  "modifiedFiles": [],
+  "docsUpdated": [],
+  "planSummary": "24시간 AI 눈 피로 심층 분석 리포트 팝업의 닫기 버튼 위치를 하단 중앙에서 하단 우측으로 변경합니다.",
+  "designNotes": "IrisFit 안드로이드 아키텍처 설계 지침:\n1. UDF(Unidirectional Data Flow) 아키텍처 패턴 준수: ViewModel의 StateFlow를 통해 UI 상태를 단방향으로 관리하고 Event/Effect는 SharedFlow 또는 Channel로 분리 처리합니다.\n2. 에지 케이스 대응:\n   - 백그라운드 전환 및 프로세스 종료 시 SavedStateHandle을 활용하여 세션 및 폼 상태 복구 보장.\n   - 오프라인 단절 상태 대응: 데이터 동기화 실패 시 룸(Room) 로컬 캐시 활용 및 WorkManager 기반 재시도 메커니즘 구축.\n   - 동시성 제어: StateFlow update 연산 및 Mutex를 활용하여 상태 전이 시 경쟁 상태(Race Condition) 방지.",
+  "securitySummary": "git diff 내역이 존재하지 않아 보안 및 품질 검증 기준을 충족합니다.",
+  "summary": "제시된 대상 파일 경로가 존재하지 않아 24시간 AI 눈 피로 심층 분석 리포트 팝업의 닫기 버튼 위치 변경 수정 작업을 수행할 수 없으므로 비어있는 변경 사항을 반환합니다.",
+  "verificationGuide": "1. 24시간 AI 눈 피로 심층 분석 리포트 팝업 관련 UI 컴포저블 코드 파일 경로를 재확인합니다.\n2. 해당 팝업 컴포저블 내 하단 닫기 버튼의 Alignment를 Alignment.CenterHorizontally에서 Alignment.End(또는 Arrangement.End)로 수정을 진행합니다.\n3. `./gradlew :app:verifyReleaseBoundary :app:compileReleaseKotlin` 명령을 실행하여 정상 컴파일 여부를 확인합니다."
+}
