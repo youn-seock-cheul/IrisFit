@@ -1,10 +1,13 @@
 package com.example.myapplication.ui
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -16,6 +19,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -32,6 +36,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -40,9 +45,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.DevicePose
+import com.example.myapplication.data.GlobalCheerManager
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.GuidedSessionViewModel
+import java.net.URLEncoder
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -118,6 +125,12 @@ fun IrisBuddyFloatingView(
     var isBeingDragged by remember { mutableStateOf(false) }
     var showSpeechBubble by remember { mutableStateOf(true) }
     var naturalBlinkClosed by remember { mutableStateOf(false) }
+    // Floating Lumi quick cheer menu: tap the orb to open/close it next to Lumi.
+    var showQuickMenu by remember { mutableStateOf(false) }
+    // Measured menu height (px) so the card can be anchored above/below the orb; starts with a close estimate.
+    var quickMenuHeightPx by remember { mutableIntStateOf(with(density) { 236.dp.roundToPx() }) }
+
+    BackHandler(enabled = showQuickMenu) { showQuickMenu = false }
 
     val currentPose = sessionModel.poseDetector.currentPose
     val isFlatOnDesk = currentPose == DevicePose.DEVICE_FLAT || currentPose == DevicePose.DEVICE_FACE_DOWN
@@ -168,8 +181,14 @@ fun IrisBuddyFloatingView(
     }
 
     // Presence lifecycle state machine: (SURPRISED ->) AWAKE -> CLOSING_EYES -> HIDDEN
-    LaunchedEffect(wakeTrigger, isBeingDragged) {
+    // While being dragged or while the quick menu is open, Lumi just stays awake with no speech bubble.
+    LaunchedEffect(wakeTrigger, isBeingDragged, showQuickMenu) {
         if (isBeingDragged) {
+            presencePhase = LumiPresencePhase.AWAKE
+            showSpeechBubble = false
+            return@LaunchedEffect
+        }
+        if (showQuickMenu) {
             presencePhase = LumiPresencePhase.AWAKE
             showSpeechBubble = false
             return@LaunchedEffect
@@ -273,6 +292,73 @@ fun IrisBuddyFloatingView(
     val animY = remember { Animatable(0f) }
     var initialized by remember { mutableStateOf(false) }
 
+    // Share sheet launcher for the two quick cheer actions (same ACTION_SEND pattern as CheerTab.shareCrossPhoneCheer)
+    fun shareLumiText(subject: String, body: String, chooserTitle: String) {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
+        }.onFailure {
+            Toast.makeText(context, sessionModel.tr("share_no_app_toast"), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // 1) 눈송이 카드 공유: cross-phone cheer card with my handle/tag (if set) + "오늘 눈 좀 쉬어!" + store link.
+    //    Works even when the friend has not installed IrisFit yet (store link is appended).
+    fun shareLumiSnowflakeCard() {
+        val liveNick = GlobalCheerManager.myNicknameState.value
+        val myNick = liveNick.ifBlank { prefs.userNickname.ifBlank { sessionModel.tr("cheer_default_user") } }
+        val myHandle = GlobalCheerManager.getMyHandle(context)
+        val cardMsg = sessionModel.tr("lumi_quick_snowflake_msg")
+        val deepLink = "irisfit://cheer?from=${URLEncoder.encode(myNick, "UTF-8")}&msg=${URLEncoder.encode(cardMsg, "UTF-8")}"
+        val body = buildLumiSnowflakeCardBody(
+            shareBodyTemplate = sessionModel.tr("cheer_share_body_fmt"),
+            myNick = myNick,
+            snowflakeMessage = cardMsg,
+            deepLink = deepLink,
+            handleLine = myHandle.takeIf { it.isNotBlank() }?.let {
+                sessionModel.tr("lumi_quick_card_handle_fmt").format(it)
+            },
+            downloadLabel = sessionModel.tr("share_download")
+        )
+        // Same bounded link-share growth as CheerTab's link share (2/day cap + 10s cooldown handled inside).
+        if (GlobalCheerManager.getRemainingCooldownSeconds(context) <= 0L) {
+            GlobalCheerManager.advanceSnowmanOnLinkShare(context)
+        }
+        showQuickMenu = false
+        shareLumiText(
+            subject = sessionModel.tr("cheer_share_subject"),
+            body = body,
+            chooserTitle = sessionModel.tr("cheer_share_chooser")
+        )
+    }
+
+    // 2) 1탭 응원 요청: share my current eye battery % + status and ask for a cheer.
+    fun shareLumiCheerRequest() {
+        val requestMsg = if (stats.fatigueStatus == EyeFatigueStatus.UNMEASURED || score < 0) {
+            sessionModel.tr("lumi_quick_cheer_request_msg_unmeasured")
+        } else {
+            sessionModel.tr("lumi_quick_cheer_request_msg_fmt").format(score, sessionModel.tr(stats.fatigueStatus.labelKey))
+        }
+        val myHandle = GlobalCheerManager.getMyHandle(context)
+        val body = buildLumiCheerRequestBody(
+            requestMessage = requestMsg,
+            howToLine = myHandle.takeIf { it.isNotBlank() }?.let {
+                sessionModel.tr("lumi_quick_cheer_request_howto_fmt").format(it)
+            },
+            downloadLabel = sessionModel.tr("share_download")
+        )
+        showQuickMenu = false
+        shareLumiText(
+            subject = sessionModel.tr("lumi_quick_cheer_request_subject"),
+            body = body,
+            chooserTitle = sessionModel.tr("lumi_quick_cheer_request_chooser")
+        )
+    }
+
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopStart
@@ -315,6 +401,7 @@ fun IrisBuddyFloatingView(
             val bubbleOffsetY = (animY.value + floatOffset - 12f).coerceAtMost(maxHeightPx - 110f)
             val isBubbleVisible = showSpeechBubble &&
                 !isBeingDragged &&
+                !showQuickMenu &&
                 (presencePhase == LumiPresencePhase.AWAKE || presencePhase == LumiPresencePhase.SURPRISED)
 
             // 1. Speech Bubble Anchored to Lumi's Left/Right Edge
@@ -359,6 +446,18 @@ fun IrisBuddyFloatingView(
                 }
             }
 
+            // 1.5 Transparent full-area scrim (drawn under the orb so the orb stays draggable/tappable while the menu is open)
+            if (showQuickMenu) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { showQuickMenu = false }
+                )
+            }
+
             // 2. Living Status-Colored Firefly Dust Sprite with Expressive Eyes
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -380,6 +479,7 @@ fun IrisBuddyFloatingView(
                             onDragStart = {
                                 isBeingDragged = true
                                 showSpeechBubble = false
+                                showQuickMenu = false
                             },
                             onDragEnd = {
                                 isBeingDragged = false
@@ -399,7 +499,8 @@ fun IrisBuddyFloatingView(
                     }
                     .clickable {
                         if (!isBeingDragged) {
-                            onOpenChat()
+                            // Tap toggles the compact quick cheer menu (chat stays its first, primary action)
+                            showQuickMenu = !showQuickMenu
                         }
                     }
             ) {
@@ -429,6 +530,56 @@ fun IrisBuddyFloatingView(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                    )
+                }
+            }
+
+            // 3. Compact quick cheer menu anchored next to Lumi (drawn on top of the orb and scrim)
+            val menuWidthDp = (maxWidth - 24.dp).coerceAtMost(252.dp)
+            val menuWidthPx = with(density) { menuWidthDp.toPx() }
+            val menuGapPx = with(density) { 10.dp.toPx() }
+            val orbTopPx = animY.value + floatOffset
+            val orbBottomPx = orbTopPx + lumiSizePx + badgeHeightPx
+            val menuX = if (isLeftSide) {
+                (currentX + lumiSizePx + menuGapPx)
+                    .coerceAtMost((maxWidthPx - menuWidthPx - 12f).coerceAtLeast(12f))
+            } else {
+                (currentX - menuWidthPx - menuGapPx).coerceAtLeast(12f)
+            }
+            val aboveY = orbTopPx - menuGapPx - quickMenuHeightPx
+            val belowY = orbBottomPx + menuGapPx
+            val maxMenuY = (maxHeightPx - quickMenuHeightPx - 16f).coerceAtLeast(minTopSafePx)
+            val menuY = when {
+                aboveY >= minTopSafePx -> aboveY
+                belowY <= maxMenuY -> belowY
+                else -> aboveY.coerceIn(minTopSafePx, maxMenuY)
+            }
+            val menuOrigin = TransformOrigin(if (isLeftSide) 0f else 1f, 1f)
+            AnimatedVisibility(
+                visible = showQuickMenu,
+                enter = fadeIn(tween(180)) + scaleIn(tween(180), transformOrigin = menuOrigin),
+                exit = fadeOut(tween(140)) + scaleOut(tween(140), transformOrigin = menuOrigin),
+                modifier = Modifier.offset { IntOffset(menuX.roundToInt(), menuY.roundToInt()) }
+            ) {
+                AppScaledDensity {
+                    LumiQuickCheerMenuCard(
+                        sessionModel = sessionModel,
+                        accentColor = primaryColor,
+                        batteryScore = score,
+                        statusLabel = if (stats.fatigueStatus == EyeFatigueStatus.UNMEASURED) {
+                            ""
+                        } else {
+                            sessionModel.tr(stats.fatigueStatus.labelKey)
+                        },
+                        onOpenChat = {
+                            showQuickMenu = false
+                            onOpenChat()
+                        },
+                        onShareSnowflakeCard = { shareLumiSnowflakeCard() },
+                        onRequestCheer = { shareLumiCheerRequest() },
+                        modifier = Modifier
+                            .width(menuWidthDp)
+                            .onSizeChanged { quickMenuHeightPx = it.height }
                     )
                 }
             }
