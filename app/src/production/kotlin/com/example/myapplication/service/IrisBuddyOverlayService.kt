@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -24,6 +25,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.CountDownTimer
@@ -34,6 +36,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -63,6 +66,7 @@ import java.net.URLEncoder
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -457,7 +461,7 @@ class IrisBuddyOverlayService : Service() {
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+            setPadding(dp(14f), dp(12f), dp(14f), dp(6f))
             background = GradientDrawable().apply {
                 cornerRadius = dp(22f).toFloat()
                 setColor(Color.parseColor("#F0151C28"))
@@ -544,144 +548,122 @@ class IrisBuddyOverlayService : Service() {
         }
         container.addView(miniCueTv)
 
-        // Action 1: 20s Mini Eye Break RIGHT HERE (no app switch needed!)
-        val miniBreakBtn = createPillButton(
-            label = tr("lumi_outing_mini_break_btn"),
-            bgColor = Color.parseColor("#10B981"),
-            textColor = Color.parseColor("#081C15"),
-            borderColor = null
-        ).apply {
+        // Hero CTA: the ONLY filled button — 20s Mini Eye Break right here (no app switch needed!)
+        val miniBreakBtn = createHeroCta(tr("lumi_outing_mini_break_btn")).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(42f)
-            ).apply { topMargin = dp(12f) }
+                dp(46f)
+            ).apply { topMargin = dp(10f) }
             setOnClickListener {
                 startInPlace20sMiniBreak(miniCueTv, this, avatarIv)
             }
         }
         container.addView(miniBreakBtn)
 
-        // Action 2: Compact 3-Chip Quick Launch Row (Checkup / Focus 8 / Stretch 8)
-        val quickRow = LinearLayout(this).apply {
+        // 5-Icon Borderless Dock: 자가점검 · 원근 · 시선 · 눈송이 · 응원 (soft tinted circle + short label)
+        val dockRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8f) }
+            ).apply { topMargin = dp(10f) }
         }
-        val quickTargets = listOf(
-            Triple("outing_chip_exam", "exam", "#5510B981"),
-            Triple("outing_chip_focus", "gym", "#5538BDF8"),
-            Triple("outing_chip_pursuit", "pursuit", "#55A78BFA")
-        )
-        quickTargets.forEachIndexed { idx, (labelKey, targetScreen, borderHex) ->
-            val chip = createPillButton(
-                label = tr(labelKey),
-                bgColor = Color.parseColor("#1F2937"),
-                textColor = Color.WHITE,
-                borderColor = Color.parseColor(borderHex)
-            ).apply {
-                layoutParams = LinearLayout.LayoutParams(0, dp(36f), 1f).apply {
-                    if (idx < quickTargets.lastIndex) marginEnd = dp(4f)
+        val openMainScreen: (String) -> Unit = { targetScreen ->
+            miniTimer?.cancel()
+            miniTimer = null
+            removePanel()
+            val launch = Intent(this@IrisBuddyOverlayService, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra("target_screen", targetScreen)
+            }
+            runCatching { startActivity(launch) }
+        }
+        fun addDockItem(iconRes: Int, labelKey: String, tintHex: String, onClick: () -> Unit) {
+            val tint = Color.parseColor(tintHex)
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(2f), dp(2f), dp(2f), dp(2f))
+                background = createSoftRippleDrawable(cornerDp = 14f, rippleArgb = Color.argb(38, 255, 255, 255))
+            }
+            val icon = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(tint)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(9f), dp(9f), dp(9f), dp(9f))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(40, Color.red(tint), Color.green(tint), Color.blue(tint)))
                 }
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            }
+            val label = TextView(this).apply {
+                text = tr(labelKey)
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
                 maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(dp(4f), 0, dp(4f), 0)
-                setOnClickListener {
-                    miniTimer?.cancel()
-                    miniTimer = null
-                    removePanel()
-                    val launch = Intent(this@IrisBuddyOverlayService, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        putExtra("target_screen", targetScreen)
-                    }
-                    runCatching { startActivity(launch) }
-                }
+                ellipsize = TextUtils.TruncateAt.END
+                includeFontPadding = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4f) }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            quickRow.addView(chip)
+            item.contentDescription = label.text
+            item.addView(icon)
+            item.addView(label)
+            item.setOnClickListener { onClick() }
+            dockRow.addView(item)
         }
-        container.addView(quickRow)
+        addDockItem(R.drawable.ic_ms_ophthalmology, "lumi_dock_check", "#34D399") { openMainScreen("exam") }
+        addDockItem(R.drawable.ic_ms_center_focus_strong, "lumi_dock_focus", "#38BDF8") { openMainScreen("gym") }
+        addDockItem(R.drawable.ic_ms_target, "lumi_dock_track", "#A78BFA") { openMainScreen("pursuit") }
+        addDockItem(R.drawable.ic_ms_snowflake, "lumi_dock_snowflake", "#2DD4BF") { shareLumiSnowflakeCardFromOverlay() }
+        addDockItem(R.drawable.ic_ms_favorite, "lumi_dock_cheer", "#FB923C") { shareLumiCheerRequestFromOverlay() }
+        container.addView(dockRow)
 
-        // Quick Cheer Row: Snowflake card share + 1-tap cheer request (same actions as floating Lumi quick menu)
-        val cheerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // Subtle hairline divider between dock and footer text links
+        val divider = View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6f) }
+                max(1, dp(0.5f))
+            ).apply { topMargin = dp(10f) }
+            setBackgroundColor(Color.parseColor("#18FFFFFF"))
         }
-        val snowflakeBtn = createPillButton(
-            label = tr("lumi_outing_snowflake_btn"),
-            bgColor = Color.parseColor("#1F2937"),
-            textColor = Color.WHITE,
-            borderColor = Color.parseColor("#5510B981")
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(36f), 1f).apply { marginEnd = dp(4f) }
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(4f), 0, dp(4f), 0)
-            setOnClickListener {
-                shareLumiSnowflakeCardFromOverlay()
-            }
-        }
-        val cheerBtn = createPillButton(
-            label = tr("lumi_outing_cheer_btn"),
-            bgColor = Color.parseColor("#1F2937"),
-            textColor = Color.WHITE,
-            borderColor = Color.parseColor("#5538BDF8")
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(36f), 1f)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(4f), 0, dp(4f), 0)
-            setOnClickListener {
-                shareLumiCheerRequestFromOverlay()
-            }
-        }
-        cheerRow.addView(snowflakeBtn)
-        cheerRow.addView(cheerBtn)
-        container.addView(cheerRow)
+        container.addView(divider)
 
-        // Bottom Row: 1h Snooze + Stop Outing Mode
+        // Quiet footer text links: 1h Snooze · Stop Outing Mode (no boxes, no borders)
         val footerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8f) }
+            )
         }
-        val snoozeBtn = createPillButton(
-            label = tr("lumi_outing_snooze_btn"),
-            bgColor = Color.TRANSPARENT,
-            textColor = Color.parseColor("#CBD5E1"),
-            borderColor = Color.parseColor("#475569")
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(34f), 1f).apply { marginEnd = dp(6f) }
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setOnClickListener {
-                miniTimer?.cancel()
-                miniTimer = null
-                PreferencesManager(this@IrisBuddyOverlayService).lastBuddyDismissTimeEpoch = System.currentTimeMillis()
-                hideAllOverlays()
-            }
+        val snoozeLink = createFooterLink(tr("lumi_outing_snooze_btn"), Color.parseColor("#9CA3AF")) {
+            miniTimer?.cancel()
+            miniTimer = null
+            PreferencesManager(this@IrisBuddyOverlayService).lastBuddyDismissTimeEpoch = System.currentTimeMillis()
+            hideAllOverlays()
         }
-        val stopBtn = createPillButton(
-            label = tr("lumi_outing_stop_btn"),
-            bgColor = Color.TRANSPARENT,
-            textColor = Color.parseColor("#FDA4AF"),
-            borderColor = Color.parseColor("#55FB7185")
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(34f), 1f)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setOnClickListener {
-                stop(this@IrisBuddyOverlayService)
-            }
+        val footerSep = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(max(1, dp(0.5f)), dp(11f))
+            setBackgroundColor(Color.parseColor("#26FFFFFF"))
         }
-        footerRow.addView(snoozeBtn)
-        footerRow.addView(stopBtn)
+        val stopLink = createFooterLink(tr("lumi_outing_stop_btn"), Color.parseColor("#F87171")) {
+            stop(this@IrisBuddyOverlayService)
+        }
+        footerRow.addView(snoozeLink)
+        footerRow.addView(footerSep)
+        footerRow.addView(stopLink)
         container.addView(footerRow)
 
         runCatching {
@@ -843,22 +825,48 @@ class IrisBuddyOverlayService : Service() {
         }
     }
 
-    private fun createPillButton(
-        label: String,
-        bgColor: Int,
-        textColor: Int,
-        borderColor: Int?
-    ): TextView = TextView(this).apply {
+    /** The single filled emerald hero CTA inside the roaming Lumi card. */
+    private fun createHeroCta(label: String): TextView = TextView(this).apply {
         text = label
         gravity = Gravity.CENTER
-        setTextColor(textColor)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+        setTextColor(Color.parseColor("#081C15"))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
         setTypeface(null, Typeface.BOLD)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(12f).toFloat()
-            setColor(bgColor)
-            if (borderColor != null) setStroke(dp(1.1f), borderColor)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        val fill = GradientDrawable().apply {
+            cornerRadius = dp(14f).toFloat()
+            setColor(Color.parseColor("#10B981"))
         }
+        val mask = GradientDrawable().apply {
+            cornerRadius = dp(14f).toFloat()
+            setColor(Color.WHITE)
+        }
+        background = RippleDrawable(ColorStateList.valueOf(Color.argb(48, 8, 28, 21)), fill, mask)
+    }
+
+    /** Calm borderless text link used in the card footer. */
+    private fun createFooterLink(label: String, textColor: Int, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            maxLines = 1
+            includeFontPadding = false
+            setPadding(dp(14f), dp(8f), dp(14f), dp(8f))
+            background = createSoftRippleDrawable(cornerDp = 10f, rippleArgb = Color.argb(28, 255, 255, 255))
+            setOnClickListener { onClick() }
+        }
+
+    /** Transparent rounded-rect ripple so borderless dock items and text links still feel tappable. */
+    private fun createSoftRippleDrawable(cornerDp: Float, rippleArgb: Int): RippleDrawable {
+        val mask = GradientDrawable().apply {
+            cornerRadius = dp(cornerDp).toFloat()
+            setColor(Color.WHITE)
+        }
+        return RippleDrawable(ColorStateList.valueOf(rippleArgb), null, mask)
     }
 
     private fun removeDustOrb() {
