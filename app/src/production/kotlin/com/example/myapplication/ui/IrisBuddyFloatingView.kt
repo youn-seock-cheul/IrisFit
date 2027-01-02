@@ -325,10 +325,7 @@ fun IrisBuddyFloatingView(
             },
             downloadLabel = sessionModel.tr("share_download")
         )
-        // Same bounded link-share growth as CheerTab's link share (2/day cap + 10s cooldown handled inside).
-        if (GlobalCheerManager.getRemainingCooldownSeconds(context) <= 0L) {
-            GlobalCheerManager.advanceSnowmanOnLinkShare(context)
-        }
+        // Opening the share sheet never counts toward daily send growth — only server-verified in-app sends do.
         showQuickMenu = false
         shareLumiText(
             subject = sessionModel.tr("cheer_share_subject"),

@@ -699,7 +699,7 @@ class IrisBuddyOverlayService : Service() {
         }
     }
 
-    /** 눈송이 카드 공유 — same body builder and link-share growth logic as the floating quick menu. */
+    /** 눈송이 카드 공유 — same body builder as the floating quick menu; opening the share sheet never counts toward daily send growth. */
     private fun shareLumiSnowflakeCardFromOverlay() {
         val prefs = PreferencesManager(this)
         val liveNick = GlobalCheerManager.myNicknameState.value
@@ -717,9 +717,6 @@ class IrisBuddyOverlayService : Service() {
             },
             downloadLabel = tr("share_download")
         )
-        if (GlobalCheerManager.getRemainingCooldownSeconds(this) <= 0L) {
-            GlobalCheerManager.advanceSnowmanOnLinkShare(this)
-        }
         collapsePanelForShare()
         shareLumiTextFromOverlay(
             subject = tr("cheer_share_subject"),
