@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 const val PRIVACY_POLICY_URL =
     "https://brazen-honeycup-fef.notion.site/IrisFit-Privacy-Policy-424dfc1dc96780a38e84edea73131dec"
 
-private const val SUPPORT_EMAIL = "support@irisfit.app"
+private const val SUPPORT_EMAIL = "sizeryoun@gmail.com"
 
 fun openPrivacyPolicyUrl(context: Context, fallbackMessage: String) {
     try {
