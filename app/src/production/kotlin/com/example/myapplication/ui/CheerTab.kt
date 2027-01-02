@@ -739,12 +739,7 @@ fun CheerTab(
                     onClick = {
                         val msg = effectiveCheerMessage
                         val verifiedTarget = selectedTarget.takeIf { isVerifiedSelected }
-                        if (cooldownSec <= 0) {
-                            val grew = GlobalCheerManager.advanceSnowmanOnLinkShare(context, verifiedTarget)
-                            if (!grew && snowmanStage < 5) {
-                                Toast.makeText(context, sessionModel.tr("cheer_link_daily_cap_toast"), Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        // Opening the share sheet never counts toward daily send growth — only server-verified in-app sends do.
                         showSendSheet = false
                         shareCrossPhoneCheer(message = msg, targetName = verifiedTarget)
                     },

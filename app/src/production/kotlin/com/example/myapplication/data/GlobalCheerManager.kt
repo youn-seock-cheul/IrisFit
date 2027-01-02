@@ -602,9 +602,12 @@ object GlobalCheerManager {
     }
 
     /**
-     * Advances the sender's 3D snowman (+1 up to Stage 5) when sharing a cross-phone cheer link,
-     * strictly bounded by MAX_DAILY_SEND_GROWTH (2/day) and MAX_DAILY_TOTAL_GROWTH (2/day) so sharing
-     * cannot be spammed to farm collections.
+     * Legacy link-share growth helper (+1 up to Stage 5), bounded by MAX_DAILY_SEND_GROWTH (2/day)
+     * and MAX_DAILY_TOTAL_GROWTH (2/day).
+     *
+     * NOTE: No share-sheet-open path calls this anymore — opening the Android share sheet must never
+     * count toward daily send growth. Daily send growth now comes only from server-verified in-app
+     * cheer delivery in [sendSelectedCheer]. Kept as-is for compatibility.
      * Returns true if the snowman grew +1 stage.
      */
     fun advanceSnowmanOnLinkShare(context: Context, targetName: String? = null): Boolean {
