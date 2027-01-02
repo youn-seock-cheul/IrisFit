@@ -45,7 +45,8 @@ const val LUMI_QUICK_PLAY_STORE_URL = "https://play.google.com/store/apps/detail
  * A compact card that opens next to the floating dust orb when it is tapped:
  * 1) AI Lumi chat (the orb's original main action, always kept first)
  * 2) 눈송이 카드 공유 — cross-phone snowflake cheer card (handle/tag + "오늘 눈 좀 쉬어!" + store link)
- * 3) 1탭 응원 요청 — share a friendly cheer request carrying the current eye battery % and status
+ * 3) 응원 — jumps straight to the in-app 눈송이 응원 tab (CheerTab) to send an in-app cheer
+ *    and check the received-cheer inbox
  *
  * Rendered in the same window as the orb, and still wrapped in [AppScaledDensity] by the caller
  * so the in-app font scale (100% / 115% / 130%) applies identically.
@@ -58,7 +59,7 @@ fun LumiQuickCheerMenuCard(
     statusLabel: String,
     onOpenChat: () -> Unit,
     onShareSnowflakeCard: () -> Unit,
-    onRequestCheer: () -> Unit,
+    onOpenCheerTab: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -164,13 +165,13 @@ fun LumiQuickCheerMenuCard(
                 onClick = onShareSnowflakeCard
             )
 
-            // 3. 1-tap cheer request (eye battery % + status)
+            // 3. 응원 — jump straight to the in-app 눈송이 응원 tab (send cheers + check inbox)
             LumiQuickMenuActionRow(
                 iconRes = R.drawable.ic_ms_favorite,
                 accentColor = accentColor,
                 title = sessionModel.tr("lumi_quick_cheer_request"),
                 subtitle = sessionModel.tr("lumi_quick_cheer_request_sub"),
-                onClick = onRequestCheer
+                onClick = onOpenCheerTab
             )
         }
     }
@@ -246,18 +247,4 @@ internal fun buildLumiSnowflakeCardBody(
     val card = shareBodyTemplate.format(myNick, snowflakeMessage, deepLink)
     val withHandle = if (!handleLine.isNullOrBlank()) "$card\n$handleLine" else card
     return "$withHandle\n$downloadLabel: $playStoreUrl"
-}
-
-/**
- * Builds the "1탭 응원 요청" share body: the eye battery request line, an optional how-to line
- * pointing to the sender's cheer handle, then the Play Store link.
- */
-internal fun buildLumiCheerRequestBody(
-    requestMessage: String,
-    howToLine: String?,
-    downloadLabel: String,
-    playStoreUrl: String = LUMI_QUICK_PLAY_STORE_URL
-): String {
-    val withHowTo = if (!howToLine.isNullOrBlank()) "$requestMessage\n$howToLine" else requestMessage
-    return "$withHowTo\n$downloadLabel: $playStoreUrl"
 }
