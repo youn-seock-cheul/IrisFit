@@ -432,8 +432,12 @@ const PLAN_STATUS_LABELS = {
   PAID_ACTIVE: "유료 구독",
   ACTIVE: "유료 구독",
   TRIAL_ACTIVE: "30일 무료체험",
+  TRIAL: "30일 무료체험",
   GRACE_PERIOD: "유예 기간",
+  BILLING_RETRY: "결제 재시도",
+  CANCELED: "해지 예약",
   EXPIRED: "만료됨",
+  REFUNDED: "환불됨",
   NONE: "무료/미가입"
 };
 
@@ -693,7 +697,7 @@ function renderOverview() {
       <div class="kpi clickable" onclick="switchTab('users')">
         <div class="k-label"><span>👥 글로벌 사용자</span><span>→</span></div>
         <div class="k-val" style="color:var(--mint-bright)">\${u.totalUsers || 0}명</div>
-        <div class="k-sub">7일 활성 \${u.active7d || 0} · 체험 \${u.trialUsers || 0} · 유료 \${u.paidUsers || 0}</div>
+        <div class="k-sub">🟢 접속 중 \${u.onlineNow || 0} · 7일 \${u.active7d || 0} · 유료 \${u.paidUsers || 0}</div>
       </div>
       <div class="kpi clickable" onclick="switchTab('churn')">
         <div class="k-label"><span>🔄 체험→유료 전환율</span><span>→</span></div>
@@ -874,8 +878,8 @@ function renderUsersDetail() {
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi"><div class="k-label">전체 추적 사용자</div><div class="k-val">\${a.totalUsers || 0}명</div><div class="k-sub">7일 활성 \${a.active7d || 0} · 30일 활성 \${a.active30d || 0}</div></div>
-      <div class="kpi"><div class="k-label">유료 구독자</div><div class="k-val" style="color:var(--mint-bright)">\${a.paidUsers || 0}명</div><div class="k-sub">월간 \${a.paidMonthly || 0} · 연간 \${a.paidYearly || 0}</div></div>
+      <div class="kpi"><div class="k-label">🟢 현재 접속 중 (10분)</div><div class="k-val" style="color:var(--mint-bright)">\${a.onlineNow || 0}명</div><div class="k-sub">전체 \${a.totalUsers || 0}명 · 7일 활성 \${a.active7d || 0}명</div></div>
+      <div class="kpi"><div class="k-label">유료 구독자</div><div class="k-val" style="color:var(--mint)">\${a.paidUsers || 0}명</div><div class="k-sub">월간 \${a.paidMonthly || 0} · 연간 \${a.paidYearly || 0}</div></div>
       <div class="kpi"><div class="k-label">30일 무료체험</div><div class="k-val" style="color:var(--purple)">\${a.trialUsers || 0}명</div><div class="k-sub">만료 \${a.expiredUsers || 0} · 미가입 \${a.freeUsers || 0}</div></div>
       <div class="kpi"><div class="k-label">평균 눈 배터리</div><div class="k-val" style="color:var(--blue)">\${a.avgEyeBattery || 0}%</div><div class="k-sub">평균 연속일 \${a.avgStreakDays || 0}일</div></div>
       <div class="kpi"><div class="k-label">눈먼지 외출모드</div><div class="k-val" style="color:var(--amber)">\${a.outingAdoptionPct || 0}%</div><div class="k-sub">루미프렌즈 평균 \${a.avgLumiFriends || 0}종</div></div>
@@ -928,9 +932,12 @@ function renderUsersDetail() {
             <tr><th>사용자 (UID/이메일)</th><th>언어/국가</th><th>구독/플랜</th><th>배터리</th><th>휴식·운동·점검</th><th>연속/프렌즈</th><th>UI·AI</th><th>최근 접속</th></tr>
           </thead>
           <tbody>
-            \${users.length ? users.map((u, idx) => \`
+            \${users.length ? users.map((u, idx) => {
+              const ts = Date.parse(u.lastActiveAt || "");
+              const isOnline = !Number.isNaN(ts) && (Date.now() - ts) <= 10 * 60 * 1000;
+              return \`
               <tr class="clickable-row" onclick="openUserModal(\${idx})">
-                <td><code>\${esc(u.uid.slice(0,12))}</code><div style="font-size:11.5px;color:var(--muted);">\${esc(u.emailMasked)}</div></td>
+                <td>\${isOnline ? '<span class="badge b-mint" style="margin-right:4px;">🟢 접속 중</span>' : ''}<code>\${esc(u.uid.slice(0,12))}</code><div style="font-size:11.5px;color:var(--muted);">\${esc(u.emailMasked)}</div></td>
                 <td><span class="badge b-blue">\${esc(LANG_NAMES[u.appLang] || u.appLang)}</span> \${esc(u.countryCode)}</td>
                 <td><span class="badge \${statusBadgeClass(u.subscriptionStatus)}">\${esc(PLAN_STATUS_LABELS[u.subscriptionStatus] || u.subscriptionStatus)}</span><div style="font-size:11px;color:var(--muted);">\${esc(u.activeBasePlanId)}</div></td>
                 <td><strong>\${u.eyeBatteryScore}%</strong></td>
@@ -939,7 +946,8 @@ function renderUsersDetail() {
                 <td style="font-size:11.5px;">\${esc(FONT_LABELS[u.fontScaleStep] || u.fontScaleStep)} · \${esc(TONE_LABELS[u.colorTone] || u.colorTone)}<div style="color:var(--muted);">\${u.outingModeEnabled ? "외출ON" : "외출OFF"} · \${esc(u.geminiNanoState)}</div></td>
                 <td style="white-space:nowrap; font-size:11.5px; color:var(--muted);">\${esc((u.lastActiveAt || "-").replace("T"," ").slice(0,16))}</td>
               </tr>
-            \`).join("") : '<tr><td colspan="8" class="empty">아직 동기화된 사용자가 없습니다. 최신 앱 실행 시 자동으로 다각적 사용 지표가 수집됩니다.</td></tr>'}
+            \`;
+            }).join("") : '<tr><td colspan="8" class="empty">아직 동기화된 사용자가 없습니다. 최신 앱 실행 시 자동으로 다각적 사용 지표가 수집됩니다.</td></tr>'}
           </tbody>
         </table>
       </div>

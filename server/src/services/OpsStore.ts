@@ -359,6 +359,7 @@ export class OpsStore {
   private configHistoryFilePath: string;
   private announcementsFilePath: string;
   private compPassesFilePath: string;
+  private opsUsersFilePath: string;
   private projectId: string;
   private firestoreReady: boolean = false;
   private googleAuth: InstanceType<typeof google.auth.GoogleAuth> | null = null;
@@ -371,7 +372,8 @@ export class OpsStore {
   private configHistory: OpsConfigSnapshot[] = [];
   private announcements: OpsAnnouncement[] = [];
   private compPasses: OpsCompPass[] = [];
-  private cachedUsers: { fetchedAt: number; users: OpsUserSummary[]; source: "firestore" | "empty_local" } | null = null;
+  private opsUsers: Map<string, OpsUserSummary> = new Map();
+  private cachedUsers: { fetchedAt: number; users: OpsUserSummary[]; source: "firestore" | "telemetry_local" } | null = null;
 
   constructor(dataDir?: string) {
     this.dataDir = dataDir || path.resolve(process.cwd(), "data");
@@ -384,10 +386,12 @@ export class OpsStore {
     this.configHistoryFilePath = path.join(this.dataDir, "ops_config_history.json");
     this.announcementsFilePath = path.join(this.dataDir, "ops_announcements.json");
     this.compPassesFilePath = path.join(this.dataDir, "ops_comp_passes.json");
+    this.opsUsersFilePath = path.join(this.dataDir, "ops_users.json");
+    // Cloud Run does not automatically set GOOGLE_CLOUD_PROJECT; default to IrisFit Firebase project on Cloud Run
     this.projectId = (
       process.env.FIREBASE_PROJECT_ID ||
       process.env.GOOGLE_CLOUD_PROJECT ||
-      ""
+      (process.env.K_SERVICE ? "irisfit-c05e5" : "")
     ).trim();
 
     this.loadLocalFiles();
@@ -571,48 +575,115 @@ export class OpsStore {
     }
   }
 
+  public upsertAppUser(input: Partial<OpsUserSummary> & { uid: string; rawEmail?: string }): OpsUserSummary {
+    const uid = input.uid.trim().slice(0, 80);
+    const prev = this.opsUsers.get(uid);
+    const now = new Date().toISOString();
+    const masked = input.rawEmail
+      ? this.maskEmail(input.rawEmail)
+      : (input.emailMasked || prev?.emailMasked || "-");
+
+    const merged: OpsUserSummary = {
+      uid,
+      emailMasked: masked,
+      appLang: (input.appLang || prev?.appLang || "ko").toLowerCase().slice(0, 8),
+      countryCode: (input.countryCode && input.countryCode !== "ZZ" ? input.countryCode : (prev?.countryCode || "ZZ")).toUpperCase().slice(0, 8),
+      appVersionCode: input.appVersionCode && input.appVersionCode > 0 ? Number(input.appVersionCode) : (prev?.appVersionCode || 0),
+      appVersionName: input.appVersionName && input.appVersionName !== "-" ? String(input.appVersionName).slice(0, 24) : (prev?.appVersionName || "-"),
+      subscriptionStatus: (input.subscriptionStatus || prev?.subscriptionStatus || "NONE").toUpperCase().slice(0, 32),
+      activeBasePlanId: (input.activeBasePlanId && input.activeBasePlanId !== "none" ? input.activeBasePlanId : (prev?.activeBasePlanId || "none")).toLowerCase().slice(0, 32),
+      eyeBatteryScore: input.eyeBatteryScore !== undefined ? Number(input.eyeBatteryScore) : (prev?.eyeBatteryScore ?? 0),
+      totalRests: input.totalRests !== undefined ? Number(input.totalRests) : (prev?.totalRests ?? 0),
+      totalGymSessions: input.totalGymSessions !== undefined ? Number(input.totalGymSessions) : (prev?.totalGymSessions ?? 0),
+      totalCheckups: input.totalCheckups !== undefined ? Number(input.totalCheckups) : (prev?.totalCheckups ?? 0),
+      streakDays: input.streakDays !== undefined ? Number(input.streakDays) : (prev?.streakDays ?? 0),
+      fontScaleStep: (input.fontScaleStep || prev?.fontScaleStep || "NORMAL").toUpperCase().slice(0, 24),
+      colorTone: (input.colorTone || prev?.colorTone || "WHITE").toUpperCase().slice(0, 24),
+      lumiFriendsCount: input.lumiFriendsCount !== undefined ? Number(input.lumiFriendsCount) : (prev?.lumiFriendsCount ?? 0),
+      outingModeEnabled: input.outingModeEnabled !== undefined ? Boolean(input.outingModeEnabled) : (prev?.outingModeEnabled ?? false),
+      geminiNanoState: input.geminiNanoState && input.geminiNanoState !== "UNKNOWN" ? String(input.geminiNanoState) : (prev?.geminiNanoState || "UNKNOWN"),
+      deviceManufacturer: input.deviceManufacturer && input.deviceManufacturer !== "-" ? String(input.deviceManufacturer).slice(0, 40) : (prev?.deviceManufacturer || "-"),
+      deviceModel: input.deviceModel && input.deviceModel !== "-" ? String(input.deviceModel).slice(0, 64) : (prev?.deviceModel || "-"),
+      sdkInt: input.sdkInt && input.sdkInt > 0 ? Number(input.sdkInt) : (prev?.sdkInt ?? 0),
+      lastActiveAt: input.lastActiveAt || now
+    };
+    this.opsUsers.set(uid, merged);
+    this.cachedUsers = null;
+    this.saveLocalFile(this.opsUsersFilePath, Array.from(this.opsUsers.values()).slice(0, 500));
+    void this.upsertFirestoreJson("ops_users", uid, merged, merged.lastActiveAt);
+    return merged;
+  }
+
   public async listAppUsersFromFirestore(forceRefresh: boolean = false): Promise<{
     users: OpsUserSummary[];
-    source: "firestore" | "empty_local";
+    source: "firestore" | "telemetry_local";
   }> {
-    if (!this.isFirestoreEnabled()) {
-      return { users: [], source: "empty_local" };
-    }
     const now = Date.now();
-    if (!forceRefresh && this.cachedUsers && now - this.cachedUsers.fetchedAt < 30_000) {
+    if (!forceRefresh && this.cachedUsers && now - this.cachedUsers.fetchedAt < 15_000) {
       return { users: this.cachedUsers.users, source: this.cachedUsers.source };
     }
-    const docs = await this.loadRawFirestoreCollection("users", 300);
-    const users: OpsUserSummary[] = docs.map((doc) => {
-      const { docId, fields } = this.parseFirestoreDocFields(doc);
-      return {
-        uid: docId,
-        emailMasked: this.maskEmail(String(fields.email || "")),
-        appLang: String(fields.appLang || "ko").toLowerCase().slice(0, 8),
-        countryCode: String(fields.countryCode || "ZZ").toUpperCase().slice(0, 8),
-        appVersionCode: Number(fields.appVersionCode || 0),
-        appVersionName: String(fields.appVersionName || "-"),
-        subscriptionStatus: String(fields.subscriptionStatus || "NONE").toUpperCase(),
-        activeBasePlanId: String(fields.activeBasePlanId || "none").toLowerCase(),
-        eyeBatteryScore: Number(fields.eyeBatteryScore ?? 0),
-        totalRests: Number(fields.totalRests ?? 0),
-        totalGymSessions: Number(fields.totalGymSessions ?? 0),
-        totalCheckups: Number(fields.totalCheckups ?? 0),
-        streakDays: Number(fields.streakDays ?? 0),
-        fontScaleStep: String(fields.fontScaleStep || "NORMAL").toUpperCase(),
-        colorTone: String(fields.colorTone || "WHITE").toUpperCase(),
-        lumiFriendsCount: Number(fields.lumiFriendsCount ?? 0),
-        outingModeEnabled: Boolean(fields.outingModeEnabled),
-        geminiNanoState: String(fields.geminiNanoState || "UNKNOWN"),
-        deviceManufacturer: String(fields.deviceManufacturer || "-"),
-        deviceModel: String(fields.deviceModel || "-"),
-        sdkInt: Number(fields.sdkInt ?? 0),
-        lastActiveAt: String(fields.lastActiveAt || fields._updateTime || "")
-      };
-    });
-    users.sort((a, b) => (b.lastActiveAt || "").localeCompare(a.lastActiveAt || ""));
-    this.cachedUsers = { fetchedAt: now, users, source: "firestore" };
-    return { users, source: "firestore" };
+
+    const mergedMap = new Map<string, OpsUserSummary>();
+    for (const u of this.opsUsers.values()) {
+      mergedMap.set(u.uid, u);
+    }
+
+    let source: "firestore" | "telemetry_local" = "telemetry_local";
+    if (this.isFirestoreEnabled()) {
+      source = "firestore";
+      const [opsUserDocs, rawUserDocs] = await Promise.all([
+        this.loadFirestoreCollection<OpsUserSummary>("ops_users", 300),
+        this.loadRawFirestoreCollection("users", 300)
+      ]);
+      for (const u of opsUserDocs) {
+        if (!u?.uid) continue;
+        const local = mergedMap.get(u.uid);
+        if (!local || (u.lastActiveAt || "") > (local.lastActiveAt || "")) {
+          mergedMap.set(u.uid, u);
+          this.opsUsers.set(u.uid, u);
+        }
+      }
+      for (const doc of rawUserDocs) {
+        const { docId, fields } = this.parseFirestoreDocFields(doc);
+        if (!docId) continue;
+        const existing = mergedMap.get(docId);
+        const docUpdated = String(fields.lastActiveAt || fields.updatedAt || fields._updateTime || "");
+        if (!existing) {
+          mergedMap.set(docId, {
+            uid: docId,
+            emailMasked: fields.email ? this.maskEmail(String(fields.email)) : (fields.handle ? `@${String(fields.handle)}` : "-"),
+            appLang: String(fields.appLang || "ko").toLowerCase().slice(0, 8),
+            countryCode: String(fields.countryCode || "ZZ").toUpperCase().slice(0, 8),
+            appVersionCode: Number(fields.appVersionCode || 0),
+            appVersionName: String(fields.appVersionName || "-"),
+            subscriptionStatus: String(fields.subscriptionStatus || "NONE").toUpperCase(),
+            activeBasePlanId: String(fields.activeBasePlanId || "none").toLowerCase(),
+            eyeBatteryScore: Number(fields.eyeBatteryScore ?? 0),
+            totalRests: Number(fields.totalRests ?? 0),
+            totalGymSessions: Number(fields.totalGymSessions ?? 0),
+            totalCheckups: Number(fields.totalCheckups ?? 0),
+            streakDays: Number(fields.streakDays ?? 0),
+            fontScaleStep: String(fields.fontScaleStep || "NORMAL").toUpperCase(),
+            colorTone: String(fields.colorTone || "WHITE").toUpperCase(),
+            lumiFriendsCount: Number(fields.lumiFriendsCount ?? 0),
+            outingModeEnabled: Boolean(fields.outingModeEnabled),
+            geminiNanoState: String(fields.geminiNanoState || "UNKNOWN"),
+            deviceManufacturer: String(fields.deviceManufacturer || "-"),
+            deviceModel: String(fields.deviceModel || "-"),
+            sdkInt: Number(fields.sdkInt ?? 0),
+            lastActiveAt: docUpdated
+          });
+        } else if (docUpdated > (existing.lastActiveAt || "")) {
+          existing.lastActiveAt = docUpdated;
+        }
+      }
+    }
+
+    const users = Array.from(mergedMap.values()).sort((a, b) =>
+      (b.lastActiveAt || "").localeCompare(a.lastActiveAt || "")
+    );
+    this.cachedUsers = { fetchedAt: now, users, source };
+    return { users, source };
   }
 
   private loadLocalFiles(): void {
@@ -684,6 +755,16 @@ export class OpsStore {
       }
     } catch {
       this.compPasses = [];
+    }
+    try {
+      if (fs.existsSync(this.opsUsersFilePath)) {
+        const list = JSON.parse(fs.readFileSync(this.opsUsersFilePath, "utf8")) as OpsUserSummary[];
+        for (const u of list) {
+          if (u?.uid) this.opsUsers.set(u.uid, u);
+        }
+      }
+    } catch {
+      this.opsUsers.clear();
     }
   }
 
