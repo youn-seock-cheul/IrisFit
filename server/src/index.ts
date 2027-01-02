@@ -352,9 +352,11 @@ const PLAY_FEE_RATE = 0.15; // Google Play 15% reduced service fee tier
 
 function computeUserAnalytics(users: OpsUserSummary[]) {
   const nowMs = Date.now();
+  const min10Ms = 10 * 60 * 1000;
   const day7Ms = 7 * 24 * 60 * 60 * 1000;
   const day30Ms = 30 * 24 * 60 * 60 * 1000;
 
+  let onlineNow = 0;
   let active7d = 0;
   let active30d = 0;
   let trialUsers = 0;
@@ -384,6 +386,7 @@ function computeUserAnalytics(users: OpsUserSummary[]) {
   for (const u of users) {
     const ts = Date.parse(u.lastActiveAt || "");
     if (!Number.isNaN(ts)) {
+      if (nowMs - ts <= min10Ms) onlineNow++;
       if (nowMs - ts <= day7Ms) active7d++;
       if (nowMs - ts <= day30Ms) active30d++;
     }
@@ -436,6 +439,7 @@ function computeUserAnalytics(users: OpsUserSummary[]) {
   const n = users.length;
   return {
     totalUsers: n,
+    onlineNow,
     active7d,
     active30d,
     trialUsers,
@@ -671,6 +675,40 @@ app.post("/webhook/churn-reason", (req: Request, res: Response) => {
   res.json({ ok: true, id: entry.id });
 });
 
+app.post("/webhook/user-telemetry", (req: Request, res: Response) => {
+  const b = req.body || {};
+  const uid = String(b.uid || "").trim().slice(0, 80);
+  if (!uid) {
+    res.status(400).json({ error: "uid is required" });
+    return;
+  }
+  const saved = opsStore.upsertAppUser({
+    uid,
+    rawEmail: b.email ? String(b.email) : undefined,
+    appLang: b.appLang ? String(b.appLang) : undefined,
+    countryCode: b.countryCode ? String(b.countryCode) : undefined,
+    appVersionCode: b.appVersionCode !== undefined ? Number(b.appVersionCode) : undefined,
+    appVersionName: b.appVersionName ? String(b.appVersionName) : undefined,
+    subscriptionStatus: b.subscriptionStatus ? String(b.subscriptionStatus) : undefined,
+    activeBasePlanId: b.activeBasePlanId ? String(b.activeBasePlanId) : undefined,
+    eyeBatteryScore: b.eyeBatteryScore !== undefined ? Number(b.eyeBatteryScore) : undefined,
+    totalRests: b.totalRests !== undefined ? Number(b.totalRests) : undefined,
+    totalGymSessions: b.totalGymSessions !== undefined ? Number(b.totalGymSessions) : undefined,
+    totalCheckups: b.totalCheckups !== undefined ? Number(b.totalCheckups) : undefined,
+    streakDays: b.streakDays !== undefined ? Number(b.streakDays) : undefined,
+    fontScaleStep: b.fontScaleStep ? String(b.fontScaleStep) : undefined,
+    colorTone: b.colorTone ? String(b.colorTone) : undefined,
+    lumiFriendsCount: b.lumiFriendsCount !== undefined ? Number(b.lumiFriendsCount) : undefined,
+    outingModeEnabled: b.outingModeEnabled !== undefined ? Boolean(b.outingModeEnabled) : undefined,
+    geminiNanoState: b.geminiNanoState ? String(b.geminiNanoState) : undefined,
+    deviceManufacturer: b.deviceManufacturer ? String(b.deviceManufacturer) : undefined,
+    deviceModel: b.deviceModel ? String(b.deviceModel) : undefined,
+    sdkInt: b.sdkInt !== undefined ? Number(b.sdkInt) : undefined,
+    lastActiveAt: new Date().toISOString()
+  });
+  res.json({ ok: true, uid: saved.uid });
+});
+
 app.get("/api/admin/overview", requireAdminAuth, async (req: Request, res: Response) => {
   const admin = (req as any).adminPrincipal as AdminPrincipal;
   const all = orchestrator.listTickets();
@@ -855,6 +893,19 @@ app.get("/api/app/config", (req: Request, res: Response) => {
   const planStatus = String(req.query.planStatus || "NONE").toUpperCase();
   const uid = String(req.query.uid || "").trim();
   const email = String(req.query.email || "").trim().toLowerCase();
+
+  // Passively record active app session so even existing builds show up in /admin realtime users
+  if (uid || email) {
+    const resolvedUid = uid || `email_${Buffer.from(email).toString("base64url").slice(0, 24)}`;
+    opsStore.upsertAppUser({
+      uid: resolvedUid,
+      rawEmail: email || undefined,
+      appLang: lang,
+      appVersionCode: versionCode > 0 ? versionCode : undefined,
+      subscriptionStatus: planStatus || undefined,
+      lastActiveAt: new Date().toISOString()
+    });
+  }
 
   const pickLang = (map?: Record<string, string>) => {
     if (!map) return "";

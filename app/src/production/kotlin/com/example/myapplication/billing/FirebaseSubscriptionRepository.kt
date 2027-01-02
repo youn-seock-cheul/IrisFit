@@ -223,6 +223,8 @@ object FirebaseSubscriptionRepository {
 
     private const val CHURN_WEBHOOK_ENDPOINT =
         "https://irisfit-ops-308582077951.asia-northeast3.run.app/webhook/churn-reason"
+    private const val USER_TELEMETRY_ENDPOINT =
+        "https://irisfit-ops-308582077951.asia-northeast3.run.app/webhook/user-telemetry"
 
     @Volatile
     private var lastOpsProfileSyncMs: Long = 0L
@@ -244,22 +246,25 @@ object FirebaseSubscriptionRepository {
                     ),
                     SetOptions.merge()
                 )
-            db.collection("users").document(uid)
-                .set(
-                    mapOf(
-                        "geminiNanoState" to modelState.name,
-                        "deviceManufacturer" to Build.MANUFACTURER.take(40),
-                        "deviceModel" to Build.MODEL.take(64),
-                        "sdkInt" to Build.VERSION.SDK_INT
-                    ),
-                    SetOptions.merge()
-                )
+        }
+        scope.launch {
+            runCatching {
+                val payload = JSONObject().apply {
+                    put("uid", uid)
+                    put("geminiNanoState", modelState.name)
+                    put("deviceManufacturer", Build.MANUFACTURER.take(40))
+                    put("deviceModel", Build.MODEL.take(64))
+                    put("sdkInt", Build.VERSION.SDK_INT)
+                }
+                postJsonBestEffort(USER_TELEMETRY_ENDPOINT, payload)
+            }
         }
     }
 
     /**
-     * Syncs lightweight, non-PII multi-faceted app usage summary to `users/{uid}` for the
-     * Global Ops Dashboard (throttled to at most once every 5 minutes per process).
+     * Syncs lightweight, non-PII multi-faceted app usage summary to the Cloud Run Ops Control
+     * Tower (`/webhook/user-telemetry`) so Firestore `users/{uid}` Cheer handle security rules
+     * remain strictly locked down while `/admin` tracks real-time global usage (5-min throttle).
      */
     fun syncUserOpsProfileSummary(
         appLang: String,
@@ -285,39 +290,56 @@ object FirebaseSubscriptionRepository {
         if (!force && now - lastOpsProfileSyncMs < 5 * 60 * 1000L) return
         lastOpsProfileSyncMs = now
 
-        val payload = hashMapOf<String, Any>(
-            "appLang" to appLang.take(8),
-            "countryCode" to countryCode.uppercase().take(8),
-            "appVersionCode" to appVersionCode,
-            "appVersionName" to appVersionName.take(24),
-            "subscriptionStatus" to subscriptionStatus.take(32),
-            "activeBasePlanId" to activeBasePlanId.take(32),
-            "eyeBatteryScore" to eyeBatteryScore.coerceIn(0, 100),
-            "totalRests" to totalRests.coerceAtLeast(0),
-            "totalGymSessions" to totalGymSessions.coerceAtLeast(0),
-            "totalCheckups" to totalCheckups.coerceAtLeast(0),
-            "streakDays" to streakDays.coerceAtLeast(0),
-            "fontScaleStep" to fontScaleStep.take(24),
-            "colorTone" to colorTone.take(24),
-            "lumiFriendsCount" to lumiFriendsCount.coerceAtLeast(0),
-            "outingModeEnabled" to outingModeEnabled,
-            "deviceManufacturer" to Build.MANUFACTURER.take(40),
-            "deviceModel" to Build.MODEL.take(64),
-            "sdkInt" to Build.VERSION.SDK_INT,
-            "lastActiveAt" to FieldValue.serverTimestamp()
-        )
-        if (geminiNanoState.isNotBlank()) {
-            payload["geminiNanoState"] = geminiNanoState.take(40)
-        }
-        val googleEmail = GoogleAuthManager.currentGoogleEmail()
-        if (!googleEmail.isNullOrBlank()) {
-            payload["email"] = googleEmail.take(120)
+        val payload = JSONObject().apply {
+            put("uid", uid)
+            put("appLang", appLang.take(8))
+            put("countryCode", countryCode.uppercase().take(8))
+            put("appVersionCode", appVersionCode)
+            put("appVersionName", appVersionName.take(24))
+            put("subscriptionStatus", subscriptionStatus.take(32))
+            put("activeBasePlanId", activeBasePlanId.take(32))
+            put("eyeBatteryScore", eyeBatteryScore.coerceIn(0, 100))
+            put("totalRests", totalRests.coerceAtLeast(0))
+            put("totalGymSessions", totalGymSessions.coerceAtLeast(0))
+            put("totalCheckups", totalCheckups.coerceAtLeast(0))
+            put("streakDays", streakDays.coerceAtLeast(0))
+            put("fontScaleStep", fontScaleStep.take(24))
+            put("colorTone", colorTone.take(24))
+            put("lumiFriendsCount", lumiFriendsCount.coerceAtLeast(0))
+            put("outingModeEnabled", outingModeEnabled)
+            put("deviceManufacturer", Build.MANUFACTURER.take(40))
+            put("deviceModel", Build.MODEL.take(64))
+            put("sdkInt", Build.VERSION.SDK_INT)
+            if (geminiNanoState.isNotBlank()) {
+                put("geminiNanoState", geminiNanoState.take(40))
+            }
+            val googleEmail = GoogleAuthManager.currentGoogleEmail()
+            if (!googleEmail.isNullOrBlank()) {
+                put("email", googleEmail.take(120))
+            }
         }
 
+        scope.launch {
+            postJsonBestEffort(USER_TELEMETRY_ENDPOINT, payload)
+        }
+    }
+
+    private fun postJsonBestEffort(endpoint: String, payload: JSONObject) {
         runCatching {
-            db.collection("users").document(uid).set(payload, SetOptions.merge())
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5_000
+                readTimeout = 8_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(payload.toString())
+            }
+            conn.responseCode
+            conn.disconnect()
         }.onFailure { error ->
-            Log.w(TAG, "Failed to sync user ops profile summary", error)
+            Log.w(TAG, "Best-effort POST to $endpoint failed: ${error.message}")
         }
     }
 
