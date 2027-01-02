@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -420,11 +421,19 @@ fun EyePedometerCard(
                             onDismissRequest = { showBatteryInfoDialog = false },
                             title = { Text(sessionModel.tr("battery_info_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                             text = {
-                                Text(
-                                    text = sessionModel.tr("battery_info_body") + "\n\n" + sessionModel.tr("battery_info_drain_hint"),
-                                    fontSize = 13.sp,
-                                    lineHeight = 19.sp
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        text = sessionModel.tr("battery_info_body"),
+                                        fontSize = 13.sp,
+                                        lineHeight = 20.sp
+                                    )
+                                    Text(
+                                        text = sessionModel.tr("battery_info_drain_hint"),
+                                        fontSize = 12.sp,
+                                        lineHeight = 18.sp,
+                                        color = mutedTextColor
+                                    )
+                                }
                             },
                             confirmButton = {
                                 TextButton(onClick = { showBatteryInfoDialog = false }) {
@@ -441,21 +450,23 @@ fun EyePedometerCard(
                     hourOfDay = java.time.LocalTime.now().hour,
                     drainPaused = sessionModel.drainPaused
                 )
+                // Badge accent harmonizes with the battery card's current statusColor:
+                // NORMAL follows the status accent, while the other states keep their own semantic hue.
                 val drainRateTint = when (drainRate) {
                     EyeBatteryDrainRate.FAST -> if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
-                    EyeBatteryDrainRate.RESTING, EyeBatteryDrainRate.SAVING -> if (isDark) Color(0xFF7CEBC8) else Color(0xFF059669)
+                    EyeBatteryDrainRate.SAVING -> if (isDark) Color(0xFF7CEBC8) else Color(0xFF059669)
+                    EyeBatteryDrainRate.RESTING -> if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
                     EyeBatteryDrainRate.PAUSED -> if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB)
-                    EyeBatteryDrainRate.NORMAL -> if (isDark) statusColor else MaterialTheme.colorScheme.primary
+                    EyeBatteryDrainRate.NORMAL -> statusColor
                 }
+                val drainRateContainer = drainRateTint.copy(alpha = if (isDark) 0.16f else 0.12f)
+                // On light surfaces a darker shade of the accent keeps the label readable.
+                val drainRateLabelColor = if (isDark) drainRateTint else lerp(drainRateTint, Color(0xFF0B221B), 0.35f)
                 Surface(
                     modifier = Modifier
                         .testTag("home_drain_rate_badge")
                         .clickable { sessionModel.toggleDrainPause() },
-                    color = if (drainRate == EyeBatteryDrainRate.PAUSED) {
-                        if (isDark) Color(0xFF1E2A44) else Color(0xFFDBEAFE)
-                    } else {
-                        if (isDark) Color(0xFF1E2836) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                    },
+                    color = drainRateContainer,
                     shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, drainRateTint.copy(alpha = if (isDark) 0.55f else 0.45f))
                 ) {
@@ -474,7 +485,7 @@ fun EyePedometerCard(
                             text = sessionModel.tr(drainRate.labelKey),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = drainRateLabelColor,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
