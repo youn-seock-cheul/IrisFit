@@ -248,14 +248,15 @@ fun RestHistoryCard(
                 )
             }
 
-            // 4. AI 24h Deep Fatigue Analysis Report CTA (soft mint→cyan gradient)
-            val ctaStart = if (isDarkSurface) Color(0xFF5EEAD4) else Color(0xFF047857)
-            val ctaEnd = if (isDarkSurface) Color(0xFF67E8F9) else Color(0xFF0E7490)
-            val ctaTextColor = if (isDarkSurface) Color(0xFF06231F) else Color.White
+            // 4. AI 24h Deep Fatigue Analysis Report CTA (airy pastel mint→cyan pill, flat & modern)
+            val ctaStart = if (isDarkSurface) Color(0xFF123A32) else Color(0xFFA7F3D0)
+            val ctaEnd = if (isDarkSurface) Color(0xFF0E3542) else Color(0xFFA5F3FC)
+            val ctaTextColor = if (isDarkSurface) Color(0xFFC7F9EC) else Color(0xFF065F46)
+            val ctaIconColor = if (isDarkSurface) Color(0xFF5EEAD4) else Color(0xFF059669)
             val ctaBorder = if (isDarkSurface) {
-                Color.White.copy(alpha = 0.38f)
+                Color(0xFF5EEAD4).copy(alpha = 0.30f)
             } else {
-                Color(0xFF047857).copy(alpha = 0.35f)
+                Color(0xFF059669).copy(alpha = 0.28f)
             }
             Surface(
                 onClick = {
@@ -281,35 +282,33 @@ fun RestHistoryCard(
                         onOpenPaywall()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, ctaBorder),
-                shadowElevation = if (isDarkSurface) 0.dp else 2.dp
+                shadowElevation = 0.dp
             ) {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Brush.horizontalGradient(listOf(ctaStart, ctaEnd)))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (isDarkSurface) 0.22f else 0.16f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_widget_status_optimal),
+                        contentDescription = null,
+                        tint = ctaIconColor,
+                        modifier = Modifier.size(17.dp)
                     )
+                    Spacer(modifier = Modifier.width(7.dp))
                     IrisAdaptiveButtonLabel(
                         text = sessionModel.tr("pro_generate_ai_report_btn"),
-                        baseFontSize = 13.5.sp,
-                        color = ctaTextColor
+                        baseFontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ctaTextColor,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }

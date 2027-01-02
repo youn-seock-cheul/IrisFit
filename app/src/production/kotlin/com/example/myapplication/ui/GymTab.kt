@@ -112,10 +112,15 @@ fun GymAndExamTab(
         val accentPursuit = auroraPalette.accent
 
         // 1. Primary CTA Hero Card: 1-Tap Smart Prescription
-        //    Mint -> Cyan gradient surface/border + prominent gradient Play pill (replaces tiny bare ▷ icon).
+        //    Airy pastel mint→cyan surface/border + matching pastel Play pill (unified IrisFit CTA style).
         val heroMint = if (isDark) Color(0xFF34D399) else Color(0xFF10B981)
         val heroCyan = if (isDark) Color(0xFF22D3EE) else Color(0xFF06B6D4)
-        val heroBrush = remember(isDark) { Brush.horizontalGradient(listOf(heroMint, heroCyan)) }
+        val heroCtaStart = if (isDark) Color(0xFF123A32) else Color(0xFFA7F3D0)
+        val heroCtaEnd = if (isDark) Color(0xFF0E3542) else Color(0xFFA5F3FC)
+        val heroCtaText = if (isDark) Color(0xFFC7F9EC) else Color(0xFF065F46)
+        val heroCtaAccent = if (isDark) Color(0xFF5EEAD4) else Color(0xFF059669)
+        val heroCtaBorder = heroCtaAccent.copy(alpha = if (isDark) 0.30f else 0.28f)
+        val heroBrush = remember(isDark) { Brush.horizontalGradient(listOf(heroCtaStart, heroCtaEnd)) }
         val heroSurfaceBrush = remember(isDark, auroraPalette.glassCard) {
             Brush.linearGradient(
                 listOf(
@@ -133,7 +138,6 @@ fun GymAndExamTab(
             )
         }
         val heroAccentText = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
-        val heroOnGradient = Color.White
 
         var showRxInfoDialog by remember { mutableStateOf(false) }
         val onHeroClick: () -> Unit = {
@@ -164,13 +168,13 @@ fun GymAndExamTab(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(heroBrush),
+                        .background(heroCtaAccent.copy(alpha = if (isDark) 0.16f else 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = recommendation.icon,
                         contentDescription = null,
-                        tint = heroOnGradient,
+                        tint = heroCtaAccent,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -210,6 +214,7 @@ fun GymAndExamTab(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(heroBrush)
+                        .border(1.dp, heroCtaBorder, RoundedCornerShape(999.dp))
                         .clickable(onClick = onHeroClick)
                         .padding(horizontal = 13.dp, vertical = 8.dp)
                 ) {
@@ -220,14 +225,14 @@ fun GymAndExamTab(
                         Icon(
                             painter = painterResource(id = if (isRecLocked) R.drawable.ic_ms_lock else R.drawable.ic_ms_play_arrow),
                             contentDescription = null,
-                            tint = heroOnGradient,
+                            tint = heroCtaText,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
                             text = sessionModel.tr("gym_start_pill"),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = heroOnGradient,
+                            color = heroCtaText,
                             maxLines = 1
                         )
                     }

@@ -698,14 +698,15 @@ private fun VisionIntroScreen(
             }
         }
 
-        // Cohesive mint→cyan gradient primary CTA (PR #78/#79 style)
-        val ctaStart = if (palette.isDark) Color(0xFF5EEAD4) else Color(0xFF047857)
-        val ctaEnd = if (palette.isDark) Color(0xFF67E8F9) else Color(0xFF0E7490)
-        val ctaTextColor = if (palette.isDark) Color(0xFF06231F) else Color.White
+        // Airy pastel mint→cyan primary CTA (unified IrisFit CTA style, flat — no bevel/highlight overlay)
+        val ctaStart = if (palette.isDark) Color(0xFF123A32) else Color(0xFFA7F3D0)
+        val ctaEnd = if (palette.isDark) Color(0xFF0E3542) else Color(0xFFA5F3FC)
+        val ctaTextColor = if (palette.isDark) Color(0xFFC7F9EC) else Color(0xFF065F46)
+        val ctaIconColor = if (palette.isDark) Color(0xFF5EEAD4) else Color(0xFF059669)
         val ctaBorder = if (palette.isDark) {
-            Color.White.copy(alpha = 0.38f)
+            Color(0xFF5EEAD4).copy(alpha = 0.30f)
         } else {
-            Color(0xFF047857).copy(alpha = 0.35f)
+            Color(0xFF059669).copy(alpha = 0.28f)
         }
         Surface(
             onClick = onStart,
@@ -715,46 +716,31 @@ private fun VisionIntroScreen(
             shape = RoundedCornerShape(16.dp),
             color = Color.Transparent,
             border = BorderStroke(1.dp, ctaBorder),
-            shadowElevation = if (palette.isDark) 0.dp else 2.dp
+            shadowElevation = 0.dp
         ) {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Brush.horizontalGradient(listOf(ctaStart, ctaEnd)))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.16f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_ms_arrow_forward),
+                    contentDescription = null,
+                    tint = ctaIconColor,
+                    modifier = Modifier.size(18.dp)
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_ms_arrow_forward),
-                        contentDescription = null,
-                        tint = ctaTextColor,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = tr("care_start_6step_btn"),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = ctaTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = tr("care_start_6step_btn"),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = ctaTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
