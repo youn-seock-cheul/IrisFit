@@ -1671,7 +1671,7 @@ internal fun ContrastFocusCareStepScreen(
 }
 
 // ============================================================================================
-// STEP 05: 색감 구분 컨디션 (고선명 벡터-SDF 이시하라 도트 패킹 + 랜덤 출제)
+// STEP 05: 색감 구분 컨디션 (도트 숫자 이시하라 플레이트 + 탭 방식 미니 D-15 색상 배열)
 // ============================================================================================
 
 internal val ColorPlatePool = listOf(2, 3, 4, 5, 6, 7, 8, 9, 12, 15)
@@ -1824,6 +1824,9 @@ internal fun generatePseudoIsochromaticDots(target: Int, seed: Long): List<Plate
     return dots
 }
 
+private fun parseArrangedCapsCsv(csv: String): List<Int> =
+    if (csv.isBlank()) emptyList() else csv.split(',').mapNotNull { it.trim().toIntOrNull() }
+
 @Composable
 internal fun ColorPlateCareStepScreen(
     tr: (String) -> String,
@@ -1843,6 +1846,22 @@ internal fun ColorPlateCareStepScreen(
     var plateIdx by rememberSaveable { mutableIntStateOf(0) }
     var correctCount by rememberSaveable { mutableIntStateOf(0) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
+
+    // Step 5 offers two tap-only modes: 0 = dot-number plates (default), 1 = mini D-15 color arrangement.
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var arrangeSeed by rememberSaveable { mutableStateOf(kotlin.random.Random.nextLong()) }
+    var arrangeCsv by rememberSaveable { mutableStateOf("") }
+    var arrangeChecked by rememberSaveable { mutableStateOf(false) }
+
+    val arrangePool = remember(arrangeSeed) { ColorArrangementHelper.shuffledPool(arrangeSeed) }
+    val arrangeList = remember(arrangeCsv) { parseArrangedCapsCsv(arrangeCsv) }
+    val arrangeRemaining = remember(arrangePool, arrangeList) {
+        ColorArrangementHelper.remainingPool(arrangePool, arrangeList)
+    }
+    val arrangeScore: ColorArrangementScore? = remember(arrangeChecked, arrangeCsv) {
+        val placed = parseArrangedCapsCsv(arrangeCsv)
+        if (arrangeChecked && ColorArrangementHelper.isComplete(placed)) ColorArrangementHelper.score(placed) else null
+    }
 
     val safeIdx = plateIdx.coerceIn(0, sessionTargets.lastIndex)
     val target = sessionTargets[safeIdx]
@@ -1887,6 +1906,37 @@ internal fun ColorPlateCareStepScreen(
             }
             onNext(status, detail)
         }
+    }
+
+    fun placeArrangedCap(cap: Int) {
+        if (arrangeChecked) return
+        val current = parseArrangedCapsCsv(arrangeCsv)
+        if (current.size >= ColorArrangementHelper.CAP_COUNT) return
+        if (current.contains(cap)) return
+        arrangeCsv = (current + cap).joinToString(",")
+    }
+
+    fun removeArrangedCapAt(slot: Int) {
+        val current = parseArrangedCapsCsv(arrangeCsv)
+        if (slot !in current.indices) return
+        arrangeCsv = current.filterIndexed { idx, _ -> idx != slot }.joinToString(",")
+        arrangeChecked = false
+    }
+
+    fun resetArrangement() {
+        arrangeSeed = kotlin.random.Random.nextLong()
+        arrangeCsv = ""
+        arrangeChecked = false
+    }
+
+    fun submitArrangement() {
+        val score = arrangeScore ?: return
+        val detail = when (score.tier) {
+            ColorArrangementTier.STABLE -> tr("color_arrange_detail_stable")
+            ColorArrangementTier.SOME_CONFUSION -> tr("color_arrange_detail_some_fmt").format(score.correctTransitions)
+            ColorArrangementTier.RECHECK -> tr("color_arrange_detail_recheck_fmt").format(score.correctTransitions)
+        }
+        onNext(score.tier.status, detail)
     }
 
     @Composable
@@ -1975,6 +2025,325 @@ internal fun ColorPlateCareStepScreen(
         }
     }
 
+    @Composable
+    fun ModeToggle() {
+        Surface(
+            color = palette.chipInactiveBg,
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                listOf(tr("color_tab_dots"), tr("color_tab_arrange")).forEachIndexed { idx, label ->
+                    val selected = mode == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .then(if (selected) Modifier.background(palette.activeBrush) else Modifier)
+                            .clickable { if (mode != idx) mode = idx },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            color = if (selected) palette.onAccent else palette.mutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ColorCap(argb: Int, capModifier: Modifier) {
+        Canvas(modifier = capModifier) {
+            val radius = size.minDimension / 2f
+            drawCircle(color = Color(argb), radius = radius, center = center)
+            drawCircle(
+                color = Color.White.copy(alpha = 0.30f),
+                radius = radius * 0.30f,
+                center = Offset(center.x - radius * 0.32f, center.y - radius * 0.36f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.55f),
+                radius = (radius - 1.2.dp.toPx()).coerceAtLeast(0f),
+                center = center,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+        }
+    }
+
+    @Composable
+    fun ArrangementSlotRow() {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                ColorCap(ColorArrangementHelper.ANCHOR_ARGB, Modifier.size(26.dp))
+                Text(
+                    text = tr("color_arrange_anchor"),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.mutedText,
+                    maxLines = 1
+                )
+            }
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (slot in 0 until ColorArrangementHelper.CAP_COUNT) {
+                    val cap = arrangeList.getOrNull(slot)
+                    Box(
+                        modifier = Modifier.weight(1f).aspectRatio(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (cap != null) {
+                            ColorCap(
+                                argb = ColorArrangementHelper.REFERENCE_ARGB[cap],
+                                capModifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .clickable { removeArrangedCapAt(slot) }
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(palette.tileBg)
+                                    .border(1.dp, palette.tileBorder, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${slot + 1}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.mutedText.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ArrangementPool(boxModifier: Modifier) {
+        BoxWithConstraints(modifier = boxModifier, contentAlignment = Alignment.Center) {
+            val gap = 10.dp
+            val maxCell = minOf((maxWidth - gap * 3) / 4, (maxHeight - gap) / 2)
+            val cell = maxCell.coerceIn(30.dp, 76.dp)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(gap),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                for (row in 0 until 2) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (col in 0 until 4) {
+                            val cap = arrangeRemaining.getOrNull(row * 4 + col)
+                            if (cap != null) {
+                                ColorCap(
+                                    argb = ColorArrangementHelper.REFERENCE_ARGB[cap],
+                                    capModifier = Modifier
+                                        .size(cell)
+                                        .clip(CircleShape)
+                                        .clickable { placeArrangedCap(cap) }
+                                )
+                            } else {
+                                Spacer(Modifier.size(cell))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ArrangementReferenceBlock() {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(
+                text = tr("color_arrange_reference"),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.mutedText
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.width(30.dp))
+                for (cap in 0 until ColorArrangementHelper.CAP_COUNT) {
+                    ColorCap(
+                        argb = ColorArrangementHelper.REFERENCE_ARGB[cap],
+                        capModifier = Modifier.weight(1f).aspectRatio(1f)
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ArrangementResultCard() {
+        val score = arrangeScore
+        if (score != null) {
+            val title = when (score.tier) {
+                ColorArrangementTier.STABLE -> tr("color_arrange_tier_stable")
+                ColorArrangementTier.SOME_CONFUSION -> tr("color_arrange_tier_some")
+                ColorArrangementTier.RECHECK -> tr("color_arrange_tier_recheck")
+            }
+            val note = when (score.tier) {
+                ColorArrangementTier.STABLE -> tr("color_arrange_note_stable")
+                ColorArrangementTier.SOME_CONFUSION -> tr("color_arrange_note_some")
+                ColorArrangementTier.RECHECK -> tr("color_arrange_note_recheck")
+            }
+            val dotColor = when (score.tier) {
+                ColorArrangementTier.STABLE -> Color(0xFF22C55E)
+                ColorArrangementTier.SOME_CONFUSION -> Color(0xFFF59E0B)
+                ColorArrangementTier.RECHECK -> Color(0xFFEF4444)
+            }
+            Surface(
+                color = palette.guideBg,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+                        Text(
+                            text = title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.primaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = tr("color_arrange_score_fmt").format(score.correctTransitions, score.totalTransitions),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (palette.isDark) palette.accentBright else palette.accent,
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = note,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = palette.mutedText
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ArrangementCheckButton() {
+        val ready = arrangeList.size == ColorArrangementHelper.CAP_COUNT
+        val base = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp))
+        if (ready) {
+            Box(
+                modifier = base.background(palette.activeBrush).clickable { arrangeChecked = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tr("color_arrange_check"),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.onAccent
+                )
+            }
+        } else {
+            Box(
+                modifier = base
+                    .background(palette.chipInactiveBg)
+                    .border(1.dp, palette.tileBorder, RoundedCornerShape(24.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tr("color_arrange_check"),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.mutedText
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun ArrangementDoneButtons() {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                onClick = { resetArrangement() },
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = palette.tileBg,
+                border = BorderStroke(1.dp, palette.tileBorder)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = tr("color_arrange_retry"),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.primaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(palette.activeBrush)
+                    .clickable { submitArrangement() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tr("color_arrange_next"),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.onAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+
+    val arrangeGuide = tr("color_arrange_guide")
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isCompactHeight = maxHeight < 460.dp
         Surface(
@@ -1993,14 +2362,35 @@ internal fun ColorPlateCareStepScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CareStepHeader(Icons.Rounded.Palette, tr("care_step5_title"), palette, tr("care_info_btn")) { showInfo = true }
-                        PlateCanvasBox(Modifier.fillMaxWidth().weight(1f))
+                        ModeToggle()
+                        if (mode == 0) {
+                            PlateCanvasBox(Modifier.fillMaxWidth().weight(1f))
+                        } else if (!arrangeChecked) {
+                            ArrangementSlotRow()
+                            if (arrangeRemaining.isNotEmpty()) {
+                                ArrangementPool(Modifier.fillMaxWidth().weight(1f))
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        } else {
+                            ArrangementSlotRow()
+                            ArrangementReferenceBlock()
+                        }
                     }
                     Column(
                         modifier = Modifier.weight(0.52f).fillMaxHeight(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CareOneLineGuide(tr("color_guide_one_line"), palette)
-                        PlateAnswerGrid()
+                        if (mode == 0) {
+                            CareOneLineGuide(tr("color_guide_one_line"), palette)
+                            PlateAnswerGrid()
+                        } else if (!arrangeChecked) {
+                            CareOneLineGuide(arrangeGuide, palette)
+                            ArrangementCheckButton()
+                        } else {
+                            ArrangementResultCard()
+                            ArrangementDoneButtons()
+                        }
                     }
                 }
             } else {
@@ -2009,9 +2399,28 @@ internal fun ColorPlateCareStepScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CareStepHeader(Icons.Rounded.Palette, tr("care_step5_title"), palette, tr("care_info_btn")) { showInfo = true }
-                    CareOneLineGuide(tr("color_guide_one_line"), palette)
-                    PlateCanvasBox(Modifier.fillMaxWidth().weight(1f))
-                    PlateAnswerGrid()
+                    ModeToggle()
+                    if (mode == 0) {
+                        CareOneLineGuide(tr("color_guide_one_line"), palette)
+                        PlateCanvasBox(Modifier.fillMaxWidth().weight(1f))
+                        PlateAnswerGrid()
+                    } else if (!arrangeChecked) {
+                        CareOneLineGuide(arrangeGuide, palette)
+                        ArrangementSlotRow()
+                        if (arrangeRemaining.isNotEmpty()) {
+                            ArrangementPool(Modifier.fillMaxWidth().weight(1f))
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        ArrangementCheckButton()
+                    } else {
+                        ArrangementSlotRow()
+                        ArrangementReferenceBlock()
+                        Spacer(Modifier.height(2.dp))
+                        ArrangementResultCard()
+                        Spacer(Modifier.weight(1f))
+                        ArrangementDoneButtons()
+                    }
                 }
             }
         }
@@ -2020,8 +2429,8 @@ internal fun ColorPlateCareStepScreen(
     if (showInfo) {
         LumiEasyInfoDialog(
             title = tr("care_step5_title"),
-            whatText = tr("care_info_s5_color_what"),
-            howText = tr("care_info_s5_color_how"),
+            whatText = if (mode == 1) tr("care_info_s5_arrange_what") else tr("care_info_s5_color_what"),
+            howText = if (mode == 1) tr("care_info_s5_arrange_how") else tr("care_info_s5_color_how"),
             prevText = prevHint,
             tr = tr,
             onDismiss = { showInfo = false }
