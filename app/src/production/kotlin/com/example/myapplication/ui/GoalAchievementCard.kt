@@ -163,7 +163,7 @@ fun GoalAchievementCard(
 
     // 10개 전체 목표 미리보기 팝업 (AlertDialog with Vector Icon ic_ms_description)
     if (showAllGoalsDialog) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showAllGoalsDialog = false },
             title = {
                 Row(

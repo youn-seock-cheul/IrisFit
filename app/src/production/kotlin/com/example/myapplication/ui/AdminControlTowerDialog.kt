@@ -47,6 +47,7 @@ fun AdminPasswordDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        AppScaledDensity {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.9f)
@@ -147,6 +148,7 @@ fun AdminPasswordDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -163,6 +165,7 @@ fun AdminControlTowerDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        AppScaledDensity {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -443,10 +446,11 @@ fun AdminControlTowerDialog(
                 }
             }
         }
+        }
     }
 
     if (showClearConfirmDialog) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showClearConfirmDialog = false },
             title = { Text(text = "수신 눈송이 큐 초기화", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = { Text(text = "대기 중인 수신 눈송이 큐와 중복 처리 이력을 모두 초기화할까요?", fontSize = 13.5.sp) },

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,7 +49,7 @@ fun BugReportDialog(
 
     val hasLogs = remember { AppErrorReportBuffer.dumpRecentLogs().isNotBlank() }
 
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = { if (!isSending) onDismiss() },
         title = {
             Text(

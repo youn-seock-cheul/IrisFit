@@ -99,6 +99,7 @@ fun SmartDistanceEyeCheckDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        AppScaledDensity {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -478,10 +479,11 @@ fun SmartDistanceEyeCheckDialog(
                 }
             }
         }
+        }
     }
 
     if (showTooltip) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showTooltip = false },
             icon = {
                 Icon(

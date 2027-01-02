@@ -1209,7 +1209,7 @@ fun CheerTab(
 
     // 4. 12-Zodiac 3D Snowman Collection Shelf Dialog (3x4 Grid, Pro-only retention, tap unlocked for 360° 3D inspection)
     if (showGalleryDialog) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showGalleryDialog = false },
             icon = { Icon(imageVector = Icons.Rounded.ViewInAr, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             title = {
@@ -1366,7 +1366,7 @@ fun CheerTab(
 
     // 5. Full-360° 3D Collected Snowman Inspector Dialog (Grab & Rotate Left/Right/Up/Down!)
     inspectedItem?.let { item ->
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { inspectedItem = null },
             title = {
                 Row(

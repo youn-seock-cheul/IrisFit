@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,7 +95,7 @@ internal fun LumiTrainingInfoDialog(
     onDismiss: () -> Unit
 ) {
     val palette = rememberCareAuroraPalette()
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = if (palette.isDark) Color(0xFF10191C) else Color.White,
         title = {

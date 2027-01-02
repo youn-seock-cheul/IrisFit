@@ -715,7 +715,7 @@ fun ProSubscriptionTab(
 
     // AI Coach Device Compatibility Info Dialog
     if (showAiCompatDialog) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showAiCompatDialog = false },
             title = {
                 Text(sessionModel.tr("pro_ai_compat_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)

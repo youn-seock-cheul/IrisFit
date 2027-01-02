@@ -20,7 +20,6 @@ import androidx.compose.material.icons.rounded.Biotech
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -412,7 +411,7 @@ fun IrisTrainingQuadrantSetupSection(
     }
 
     tooltipOption?.let { detail ->
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { tooltipOption = null },
             title = {
                 Row(

@@ -528,7 +528,7 @@ fun SettingsTab(
         }
 
         tooltipKeyPrefix?.let { prefix ->
-            AlertDialog(
+            ScaledAlertDialog(
                 onDismissRequest = { tooltipKeyPrefix = null },
                 title = { Text(sessionModel.tr("${prefix}_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 text = { Text(sessionModel.tr("${prefix}_body"), fontSize = 13.sp, lineHeight = 19.sp) },
@@ -582,7 +582,7 @@ fun SettingsTab(
             "zh" to "中文",
             "fr" to "Français"
         )
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showLanguageDialog = false },
             title = { Text(sessionModel.tr("settings_lang_title"), fontWeight = FontWeight.Bold) },
             text = {
@@ -638,7 +638,7 @@ fun SettingsTab(
     }
 
     if (showHealthConnectDisclosure) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showHealthConnectDisclosure = false },
             title = { Text(sessionModel.tr("health_connect_disclosure_title")) },
             text = { Text(sessionModel.tr("health_connect_disclosure_body")) },
@@ -659,7 +659,7 @@ fun SettingsTab(
     }
 
     if (showHealthConnectDeniedDialog) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showHealthConnectDeniedDialog = false },
             title = { Text(sessionModel.tr("health_connect_settings_title")) },
             text = { Text(sessionModel.tr("health_permission_denied")) },
@@ -679,7 +679,7 @@ fun SettingsTab(
         )
     }
     if (showPrivacyDialog) {
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
             icon = { Icon(painterResource(R.drawable.ic_ms_privacy_tip), contentDescription = null) },
             title = { Text(sessionModel.tr("privacy_policy_title")) },
@@ -795,7 +795,7 @@ private fun SelectiveDeleteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(painterResource(R.drawable.ic_ms_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        icon = { AppScaledDensity { Icon(painterResource(R.drawable.ic_ms_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error) } },
         title = { AppScaledDensity { Text(sessionModel.tr("settings_delete_dialog_title"), fontWeight = FontWeight.Bold, fontSize = 17.sp) } },
         text = {
             AppScaledDensity {

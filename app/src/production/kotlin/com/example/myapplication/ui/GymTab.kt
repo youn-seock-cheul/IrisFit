@@ -240,7 +240,7 @@ fun GymAndExamTab(
             }
         }
         if (showRxInfoDialog) {
-            AlertDialog(
+            ScaledAlertDialog(
                 onDismissRequest = { showRxInfoDialog = false },
                 title = { Text(sessionModel.tr("gym_situation_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 text = { Text(sessionModel.tr("gym_situation_hint"), fontSize = 13.sp, lineHeight = 19.sp) },
