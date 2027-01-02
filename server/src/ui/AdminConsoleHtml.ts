@@ -481,7 +481,7 @@ let state = {
   reports: [],
   selectedReportId: null,
   auditLogs: [],
-  userFilters: { search: "", lang: "ALL", status: "ALL", country: "ALL" },
+  userFilters: { search: "", lang: "ALL", status: "ALL", country: "ALL", includeBots: false },
   filters: { q: "", status: "ALL", source: "ALL", lang: "ALL", category: "ALL" },
   roasSim: { adBudgetKrw: 500000, cpiKrw: 1500, trialToPaidPct: 8, yearlySharePct: 35 },
   replyTicket: null
@@ -825,7 +825,7 @@ function renderOverview() {
       <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:12.5px;">
         <span>🎛️ 원격 통제: \${ov.controlSnapshot?.maintenanceMode ? '<span class="badge b-red">점검 ON</span>' : '<span class="badge b-mint">정상</span>'} (공지 \${ov.controlSnapshot?.activeAnnouncements || 0} · VIP \${ov.controlSnapshot?.activeCompPasses || 0})</span>
         <span>📑 최신 리포트: <strong>\${esc(rep.latestTitle || "없음")}</strong></span>
-        <span>🛡️ 저장소: <strong>\${ov.server?.firestoreEnabled ? (ov.server?.firestoreDiag?.lastError ? "⚠️ IAM 권한 필요" : "🔥 Firestore") : "💾 로컬"}</strong></span>
+        <span title="\${esc(ov.server?.firestoreDiag?.lastError || '')}">🛡️ 저장소: <strong>\${ov.server?.firestoreEnabled ? (ov.server?.firestoreDiag?.lastError ? "⚠️ Firestore 오류" : "🔥 Firestore") : "💾 로컬"}</strong></span>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
         <button class="btn sm" onclick="openSection('control','switches')">🎛️ 원격 통제</button>
@@ -846,10 +846,11 @@ async function loadUsersDetail(force = false) {
     lang: f.lang,
     status: f.status,
     country: f.country,
+    includeBots: f.includeBots ? "1" : "0",
     ...(force ? { refresh: "1" } : {})
   });
   state.usersData = await apiFetch("/api/admin/users?" + qs.toString());
-  document.getElementById("nav-user-count").textContent = String(state.usersData?.analytics?.totalUsers || 0);
+  document.getElementById("nav-user-count").textContent = String(state.usersData?.realUserCount ?? state.usersData?.analytics?.totalUsers ?? 0);
   renderUsersDetail();
 }
 
@@ -870,6 +871,17 @@ function renderUsersDetail() {
     "외출모드 활성(명)": a.featureUsageTotals?.outingUsers || 0
   };
   const diagErr = d.firestoreDiag?.lastError;
+  const diagSa = d.firestoreDiag?.serviceAccountEmail;
+  const botCount = d.excludedBotCount || 0;
+  const incBots = Boolean(state.userFilters.includeBots);
+
+  const diagBanner = diagErr ? \`
+    <div class="panel" style="padding:12px 14px; border-color:rgba(248,113,113,.5); background:rgba(248,113,113,.08); margin-bottom:12px;">
+      <div style="font-size:12.5px; font-weight:700; color:#fca5a5; margin-bottom:4px;">⚠️ Firestore 연결 상세 오류 (현재 메모리 임시 모드 — 재배포 시 초기화됨)</div>
+      <div style="font-size:12px; color:var(--text); word-break:break-all;">\${esc(diagErr)}</div>
+      <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">대상 프로젝트: <code>\${esc(d.firestoreDiag?.projectId || "-")}</code> · 실행 서비스 계정: <code>\${esc(diagSa || "Cloud Run 기본 ADC")}</code></div>
+    </div>
+  \` : "";
 
   const headerBar = \`
     <div class="subtab-bar">
@@ -878,17 +890,21 @@ function renderUsersDetail() {
         <button class="subtab-btn \${view==='list'?'active':''}" onclick="setSubTab('users','list')">📋 사용자 상세 리스트 (\${d.totalFiltered ?? users.length}명)</button>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        \${diagErr ? \`<span class="badge b-red" title="\${esc(diagErr)}">⚠️ \${esc(diagErr.slice(0,55))}</span>\` : \`<span class="badge b-mint">\${d.source === "firestore" ? "🔥 Firestore 연동" : "💾 텔레메트리 모드"}</span>\`}
+        <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--muted); background:rgba(255,255,255,.04); padding:5px 10px; border-radius:999px; border:1px solid var(--border); cursor:pointer;">
+          <input type="checkbox" \${incBots ? "checked" : ""} onchange="state.userFilters.includeBots=this.checked; loadUsersDetail();" />
+          🤖 테스트 봇 포함 (\${botCount}대)
+        </label>
+        \${diagErr ? \`<span class="badge b-red">⚠️ Firestore 오류</span>\` : \`<span class="badge b-mint">\${d.source === "firestore" ? "🔥 Firestore 연동" : "💾 텔레메트리 모드"}</span>\`}
         <button class="btn sm" onclick="loadUsersDetail(true).then(() => showToast('🔄 사용자 동기화 완료'))">🔄 새로고침</button>
       </div>
     </div>
-  \`;
+  \` + diagBanner;
 
   if (view === "list") {
     document.getElementById("tab-users").innerHTML = headerBar + \`
       <div class="panel">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-          <h2 style="margin:0;">📋 글로벌 사용자 상세 리스트 (\${d.totalFiltered || 0}명 · 행 클릭 시 360° 상세)</h2>
+          <h2 style="margin:0;">📋 글로벌 사용자 상세 리스트 (\${d.totalFiltered || 0}명\${!incBots && botCount > 0 ? \` · 🤖 테스트 봇 \${botCount}대 자동 제외\` : ""} · 행 클릭 시 360° 상세)</h2>
           <button class="btn sm" onclick="setSubTab('users','summary')">← 요약 그래프로</button>
         </div>
         <div class="filter-bar">
@@ -917,7 +933,7 @@ function renderUsersDetail() {
                 const isOnline = !Number.isNaN(ts) && (Date.now() - ts) <= 10 * 60 * 1000;
                 return \`
                 <tr class="clickable-row" onclick="openUserModal(\${idx})">
-                  <td>\${isOnline ? '<span class="badge b-mint" style="margin-right:4px;">🟢 접속 중</span>' : ''}<code>\${esc(u.uid.slice(0,12))}</code><div style="font-size:11.5px;color:var(--muted);">\${esc(u.emailMasked)}</div></td>
+                  <td>\${u.isTestBot ? '<span class="badge b-amber" style="margin-right:4px;">🤖 테스트 봇</span>' : (isOnline ? '<span class="badge b-mint" style="margin-right:4px;">🟢 접속 중</span>' : '')}<code>\${esc(u.uid.slice(0,12))}</code><div style="font-size:11.5px;color:var(--muted);">\${esc(u.emailMasked)}</div></td>
                   <td><span class="badge b-blue">\${esc(LANG_NAMES[u.appLang] || u.appLang)}</span> \${esc(u.countryCode)}</td>
                   <td><span class="badge \${statusBadgeClass(u.subscriptionStatus)}">\${esc(PLAN_STATUS_LABELS[u.subscriptionStatus] || u.subscriptionStatus)}</span><div style="font-size:11px;color:var(--muted);">\${esc(u.activeBasePlanId)}</div></td>
                   <td><strong>\${u.eyeBatteryScore}%</strong></td>
@@ -988,6 +1004,7 @@ window.openUserModal = (idx) => {
     </div>
     <table class="tbl">
       <tbody>
+        \${u.isTestBot ? \`<tr><th>계정 분류</th><td><span class="badge b-amber">🤖 테스트 봇</span> \${esc(u.botReason || "에뮬레이터 자동 테스트")}</td></tr>\` : ""}
         <tr><th>UID</th><td><code>\${esc(u.uid)}</code></td></tr>
         <tr><th>이메일 (마스킹)</th><td>\${esc(u.emailMasked)}</td></tr>
         <tr><th>언어 / 국가</th><td>\${esc(LANG_NAMES[u.appLang] || u.appLang)} (\${esc(u.countryCode)})</td></tr>

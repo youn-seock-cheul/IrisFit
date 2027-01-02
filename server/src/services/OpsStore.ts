@@ -99,6 +99,25 @@ export interface OpsUserSummary {
   deviceModel: string;
   sdkInt: number;
   lastActiveAt: string;
+  isTestBot?: boolean;
+  botReason?: string;
+}
+
+const TEST_BOT_DEVICE_PATTERN =
+  /sdk_gphone|emulator|generic|goldfish|ranchu|cuttlefish|vbox|genymotion|android sdk built for|robolectric|test-keys/i;
+
+export function classifyTestBotUser(u: Pick<OpsUserSummary, "deviceManufacturer" | "deviceModel">): {
+  isTestBot: boolean;
+  botReason?: string;
+} {
+  const deviceSig = `${u.deviceManufacturer || ""} ${u.deviceModel || ""}`.trim();
+  if (deviceSig && TEST_BOT_DEVICE_PATTERN.test(deviceSig)) {
+    return {
+      isTestBot: true,
+      botReason: `Google Play / 에뮬레이터 테스트 기기 (${deviceSig})`
+    };
+  }
+  return { isTestBot: false };
 }
 
 export interface OpsChurnReason {
@@ -374,6 +393,7 @@ export class OpsStore {
   private projectId: string;
   private firestoreReady: boolean = false;
   private firestoreLastError: string | null = null;
+  private firestoreServiceAccountEmail: string | null = null;
   private googleAuth: InstanceType<typeof google.auth.GoogleAuth> | null = null;
   private reports: OpsInsightReport[] = [];
   private auditLogs: OpsAuditLog[] = [];
@@ -422,7 +442,11 @@ export class OpsStore {
         scopes: ["https://www.googleapis.com/auth/datastore"]
       };
       if (saJson && saJson.trim().startsWith("{")) {
-        authOptions.credentials = JSON.parse(saJson);
+        const parsedSa = JSON.parse(saJson);
+        authOptions.credentials = parsedSa;
+        if (parsedSa?.client_email) {
+          this.firestoreServiceAccountEmail = String(parsedSa.client_email);
+        }
       } else if (!process.env.GOOGLE_APPLICATION_CREDENTIALS && !process.env.K_SERVICE) {
         // Local dev without ADC credentials: keep local JSON mode cleanly
         return;
@@ -439,10 +463,16 @@ export class OpsStore {
     return this.firestoreReady && this.googleAuth !== null;
   }
 
-  public getFirestoreDiagnostics(): { enabled: boolean; projectId: string; lastError: string | null } {
+  public getFirestoreDiagnostics(): {
+    enabled: boolean;
+    projectId: string;
+    serviceAccountEmail: string | null;
+    lastError: string | null;
+  } {
     return {
       enabled: this.isFirestoreEnabled(),
       projectId: this.projectId,
+      serviceAccountEmail: this.firestoreServiceAccountEmail,
       lastError: this.firestoreLastError
     };
   }
@@ -450,11 +480,34 @@ export class OpsStore {
   private async getAccessToken(): Promise<string | null> {
     if (!this.googleAuth) return null;
     try {
+      if (!this.firestoreServiceAccountEmail) {
+        try {
+          const creds = await this.googleAuth.getCredentials();
+          if (creds?.client_email) {
+            this.firestoreServiceAccountEmail = String(creds.client_email);
+          }
+        } catch {
+          // ignore metadata lookup failures
+        }
+      }
       const token = await this.googleAuth.getAccessToken();
       return typeof token === "string" ? token : null;
-    } catch {
+    } catch (err: any) {
+      this.firestoreLastError = `액세스 토큰 발급 실패: ${String(err?.message || err).slice(0, 180)}`;
       return null;
     }
+  }
+
+  private extractFirestoreErrorDetail(status: number, collection: string, rawBody: string): string {
+    let reason = "";
+    try {
+      const parsed = JSON.parse(rawBody);
+      reason = String(parsed?.error?.message || "").trim();
+    } catch {
+      reason = rawBody.trim();
+    }
+    const compact = reason.replace(/\s+/g, " ").slice(0, 240);
+    return `Firestore HTTP ${status} (${this.projectId}/${collection})${compact ? `: ${compact}` : ""}`;
   }
 
   private docUrl(collection: string, docId: string): string {
@@ -486,7 +539,11 @@ export class OpsStore {
       });
       if (!resp.ok) {
         const body = await resp.text().catch(() => "");
-        console.warn(`[OpsStore] Firestore upsert HTTP ${resp.status} (${collection}/${docId}): ${body.slice(0, 140)}`);
+        const detail = this.extractFirestoreErrorDetail(resp.status, `${collection}/${docId}`, body);
+        this.firestoreLastError = detail;
+        console.warn(`[OpsStore] ${detail}`);
+      } else {
+        this.firestoreLastError = null;
       }
     } catch (err: any) {
       console.warn(`[OpsStore] Firestore upsert failed (${collection}/${docId}):`, err?.message || err);
@@ -501,7 +558,12 @@ export class OpsStore {
       const resp = await fetch(this.listUrl(collection, pageSize), {
         headers: { "Authorization": `Bearer ${token}` }
       });
-      if (!resp.ok) return [];
+      if (!resp.ok) {
+        const body = await resp.text().catch(() => "");
+        this.firestoreLastError = this.extractFirestoreErrorDetail(resp.status, collection, body);
+        return [];
+      }
+      this.firestoreLastError = null;
       const data: any = await resp.json();
       const docs: any[] = data?.documents || [];
       const items: T[] = [];
@@ -592,14 +654,15 @@ export class OpsStore {
         headers: { "Authorization": `Bearer ${token}` }
       });
       if (!resp.ok) {
-        this.firestoreLastError = `Firestore HTTP ${resp.status} (${this.projectId}/${collection}) — IAM Cloud Datastore 사용자 권한 확인 필요`;
+        const body = await resp.text().catch(() => "");
+        this.firestoreLastError = this.extractFirestoreErrorDetail(resp.status, collection, body);
         return [];
       }
       this.firestoreLastError = null;
       const data: any = await resp.json();
       return Array.isArray(data?.documents) ? data.documents : [];
     } catch (err: any) {
-      this.firestoreLastError = String(err?.message || err).slice(0, 140);
+      this.firestoreLastError = String(err?.message || err).slice(0, 180);
       console.warn(`[OpsStore] Firestore raw list failed (${collection}):`, err?.message || err);
       return [];
     }
@@ -609,34 +672,57 @@ export class OpsStore {
     const uid = input.uid.trim().slice(0, 80);
     const prev = this.opsUsers.get(uid);
     const now = new Date().toISOString();
-    const masked = input.rawEmail
-      ? this.maskEmail(input.rawEmail)
-      : (input.emailMasked || prev?.emailMasked || "-");
+    const rawMasked = input.rawEmail ? this.maskEmail(input.rawEmail) : "";
+    const inputMasked = input.emailMasked && input.emailMasked !== "-" ? input.emailMasked : "";
+    const prevMasked = prev?.emailMasked && prev.emailMasked !== "-" ? prev.emailMasked : "";
+    const masked = rawMasked || inputMasked || prevMasked || "-";
 
-    const merged: OpsUserSummary = {
+    // If a real Firebase UID arrives with a known email, absorb & clean up any temporary `email_*` placeholder row
+    let absorbedPrev = prev;
+    if (!uid.startsWith("email_") && masked !== "-") {
+      for (const [otherUid, other] of this.opsUsers.entries()) {
+        if (otherUid.startsWith("email_") && other.emailMasked === masked) {
+          if (!absorbedPrev) absorbedPrev = other;
+          this.opsUsers.delete(otherUid);
+          void this.deleteFirestoreDoc("ops_users", otherUid);
+        }
+      }
+    }
+
+    const pickPositiveOrPrev = (incoming: number | undefined, fallback: number | undefined): number => {
+      if (incoming === undefined) return fallback ?? 0;
+      const n = Number(incoming);
+      if (n === 0 && (fallback ?? 0) > 0) return fallback!;
+      return n;
+    };
+
+    const mergedBase: OpsUserSummary = {
       uid,
       emailMasked: masked,
-      appLang: (input.appLang || prev?.appLang || "ko").toLowerCase().slice(0, 8),
-      countryCode: (input.countryCode && input.countryCode !== "ZZ" ? input.countryCode : (prev?.countryCode || "ZZ")).toUpperCase().slice(0, 8),
-      appVersionCode: input.appVersionCode && input.appVersionCode > 0 ? Number(input.appVersionCode) : (prev?.appVersionCode || 0),
-      appVersionName: input.appVersionName && input.appVersionName !== "-" ? String(input.appVersionName).slice(0, 24) : (prev?.appVersionName || "-"),
-      subscriptionStatus: (input.subscriptionStatus || prev?.subscriptionStatus || "NONE").toUpperCase().slice(0, 32),
-      activeBasePlanId: (input.activeBasePlanId && input.activeBasePlanId !== "none" ? input.activeBasePlanId : (prev?.activeBasePlanId || "none")).toLowerCase().slice(0, 32),
-      eyeBatteryScore: input.eyeBatteryScore !== undefined ? Number(input.eyeBatteryScore) : (prev?.eyeBatteryScore ?? 0),
-      totalRests: input.totalRests !== undefined ? Number(input.totalRests) : (prev?.totalRests ?? 0),
-      totalGymSessions: input.totalGymSessions !== undefined ? Number(input.totalGymSessions) : (prev?.totalGymSessions ?? 0),
-      totalCheckups: input.totalCheckups !== undefined ? Number(input.totalCheckups) : (prev?.totalCheckups ?? 0),
-      streakDays: input.streakDays !== undefined ? Number(input.streakDays) : (prev?.streakDays ?? 0),
-      fontScaleStep: (input.fontScaleStep || prev?.fontScaleStep || "NORMAL").toUpperCase().slice(0, 24),
-      colorTone: (input.colorTone || prev?.colorTone || "WHITE").toUpperCase().slice(0, 24),
-      lumiFriendsCount: input.lumiFriendsCount !== undefined ? Number(input.lumiFriendsCount) : (prev?.lumiFriendsCount ?? 0),
-      outingModeEnabled: input.outingModeEnabled !== undefined ? Boolean(input.outingModeEnabled) : (prev?.outingModeEnabled ?? false),
-      geminiNanoState: input.geminiNanoState && input.geminiNanoState !== "UNKNOWN" ? String(input.geminiNanoState) : (prev?.geminiNanoState || "UNKNOWN"),
-      deviceManufacturer: input.deviceManufacturer && input.deviceManufacturer !== "-" ? String(input.deviceManufacturer).slice(0, 40) : (prev?.deviceManufacturer || "-"),
-      deviceModel: input.deviceModel && input.deviceModel !== "-" ? String(input.deviceModel).slice(0, 64) : (prev?.deviceModel || "-"),
-      sdkInt: input.sdkInt && input.sdkInt > 0 ? Number(input.sdkInt) : (prev?.sdkInt ?? 0),
+      appLang: (input.appLang || absorbedPrev?.appLang || "ko").toLowerCase().slice(0, 8),
+      countryCode: (input.countryCode && input.countryCode !== "ZZ" ? input.countryCode : (absorbedPrev?.countryCode || "ZZ")).toUpperCase().slice(0, 8),
+      appVersionCode: input.appVersionCode && input.appVersionCode > 0 ? Number(input.appVersionCode) : (absorbedPrev?.appVersionCode || 0),
+      appVersionName: input.appVersionName && input.appVersionName !== "-" ? String(input.appVersionName).slice(0, 24) : (absorbedPrev?.appVersionName || "-"),
+      subscriptionStatus: (input.subscriptionStatus && input.subscriptionStatus !== "NONE" ? input.subscriptionStatus : (absorbedPrev?.subscriptionStatus || input.subscriptionStatus || "NONE")).toUpperCase().slice(0, 32),
+      activeBasePlanId: (input.activeBasePlanId && input.activeBasePlanId !== "none" ? input.activeBasePlanId : (absorbedPrev?.activeBasePlanId || "none")).toLowerCase().slice(0, 32),
+      eyeBatteryScore: pickPositiveOrPrev(input.eyeBatteryScore, absorbedPrev?.eyeBatteryScore),
+      totalRests: pickPositiveOrPrev(input.totalRests, absorbedPrev?.totalRests),
+      totalGymSessions: pickPositiveOrPrev(input.totalGymSessions, absorbedPrev?.totalGymSessions),
+      totalCheckups: pickPositiveOrPrev(input.totalCheckups, absorbedPrev?.totalCheckups),
+      streakDays: pickPositiveOrPrev(input.streakDays, absorbedPrev?.streakDays),
+      fontScaleStep: (input.fontScaleStep || absorbedPrev?.fontScaleStep || "NORMAL").toUpperCase().slice(0, 24),
+      colorTone: (input.colorTone || absorbedPrev?.colorTone || "WHITE").toUpperCase().slice(0, 24),
+      lumiFriendsCount: pickPositiveOrPrev(input.lumiFriendsCount, absorbedPrev?.lumiFriendsCount),
+      outingModeEnabled: input.outingModeEnabled !== undefined ? Boolean(input.outingModeEnabled) : (absorbedPrev?.outingModeEnabled ?? false),
+      geminiNanoState: input.geminiNanoState && input.geminiNanoState !== "UNKNOWN" ? String(input.geminiNanoState) : (absorbedPrev?.geminiNanoState || "UNKNOWN"),
+      deviceManufacturer: input.deviceManufacturer && input.deviceManufacturer !== "-" ? String(input.deviceManufacturer).slice(0, 40) : (absorbedPrev?.deviceManufacturer || "-"),
+      deviceModel: input.deviceModel && input.deviceModel !== "-" ? String(input.deviceModel).slice(0, 64) : (absorbedPrev?.deviceModel || "-"),
+      sdkInt: input.sdkInt && input.sdkInt > 0 ? Number(input.sdkInt) : (absorbedPrev?.sdkInt ?? 0),
       lastActiveAt: input.lastActiveAt || now
     };
+    const bot = classifyTestBotUser(mergedBase);
+    const merged: OpsUserSummary = { ...mergedBase, ...bot };
+
     this.opsUsers.set(uid, merged);
     this.cachedUsers = null;
     this.saveLocalFile(this.opsUsersFilePath, Array.from(this.opsUsers.values()).slice(0, 500));
@@ -703,15 +789,20 @@ export class OpsStore {
             sdkInt: Number(fields.sdkInt ?? 0),
             lastActiveAt: docUpdated
           });
-        } else if (docUpdated > (existing.lastActiveAt || "")) {
-          existing.lastActiveAt = docUpdated;
+        } else {
+          if (docUpdated > (existing.lastActiveAt || "")) {
+            existing.lastActiveAt = docUpdated;
+          }
+          if ((!existing.emailMasked || existing.emailMasked === "-") && (fields.email || fields.handle)) {
+            existing.emailMasked = fields.email ? this.maskEmail(String(fields.email)) : `@${String(fields.handle)}`;
+          }
         }
       }
     }
 
-    const users = Array.from(mergedMap.values()).sort((a, b) =>
-      (b.lastActiveAt || "").localeCompare(a.lastActiveAt || "")
-    );
+    const users = Array.from(mergedMap.values())
+      .map((u) => ({ ...u, ...classifyTestBotUser(u) }))
+      .sort((a, b) => (b.lastActiveAt || "").localeCompare(a.lastActiveAt || ""));
     this.cachedUsers = { fetchedAt: now, users, source };
     return { users, source };
   }
@@ -829,7 +920,8 @@ export class OpsStore {
       remoteHistory,
       remoteAnnouncements,
       remoteCompPasses,
-      remoteTelegramLogs
+      remoteTelegramLogs,
+      remoteOpsUsers
     ] = await Promise.all([
       this.loadFirestoreCollection<OpsTicket>("ops_tickets", 300),
       this.loadFirestoreCollection<OpsInsightReport>("ops_reports", 50),
@@ -841,8 +933,20 @@ export class OpsStore {
       this.loadFirestoreCollection<OpsConfigSnapshot>("ops_config_history", 30),
       this.loadFirestoreCollection<OpsAnnouncement>("ops_announcements", 50),
       this.loadFirestoreCollection<OpsCompPass>("ops_comp_passes", 100),
-      this.loadFirestoreCollection<OpsTelegramLog>("ops_telegram_logs", 150)
+      this.loadFirestoreCollection<OpsTelegramLog>("ops_telegram_logs", 150),
+      this.loadFirestoreCollection<OpsUserSummary>("ops_users", 300)
     ]);
+
+    if (remoteOpsUsers.length > 0) {
+      for (const u of remoteOpsUsers) {
+        if (!u?.uid) continue;
+        const local = this.opsUsers.get(u.uid);
+        if (!local || (u.lastActiveAt || "") >= (local.lastActiveAt || "")) {
+          this.opsUsers.set(u.uid, { ...u, ...classifyTestBotUser(u) });
+        }
+      }
+      this.saveLocalFile(this.opsUsersFilePath, Array.from(this.opsUsers.values()).slice(0, 500));
+    }
 
     if (remoteTelegramLogs.length > 0) {
       const merged = new Map<string, OpsTelegramLog>();

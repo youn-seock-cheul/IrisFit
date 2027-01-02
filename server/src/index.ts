@@ -13,6 +13,7 @@ import {
   OpsUserSummary,
   OpsChurnReason,
   OpsExpenseItem,
+  classifyTestBotUser,
   requireAdminAuth,
   getAdminAuthStatus,
   AdminPrincipal
@@ -350,6 +351,20 @@ app.get("/api/admin/auth/status", (_req: Request, res: Response) => {
 const MONTHLY_PRICE_USD = 3.99;
 const YEARLY_PRICE_USD = 24.99;
 const PLAY_FEE_RATE = 0.15; // Google Play 15% reduced service fee tier
+
+function splitRealAndBotUsers(users: OpsUserSummary[]): {
+  realUsers: OpsUserSummary[];
+  botUsers: OpsUserSummary[];
+} {
+  const realUsers: OpsUserSummary[] = [];
+  const botUsers: OpsUserSummary[] = [];
+  for (const u of users) {
+    const isBot = u.isTestBot !== undefined ? u.isTestBot : classifyTestBotUser(u).isTestBot;
+    if (isBot) botUsers.push(u);
+    else realUsers.push(u);
+  }
+  return { realUsers, botUsers };
+}
 
 function computeUserAnalytics(users: OpsUserSummary[]) {
   const nowMs = Date.now();
@@ -820,12 +835,13 @@ app.get("/api/admin/overview", requireAdminAuth, async (req: Request, res: Respo
     previousMonthly: prevRow?.monthlyCounts || Array(12).fill(0)
   };
 
-  const { users, source: userSource } = await opsStore.listAppUsersFromFirestore();
-  const userAnalytics = computeUserAnalytics(users);
-  const churnData = computeConversionAndChurn(users, opsStore.listChurnReasons());
+  const { users: allUsers, source: userSource } = await opsStore.listAppUsersFromFirestore();
+  const { realUsers, botUsers } = splitRealAndBotUsers(allUsers);
+  const userAnalytics = { ...computeUserAnalytics(realUsers), excludedBotCount: botUsers.length };
+  const churnData = computeConversionAndChurn(realUsers, opsStore.listChurnReasons());
   const usdKrw = Number(process.env.USD_TO_KRW || 1400);
   const yearExpenses = opsStore.listExpenses(selectedYear);
-  const financeSummary = computeFinanceSummary(users, yearExpenses, focusYear, usdKrw);
+  const financeSummary = computeFinanceSummary(realUsers, yearExpenses, focusYear, usdKrw);
   const latestReport = opsStore.listReports()[0] || null;
   const latestConvInsight = opsStore.listConversionInsights()[0] || null;
   const remoteCfg = opsStore.getRemoteConfig();
@@ -1107,15 +1123,18 @@ app.delete("/api/admin/control/comp-passes/:id", requireAdminAuth, (req: Request
 
 app.get("/api/admin/users", requireAdminAuth, async (req: Request, res: Response) => {
   const forceRefresh = String(req.query.refresh || "") === "1";
-  const { users, source } = await opsStore.listAppUsersFromFirestore(forceRefresh);
-  const analytics = computeUserAnalytics(users);
+  const includeBots = String(req.query.includeBots || "") === "1";
+  const { users: allUsers, source } = await opsStore.listAppUsersFromFirestore(forceRefresh);
+  const { realUsers, botUsers } = splitRealAndBotUsers(allUsers);
+  const pool = includeBots ? allUsers : realUsers;
+  const analytics = { ...computeUserAnalytics(pool), excludedBotCount: botUsers.length };
 
   const search = String(req.query.search || "").trim().toLowerCase();
   const langFilter = String(req.query.lang || "ALL").trim().toLowerCase();
   const statusFilter = String(req.query.status || "ALL").trim().toUpperCase();
   const countryFilter = String(req.query.country || "ALL").trim().toUpperCase();
 
-  const filtered = users.filter((u) => {
+  const filtered = pool.filter((u) => {
     if (langFilter !== "all" && u.appLang.toLowerCase() !== langFilter) return false;
     if (statusFilter !== "ALL" && u.subscriptionStatus.toUpperCase() !== statusFilter) return false;
     if (countryFilter !== "ALL" && u.countryCode.toUpperCase() !== countryFilter) return false;
@@ -1129,6 +1148,9 @@ app.get("/api/admin/users", requireAdminAuth, async (req: Request, res: Response
   res.json({
     source,
     firestoreDiag: opsStore.getFirestoreDiagnostics(),
+    includeBots,
+    realUserCount: realUsers.length,
+    excludedBotCount: botUsers.length,
     analytics,
     totalFiltered: filtered.length,
     users: filtered.slice(0, 200)
@@ -1136,9 +1158,10 @@ app.get("/api/admin/users", requireAdminAuth, async (req: Request, res: Response
 });
 
 app.get("/api/admin/churn", requireAdminAuth, async (_req: Request, res: Response) => {
-  const { users, source } = await opsStore.listAppUsersFromFirestore();
+  const { users: allUsers, source } = await opsStore.listAppUsersFromFirestore();
+  const { realUsers } = splitRealAndBotUsers(allUsers);
   const reasons = opsStore.listChurnReasons();
-  const summary = computeConversionAndChurn(users, reasons);
+  const summary = computeConversionAndChurn(realUsers, reasons);
   res.json({
     source,
     ...summary,
@@ -1163,9 +1186,10 @@ app.post("/api/admin/churn/:id/translate", requireAdminAuth, async (req: Request
 
 app.post("/api/admin/churn/insights", requireAdminAuth, async (req: Request, res: Response) => {
   const admin = (req as any).adminPrincipal as AdminPrincipal;
-  const { users } = await opsStore.listAppUsersFromFirestore();
+  const { users: allUsers } = await opsStore.listAppUsersFromFirestore();
+  const { realUsers } = splitRealAndBotUsers(allUsers);
   const reasons = opsStore.listChurnReasons();
-  const summary = computeConversionAndChurn(users, reasons);
+  const summary = computeConversionAndChurn(realUsers, reasons);
 
   const insight = await insightsAgent.generateConversionChurnInsights({
     funnel: summary.funnel,
@@ -1217,9 +1241,10 @@ app.get("/api/admin/finance", requireAdminAuth, async (req: Request, res: Respon
   const focusYear = requestedYear === "ALL" ? nowYear : (Number(requestedYear) || nowYear);
   const usdToKrw = Math.max(500, Math.min(3000, Number(req.query.usdKrw || process.env.USD_TO_KRW || 1400)));
 
-  const { users, source } = await opsStore.listAppUsersFromFirestore();
+  const { users: allUsers, source } = await opsStore.listAppUsersFromFirestore();
+  const { realUsers } = splitRealAndBotUsers(allUsers);
   const expenses = opsStore.listExpenses(requestedYear === "ALL" ? "ALL" : String(focusYear));
-  const summary = computeFinanceSummary(users, expenses, focusYear, usdToKrw);
+  const summary = computeFinanceSummary(realUsers, expenses, focusYear, usdToKrw);
 
   res.json({
     source,
