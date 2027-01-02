@@ -116,6 +116,21 @@ export function renderAdminConsoleHtml(): string {
       display: none; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: var(--muted);
     }
     .breadcrumb-row.show { display: flex; }
+    .subtab-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .subtab-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .subtab-btn {
+      background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .subtab-btn:hover { color: var(--text); border-color: var(--mint); }
+    .subtab-btn.active {
+      background: rgba(52, 211, 153, 0.18); color: var(--mint-bright);
+      border-color: var(--border-strong);
+    }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button.btn {
       background: var(--panel); color: var(--text); border: 1px solid var(--border);
@@ -443,6 +458,7 @@ const PLAN_STATUS_LABELS = {
 
 let state = {
   tab: "overview",
+  subTabs: { users: "summary", churn: "summary", finance: "summary", control: "switches" },
   selectedYear: "ALL",
   currency: localStorage.getItem("irisfit_admin_currency") || "KRW",
   usdKrw: 1400,
@@ -722,68 +738,72 @@ function renderOverview() {
     </div>
 
     <div class="grid-2">
-      <!-- Card 1: Global Users & Multi-Faceted Usage -->
-      <div class="dash-card" onclick="switchTab('users')">
+      <!-- Card 1: Global Users Summary -->
+      <div class="dash-card" onclick="openSection('users','summary')">
         <div class="dash-card-head">
           <div>
-            <div class="dash-card-title">👥 글로벌 사용자 · 다각적 앱 사용 패턴</div>
-            <div class="dash-card-sub">6개국어 분포 · 핵심 눈 케어 기능 · 접근성 선호 패턴</div>
+            <div class="dash-card-title">👥 글로벌 사용자 · 앱 사용 패턴 요약</div>
+            <div class="dash-card-sub">6개국어 · 핵심 케어 지표 · 실시간 접속</div>
           </div>
-          <span class="drill-link">상세 분석 →</span>
+          <div style="display:flex; gap:6px;">
+            <span class="drill-link">📊 요약</span>
+            <span class="drill-link" onclick="event.stopPropagation(); openSection('users','list');">📋 리스트 →</span>
+          </div>
         </div>
         \${renderDonutSvg(u.byLang, (k) => LANG_NAMES[k] || k.toUpperCase())}
         <div class="mini-stat-grid">
-          <div class="mini-stat"><div class="ms-lbl">평균 눈 배터리</div><div class="ms-val" style="color:var(--mint-bright)">\${u.avgEyeBattery || 0}%</div></div>
-          <div class="mini-stat"><div class="ms-lbl">평균 휴식 / 운동</div><div class="ms-val">\${u.avgRests || 0} / \${u.avgGymSessions || 0}</div></div>
-          <div class="mini-stat"><div class="ms-lbl">눈먼지 외출모드</div><div class="ms-val" style="color:var(--blue)">\${u.outingAdoptionPct || 0}%</div></div>
-          <div class="mini-stat"><div class="ms-lbl">루미프렌즈 평균</div><div class="ms-val" style="color:var(--amber)">\${u.avgLumiFriends || 0}종</div></div>
+          <div class="mini-stat"><div class="ms-lbl">🟢 접속 중</div><div class="ms-val" style="color:var(--mint-bright)">\${u.onlineNow || 0}명</div></div>
+          <div class="mini-stat"><div class="ms-lbl">평균 배터리</div><div class="ms-val">\${u.avgEyeBattery || 0}%</div></div>
+          <div class="mini-stat"><div class="ms-lbl">외출모드</div><div class="ms-val" style="color:var(--blue)">\${u.outingAdoptionPct || 0}%</div></div>
         </div>
       </div>
 
-      <!-- Card 2: Conversion Funnel & Churn Reasons -->
-      <div class="dash-card" onclick="switchTab('churn')">
+      <!-- Card 2: Conversion Funnel & Churn Summary -->
+      <div class="dash-card" onclick="openSection('churn','summary')">
         <div class="dash-card-head">
           <div>
-            <div class="dash-card-title">🔄 무료→유료 전환 퍼널 & 이탈 사유</div>
-            <div class="dash-card-sub">구독 전환 추이 · 1-Tap 이탈 사유 · AI 개선 인사이트</div>
+            <div class="dash-card-title">🔄 무료→유료 전환 & 이탈 요약</div>
+            <div class="dash-card-sub">전환 퍼널 · 1-Tap 이탈 사유 · AI 인사이트</div>
           </div>
-          <span class="drill-link">상세 분석 →</span>
+          <div style="display:flex; gap:6px;">
+            <span class="drill-link">📊 요약</span>
+            <span class="drill-link" onclick="event.stopPropagation(); openSection('churn','list');">📋 리스트 →</span>
+          </div>
         </div>
         \${renderFunnelBars(conv.funnel)}
-        <div style="border-top:1px solid var(--border); padding-top:10px;">
-          <div style="font-size:11.5px; color:var(--muted); font-weight:700; margin-bottom:6px;">주요 이탈 사유 분포</div>
-          \${renderBars(conv.byReason, (k) => REASON_LABELS[k] || k, "amber")}
-        </div>
-        \${conv.latestInsightHeadline ? \`<div style="font-size:12px; background:rgba(167,139,250,0.12); border:1px solid rgba(167,139,250,0.3); border-radius:10px; padding:8px 10px;">✨ <strong>최신 AI 인사이트:</strong> \${esc(conv.latestInsightHeadline)}</div>\` : ""}
+        \${conv.latestInsightHeadline ? \`<div style="font-size:12px; background:rgba(167,139,250,0.12); border:1px solid rgba(167,139,250,0.3); border-radius:10px; padding:8px 10px;">✨ <strong>AI 인사이트:</strong> \${esc(conv.latestInsightHeadline)}</div>\` : ""}
       </div>
     </div>
 
     <div class="grid-2">
-      <!-- Card 3: Finance & Unit Economics -->
-      <div class="dash-card" onclick="switchTab('finance')">
+      <!-- Card 3: Finance Summary -->
+      <div class="dash-card" onclick="openSection('finance','summary')">
         <div class="dash-card-head">
           <div>
-            <div class="dash-card-title">💰 재무 · 순정산 · 월별 매출/비용 추이</div>
-            <div class="dash-card-sub">Play 15% 수수료 차감 순수익 · 지출 원장 · ROAS 시뮬레이터</div>
+            <div class="dash-card-title">💰 재무 · 순정산 · 월별 매출/비용 요약</div>
+            <div class="dash-card-sub">Play 15% 수수료 차감 순수익 · ROAS</div>
           </div>
-          <span class="drill-link">재무 상세 →</span>
+          <div style="display:flex; gap:6px;">
+            <span class="drill-link">📊 요약</span>
+            <span class="drill-link" onclick="event.stopPropagation(); openSection('finance','list');">📋 원장 →</span>
+          </div>
         </div>
         \${renderFinanceMonthlyChart(fin.monthlySeries)}
         <div class="mini-stat-grid">
-          <div class="mini-stat"><div class="ms-lbl">연간 순정산 ARR</div><div class="ms-val" style="color:var(--mint-bright)">\${fmtMoney(fin.netArrKrw || 0, fin.netArrUsd || 0)}</div></div>
+          <div class="mini-stat"><div class="ms-lbl">연간 ARR</div><div class="ms-val" style="color:var(--mint-bright)">\${fmtMoney(fin.netArrKrw || 0, fin.netArrUsd || 0)}</div></div>
           <div class="mini-stat"><div class="ms-lbl">누적 지출</div><div class="ms-val" style="color:var(--amber)">\${fmtMoney(fin.totalExpenseKrw || 0)}</div></div>
           <div class="mini-stat"><div class="ms-lbl">추정 ROAS</div><div class="ms-val" style="color:var(--blue)">\${fin.estimatedRoasPct || 0}%</div></div>
         </div>
       </div>
 
-      <!-- Card 4: Global VOC & Bugs YoY -->
+      <!-- Card 4: Global VOC Summary -->
       <div class="dash-card" onclick="switchTab('voc')">
         <div class="dash-card-head">
           <div>
             <div class="dash-card-title">\${vocChartTitle}</div>
-            <div class="dash-card-sub">Play 리뷰 · Gmail · 인앱 피드백 · Crashlytics 통합</div>
+            <div class="dash-card-sub">Play 리뷰 · Gmail · 인앱 피드백 · Crashlytics</div>
           </div>
-          <span class="drill-link">VOC함 열기 →</span>
+          <span class="drill-link">📋 VOC 리스트 →</span>
         </div>
         \${renderMonthlyYoYChart(yoy)}
         <div style="display:flex; flex-wrap:wrap; gap:6px; padding-top:4px;">
@@ -792,52 +812,24 @@ function renderOverview() {
       </div>
     </div>
 
-    <div class="grid-3">
-      <div class="dash-card" onclick="switchTab('control')">
-        <div class="dash-card-head">
-          <div>
-            <div class="dash-card-title">🎛️ 앱 원격 통제 · 6개국어 공지</div>
-            <div class="dash-card-sub">버전 게이트 · 킬스위치 · AI 한도 · VIP 이용권</div>
-          </div>
-          <span class="drill-link">통제 센터 →</span>
-        </div>
-        <div style="font-size:12.5px; color:var(--muted);">
-          • 점검 모드: \${ov.controlSnapshot?.maintenanceMode ? '<span class="badge b-red">점검 ON</span>' : '<span class="badge b-mint">정상 운영</span>'} · 최소 버전: <strong>\${ov.controlSnapshot?.minVersionCode || 0}</strong><br/>
-          • 킬스위치 차단: <strong>\${(ov.controlSnapshot?.disabledSwitches || []).length}건</strong> · AI 한도: <strong>\${ov.controlSnapshot?.dailyCloudAiLimit ?? 30}회/일</strong><br/>
-          • 게시 중 공지: <strong>\${ov.controlSnapshot?.activeAnnouncements || 0}건</strong> · 활성 VIP 이용권: <strong>\${ov.controlSnapshot?.activeCompPasses || 0}건</strong>
-        </div>
+    <!-- Slim Quick Action Bar for Control / Reports / AI Ops -->
+    <div class="panel" style="padding:14px 16px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:12.5px;">
+        <span>🎛️ 원격 통제: \${ov.controlSnapshot?.maintenanceMode ? '<span class="badge b-red">점검 ON</span>' : '<span class="badge b-mint">정상</span>'} (공지 \${ov.controlSnapshot?.activeAnnouncements || 0} · VIP \${ov.controlSnapshot?.activeCompPasses || 0})</span>
+        <span>📑 최신 리포트: <strong>\${esc(rep.latestTitle || "없음")}</strong></span>
+        <span>🛡️ 저장소: <strong>\${ov.server?.firestoreEnabled ? (ov.server?.firestoreDiag?.lastError ? "⚠️ IAM 권한 필요" : "🔥 Firestore") : "💾 로컬"}</strong></span>
       </div>
-      <div class="dash-card" onclick="switchTab('reports')">
-        <div class="dash-card-head">
-          <div>
-            <div class="dash-card-title">📑 최신 AI 종합 리포트 & 로드맵</div>
-            <div class="dash-card-sub">주간/월간 VOC 자동 종합 및 개선안</div>
-          </div>
-          <span class="drill-link">리포트 상세 →</span>
-        </div>
-        <div style="font-size:12.5px; color:var(--text);">
-          \${rep.latestTitle ? \`<strong>\${esc(rep.latestTitle)}</strong><div style="color:var(--muted); margin-top:4px;">\${esc((rep.latestSummary || "").slice(0, 140))}</div>\` : '<div style="color:var(--muted);">아직 생성된 리포트가 없습니다. 상단 [✨ 주간 리포트 생성]을 눌러 보세요.</div>'}
-        </div>
-      </div>
-      <div class="dash-card" onclick="switchTab('aiops')">
-        <div class="dash-card-head">
-          <div>
-            <div class="dash-card-title">🛡️ AI Ops · 보안 가드레일 · 감사</div>
-            <div class="dash-card-sub">DevAgent 유료화 3중 보호 · 관리자 이력</div>
-          </div>
-          <span class="drill-link">감사 로그 →</span>
-        </div>
-        <div style="font-size:12.5px; color:var(--muted);">
-          • AI 모델: <strong style="color:var(--text)">\${esc(ov.server?.geminiModel || "-")}</strong> · 저장소: <strong style="color:var(--text)">\${ov.server?.firestoreEnabled ? "Firestore 영속" : "로컬 JSON"}</strong><br/>
-          • 유료화 보호: <span class="badge b-mint">3중 차단 활성화</span> · 감사 로그 \${state.auditLogs.length}건
-        </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        <button class="btn sm" onclick="openSection('control','switches')">🎛️ 원격 통제</button>
+        <button class="btn sm" onclick="switchTab('reports')">📑 리포트함</button>
+        <button class="btn sm" onclick="switchTab('aiops')">🛡️ 감사 로그</button>
       </div>
     </div>
   \`;
 }
 
 /* ===========================
-   2. DETAIL SCREEN: GLOBAL USERS & MULTI-FACETED USAGE
+   2. DETAIL SCREEN: GLOBAL USERS (SEPARATED: SUMMARY vs LIST)
    =========================== */
 async function loadUsersDetail(force = false) {
   const f = state.userFilters;
@@ -861,6 +853,7 @@ function renderUsersDetail() {
   }
   const a = d.analytics || {};
   const users = d.users || [];
+  const view = state.subTabs.users || "summary";
   const countries = Object.keys(a.byCountry || {}).sort();
   const featMap = {
     "눈 휴식(회)": a.featureUsageTotals?.rests || 0,
@@ -868,17 +861,77 @@ function renderUsersDetail() {
     "6단계 자가점검(회)": a.featureUsageTotals?.checkups || 0,
     "외출모드 활성(명)": a.featureUsageTotals?.outingUsers || 0
   };
+  const diagErr = d.firestoreDiag?.lastError;
 
-  document.getElementById("tab-users").innerHTML = \`
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-      <div style="font-size:12.5px; color:var(--muted);">
-        데이터 소스: <strong>\${d.source === "firestore" ? "🔥 Firestore 실시간 연동" : "💾 로컬 모드 (Firestore 연동 시 실사용자 표시)"}</strong> · 사용자 행을 클릭하면 <strong>360° 상세 프로파일</strong>을 볼 수 있습니다.
+  const headerBar = \`
+    <div class="subtab-bar">
+      <div class="subtab-pills">
+        <button class="subtab-btn \${view==='summary'?'active':''}" onclick="setSubTab('users','summary')">📊 사용 패턴 요약 (그래프)</button>
+        <button class="subtab-btn \${view==='list'?'active':''}" onclick="setSubTab('users','list')">📋 사용자 상세 리스트 (\${d.totalFiltered ?? users.length}명)</button>
       </div>
-      <button class="btn sm" onclick="loadUsersDetail(true).then(() => showToast('🔄 사용자 목록 동기화 완료'))">🔄 Firestore 강제 새로고침</button>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        \${diagErr ? \`<span class="badge b-red" title="\${esc(diagErr)}">⚠️ \${esc(diagErr.slice(0,55))}</span>\` : \`<span class="badge b-mint">\${d.source === "firestore" ? "🔥 Firestore 연동" : "💾 텔레메트리 모드"}</span>\`}
+        <button class="btn sm" onclick="loadUsersDetail(true).then(() => showToast('🔄 사용자 동기화 완료'))">🔄 새로고침</button>
+      </div>
     </div>
+  \`;
 
+  if (view === "list") {
+    document.getElementById("tab-users").innerHTML = headerBar + \`
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <h2 style="margin:0;">📋 글로벌 사용자 상세 리스트 (\${d.totalFiltered || 0}명 · 행 클릭 시 360° 상세)</h2>
+          <button class="btn sm" onclick="setSubTab('users','summary')">← 요약 그래프로</button>
+        </div>
+        <div class="filter-bar">
+          <input class="ctrl" style="flex:1; min-width:200px;" placeholder="UID, 이메일, 국가, 기기 모델, 버전 검색..." value="\${esc(state.userFilters.search)}" onchange="state.userFilters.search=this.value; loadUsersDetail();" />
+          <select class="ctrl" onchange="state.userFilters.lang=this.value; loadUsersDetail();">
+            <option value="ALL">전체 언어</option>
+            \${Object.entries(LANG_NAMES).map(([k,v]) => \`<option value="\${k}" \${state.userFilters.lang===k?"selected":""}>\${v}</option>\`).join("")}
+          </select>
+          <select class="ctrl" onchange="state.userFilters.status=this.value; loadUsersDetail();">
+            <option value="ALL">전체 구독상태</option>
+            \${Object.entries(PLAN_STATUS_LABELS).map(([k,v]) => \`<option value="\${k}" \${state.userFilters.status===k?"selected":""}>\${v}</option>\`).join("")}
+          </select>
+          <select class="ctrl" onchange="state.userFilters.country=this.value; loadUsersDetail();">
+            <option value="ALL">전체 국가</option>
+            \${countries.map(c => \`<option value="\${esc(c)}" \${state.userFilters.country===c?"selected":""}>\${esc(c)}</option>\`).join("")}
+          </select>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead>
+              <tr><th>사용자 (UID/이메일)</th><th>언어/국가</th><th>구독/플랜</th><th>배터리</th><th>휴식·운동·점검</th><th>연속/프렌즈</th><th>UI·AI</th><th>최근 접속</th></tr>
+            </thead>
+            <tbody>
+              \${users.length ? users.map((u, idx) => {
+                const ts = Date.parse(u.lastActiveAt || "");
+                const isOnline = !Number.isNaN(ts) && (Date.now() - ts) <= 10 * 60 * 1000;
+                return \`
+                <tr class="clickable-row" onclick="openUserModal(\${idx})">
+                  <td>\${isOnline ? '<span class="badge b-mint" style="margin-right:4px;">🟢 접속 중</span>' : ''}<code>\${esc(u.uid.slice(0,12))}</code><div style="font-size:11.5px;color:var(--muted);">\${esc(u.emailMasked)}</div></td>
+                  <td><span class="badge b-blue">\${esc(LANG_NAMES[u.appLang] || u.appLang)}</span> \${esc(u.countryCode)}</td>
+                  <td><span class="badge \${statusBadgeClass(u.subscriptionStatus)}">\${esc(PLAN_STATUS_LABELS[u.subscriptionStatus] || u.subscriptionStatus)}</span><div style="font-size:11px;color:var(--muted);">\${esc(u.activeBasePlanId)}</div></td>
+                  <td><strong>\${u.eyeBatteryScore}%</strong></td>
+                  <td>\${u.totalRests} / \${u.totalGymSessions} / \${u.totalCheckups}</td>
+                  <td>\${u.streakDays}일 · \${u.lumiFriendsCount}종</td>
+                  <td style="font-size:11.5px;">\${esc(FONT_LABELS[u.fontScaleStep] || u.fontScaleStep)} · \${esc(TONE_LABELS[u.colorTone] || u.colorTone)}<div style="color:var(--muted);">\${u.outingModeEnabled ? "외출ON" : "외출OFF"} · \${esc(u.geminiNanoState)}</div></td>
+                  <td style="white-space:nowrap; font-size:11.5px; color:var(--muted);">\${esc((u.lastActiveAt || "-").replace("T"," ").slice(0,16))}</td>
+                </tr>
+              \`;
+              }).join("") : '<tr><td colspan="8" class="empty">아직 동기화된 사용자가 없습니다.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    \`;
+    return;
+  }
+
+  // Summary View (Charts & KPIs only — clean and scannable!)
+  document.getElementById("tab-users").innerHTML = headerBar + \`
     <div class="kpi-grid">
-      <div class="kpi"><div class="k-label">🟢 현재 접속 중 (10분)</div><div class="k-val" style="color:var(--mint-bright)">\${a.onlineNow || 0}명</div><div class="k-sub">전체 \${a.totalUsers || 0}명 · 7일 활성 \${a.active7d || 0}명</div></div>
+      <div class="kpi clickable" onclick="setSubTab('users','list')"><div class="k-label"><span>🟢 현재 접속 중 (10분)</span><span>→</span></div><div class="k-val" style="color:var(--mint-bright)">\${a.onlineNow || 0}명</div><div class="k-sub">전체 \${a.totalUsers || 0}명 · 7일 활성 \${a.active7d || 0}명</div></div>
       <div class="kpi"><div class="k-label">유료 구독자</div><div class="k-val" style="color:var(--mint)">\${a.paidUsers || 0}명</div><div class="k-sub">월간 \${a.paidMonthly || 0} · 연간 \${a.paidYearly || 0}</div></div>
       <div class="kpi"><div class="k-label">30일 무료체험</div><div class="k-val" style="color:var(--purple)">\${a.trialUsers || 0}명</div><div class="k-sub">만료 \${a.expiredUsers || 0} · 미가입 \${a.freeUsers || 0}</div></div>
       <div class="kpi"><div class="k-label">평균 눈 배터리</div><div class="k-val" style="color:var(--blue)">\${a.avgEyeBattery || 0}%</div><div class="k-sub">평균 연속일 \${a.avgStreakDays || 0}일</div></div>
@@ -909,48 +962,8 @@ function renderUsersDetail() {
       </div>
     </div>
 
-    <div class="panel">
-      <h2>🔎 글로벌 사용자 검색 (총 \${d.totalFiltered || 0}명 · 이메일 마스킹 보호)</h2>
-      <div class="filter-bar">
-        <input class="ctrl" style="flex:1; min-width:200px;" placeholder="UID, 이메일, 국가, 기기 모델, 버전 검색..." value="\${esc(state.userFilters.search)}" onchange="state.userFilters.search=this.value; loadUsersDetail();" />
-        <select class="ctrl" onchange="state.userFilters.lang=this.value; loadUsersDetail();">
-          <option value="ALL">전체 언어</option>
-          \${Object.entries(LANG_NAMES).map(([k,v]) => \`<option value="\${k}" \${state.userFilters.lang===k?"selected":""}>\${v}</option>\`).join("")}
-        </select>
-        <select class="ctrl" onchange="state.userFilters.status=this.value; loadUsersDetail();">
-          <option value="ALL">전체 구독상태</option>
-          \${Object.entries(PLAN_STATUS_LABELS).map(([k,v]) => \`<option value="\${k}" \${state.userFilters.status===k?"selected":""}>\${v}</option>\`).join("")}
-        </select>
-        <select class="ctrl" onchange="state.userFilters.country=this.value; loadUsersDetail();">
-          <option value="ALL">전체 국가</option>
-          \${countries.map(c => \`<option value="\${esc(c)}" \${state.userFilters.country===c?"selected":""}>\${esc(c)}</option>\`).join("")}
-        </select>
-      </div>
-      <div style="overflow-x:auto;">
-        <table class="tbl">
-          <thead>
-            <tr><th>사용자 (UID/이메일)</th><th>언어/국가</th><th>구독/플랜</th><th>배터리</th><th>휴식·운동·점검</th><th>연속/프렌즈</th><th>UI·AI</th><th>최근 접속</th></tr>
-          </thead>
-          <tbody>
-            \${users.length ? users.map((u, idx) => {
-              const ts = Date.parse(u.lastActiveAt || "");
-              const isOnline = !Number.isNaN(ts) && (Date.now() - ts) <= 10 * 60 * 1000;
-              return \`
-              <tr class="clickable-row" onclick="openUserModal(\${idx})">
-                <td>\${isOnline ? '<span class="badge b-mint" style="margin-right:4px;">🟢 접속 중</span>' : ''}<code>\${esc(u.uid.slice(0,12))}</code><div style="font-size:11.5px;color:var(--muted);">\${esc(u.emailMasked)}</div></td>
-                <td><span class="badge b-blue">\${esc(LANG_NAMES[u.appLang] || u.appLang)}</span> \${esc(u.countryCode)}</td>
-                <td><span class="badge \${statusBadgeClass(u.subscriptionStatus)}">\${esc(PLAN_STATUS_LABELS[u.subscriptionStatus] || u.subscriptionStatus)}</span><div style="font-size:11px;color:var(--muted);">\${esc(u.activeBasePlanId)}</div></td>
-                <td><strong>\${u.eyeBatteryScore}%</strong></td>
-                <td>\${u.totalRests} / \${u.totalGymSessions} / \${u.totalCheckups}</td>
-                <td>\${u.streakDays}일 · \${u.lumiFriendsCount}종</td>
-                <td style="font-size:11.5px;">\${esc(FONT_LABELS[u.fontScaleStep] || u.fontScaleStep)} · \${esc(TONE_LABELS[u.colorTone] || u.colorTone)}<div style="color:var(--muted);">\${u.outingModeEnabled ? "외출ON" : "외출OFF"} · \${esc(u.geminiNanoState)}</div></td>
-                <td style="white-space:nowrap; font-size:11.5px; color:var(--muted);">\${esc((u.lastActiveAt || "-").replace("T"," ").slice(0,16))}</td>
-              </tr>
-            \`;
-            }).join("") : '<tr><td colspan="8" class="empty">아직 동기화된 사용자가 없습니다. 최신 앱 실행 시 자동으로 다각적 사용 지표가 수집됩니다.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
+    <div style="text-align:right; margin-top:4px;">
+      <button class="btn primary" onclick="setSubTab('users','list')">📋 사용자 상세 리스트 보기 (\${a.totalUsers || 0}명) →</button>
     </div>
   \`;
 }
@@ -1003,19 +1016,55 @@ function renderChurnDetail() {
   const f = d.funnel || {};
   const reasons = d.reasons || [];
   const latestInsight = (d.insights || [])[0] || null;
+  const view = state.subTabs.churn || "summary";
 
-  document.getElementById("tab-churn").innerHTML = \`
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-      <div style="font-size:12.5px; color:var(--muted);">
-        구독 해지 시도·데이터 초기화 시 수집된 <strong>선택형 1-Tap 이탈 사유</strong>와 앱 사용 패턴을 교차 분석합니다. (Google Play 정책 준수)
+  const headerBar = \`
+    <div class="subtab-bar">
+      <div class="subtab-pills">
+        <button class="subtab-btn \${view==='summary'?'active':''}" onclick="setSubTab('churn','summary')">📊 전환 요약 · AI 인사이트</button>
+        <button class="subtab-btn \${view==='list'?'active':''}" onclick="setSubTab('churn','list')">📋 이탈 사유 상세 리스트 (\${reasons.length}건)</button>
       </div>
-      <button class="btn primary" onclick="generateChurnInsight()">✨ AI 전환·이탈 개선 인사이트 생성</button>
+      <button class="btn primary sm" onclick="generateChurnInsight()">✨ AI 전환·이탈 개선 인사이트 생성</button>
     </div>
+  \`;
 
+  if (view === "list") {
+    document.getElementById("tab-churn").innerHTML = headerBar + \`
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <h2 style="margin:0;">📋 수집된 이탈 피드백 상세 리스트 (\${reasons.length}건)</h2>
+          <button class="btn sm" onclick="setSubTab('churn','summary')">← 전환 요약으로</button>
+        </div>
+        \${reasons.length ? reasons.map(r => \`
+          <div class="ticket-card">
+            <div class="ticket-top">
+              <div>
+                <span class="badge b-red">\${esc(REASON_LABELS[r.reasonCode] || r.reasonCode)}</span>
+                <span class="badge b-purple">\${esc(EVENT_LABELS[r.eventType] || r.eventType)}</span>
+                <span class="badge b-blue">\${esc(LANG_NAMES[r.appLang] || r.appLang)} · \${esc(r.countryCode)}</span>
+                <span class="badge b-muted">플랜: \${esc(r.activeBasePlanId)} (\${esc(r.subscriptionStatus)})</span>
+              </div>
+              <div style="font-size:11.5px; color:var(--muted);">\${esc((r.createdAt || "").replace("T"," ").slice(0,16))}</div>
+            </div>
+            <div class="meta-line">• 이탈 당시 사용 지표: 사용일 <strong>\${r.daysUsed}일</strong> · 눈 배터리 <strong>\${r.eyeBatteryScore}%</strong> · 휴식 \${r.totalRests}회 · 운동 \${r.totalGymSessions}회</div>
+            \${r.comment ? \`
+              <div class="quote-box orig"><div class="quote-label">사용자 코멘트 (\${esc(LANG_NAMES[r.appLang] || r.appLang)})</div>\${esc(r.comment)}</div>
+              \${r.koTranslation && r.appLang !== "ko" ? \`<div class="quote-box"><div class="quote-label">🇰🇷 한국어 번역</div>\${esc(r.koTranslation)}</div>\` : ""}
+              \${r.appLang !== "ko" && !r.koTranslation ? \`<button class="btn sm" onclick="translateChurnItem('\${esc(r.id)}')">🌐 한국어 번역</button>\` : ""}
+            \` : '<div style="font-size:12px;color:var(--muted);margin-top:4px;">(1-Tap 사유만 선택, 별도 코멘트 없음)</div>'}
+          </div>
+        \`).join("") : '<div class="empty">아직 수집된 이탈 피드백이 없습니다. 사용자가 구독 해지 또는 데이터 초기화를 선택할 때 선택형 사유가 이곳에 집계됩니다.</div>'}
+      </div>
+    \`;
+    return;
+  }
+
+  // Summary View
+  document.getElementById("tab-churn").innerHTML = headerBar + \`
     <div class="kpi-grid">
       <div class="kpi"><div class="k-label">체험→유료 전환율</div><div class="k-val" style="color:var(--mint-bright)">\${f.conversionRatePct ?? 0}%</div><div class="k-sub">유료 \${f.paidUsers || 0} / 풀 \${(f.trialUsers||0)+(f.paidUsers||0)+(f.expiredUsers||0)}</div></div>
       <div class="kpi"><div class="k-label">연간 플랜 비중</div><div class="k-val" style="color:var(--purple)">\${f.yearlySharePct ?? 0}%</div><div class="k-sub">월간 \${f.paidMonthly || 0} · 연간 \${f.paidYearly || 0}</div></div>
-      <div class="kpi"><div class="k-label">누적 이탈 피드백</div><div class="k-val" style="color:var(--red)">\${f.churnEvents || 0}건</div><div class="k-sub">이탈 이벤트 비율 \${f.churnRatePct ?? 0}%</div></div>
+      <div class="kpi clickable" onclick="setSubTab('churn','list')"><div class="k-label"><span>누적 이탈 피드백</span><span>→</span></div><div class="k-val" style="color:var(--red)">\${f.churnEvents || 0}건</div><div class="k-sub">이탈 이벤트 비율 \${f.churnRatePct ?? 0}%</div></div>
       <div class="kpi"><div class="k-label">이탈 전 평균 사용일</div><div class="k-val" style="color:var(--amber)">\${d.avgDaysUsedBeforeChurn || 0}일</div><div class="k-sub">이탈 시점 평균 배터리 \${d.avgBatteryBeforeChurn || 0}%</div></div>
     </div>
 
@@ -1073,30 +1122,11 @@ function renderChurnDetail() {
             </tbody>
           </table>
         </div>
-      \` : '<div class="empty">아직 생성된 전환·이탈 인사이트가 없습니다. 우측 상단 [✨ AI 전환·이탈 개선 인사이트 생성]을 눌러 분석을 시작해 보세요.</div>'}
+      \` : '<div class="empty">아직 생성된 전환·이탈 인사이트가 없습니다. 상단 [✨ AI 전환·이탈 개선 인사이트 생성]을 눌러 분석을 시작해 보세요.</div>'}
     </div>
 
-    <div class="panel">
-      <h2>🗒️ 수집된 이탈 피드백 상세 (\${reasons.length}건)</h2>
-      \${reasons.length ? reasons.map(r => \`
-        <div class="ticket-card">
-          <div class="ticket-top">
-            <div>
-              <span class="badge b-red">\${esc(REASON_LABELS[r.reasonCode] || r.reasonCode)}</span>
-              <span class="badge b-purple">\${esc(EVENT_LABELS[r.eventType] || r.eventType)}</span>
-              <span class="badge b-blue">\${esc(LANG_NAMES[r.appLang] || r.appLang)} · \${esc(r.countryCode)}</span>
-              <span class="badge b-muted">플랜: \${esc(r.activeBasePlanId)} (\${esc(r.subscriptionStatus)})</span>
-            </div>
-            <div style="font-size:11.5px; color:var(--muted);">\${esc((r.createdAt || "").replace("T"," ").slice(0,16))}</div>
-          </div>
-          <div class="meta-line">• 이탈 당시 사용 지표: 사용일 <strong>\${r.daysUsed}일</strong> · 눈 배터리 <strong>\${r.eyeBatteryScore}%</strong> · 휴식 \${r.totalRests}회 · 운동 \${r.totalGymSessions}회</div>
-          \${r.comment ? \`
-            <div class="quote-box orig"><div class="quote-label">사용자 코멘트 (\${esc(LANG_NAMES[r.appLang] || r.appLang)})</div>\${esc(r.comment)}</div>
-            \${r.koTranslation && r.appLang !== "ko" ? \`<div class="quote-box"><div class="quote-label">🇰🇷 한국어 번역</div>\${esc(r.koTranslation)}</div>\` : ""}
-            \${r.appLang !== "ko" && !r.koTranslation ? \`<button class="btn sm" onclick="translateChurnItem('\${esc(r.id)}')">🌐 한국어 번역</button>\` : ""}
-          \` : '<div style="font-size:12px;color:var(--muted);margin-top:4px;">(1-Tap 사유만 선택, 별도 코멘트 없음)</div>'}
-        </div>
-      \`).join("") : '<div class="empty">아직 수집된 이탈 피드백이 없습니다. 사용자가 앱에서 구독 해지 또는 데이터 초기화를 선택할 때 선택형 사유가 이곳에 자동 집계됩니다.</div>'}
+    <div style="text-align:right;">
+      <button class="btn primary" onclick="setSubTab('churn','list')">📋 이탈 피드백 상세 리스트 보기 (\${reasons.length}건) →</button>
     </div>
   \`;
 }
@@ -1172,24 +1202,80 @@ function renderFinanceDetail() {
   const expenses = d.expenses || [];
   const defaultMonth = new Date().toISOString().slice(0, 7);
   const sim = renderRoasSimulationResult();
+  const view = state.subTabs.finance || "summary";
 
-  document.getElementById("tab-finance").innerHTML = \`
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <span style="font-size:12.5px; color:var(--muted);">환율 (USD→KRW):</span>
-        <input class="ctrl" type="number" style="width:92px;" value="\${state.usdKrw}" onchange="state.usdKrw=Math.max(500,Number(this.value)||1400); loadFinanceDetail();" />
-        <button class="btn sm" onclick="toggleCurrency()">통화 전환: \${state.currency}</button>
+  const headerBar = \`
+    <div class="subtab-bar">
+      <div class="subtab-pills">
+        <button class="subtab-btn \${view==='summary'?'active':''}" onclick="setSubTab('finance','summary')">📊 수익 요약 · ROAS</button>
+        <button class="subtab-btn \${view==='list'?'active':''}" onclick="setSubTab('finance','list')">📋 지출 등록 · 원장 리스트 (\${expenses.length}건)</button>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn primary" onclick="downloadFinanceCsv()">📥 회계 원장 CSV 다운로드</button>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:12px; color:var(--muted);">환율:</span>
+        <input class="ctrl" type="number" style="width:84px; padding:5px 8px;" value="\${state.usdKrw}" onchange="state.usdKrw=Math.max(500,Number(this.value)||1400); loadFinanceDetail();" />
+        <button class="btn sm" onclick="toggleCurrency()">\${state.currency}</button>
+        <button class="btn primary sm" onclick="downloadFinanceCsv()">📥 CSV 다운로드</button>
       </div>
     </div>
+  \`;
 
+  if (view === "list") {
+    document.getElementById("tab-finance").innerHTML = headerBar + \`
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h2 style="margin:0;">➕ 월별 비용 · 광고비 등록</h2>
+          <button class="btn sm" onclick="setSubTab('finance','summary')">← 수익 요약으로</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px; margin-bottom:8px;">
+          <input class="ctrl" id="exp-month" type="month" value="\${defaultMonth}" />
+          <select class="ctrl" id="exp-cat">
+            <option value="ADS_GOOGLE">Google 앱 광고</option>
+            <option value="ADS_SNS">SNS · YouTube 광고</option>
+            <option value="CLOUD">클라우드 · Firebase</option>
+            <option value="AI_API">Gemini AI API</option>
+            <option value="ETC">기타 운영비</option>
+          </select>
+          <input class="ctrl" id="exp-title" placeholder="항목명 (예: Google UAC)" />
+          <input class="ctrl" id="exp-krw" type="number" placeholder="금액 (원 ₩)" />
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input class="ctrl" id="exp-note" style="flex:1;" placeholder="메모 (선택)" />
+          <button class="btn primary" onclick="submitExpense()">지출 추가</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>📒 지출 원장 상세 리스트 (\${expenses.length}건 · 합계 \${fmtMoney(exp.totalExpenseKrw, exp.totalExpenseUsd)})</h2>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead><tr><th>월</th><th>카테고리</th><th>항목명</th><th>금액 (KRW / USD)</th><th>메모</th><th>등록자</th><th>관리</th></tr></thead>
+            <tbody>
+              \${expenses.length ? expenses.map(e => \`
+                <tr>
+                  <td><strong>\${esc(e.month)}</strong></td>
+                  <td><span class="badge b-amber">\${esc(EXPENSE_CAT_LABELS[e.category] || e.category)}</span></td>
+                  <td>\${esc(e.title)}</td>
+                  <td><strong>₩\${Number(e.amountKrw||0).toLocaleString()}</strong> <span style="color:var(--muted);font-size:11.5px;">($\${Number(e.amountUsd||0).toFixed(2)})</span></td>
+                  <td style="color:var(--muted);">\${esc(e.note || "-")}</td>
+                  <td style="font-size:11.5px;color:var(--muted);">\${esc(e.createdBy)}</td>
+                  <td><button class="btn sm danger" onclick="deleteExpense('\${esc(e.id)}')">삭제</button></td>
+                </tr>
+              \`).join("") : '<tr><td colspan="7" class="empty">등록된 지출 내역이 없습니다.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    \`;
+    return;
+  }
+
+  // Summary View
+  document.getElementById("tab-finance").innerHTML = headerBar + \`
     <div class="kpi-grid">
       <div class="kpi"><div class="k-label">총매출 MRR (Gross)</div><div class="k-val">\${fmtMoney(rev.mrrGrossKrw, rev.mrrGrossUsd)}</div><div class="k-sub">월간 \${s.subscribers.paidMonthly}명($3.99) · 연간 \${s.subscribers.paidYearly}명($24.99)</div></div>
       <div class="kpi"><div class="k-label">Google Play 수수료 (15%)</div><div class="k-val" style="color:var(--red)">-\${fmtMoney(rev.playFeeMrrKrw, rev.playFeeMrrUsd)}</div><div class="k-sub">중소 개발사 15% 구간 기준</div></div>
       <div class="kpi"><div class="k-label">월간 순정산 (Net MRR)</div><div class="k-val" style="color:var(--mint-bright)">\${fmtMoney(rev.netMrrKrw, rev.netMrrUsd)}</div><div class="k-sub">연간 순정산 ARR \${fmtMoney(rev.netArrKrw, rev.netArrUsd)}</div></div>
-      <div class="kpi"><div class="k-label">누적 운영 · 광고 지출</div><div class="k-val" style="color:var(--amber)">\${fmtMoney(exp.totalExpenseKrw, exp.totalExpenseUsd)}</div><div class="k-sub">광고비 \${fmtMoney(exp.marketingSpendKrw)} · 인프라 \${fmtMoney(exp.infraSpendKrw)}</div></div>
+      <div class="kpi clickable" onclick="setSubTab('finance','list')"><div class="k-label"><span>누적 운영 · 광고 지출</span><span>→</span></div><div class="k-val" style="color:var(--amber)">\${fmtMoney(exp.totalExpenseKrw, exp.totalExpenseUsd)}</div><div class="k-sub">광고비 \${fmtMoney(exp.marketingSpendKrw)} · 인프라 \${fmtMoney(exp.infraSpendKrw)}</div></div>
       <div class="kpi"><div class="k-label">당월 추정 순이익</div><div class="k-val" style="color:\${prof.currentMonthNetProfitKrw>=0?'var(--mint-bright)':'var(--red)'}">\${fmtMoney(prof.currentMonthNetProfitKrw)}</div><div class="k-sub">추정 CAC \${fmtMoney(prof.estimatedCacKrw)} · ROAS \${prof.estimatedRoasPct}%</div></div>
     </div>
 
@@ -1204,66 +1290,24 @@ function renderFinanceDetail() {
       </div>
     </div>
 
-    <div class="grid-2">
-      <div class="panel">
-        <h2>➕ 월별 비용 · 광고비 등록</h2>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-          <input class="ctrl" id="exp-month" type="month" value="\${defaultMonth}" />
-          <select class="ctrl" id="exp-cat">
-            <option value="ADS_GOOGLE">Google 앱 광고</option>
-            <option value="ADS_SNS">SNS · YouTube 광고</option>
-            <option value="CLOUD">클라우드 · Firebase</option>
-            <option value="AI_API">Gemini AI API</option>
-            <option value="ETC">기타 운영비</option>
-          </select>
-        </div>
-        <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px; margin-bottom:8px;">
-          <input class="ctrl" id="exp-title" placeholder="항목명 (예: 7월 Google UAC 캠페인)" />
-          <input class="ctrl" id="exp-krw" type="number" placeholder="금액 (원 ₩)" />
-        </div>
-        <div style="display:flex; gap:8px;">
-          <input class="ctrl" id="exp-note" style="flex:1;" placeholder="메모 (선택)" />
-          <button class="btn primary" onclick="submitExpense()">지출 추가</button>
-        </div>
+    <div class="panel">
+      <h2>🧮 광고 ROAS · CAC · 손익분기 시뮬레이터</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; margin-bottom:12px; font-size:12px;">
+        <label>월 광고 예산 (₩)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.adBudgetKrw}" oninput="state.roasSim.adBudgetKrw=Number(this.value)||0; renderFinanceDetail();" /></label>
+        <label>예상 설치단가 CPI (₩)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.cpiKrw}" oninput="state.roasSim.cpiKrw=Number(this.value)||1; renderFinanceDetail();" /></label>
+        <label>유료 전환율 (%)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" step="0.5" value="\${state.roasSim.trialToPaidPct}" oninput="state.roasSim.trialToPaidPct=Number(this.value)||0; renderFinanceDetail();" /></label>
+        <label>연간 플랜 비중 (%)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.yearlySharePct}" oninput="state.roasSim.yearlySharePct=Number(this.value)||0; renderFinanceDetail();" /></label>
       </div>
-
-      <div class="panel">
-        <h2>🧮 광고 ROAS · CAC · 손익분기 시뮬레이터</h2>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; font-size:12px;">
-          <label>월 광고 예산 (₩)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.adBudgetKrw}" oninput="state.roasSim.adBudgetKrw=Number(this.value)||0; renderFinanceDetail();" /></label>
-          <label>예상 설치단가 CPI (₩)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.cpiKrw}" oninput="state.roasSim.cpiKrw=Number(this.value)||1; renderFinanceDetail();" /></label>
-          <label>유료 전환율 (%)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" step="0.5" value="\${state.roasSim.trialToPaidPct}" oninput="state.roasSim.trialToPaidPct=Number(this.value)||0; renderFinanceDetail();" /></label>
-          <label>연간 플랜 비중 (%)<input class="ctrl" style="width:100%;margin-top:3px;" type="number" value="\${state.roasSim.yearlySharePct}" oninput="state.roasSim.yearlySharePct=Number(this.value)||0; renderFinanceDetail();" /></label>
-        </div>
-        <div class="mini-stat-grid">
-          <div class="mini-stat"><div class="ms-lbl">예상 설치 / 유료전환</div><div class="ms-val">\${sim.installs.toLocaleString()} / \${sim.paidConverted}명</div></div>
-          <div class="mini-stat"><div class="ms-lbl">예상 유료 획득단가 CAC</div><div class="ms-val">\${fmtMoney(sim.cacKrw)}</div></div>
-          <div class="mini-stat"><div class="ms-lbl">예상 순수익 (Play 15% 차감)</div><div class="ms-val" style="color:var(--mint-bright)">\${fmtMoney(sim.netLtvKrw, sim.netLtvUsd)}</div></div>
-          <div class="mini-stat"><div class="ms-lbl">예상 ROAS / 회수기간</div><div class="ms-val" style="color:\${sim.roasPct>=100?'var(--mint-bright)':'var(--amber)'}">\${sim.roasPct}% / \${sim.paybackMonths}개월</div></div>
-        </div>
+      <div class="mini-stat-grid">
+        <div class="mini-stat"><div class="ms-lbl">예상 설치 / 유료전환</div><div class="ms-val">\${sim.installs.toLocaleString()} / \${sim.paidConverted}명</div></div>
+        <div class="mini-stat"><div class="ms-lbl">예상 유료 획득단가 CAC</div><div class="ms-val">\${fmtMoney(sim.cacKrw)}</div></div>
+        <div class="mini-stat"><div class="ms-lbl">예상 순수익 (Play 15% 차감)</div><div class="ms-val" style="color:var(--mint-bright)">\${fmtMoney(sim.netLtvKrw, sim.netLtvUsd)}</div></div>
+        <div class="mini-stat"><div class="ms-lbl">예상 ROAS / 회수기간</div><div class="ms-val" style="color:\${sim.roasPct>=100?'var(--mint-bright)':'var(--amber)'}">\${sim.roasPct}% / \${sim.paybackMonths}개월</div></div>
       </div>
     </div>
 
-    <div class="panel">
-      <h2>📒 지출 원장 내역 (\${expenses.length}건)</h2>
-      <div style="overflow-x:auto;">
-        <table class="tbl">
-          <thead><tr><th>월</th><th>카테고리</th><th>항목명</th><th>금액 (KRW / USD)</th><th>메모</th><th>등록자</th><th>관리</th></tr></thead>
-          <tbody>
-            \${expenses.length ? expenses.map(e => \`
-              <tr>
-                <td><strong>\${esc(e.month)}</strong></td>
-                <td><span class="badge b-amber">\${esc(EXPENSE_CAT_LABELS[e.category] || e.category)}</span></td>
-                <td>\${esc(e.title)}</td>
-                <td><strong>₩\${Number(e.amountKrw||0).toLocaleString()}</strong> <span style="color:var(--muted);font-size:11.5px;">($\${Number(e.amountUsd||0).toFixed(2)})</span></td>
-                <td style="color:var(--muted);">\${esc(e.note || "-")}</td>
-                <td style="font-size:11.5px;color:var(--muted);">\${esc(e.createdBy)}</td>
-                <td><button class="btn sm danger" onclick="deleteExpense('\${esc(e.id)}')">삭제</button></td>
-              </tr>
-            \`).join("") : '<tr><td colspan="7" class="empty">등록된 지출 내역이 없습니다. 위 폼에서 Cloud/AI/광고비를 기록해 순이익과 ROAS를 추적하세요.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
+    <div style="text-align:right;">
+      <button class="btn primary" onclick="setSubTab('finance','list')">📋 지출 등록 · 상세 원장 보기 (\${expenses.length}건) →</button>
     </div>
   \`;
 }
@@ -1554,21 +1598,147 @@ function renderControlDetail() {
   const passes = d.compPasses || [];
   const maint6 = state.maintDraft6 || cfg.maintenanceMessages || {};
   const ann6 = state.annDraft6 || { titles: {}, bodies: {}, ctaLabels: {} };
+  const view = state.subTabs.control || "switches";
+  const activeAnnCnt = anns.filter(a => a.active).length;
+  const activeVipCnt = passes.filter(p => p.active && Date.parse(p.expiresAt) > Date.now()).length;
 
-  document.getElementById("tab-control").innerHTML = \`
+  const headerBar = \`
+    <div class="subtab-bar">
+      <div class="subtab-pills">
+        <button class="subtab-btn \${view==='switches'?'active':''}" onclick="setSubTab('control','switches')">⚡ 점검 · 버전 · 킬스위치</button>
+        <button class="subtab-btn \${view==='announcements'?'active':''}" onclick="setSubTab('control','announcements')">📢 6개국어 공지 (\${activeAnnCnt}/\${anns.length})</button>
+        <button class="subtab-btn \${view==='vip'?'active':''}" onclick="setSubTab('control','vip')">🎁 VIP 이용권 · ⏪ 롤백 (\${activeVipCnt})</button>
+      </div>
+      <span class="badge \${cfg.maintenanceMode?'b-red':'b-mint'}">v\${cfg.version} · \${cfg.maintenanceMode ? "점검 ON" : "정상 운영"}</span>
+    </div>
+  \`;
+
+  if (view === "announcements") {
+    document.getElementById("tab-control").innerHTML = headerBar + \`
+      <div class="panel">
+        <h2>📢 글로벌 6개국어 원격 공지 · 이벤트 배너 작성</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:8px;">
+          <select class="ctrl" id="ann-style"><option value="BANNER">홈 상단 띠 배너</option><option value="MODAL">실행 시 팝업 모달</option></select>
+          <select class="ctrl" id="ann-seg"><option value="ALL">전체 사용자</option><option value="TRIAL">무료체험자만</option><option value="PAID">유료구독자만</option><option value="FREE">미가입/만료만</option></select>
+          <select class="ctrl" id="ann-lang"><option value="ALL">전체 6개국어</option><option value="ko">한국어만</option><option value="en">영어만</option><option value="ja">일본어만</option><option value="es">스페인어만</option><option value="zh">중국어만</option><option value="fr">프랑스어만</option></select>
+          <input class="ctrl" id="ann-cta-url" placeholder="이동 링크 URL (선택)" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <input class="ctrl" id="ann-title-ko" placeholder="한국어 공지 제목 (예: 신규 루미프렌즈 출시!)" value="\${esc(ann6.titles?.ko || '')}" />
+          <input class="ctrl" id="ann-cta-ko" placeholder="버튼 문구 (선택, 예: 자세히 보기)" value="\${esc(ann6.ctaLabels?.ko || '')}" />
+        </div>
+        <textarea class="ctrl" id="ann-body-ko" rows="2" style="width:100%; margin-bottom:8px;" placeholder="한국어 공지 본문 입력 후 [✨ AI 6개국어 자동 번역]을 누르세요.">\${esc(ann6.bodies?.ko || '')}</textarea>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <button class="btn" onclick="autoTranslateAnnouncement()">✨ AI 6개국어 자동 번역 미리보기</button>
+          <button class="btn primary" onclick="publishAnnouncement()">📢 원격 공지 즉시 게시</button>
+        </div>
+        \${ann6.titles?.en || ann6.bodies?.en ? \`
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:10px; font-size:11.5px;">
+            <div style="font-weight:700; color:var(--mint-bright); margin-bottom:4px;">🌐 AI 6개국어 번역 미리보기</div>
+            \${["en","ja","es","zh","fr"].map(l => \`<div><strong>[\${l.toUpperCase()}]</strong> \${esc(ann6.titles?.[l] || "")} — \${esc(ann6.bodies?.[l] || "")}</div>\`).join("")}
+          </div>
+        \` : ""}
+      </div>
+
+      <div class="panel">
+        <h2>📋 등록된 원격 공지 상세 리스트 (\${anns.length}건)</h2>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead><tr><th>상태</th><th>유형/대상</th><th>제목 · 내용 (KO)</th><th>등록일</th><th>관리</th></tr></thead>
+            <tbody>
+              \${anns.length ? anns.map(a => \`
+                <tr>
+                  <td><span class="badge \${a.active?'b-mint':'b-muted'}">\${a.active ? "게시 중" : "중지됨"}</span></td>
+                  <td><span class="badge b-blue">\${esc(a.style)}</span> <span class="badge b-purple">\${esc(a.targetSegment)}</span> <span class="badge b-muted">\${esc((a.targetLangs||["ALL"]).join(","))}</span></td>
+                  <td><strong>\${esc(a.titles?.ko || "-")}</strong><div style="font-size:11.5px;color:var(--muted);">\${esc((a.bodies?.ko || "").slice(0,120))}</div></td>
+                  <td style="font-size:11.5px;color:var(--muted);white-space:nowrap;">\${esc((a.createdAt||"").replace("T"," ").slice(0,16))}</td>
+                  <td style="white-space:nowrap;">
+                    <button class="btn sm" onclick="toggleAnnouncement('\${esc(a.id)}', \${!a.active})">\${a.active ? "중지" : "게시"}</button>
+                    <button class="btn sm danger" onclick="deleteAnnouncement('\${esc(a.id)}')">삭제</button>
+                  </td>
+                </tr>
+              \`).join("") : '<tr><td colspan="5" class="empty">등록된 원격 공지가 없습니다.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    \`;
+    return;
+  }
+
+  if (view === "vip") {
+    document.getElementById("tab-control").innerHTML = headerBar + \`
+      <div class="grid-2">
+        <div class="panel">
+          <h2>🎁 VIP · 테스터 · CS 보상 이용권 부여</h2>
+          <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px; margin-bottom:8px;">
+            <input class="ctrl" id="vip-email" type="email" placeholder="대상 Google 이메일" />
+            <input class="ctrl" id="vip-days" type="number" value="30" placeholder="기간(일)" />
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <input class="ctrl" id="vip-reason" style="flex:1;" placeholder="사유 (예: 리뷰어 체험단 / CS 장애 보상)" />
+            <button class="btn primary" onclick="grantCompPass()">🎁 이용권 부여</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="tbl">
+              <thead><tr><th>대상</th><th>만료일</th><th>사유</th><th>관리</th></tr></thead>
+              <tbody>
+                \${passes.length ? passes.map(p => {
+                  const live = p.active && Date.parse(p.expiresAt) > Date.now();
+                  return \`<tr>
+                    <td><strong>\${esc(p.targetEmail || p.targetUid)}</strong></td>
+                    <td style="font-size:11.5px;white-space:nowrap;">\${esc((p.expiresAt||"").slice(0,10))} (\${p.days}일)</td>
+                    <td style="font-size:11.5px;color:var(--muted);">\${esc(p.reason)}</td>
+                    <td>
+                      \${live
+                        ? \`<button class="btn sm danger" onclick="revokeCompPass('\${esc(p.id)}')">회수</button>\`
+                        : '<span class="badge b-muted">종료/회수</span>'}
+                    </td>
+                  </tr>\`;
+                }).join("") : '<tr><td colspan="4" class="empty">부여된 VIP/CS 이용권이 없습니다.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>⏪ 설정 변경 이력 & 1-Click 즉시 롤백</h2>
+          <div style="overflow-x:auto;">
+            <table class="tbl">
+              <thead><tr><th>백업 시점</th><th>이전 버전 요약</th><th>복구</th></tr></thead>
+              <tbody>
+                \${history.length ? history.slice(0, 12).map(h => \`
+                  <tr>
+                    <td style="font-size:11.5px;white-space:nowrap;">\${esc((h.savedAt||"").replace("T"," ").slice(0,16))}<div style="color:var(--muted);">\${esc(h.savedBy)}</div></td>
+                    <td style="font-size:11.5px;">
+                      <strong>v\${h.config?.version}</strong> · \${esc(h.changeNote || "-")}<br/>
+                      <span style="color:var(--muted);">점검:\${h.config?.maintenanceMode?"ON":"OFF"} · 최소v:\${h.config?.minVersionCode||0} · AI한도:\${h.config?.dailyCloudAiLimit??30}</span>
+                    </td>
+                    <td><button class="btn sm amber" onclick="rollbackConfig('\${esc(h.id)}')">⏪ 롤백</button></td>
+                  </tr>
+                \`).join("") : '<tr><td colspan="3" class="empty">아직 백업된 변경 이력이 없습니다.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    \`;
+    return;
+  }
+
+  // Default Sub-tab: Switches & Version Gate
+  document.getElementById("tab-control").innerHTML = headerBar + \`
     <div class="kpi-grid">
       <div class="kpi"><div class="k-label">원격 설정 버전</div><div class="k-val" style="color:var(--mint-bright)">v\${cfg.version}</div><div class="k-sub">\${esc((cfg.updatedAt||"").replace("T"," ").slice(0,16))} · \${esc(cfg.updatedBy)}</div></div>
-      <div class="kpi"><div class="k-label">긴급 점검 모드</div><div class="k-val" style="color:\${cfg.maintenanceMode?'var(--red)':'var(--mint)'}">\${cfg.maintenanceMode ? "점검 ON" : "정상 운영"}</div><div class="k-sub">Fail-Open 오프라인 보호 유지</div></div>
+      <div class="kpi"><div class="k-label">긴급 점검 모드</div><div class="k-val" style="color:\${cfg.maintenanceMode?'var(--red)':'var(--mint)'}">\${cfg.maintenanceMode ? "점검 ON" : "정상 운영"}</div><div class="k-sub">Fail-Open 오프라인 보호</div></div>
       <div class="kpi"><div class="k-label">최소 / 권장 버전코드</div><div class="k-val">\${cfg.minVersionCode} / \${cfg.recommendedVersionCode}</div><div class="k-sub">0 = 게이트 비활성화</div></div>
-      <div class="kpi"><div class="k-label">클라우드 AI 일일 한도</div><div class="k-val" style="color:var(--blue)">\${cfg.dailyCloudAiLimit === 0 ? "무제한" : cfg.dailyCloudAiLimit + "회/일"}</div><div class="k-sub">초과 시 스마트 로컬 코치 자동 전환</div></div>
-      <div class="kpi"><div class="k-label">활성 공지 / VIP 이용권</div><div class="k-val" style="color:var(--purple)">\${anns.filter(a=>a.active).length} / \${passes.filter(p=>p.active && Date.parse(p.expiresAt)>Date.now()).length}</div><div class="k-sub">6개국어 실시간 반영</div></div>
+      <div class="kpi"><div class="k-label">클라우드 AI 일일 한도</div><div class="k-val" style="color:var(--blue)">\${cfg.dailyCloudAiLimit === 0 ? "무제한" : cfg.dailyCloudAiLimit + "회/일"}</div><div class="k-sub">초과 시 로컬 코치 전환</div></div>
     </div>
 
-    <!-- Section A: Version Gate, Maintenance, Kill Switches, AI Quota -->
     <div class="panel">
-      <h2>🎛️ 1. 긴급 점검 · 버전 게이트 · 기능 킬스위치 · AI 비용 한도</h2>
+      <h2>🎛️ 긴급 점검 · 버전 게이트 · 기능 킬스위치 · AI 한도</h2>
       <div style="font-size:12px; color:var(--muted); margin-bottom:12px;">
-        ⚠️ 아래 설정을 저장하면 전 세계 앱 실행 시(최대 3분 이내) 즉시 반영됩니다. <strong>클라우드 AI 킬스위치</strong>는 서버에도 즉시 적용되어 구버전 앱까지 바로 차단됩니다.
+        ⚠️ 저장 시 전 세계 앱 실행 시(최대 3분 이내) 반영되며, <strong>클라우드 AI 킬스위치</strong>는 서버에서 즉시 차단됩니다.
       </div>
       <div class="grid-2">
         <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:14px; padding:14px;">
@@ -1621,107 +1791,6 @@ function renderControlDetail() {
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;">
         <input class="ctrl" id="rc-change-note" style="flex:1; min-width:220px;" placeholder="변경 사유 메모 (예: v0.9.30 긴급 버그 패치 강제 업데이트)" />
         <button class="btn primary" onclick="saveRemoteConfigWithConfirm()">🛡️ 영향 확인 후 원격 설정 반영</button>
-      </div>
-    </div>
-
-    <!-- Section B: 6-Language Remote Announcements -->
-    <div class="panel">
-      <h2>📢 2. 글로벌 6개국어 원격 공지 · 이벤트 배너</h2>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:8px;">
-        <select class="ctrl" id="ann-style"><option value="BANNER">홈 상단 띠 배너</option><option value="MODAL">실행 시 팝업 모달</option></select>
-        <select class="ctrl" id="ann-seg"><option value="ALL">전체 사용자</option><option value="TRIAL">무료체험자만</option><option value="PAID">유료구독자만</option><option value="FREE">미가입/만료만</option></select>
-        <select class="ctrl" id="ann-lang"><option value="ALL">전체 6개국어</option><option value="ko">한국어만</option><option value="en">영어만</option><option value="ja">일본어만</option><option value="es">스페인어만</option><option value="zh">중국어만</option><option value="fr">프랑스어만</option></select>
-        <input class="ctrl" id="ann-cta-url" placeholder="이동 링크 URL (선택)" />
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-        <input class="ctrl" id="ann-title-ko" placeholder="한국어 공지 제목 (예: 신규 루미프렌즈 출시!)" value="\${esc(ann6.titles?.ko || '')}" />
-        <input class="ctrl" id="ann-cta-ko" placeholder="버튼 문구 (선택, 예: 자세히 보기)" value="\${esc(ann6.ctaLabels?.ko || '')}" />
-      </div>
-      <textarea class="ctrl" id="ann-body-ko" rows="2" style="width:100%; margin-bottom:8px;" placeholder="한국어 공지 본문 입력 후 [✨ AI 6개국어 자동 번역]을 누르세요.">\${esc(ann6.bodies?.ko || '')}</textarea>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <button class="btn" onclick="autoTranslateAnnouncement()">✨ AI 6개국어 자동 번역 미리보기</button>
-        <button class="btn primary" onclick="publishAnnouncement()">📢 원격 공지 즉시 게시</button>
-      </div>
-      \${ann6.titles?.en || ann6.bodies?.en ? \`
-        <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:10px; font-size:11.5px; margin-bottom:12px;">
-          <div style="font-weight:700; color:var(--mint-bright); margin-bottom:4px;">🌐 AI 6개국어 번역 미리보기</div>
-          \${["en","ja","es","zh","fr"].map(l => \`<div><strong>[\${l.toUpperCase()}]</strong> \${esc(ann6.titles?.[l] || "")} — \${esc(ann6.bodies?.[l] || "")}</div>\`).join("")}
-        </div>
-      \` : ""}
-      <div style="overflow-x:auto;">
-        <table class="tbl">
-          <thead><tr><th>상태</th><th>유형/대상</th><th>제목 · 내용 (KO)</th><th>등록일</th><th>관리</th></tr></thead>
-          <tbody>
-            \${anns.length ? anns.map(a => \`
-              <tr>
-                <td><span class="badge \${a.active?'b-mint':'b-muted'}">\${a.active ? "게시 중" : "중지됨"}</span></td>
-                <td><span class="badge b-blue">\${esc(a.style)}</span> <span class="badge b-purple">\${esc(a.targetSegment)}</span> <span class="badge b-muted">\${esc((a.targetLangs||["ALL"]).join(","))}</span></td>
-                <td><strong>\${esc(a.titles?.ko || "-")}</strong><div style="font-size:11.5px;color:var(--muted);">\${esc((a.bodies?.ko || "").slice(0,120))}</div></td>
-                <td style="font-size:11.5px;color:var(--muted);white-space:nowrap;">\${esc((a.createdAt||"").replace("T"," ").slice(0,16))}</td>
-                <td style="white-space:nowrap;">
-                  <button class="btn sm" onclick="toggleAnnouncement('\${esc(a.id)}', \${!a.active})">\${a.active ? "중지" : "게시"}</button>
-                  <button class="btn sm danger" onclick="deleteAnnouncement('\${esc(a.id)}')">삭제</button>
-                </td>
-              </tr>
-            \`).join("") : '<tr><td colspan="5" class="empty">등록된 원격 공지가 없습니다.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Section C & D: VIP Comp Passes + 1-Click Rollback History -->
-    <div class="grid-2">
-      <div class="panel">
-        <h2>🎁 3. VIP · 테스터 · CS 보상 이용권 부여</h2>
-        <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px; margin-bottom:8px;">
-          <input class="ctrl" id="vip-email" type="email" placeholder="대상 Google 이메일" />
-          <input class="ctrl" id="vip-days" type="number" value="30" placeholder="기간(일)" />
-        </div>
-        <div style="display:flex; gap:8px; margin-bottom:12px;">
-          <input class="ctrl" id="vip-reason" style="flex:1;" placeholder="사유 (예: 리뷰어 체험단 / CS 장애 보상)" />
-          <button class="btn primary" onclick="grantCompPass()">🎁 이용권 부여</button>
-        </div>
-        <div style="overflow-x:auto;">
-          <table class="tbl">
-            <thead><tr><th>대상</th><th>만료일</th><th>사유</th><th>상태/관리</th></tr></thead>
-            <tbody>
-              \${passes.length ? passes.map(p => {
-                const live = p.active && Date.parse(p.expiresAt) > Date.now();
-                return \`<tr>
-                  <td><strong>\${esc(p.targetEmail || p.targetUid)}</strong></td>
-                  <td style="font-size:11.5px;white-space:nowrap;">\${esc((p.expiresAt||"").slice(0,10))} (\${p.days}일)</td>
-                  <td style="font-size:11.5px;color:var(--muted);">\${esc(p.reason)}</td>
-                  <td>
-                    \${live
-                      ? \`<button class="btn sm danger" onclick="revokeCompPass('\${esc(p.id)}')">회수</button>\`
-                      : '<span class="badge b-muted">종료/회수</span>'}
-                  </td>
-                </tr>\`;
-              }).join("") : '<tr><td colspan="4" class="empty">부여된 VIP/CS 이용권이 없습니다.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="panel">
-        <h2>⏪ 4. 설정 변경 이력 & 1-Click 즉시 롤백</h2>
-        <div style="overflow-x:auto;">
-          <table class="tbl">
-            <thead><tr><th>백업 시점</th><th>이전 버전 요약</th><th>복구</th></tr></thead>
-            <tbody>
-              \${history.length ? history.slice(0, 12).map(h => \`
-                <tr>
-                  <td style="font-size:11.5px;white-space:nowrap;">\${esc((h.savedAt||"").replace("T"," ").slice(0,16))}<div style="color:var(--muted);">\${esc(h.savedBy)}</div></td>
-                  <td style="font-size:11.5px;">
-                    <strong>v\${h.config?.version}</strong> · \${esc(h.changeNote || "-")}<br/>
-                    <span style="color:var(--muted);">점검:\${h.config?.maintenanceMode?"ON":"OFF"} · 최소v:\${h.config?.minVersionCode||0} · AI한도:\${h.config?.dailyCloudAiLimit??30}</span>
-                  </td>
-                  <td><button class="btn sm amber" onclick="rollbackConfig('\${esc(h.id)}')">⏪ 롤백</button></td>
-                </tr>
-              \`).join("") : '<tr><td colspan="3" class="empty">아직 백업된 변경 이력이 없습니다. 설정을 저장하면 직전 상태가 자동 스냅샷됩니다.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
   \`;
@@ -1909,6 +1978,18 @@ function renderActiveTab() {
 }
 
 window.switchTab = (tab) => { state.tab = tab; window.scrollTo({ top: 0, behavior: "smooth" }); renderActiveTab(); };
+window.setSubTab = (section, view) => {
+  state.subTabs[section] = view;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (section === "users") renderUsersDetail();
+  if (section === "churn") renderChurnDetail();
+  if (section === "finance") renderFinanceDetail();
+  if (section === "control") renderControlDetail();
+};
+window.openSection = (tab, subTab) => {
+  if (subTab) state.subTabs[tab] = subTab;
+  window.switchTab(tab);
+};
 window.selectReport = (id) => { state.selectedReportId = id; renderReports(); };
 window.toggleCurrency = () => {
   state.currency = state.currency === "KRW" ? "USD" : "KRW";

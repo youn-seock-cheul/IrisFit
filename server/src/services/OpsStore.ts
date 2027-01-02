@@ -362,6 +362,7 @@ export class OpsStore {
   private opsUsersFilePath: string;
   private projectId: string;
   private firestoreReady: boolean = false;
+  private firestoreLastError: string | null = null;
   private googleAuth: InstanceType<typeof google.auth.GoogleAuth> | null = null;
   private reports: OpsInsightReport[] = [];
   private auditLogs: OpsAuditLog[] = [];
@@ -423,6 +424,14 @@ export class OpsStore {
 
   public isFirestoreEnabled(): boolean {
     return this.firestoreReady && this.googleAuth !== null;
+  }
+
+  public getFirestoreDiagnostics(): { enabled: boolean; projectId: string; lastError: string | null } {
+    return {
+      enabled: this.isFirestoreEnabled(),
+      projectId: this.projectId,
+      lastError: this.firestoreLastError
+    };
   }
 
   private async getAccessToken(): Promise<string | null> {
@@ -562,14 +571,22 @@ export class OpsStore {
     if (!this.isFirestoreEnabled()) return [];
     try {
       const token = await this.getAccessToken();
-      if (!token) return [];
+      if (!token) {
+        this.firestoreLastError = "액세스 토큰 발급 실패 (ADC/서비스 계정 확인 필요)";
+        return [];
+      }
       const resp = await fetch(this.listUrl(collection, pageSize), {
         headers: { "Authorization": `Bearer ${token}` }
       });
-      if (!resp.ok) return [];
+      if (!resp.ok) {
+        this.firestoreLastError = `Firestore HTTP ${resp.status} (${this.projectId}/${collection}) — IAM Cloud Datastore 사용자 권한 확인 필요`;
+        return [];
+      }
+      this.firestoreLastError = null;
       const data: any = await resp.json();
       return Array.isArray(data?.documents) ? data.documents : [];
     } catch (err: any) {
+      this.firestoreLastError = String(err?.message || err).slice(0, 140);
       console.warn(`[OpsStore] Firestore raw list failed (${collection}):`, err?.message || err);
       return [];
     }

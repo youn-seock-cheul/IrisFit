@@ -838,7 +838,8 @@ app.get("/api/admin/overview", requireAdminAuth, async (req: Request, res: Respo
       uptimeSec: Math.floor(process.uptime()),
       geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
       baseBranch: githubBaseBranch,
-      firestoreEnabled: opsStore.isFirestoreEnabled()
+      firestoreEnabled: opsStore.isFirestoreEnabled(),
+      firestoreDiag: opsStore.getFirestoreDiagnostics()
     },
     selectedYear,
     availableYears,
@@ -1126,6 +1127,7 @@ app.get("/api/admin/users", requireAdminAuth, async (req: Request, res: Response
 
   res.json({
     source,
+    firestoreDiag: opsStore.getFirestoreDiagnostics(),
     analytics,
     totalFiltered: filtered.length,
     users: filtered.slice(0, 200)
