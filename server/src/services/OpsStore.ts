@@ -14,6 +14,16 @@ export interface OpsAuditLog {
   timestamp: string;
 }
 
+export interface OpsTelegramLog {
+  id: string;
+  direction: "OUTGOING" | "INCOMING_ACTION";
+  ticketId?: string;
+  action?: string;
+  actor?: string;
+  text: string;
+  timestamp: string;
+}
+
 export interface OpsBugItem {
   title: string;
   count: number;
@@ -360,6 +370,7 @@ export class OpsStore {
   private announcementsFilePath: string;
   private compPassesFilePath: string;
   private opsUsersFilePath: string;
+  private telegramLogsFilePath: string;
   private projectId: string;
   private firestoreReady: boolean = false;
   private firestoreLastError: string | null = null;
@@ -374,6 +385,7 @@ export class OpsStore {
   private announcements: OpsAnnouncement[] = [];
   private compPasses: OpsCompPass[] = [];
   private opsUsers: Map<string, OpsUserSummary> = new Map();
+  private telegramLogs: OpsTelegramLog[] = [];
   private cachedUsers: { fetchedAt: number; users: OpsUserSummary[]; source: "firestore" | "telemetry_local" } | null = null;
 
   constructor(dataDir?: string) {
@@ -388,6 +400,7 @@ export class OpsStore {
     this.announcementsFilePath = path.join(this.dataDir, "ops_announcements.json");
     this.compPassesFilePath = path.join(this.dataDir, "ops_comp_passes.json");
     this.opsUsersFilePath = path.join(this.dataDir, "ops_users.json");
+    this.telegramLogsFilePath = path.join(this.dataDir, "ops_telegram_logs.json");
     // Cloud Run does not automatically set GOOGLE_CLOUD_PROJECT; default to IrisFit Firebase project on Cloud Run
     this.projectId = (
       process.env.FIREBASE_PROJECT_ID ||
@@ -783,6 +796,13 @@ export class OpsStore {
     } catch {
       this.opsUsers.clear();
     }
+    try {
+      if (fs.existsSync(this.telegramLogsFilePath)) {
+        this.telegramLogs = JSON.parse(fs.readFileSync(this.telegramLogsFilePath, "utf8")) as OpsTelegramLog[];
+      }
+    } catch {
+      this.telegramLogs = [];
+    }
   }
 
   private saveLocalFile(filePath: string, data: unknown): void {
@@ -808,7 +828,8 @@ export class OpsStore {
       remoteConfigList,
       remoteHistory,
       remoteAnnouncements,
-      remoteCompPasses
+      remoteCompPasses,
+      remoteTelegramLogs
     ] = await Promise.all([
       this.loadFirestoreCollection<OpsTicket>("ops_tickets", 300),
       this.loadFirestoreCollection<OpsInsightReport>("ops_reports", 50),
@@ -819,8 +840,18 @@ export class OpsStore {
       this.loadFirestoreCollection<OpsRemoteConfig>("ops_app_config", 10),
       this.loadFirestoreCollection<OpsConfigSnapshot>("ops_config_history", 30),
       this.loadFirestoreCollection<OpsAnnouncement>("ops_announcements", 50),
-      this.loadFirestoreCollection<OpsCompPass>("ops_comp_passes", 100)
+      this.loadFirestoreCollection<OpsCompPass>("ops_comp_passes", 100),
+      this.loadFirestoreCollection<OpsTelegramLog>("ops_telegram_logs", 150)
     ]);
+
+    if (remoteTelegramLogs.length > 0) {
+      const merged = new Map<string, OpsTelegramLog>();
+      for (const l of [...this.telegramLogs, ...remoteTelegramLogs]) merged.set(l.id, l);
+      this.telegramLogs = Array.from(merged.values())
+        .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+        .slice(0, 200);
+      this.saveLocalFile(this.telegramLogsFilePath, this.telegramLogs);
+    }
 
     if (remoteConfigList.length > 0) {
       const latest = remoteConfigList.sort((a, b) => (b.version || 0) - (a.version || 0))[0];
@@ -1254,5 +1285,32 @@ export class OpsStore {
 
   public savePollerState(state: { seenGmailIds: string[]; seenReviewIds: string[] }): void {
     void this.upsertFirestoreJson("ops_poller_state", "global", state, new Date().toISOString());
+  }
+
+  public recordTelegramLog(input: Omit<OpsTelegramLog, "id" | "timestamp">): OpsTelegramLog {
+    const entry: OpsTelegramLog = {
+      id: `TGL-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      direction: input.direction,
+      ticketId: input.ticketId,
+      action: input.action,
+      actor: input.actor,
+      text: input.text.slice(0, 1200),
+      timestamp: new Date().toISOString()
+    };
+    this.telegramLogs.unshift(entry);
+    this.telegramLogs = this.telegramLogs.slice(0, 200);
+    this.saveLocalFile(this.telegramLogsFilePath, this.telegramLogs);
+    void this.upsertFirestoreJson("ops_telegram_logs", entry.id, entry, entry.timestamp);
+    return entry;
+  }
+
+  public listTelegramLogs(limit: number = 80, ticketId?: string): OpsTelegramLog[] {
+    const filtered = ticketId
+      ? this.telegramLogs.filter((l) => l.ticketId === ticketId || l.text.includes(ticketId))
+      : this.telegramLogs;
+    return filtered
+      .slice()
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+      .slice(0, limit);
   }
 }

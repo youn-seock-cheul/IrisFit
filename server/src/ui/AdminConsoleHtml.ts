@@ -458,7 +458,7 @@ const PLAN_STATUS_LABELS = {
 
 let state = {
   tab: "overview",
-  subTabs: { users: "summary", churn: "summary", finance: "summary", control: "switches" },
+  subTabs: { users: "summary", churn: "summary", finance: "summary", control: "switches", voc: "tickets" },
   selectedYear: "ALL",
   currency: localStorage.getItem("irisfit_admin_currency") || "KRW",
   usdKrw: 1400,
@@ -467,6 +467,14 @@ let state = {
   churnData: null,
   financeData: null,
   controlData: null,
+  telegramLogs: [],
+  tgFilterTicket: "",
+  pollRange: {
+    fromDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    toDate: new Date().toISOString().slice(0, 10),
+    includeRead: true,
+    maxResults: 20
+  },
   annDraft6: { titles: {}, bodies: {}, ctaLabels: {} },
   maintDraft6: null,
   tickets: [],
@@ -1356,10 +1364,83 @@ window.downloadFinanceCsv = async () => {
 };
 
 /* ===========================
-   5. DETAIL SCREEN: VOC & BUGS
+   5. DETAIL SCREEN: VOC & BUGS + TELEGRAM PROGRESS FEED
    =========================== */
+async function loadTelegramLogs(ticketId = "") {
+  state.tgFilterTicket = ticketId;
+  const qs = ticketId ? ("?ticketId=" + encodeURIComponent(ticketId)) : "";
+  const res = await apiFetch("/api/admin/telegram-logs" + qs);
+  state.telegramLogs = res.logs || [];
+  renderVoc();
+}
+
+window.openTicketTelegramLogs = (ticketId) => {
+  state.subTabs.voc = "telegram";
+  loadTelegramLogs(ticketId).catch((e) => showToast("❌ " + e.message));
+};
+
+window.runDateRangePoll = async () => {
+  const fromDate = document.getElementById("poll-from")?.value || state.pollRange.fromDate;
+  const toDate = document.getElementById("poll-to")?.value || state.pollRange.toDate;
+  const includeReadGmail = document.getElementById("poll-include-read")?.checked ?? true;
+  const maxResults = Number(document.getElementById("poll-max")?.value || 20);
+  state.pollRange = { fromDate, toDate, includeRead: includeReadGmail, maxResults };
+  try {
+    showToast(\`📥 \${fromDate} ~ \${toDate} Gmail·Play 수집 중...\`);
+    const r = await apiFetch("/api/admin/poll", {
+      method: "POST",
+      body: JSON.stringify({ fromDate, toDate, includeReadGmail, maxResults })
+    });
+    await refreshAll();
+    showToast(\`✅ 수집 완료 (\${fromDate}~\${toDate} · Gmail \${r.gmail||0}건 · Play \${r.playReviews||0}건)\`);
+  } catch (err) { showToast("❌ " + err.message); }
+};
+
 function renderVoc() {
+  const view = state.subTabs.voc || "tickets";
+  const headerBar = \`
+    <div class="subtab-bar">
+      <div class="subtab-pills">
+        <button class="subtab-btn \${view==='tickets'?'active':''}" onclick="setSubTab('voc','tickets')">📋 VOC · 버그 티켓 리스트 (\${state.tickets.length}건)</button>
+        <button class="subtab-btn \${view==='telegram'?'active':''}" onclick="state.subTabs.voc='telegram'; loadTelegramLogs('');">💬 텔레그램 진행 이력 (\${state.telegramLogs.length}건)</button>
+      </div>
+    </div>
+  \`;
+
+  if (view === "telegram") {
+    const logs = state.telegramLogs || [];
+    document.getElementById("tab-voc").innerHTML = headerBar + \`
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0;">💬 텔레그램 처리 진행 이력 (실시간 미러링)</h2>
+            <div style="font-size:12px; color:var(--muted);">텔레그램으로 발송된 승인 요청·수정/배포 진행 알림과 버튼 승인 결과를 시간순으로 조회합니다.</div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input class="ctrl" style="width:160px; padding:6px 10px;" placeholder="티켓 ID 필터 (예: TK-...)" value="\${esc(state.tgFilterTicket)}" onchange="loadTelegramLogs(this.value.trim())" />
+            <button class="btn sm" onclick="loadTelegramLogs(state.tgFilterTicket)">🔄 새로고침</button>
+          </div>
+        </div>
+        \${logs.length ? logs.map(l => \`
+          <div class="ticket-card">
+            <div class="ticket-top">
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span class="badge \${l.direction==='INCOMING_ACTION'?'b-mint':'b-blue'}">\${l.direction==='INCOMING_ACTION'?'👆 텔레그램 승인/조작':'🤖 봇 진행 알림'}</span>
+                \${l.ticketId ? \`<span class="badge b-purple">\${esc(l.ticketId)}</span>\` : ""}
+                \${l.actor ? \`<span class="badge b-muted">\${esc(l.actor)}</span>\` : ""}
+              </div>
+              <div style="font-size:11.5px; color:var(--muted);">\${esc((l.timestamp||"").replace("T"," ").slice(0,19))}</div>
+            </div>
+            <div class="quote-box" style="margin:4px 0 0; font-size:12.5px;">\${esc(l.text)}</div>
+          </div>
+        \`).join("") : '<div class="empty">기록된 텔레그램 진행 이력이 아직 없습니다. 앞으로 텔레그램으로 발송되거나 승인 버튼이 눌리는 모든 진행 내역이 이곳에 영구 기록됩니다.</div>'}
+      </div>
+    \`;
+    return;
+  }
+
   const f = state.filters;
+  const pr = state.pollRange;
   const filtered = state.tickets.filter((t) => {
     if (f.status !== "ALL" && t.status !== f.status) return false;
     if (f.source !== "ALL" && t.source !== f.source) return false;
@@ -1372,7 +1453,27 @@ function renderVoc() {
     return true;
   });
 
-  document.getElementById("tab-voc").innerHTML = \`
+  document.getElementById("tab-voc").innerHTML = headerBar + \`
+    <div class="panel" style="padding:14px 16px;">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+        <div style="font-size:12.5px; font-weight:700;">📅 지정 날짜 Gmail 수집 (<code>sizeryoun@gmail.com</code> · 중복 자동 제외)</div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <input class="ctrl" id="poll-from" type="date" value="\${esc(pr.fromDate)}" style="padding:6px 9px;" />
+          <span style="color:var(--muted);">~</span>
+          <input class="ctrl" id="poll-to" type="date" value="\${esc(pr.toDate)}" style="padding:6px 9px;" />
+          <select class="ctrl" id="poll-max" style="padding:6px 9px;">
+            <option value="10" \${pr.maxResults===10?'selected':''}>최대 10건</option>
+            <option value="20" \${pr.maxResults===20?'selected':''}>최대 20건</option>
+            <option value="50" \${pr.maxResults===50?'selected':''}>최대 50건</option>
+          </select>
+          <label style="font-size:12px; display:flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="poll-include-read" \${pr.includeRead?'checked':''} /> 읽은 메일 포함
+          </label>
+          <button class="btn primary sm" onclick="runDateRangePoll()">📥 지정 기간 수집</button>
+        </div>
+      </div>
+    </div>
+
     <div class="panel">
       <div class="filter-bar">
         <input class="ctrl" style="flex:1; min-width:200px;" placeholder="티켓 ID, 원문, 번역, 컴포넌트, 이메일 검색..." value="\${esc(f.q)}" oninput="state.filters.q=this.value; renderVoc();" />
@@ -1426,6 +1527,7 @@ function renderVoc() {
           <div class="btn-row">
             \${needsKo ? \`<button class="btn sm" onclick="translateTicket('\${esc(t.id)}')">🌐 한국어 번역</button>\` : ""}
             <button class="btn sm" onclick="openReplyModal('\${esc(t.id)}')">💬 다국어 답변 발송</button>
+            <button class="btn sm" onclick="openTicketTelegramLogs('\${esc(t.id)}')">📨 텔레그램 진행</button>
             \${t.status === "TRIAGED" ? \`
               <button class="btn sm primary" onclick="ticketAction('\${esc(t.id)}','approve_fix')">🛠️ AI 수정 승인</button>
               <button class="btn sm amber" onclick="ticketAction('\${esc(t.id)}','hold')">⏸️ 보류</button>
@@ -1435,7 +1537,7 @@ function renderVoc() {
             \${t.status === "TESTED_INTERNAL" ? \`<button class="btn sm primary" onclick="ticketAction('\${esc(t.id)}','approve_release')">🚀 배포 승인</button>\` : ""}
           </div>
         </div>\`;
-      }).join("") : '<div class="empty">조건에 맞는 VOC/버그 티켓이 없습니다.</div>'}
+      }).join("") : '<div class="empty">조건에 맞는 VOC/버그 티켓이 없습니다. 상단 날짜 범위에서 [📥 지정 기간 수집]을 눌러 보세요.</div>'}
     </div>
   \`;
 }
@@ -1985,6 +2087,7 @@ window.setSubTab = (section, view) => {
   if (section === "churn") renderChurnDetail();
   if (section === "finance") renderFinanceDetail();
   if (section === "control") renderControlDetail();
+  if (section === "voc") renderVoc();
 };
 window.openSection = (tab, subTab) => {
   if (subTab) state.subTabs[tab] = subTab;
@@ -2075,16 +2178,18 @@ window.selectOverviewYear = async (yr) => {
 };
 
 async function refreshAll() {
-  const [ov, tk, rp, al] = await Promise.all([
+  const [ov, tk, rp, al, tg] = await Promise.all([
     apiFetch("/api/admin/overview?year=" + encodeURIComponent(state.selectedYear)),
     apiFetch("/api/admin/tickets"),
     apiFetch("/api/admin/reports"),
-    apiFetch("/api/admin/audit-logs")
+    apiFetch("/api/admin/audit-logs"),
+    apiFetch("/api/admin/telegram-logs").catch(() => ({ logs: [] }))
   ]);
   state.overview = ov;
   state.tickets = tk.tickets || [];
   state.reports = rp.reports || [];
   state.auditLogs = al.logs || [];
+  state.telegramLogs = tg.logs || [];
 
   const openCnt = state.tickets.filter((t) => ["TRIAGED", "ON_HOLD", "FIX_FAILED"].includes(t.status)).length;
   document.getElementById("nav-open-count").textContent = String(openCnt);

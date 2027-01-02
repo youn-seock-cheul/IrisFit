@@ -61,6 +61,7 @@ orchestrator.attachOpsStore(opsStore);
 const telegramBot = telegramBotToken
   ? new TelegramBotAdapter(telegramBotToken, telegramChatId, orchestrator)
   : undefined;
+telegramBot?.attachOpsStore(opsStore);
 
 async function dispatchTriageNotification(ticket: OpsTicket, leaderId: string | undefined, slackPayload: any) {
   const leader = (leaderId ? orchestrator.getTicket(leaderId) : undefined) || ticket;
@@ -1641,10 +1642,28 @@ poller.attachOpsStore(opsStore);
 
 app.post("/api/admin/poll", requireAdminAuth, async (req: Request, res: Response) => {
   const admin = (req as any).adminPrincipal as AdminPrincipal;
-  const days = Math.max(1, Math.min(30, Number(req.body?.days || 14)));
-  const counts = await poller.pollOnce({ includeReadGmail: true, days });
-  opsStore.recordAudit(admin.email, "MANUAL_POLL", "INTAKE", `수동 수집 (최근 ${days}일 읽은 메일 포함 · Gmail ${counts.gmailCount}건 · Play ${counts.playReviewCount}건)`);
+  const b = req.body || {};
+  const fromDate = typeof b.fromDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.fromDate) ? b.fromDate : undefined;
+  const toDate = typeof b.toDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.toDate) ? b.toDate : undefined;
+  const includeReadGmail = b.includeReadGmail !== undefined ? Boolean(b.includeReadGmail) : Boolean(fromDate || toDate);
+  const maxResults = Number.isFinite(Number(b.maxResults)) ? Number(b.maxResults) : 20;
+  const days = Number.isFinite(Number(b.days)) ? Number(b.days) : 3;
+
+  const counts = await poller.pollOnce({ includeReadGmail, days, fromDate, toDate, maxResults });
+  const rangeDesc = fromDate || toDate ? `${fromDate || "..."} ~ ${toDate || "오늘"}` : `최근 ${days}일`;
+  opsStore.recordAudit(
+    admin.email,
+    "MANUAL_POLL",
+    "INTAKE",
+    `수동 수집 (${rangeDesc}, 읽은메일:${includeReadGmail ? "포함" : "제외"} · Gmail ${counts.gmailCount}건 · Play ${counts.playReviewCount}건)`
+  );
   res.json({ ok: true, gmail: counts.gmailCount, playReviews: counts.playReviewCount, ...counts });
+});
+
+app.get("/api/admin/telegram-logs", requireAdminAuth, (req: Request, res: Response) => {
+  const ticketId = typeof req.query.ticketId === "string" && req.query.ticketId.trim() ? req.query.ticketId.trim() : undefined;
+  const limit = Math.max(10, Math.min(200, Number(req.query.limit || 80)));
+  res.json({ logs: opsStore.listTelegramLogs(limit, ticketId) });
 });
 
 const SWEEP_INTERVAL_MS = 15 * 60 * 1000;

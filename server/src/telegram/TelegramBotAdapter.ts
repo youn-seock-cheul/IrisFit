@@ -1,5 +1,6 @@
 import { ReleaseCardParams, TriageCardParams } from "../slack/SlackBlockKit.js";
 import { AgentOrchestrator } from "../orchestrator/AgentOrchestrator.js";
+import type { OpsStore } from "../services/OpsStore.js";
 
 export interface TelegramInlineButton {
   text: string;
@@ -21,10 +22,20 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;");
 }
 
+function stripTelegramHtml(html: string): string {
+  return (html || "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
 export class TelegramBotAdapter {
   private botToken: string;
   private defaultChatId: string;
   private orchestrator: AgentOrchestrator;
+  private opsStore: OpsStore | null = null;
   private pollingActive: boolean = false;
   private lastUpdateOffset: number = 0;
 
@@ -32,6 +43,10 @@ export class TelegramBotAdapter {
     this.botToken = botToken;
     this.defaultChatId = defaultChatId;
     this.orchestrator = orchestrator;
+  }
+
+  attachOpsStore(store: OpsStore): void {
+    this.opsStore = store;
   }
 
   static formatTriageMessage(params: TriageCardParams): TelegramMessagePayload {
@@ -137,6 +152,13 @@ export class TelegramBotAdapter {
   }
 
   async sendMessage(payload: TelegramMessagePayload, chatId: string = this.defaultChatId): Promise<void> {
+    const plain = stripTelegramHtml(payload.text);
+    const tkMatch = plain.match(/TK-\d+-\d+/);
+    this.opsStore?.recordTelegramLog({
+      direction: "OUTGOING",
+      ticketId: tkMatch ? tkMatch[0] : undefined,
+      text: plain
+    });
     if (!this.botToken || !chatId) return;
     try {
       const resp = await fetch(`https://api.telegram.org/bot${this.botToken}/sendMessage`, {
@@ -178,6 +200,14 @@ export class TelegramBotAdapter {
       const chatId = String(cq.message?.chat?.id || this.defaultChatId);
       const data = String(cq.data || "");
       const [action, ticketId] = data.split(":");
+      const actor = cq.from?.username ? `@${cq.from.username}` : (cq.from?.first_name || "Telegram");
+      this.opsStore?.recordTelegramLog({
+        direction: "INCOMING_ACTION",
+        ticketId: ticketId || undefined,
+        action: action || "callback",
+        actor,
+        text: `텔레그램 버튼 실행: ${action || ""} (${ticketId || "-"})`
+      });
       await this.answerCallbackQuery(cq.id, `티켓 #${ticketId} 처리 중`);
 
       if (!ticketId) return;

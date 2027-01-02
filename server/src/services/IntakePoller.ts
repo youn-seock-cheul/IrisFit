@@ -92,22 +92,64 @@ export class IntakePoller {
     }
   }
 
-  async pollOnce(options?: { includeReadGmail?: boolean; days?: number }): Promise<{ gmailCount: number; playReviewCount: number }> {
-    const gmailCount = await this.pollGmail(options?.includeReadGmail ?? true, options?.days ?? 7);
+  async pollOnce(options?: {
+    includeReadGmail?: boolean;
+    days?: number;
+    fromDate?: string; // YYYY-MM-DD
+    toDate?: string;   // YYYY-MM-DD (inclusive)
+    maxResults?: number;
+  }): Promise<{ gmailCount: number; playReviewCount: number; gmailQueryUsed?: string }> {
+    const gmailRes = await this.pollGmail(options);
     const playReviewCount = await this.pollPlayReviews();
-    if (gmailCount > 0 || playReviewCount > 0) {
+    if (gmailRes.count > 0 || playReviewCount > 0) {
       this.saveState();
     }
-    return { gmailCount, playReviewCount };
+    return { gmailCount: gmailRes.count, playReviewCount, gmailQueryUsed: gmailRes.queryUsed };
   }
 
-  private async pollGmail(includeRead: boolean = true, days: number = 7): Promise<number> {
+  private async pollGmail(options?: {
+    includeReadGmail?: boolean;
+    days?: number;
+    fromDate?: string;
+    toDate?: string;
+    maxResults?: number;
+  }): Promise<{ count: number; queryUsed: string }> {
     const clientId = process.env.GMAIL_CLIENT_ID;
     const clientSecret = process.env.GMAIL_CLIENT_SECRET;
     const refreshToken = process.env.GMAIL_REFRESH_TOKEN;
     if (!clientId || !clientSecret || !refreshToken) {
-      return 0;
+      return { count: 0, queryUsed: "(disabled)" };
     }
+
+    const isManualRange = Boolean(options?.fromDate || options?.toDate);
+    const includeRead = options?.includeReadGmail ?? isManualRange;
+    const maxResults = Math.max(1, Math.min(50, Number(options?.maxResults || (isManualRange ? 20 : 10))));
+
+    const buildDateClause = (): string => {
+      const clauses: string[] = [];
+      if (options?.fromDate && /^\d{4}-\d{2}-\d{2}$/.test(options.fromDate)) {
+        clauses.push(`after:${options.fromDate.replace(/-/g, "/")}`);
+      }
+      if (options?.toDate && /^\d{4}-\d{2}-\d{2}$/.test(options.toDate)) {
+        // Gmail `before:` is exclusive, so add 1 day to make `toDate` inclusive
+        const dt = new Date(`${options.toDate}T00:00:00Z`);
+        if (!Number.isNaN(dt.getTime())) {
+          dt.setUTCDate(dt.getUTCDate() + 1);
+          const nextDay = dt.toISOString().slice(0, 10).replace(/-/g, "/");
+          clauses.push(`before:${nextDay}`);
+        }
+      }
+      if (clauses.length > 0) return clauses.join(" ");
+      const safeDays = Math.max(1, Math.min(30, Math.round(options?.days || 3)));
+      return `newer_than:${safeDays}d`;
+    };
+
+    const unreadPrefix = includeRead ? "" : "is:unread ";
+    const dateClause = buildDateClause();
+    const gmailQuery = isManualRange
+      ? `${unreadPrefix}in:inbox ${dateClause} (category:primary OR subject:IrisFit) -from:noreply -from:no-reply`
+      : (process.env.GMAIL_POLL_QUERY ||
+          `${unreadPrefix}in:inbox ${dateClause} (category:primary OR subject:IrisFit) -from:noreply -from:no-reply`);
 
     let ingested = 0;
     try {
@@ -115,16 +157,10 @@ export class IntakePoller {
       oauth2Client.setCredentials({ refresh_token: refreshToken });
       const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
-      const safeDays = Math.max(1, Math.min(30, Math.round(days)));
-      const unreadPrefix = includeRead ? "" : "is:unread ";
-      const gmailQuery =
-        process.env.GMAIL_POLL_QUERY ||
-        `${unreadPrefix}in:inbox newer_than:${safeDays}d (category:primary OR subject:IrisFit) -from:noreply -from:no-reply`;
-
       const listRes = await gmail.users.messages.list({
         userId: "me",
         q: gmailQuery,
-        maxResults: includeRead ? 25 : 10
+        maxResults
       });
 
       const messages = listRes.data.messages || [];
@@ -180,7 +216,7 @@ export class IntakePoller {
     } catch (err) {
       console.warn("[IntakePoller] Gmail poll failed:", err);
     }
-    return ingested;
+    return { count: ingested, queryUsed: gmailQuery };
   }
 
   private extractPlainTextBody(payload: any): string {
