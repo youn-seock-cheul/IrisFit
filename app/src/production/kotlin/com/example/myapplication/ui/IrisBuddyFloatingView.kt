@@ -14,19 +14,17 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -34,22 +32,21 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.R
 import com.example.myapplication.data.DevicePose
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.GuidedSessionViewModel
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,11 +67,10 @@ private enum class LumiPresencePhase {
 }
 
 /**
- * Living Floating AI Eye Coach "Lumi" (루미) v5 — Opaque Pastel Companion Button
- * - An always-opaque pastel Lumi avatar (white ring + soft shadow) floats on screen so it stays
- *   crisp and legible over any underlying card (zero text bleed-through).
- * - Presence cues stay alive: it gently floats, wakes with a startled wiggle/bounce on app launch,
- *   desk-to-hand pickup, or phone shake, and shows a contextual speech bubble.
+ * Living Floating AI Eye Coach "Lumi" (루미) v4.1 — Soot-Sprite / Firefly Dust Companion
+ * - The glowing status-colored dust orb stays gently floating on screen so you can tap to chat anytime.
+ * - Its expressive eyes appear on app launch, desk-to-hand pickup, or phone shake (startled!),
+ *   then slowly close and fade out into a calm luminous dust orb.
  */
 @Composable
 fun IrisBuddyFloatingView(
@@ -97,13 +93,31 @@ fun IrisBuddyFloatingView(
         EyeFatigueStatus.DANGER -> Color(0xFFEF4444)
         EyeFatigueStatus.UNMEASURED -> Color(0xFF38BDF8)
     }
+    val targetGlowColor = when (stats.fatigueStatus) {
+        EyeFatigueStatus.OPTIMAL -> Color(0xFF7CEBC8)
+        EyeFatigueStatus.CAUTION -> Color(0xFFFDE68A)
+        EyeFatigueStatus.WARNING -> Color(0xFFFDBA74)
+        EyeFatigueStatus.DANGER -> Color(0xFFFDA4AF)
+        EyeFatigueStatus.UNMEASURED -> Color(0xFFBAE6FD)
+    }
+    val targetHighlightColor = when (stats.fatigueStatus) {
+        EyeFatigueStatus.OPTIMAL -> Color(0xFFECFDF5)
+        EyeFatigueStatus.CAUTION -> Color(0xFFFFFBEB)
+        EyeFatigueStatus.WARNING -> Color(0xFFFFF7ED)
+        EyeFatigueStatus.DANGER -> Color(0xFFFFF1F2)
+        EyeFatigueStatus.UNMEASURED -> Color(0xFFF0F9FF)
+    }
+
     val primaryColor by animateColorAsState(targetPrimaryColor, tween(550), label = "lumi_primary")
+    val glowColor by animateColorAsState(targetGlowColor, tween(550), label = "lumi_glow")
+    val highlightColor by animateColorAsState(targetHighlightColor, tween(550), label = "lumi_highlight")
 
     var presencePhase by remember { mutableStateOf(LumiPresencePhase.AWAKE) }
     var wakeTrigger by remember { mutableIntStateOf(1) } // 1 = wake immediately on app open
     var wakeStartled by remember { mutableStateOf(false) }
     var isBeingDragged by remember { mutableStateOf(false) }
     var showSpeechBubble by remember { mutableStateOf(true) }
+    var naturalBlinkClosed by remember { mutableStateOf(false) }
 
     val currentPose = sessionModel.poseDetector.currentPose
     val isFlatOnDesk = currentPose == DevicePose.DEVICE_FLAT || currentPose == DevicePose.DEVICE_FACE_DOWN
@@ -178,18 +192,51 @@ fun IrisBuddyFloatingView(
         presencePhase = LumiPresencePhase.RESTING_ORB
     }
 
-    // Resting stays fully opaque (no translucency, so underlying text never bleeds through);
-    // the button only relaxes slightly in size.
-    val dockScale by animateFloatAsState(
-        targetValue = when (presencePhase) {
-            LumiPresencePhase.SURPRISED -> 1.16f
-            LumiPresencePhase.RESTING_ORB -> if (isBeingDragged) 1f else 0.96f
-            else -> 1f
+    // Gentle natural blink while AWAKE
+    LaunchedEffect(presencePhase) {
+        naturalBlinkClosed = false
+        while (presencePhase == LumiPresencePhase.AWAKE) {
+            delay(2300L)
+            naturalBlinkClosed = true
+            delay(140L)
+            naturalBlinkClosed = false
+        }
+    }
+
+    val targetEyeOpenness = when {
+        presencePhase == LumiPresencePhase.SURPRISED -> 1.28f
+        presencePhase == LumiPresencePhase.CLOSING_EYES -> 0f
+        presencePhase == LumiPresencePhase.RESTING_ORB -> 0f
+        naturalBlinkClosed -> 0.06f
+        else -> 1f
+    }
+    val eyeOpenness by animateFloatAsState(
+        targetValue = targetEyeOpenness,
+        animationSpec = when (presencePhase) {
+            LumiPresencePhase.SURPRISED -> spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            LumiPresencePhase.CLOSING_EYES -> tween(durationMillis = 850, easing = FastOutSlowInEasing)
+            else -> tween(durationMillis = 150, easing = FastOutSlowInEasing)
         },
+        label = "lumi_eye_openness"
+    )
+
+    // Only the EYES fade completely out in RESTING_ORB; the glowing orb stays tappable with gentle translucency!
+    val eyesAlpha by animateFloatAsState(
+        targetValue = if (presencePhase == LumiPresencePhase.RESTING_ORB && !isBeingDragged) 0f else 1f,
+        animationSpec = tween(durationMillis = if (presencePhase == LumiPresencePhase.RESTING_ORB) 700 else 280),
+        label = "lumi_eyes_alpha"
+    )
+    val dockAlpha by animateFloatAsState(
+        targetValue = if (presencePhase == LumiPresencePhase.RESTING_ORB && !isBeingDragged) 0.52f else 1f,
+        animationSpec = tween(durationMillis = if (presencePhase == LumiPresencePhase.RESTING_ORB) 750 else 280),
+        label = "lumi_orb_rest_alpha"
+    )
+    val dockScale by animateFloatAsState(
+        targetValue = if (presencePhase == LumiPresencePhase.SURPRISED) 1.18f else 1f,
         animationSpec = if (presencePhase == LumiPresencePhase.SURPRISED) {
             spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
         } else {
-            tween(durationMillis = if (presencePhase == LumiPresencePhase.RESTING_ORB) 750 else 420, easing = FastOutSlowInEasing)
+            tween(durationMillis = 420, easing = FastOutSlowInEasing)
         },
         label = "lumi_presence_scale"
     )
@@ -312,7 +359,7 @@ fun IrisBuddyFloatingView(
                 }
             }
 
-            // 2. Opaque Pastel Lumi Avatar Button (crisp white ring + soft shadow, never translucent)
+            // 2. Living Status-Colored Firefly Dust Sprite with Expressive Eyes
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -323,7 +370,7 @@ fun IrisBuddyFloatingView(
                         )
                     }
                     .graphicsLayer {
-                        alpha = 1f
+                        alpha = dockAlpha
                         scaleX = dockScale
                         scaleY = dockScale
                         rotationZ = if (presencePhase == LumiPresencePhase.SURPRISED) startledWiggle else 0f
@@ -357,53 +404,185 @@ fun IrisBuddyFloatingView(
                     }
             ) {
                 Box(
-                    modifier = Modifier.size(lumiSizeDp)
+                    modifier = Modifier.size(lumiSizeDp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // Solid white Surface backing + shadow = guaranteed opaque circle over any card
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White,
-                        shadowElevation = 8.dp,
+                    LumiDustFloatingOrbCanvas(
+                        primaryColor = primaryColor,
+                        glowColor = glowColor,
+                        highlightColor = highlightColor,
+                        eyeOpenness = eyeOpenness,
+                        eyesAlpha = eyesAlpha,
+                        isStartled = presencePhase == LumiPresencePhase.SURPRISED,
                         modifier = Modifier.fillMaxSize()
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.lumi_origin_profile_3d),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                                .border(2.dp, Color.White, CircleShape)
-                        )
-                    }
-                    // Small status dot keeps the eye-battery status cue without any translucency
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 2.dp, end = 2.dp)
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .padding(2.5.dp)
-                            .clip(CircleShape)
-                            .background(primaryColor)
                     )
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.45f)),
-                    shadowElevation = 3.dp
+                    border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.60f)),
+                    shadowElevation = 2.dp
                 ) {
                     Text(
                         text = sessionModel.tr("lumi_dock_badge"),
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Soot-Sprite / Firefly Dust Orb with dynamic status colors, orbiting dust motes,
+ * blinking/slow-closing eyes, and startled "!" burst.
+ */
+@Composable
+fun LumiDustFloatingOrbCanvas(
+    modifier: Modifier = Modifier,
+    primaryColor: Color = Color(0xFF10B981),
+    glowColor: Color = Color(0xFF7CEBC8),
+    highlightColor: Color = Color(0xFFECFDF5),
+    eyeOpenness: Float = 1f,
+    eyesAlpha: Float = 1f,
+    isStartled: Boolean = false
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "floating_dust_orb")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+    val orbitAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbitAngle"
+    )
+
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val minDim = size.minDimension
+
+        // 1. Soft outer status-tinted aura
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    glowColor.copy(alpha = 0.72f),
+                    primaryColor.copy(alpha = 0.34f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = minDim * 0.50f * pulse
+            ),
+            radius = minDim * 0.50f * pulse,
+            center = Offset(cx, cy)
+        )
+
+        // 2. Tiny orbiting luminous dust motes
+        val moteAngles = floatArrayOf(0f, 95f, 200f, 295f)
+        val moteRadii = floatArrayOf(0.41f, 0.44f, 0.39f, 0.45f)
+        moteAngles.forEachIndexed { idx, baseDeg ->
+            val rad = Math.toRadians((baseDeg + orbitAngle).toDouble())
+            val mx = cx + (cos(rad) * minDim * moteRadii[idx]).toFloat()
+            val my = cy + (sin(rad) * minDim * moteRadii[idx]).toFloat()
+            val moteSize = minDim * (if (idx % 2 == 0) 0.042f else 0.028f)
+            drawCircle(
+                color = highlightColor.copy(alpha = 0.85f),
+                radius = moteSize,
+                center = Offset(mx, my)
+            )
+        }
+
+        // 3. Fuzzy glowing dust sprite core body
+        val coreRadius = minDim * 0.33f * (if (isStartled) 1.05f else pulse * 0.98f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    highlightColor,
+                    glowColor,
+                    primaryColor.copy(alpha = 0.92f)
+                ),
+                center = Offset(cx - coreRadius * 0.18f, cy - coreRadius * 0.22f),
+                radius = coreRadius * 1.25f
+            ),
+            radius = coreRadius,
+            center = Offset(cx, cy)
+        )
+
+        // 4. Expressive Soot-Sprite Eyes (open / startled wide / slowly closing & fading out while orb stays)
+        if (eyesAlpha > 0.01f) {
+            val eyeSpacing = coreRadius * 0.42f
+            val eyeY = cy - coreRadius * 0.04f
+            val eyeRadiusX = coreRadius * (if (isStartled) 0.28f else 0.23f)
+            val clampedOpen = eyeOpenness.coerceIn(0f, 1.32f)
+
+            listOf(cx - eyeSpacing, cx + eyeSpacing).forEach { ex ->
+                if (clampedOpen > 0.14f) {
+                    val eyeRadiusY = eyeRadiusX * 1.18f * clampedOpen
+                    // Crisp white sclera oval
+                    drawOval(
+                        color = Color.White.copy(alpha = eyesAlpha),
+                        topLeft = Offset(ex - eyeRadiusX, eyeY - eyeRadiusY),
+                        size = Size(eyeRadiusX * 2f, eyeRadiusY * 2f)
+                    )
+                    // Glossy dark pupil (shrinks slightly when startled!)
+                    val pupilR = eyeRadiusX * (if (isStartled) 0.46f else 0.58f)
+                    val pupilY = eyeY + (if (isStartled) 0f else eyeRadiusY * 0.06f)
+                    drawCircle(
+                        color = Color(0xFF0A1914).copy(alpha = eyesAlpha),
+                        radius = pupilR.coerceAtMost(eyeRadiusY * 0.92f),
+                        center = Offset(ex, pupilY)
+                    )
+                    // Specular catchlight dot
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.95f * eyesAlpha),
+                        radius = pupilR * 0.36f,
+                        center = Offset(ex - pupilR * 0.30f, pupilY - pupilR * 0.32f)
+                    )
+                } else {
+                    // Peaceful curved closed-eye arc fading out smoothly into the glowing orb
+                    val arcPath = Path().apply {
+                        moveTo(ex - eyeRadiusX * 0.85f, eyeY)
+                        quadraticTo(ex, eyeY + eyeRadiusX * 0.65f, ex + eyeRadiusX * 0.85f, eyeY)
+                    }
+                    drawPath(
+                        path = arcPath,
+                        color = Color(0xFF0A1914).copy(alpha = 0.82f * eyesAlpha),
+                        style = Stroke(width = (minDim * 0.030f).coerceAtLeast(1.8f), cap = StrokeCap.Round)
+                    )
+                }
+            }
+        }
+
+        // 5. Startled "!" burst above head when shaken
+        if (isStartled) {
+            val bangX = cx + coreRadius * 0.78f
+            val bangTopY = cy - coreRadius * 1.18f
+            val bangBotY = cy - coreRadius * 0.72f
+            drawLine(
+                color = highlightColor,
+                start = Offset(bangX, bangTopY),
+                end = Offset(bangX, bangBotY),
+                strokeWidth = (minDim * 0.055f).coerceAtLeast(2.4f),
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = highlightColor,
+                radius = (minDim * 0.032f).coerceAtLeast(1.6f),
+                center = Offset(bangX, bangBotY + minDim * 0.08f)
+            )
         }
     }
 }
