@@ -170,7 +170,8 @@ fun MainScreen(
                 // Living Companion Floating Iris Coach "Lumi"
                 IrisBuddyFloatingView(
                     sessionModel = sessionModel,
-                    onOpenChat = { showAiBuddyChat = true }
+                    onOpenChat = { showAiBuddyChat = true },
+                    onOpenCheerTab = { updateTab(2) }
                 )
             }
         }

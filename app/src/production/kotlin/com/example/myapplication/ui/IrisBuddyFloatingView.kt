@@ -83,6 +83,7 @@ private enum class LumiPresencePhase {
 fun IrisBuddyFloatingView(
     sessionModel: GuidedSessionViewModel,
     onOpenChat: () -> Unit,
+    onOpenCheerTab: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -292,7 +293,7 @@ fun IrisBuddyFloatingView(
     val animY = remember { Animatable(0f) }
     var initialized by remember { mutableStateOf(false) }
 
-    // Share sheet launcher for the two quick cheer actions (same ACTION_SEND pattern as CheerTab.shareCrossPhoneCheer)
+    // Share sheet launcher for the snowflake card quick action (same ACTION_SEND pattern as CheerTab.shareCrossPhoneCheer)
     fun shareLumiText(subject: String, body: String, chooserTitle: String) {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -333,29 +334,6 @@ fun IrisBuddyFloatingView(
             subject = sessionModel.tr("cheer_share_subject"),
             body = body,
             chooserTitle = sessionModel.tr("cheer_share_chooser")
-        )
-    }
-
-    // 2) 1탭 응원 요청: share my current eye battery % + status and ask for a cheer.
-    fun shareLumiCheerRequest() {
-        val requestMsg = if (stats.fatigueStatus == EyeFatigueStatus.UNMEASURED || score < 0) {
-            sessionModel.tr("lumi_quick_cheer_request_msg_unmeasured")
-        } else {
-            sessionModel.tr("lumi_quick_cheer_request_msg_fmt").format(score, sessionModel.tr(stats.fatigueStatus.labelKey))
-        }
-        val myHandle = GlobalCheerManager.getMyHandle(context)
-        val body = buildLumiCheerRequestBody(
-            requestMessage = requestMsg,
-            howToLine = myHandle.takeIf { it.isNotBlank() }?.let {
-                sessionModel.tr("lumi_quick_cheer_request_howto_fmt").format(it)
-            },
-            downloadLabel = sessionModel.tr("share_download")
-        )
-        showQuickMenu = false
-        shareLumiText(
-            subject = sessionModel.tr("lumi_quick_cheer_request_subject"),
-            body = body,
-            chooserTitle = sessionModel.tr("lumi_quick_cheer_request_chooser")
         )
     }
 
@@ -576,7 +554,10 @@ fun IrisBuddyFloatingView(
                             onOpenChat()
                         },
                         onShareSnowflakeCard = { shareLumiSnowflakeCard() },
-                        onRequestCheer = { shareLumiCheerRequest() },
+                        onOpenCheerTab = {
+                            showQuickMenu = false
+                            onOpenCheerTab?.invoke()
+                        },
                         modifier = Modifier
                             .width(menuWidthDp)
                             .onSizeChanged { quickMenuHeightPx = it.height }

@@ -55,12 +55,9 @@ import com.example.myapplication.data.GlobalCheerManager
 import com.example.myapplication.data.LanguageManager
 import com.example.myapplication.data.PreferencesManager
 import com.example.myapplication.data.ScreenTimeManager
-import com.example.myapplication.data.repository.EyeBatteryRepository
 import com.example.myapplication.session.AppLocalization
 import com.example.myapplication.session.CompletionRecord
-import com.example.myapplication.session.EyeFatigueStatus
 import com.example.myapplication.session.FileCompletionStorage
-import com.example.myapplication.ui.buildLumiCheerRequestBody
 import com.example.myapplication.ui.buildLumiSnowflakeCardBody
 import java.net.URLEncoder
 import java.time.LocalDate
@@ -626,7 +623,7 @@ class IrisBuddyOverlayService : Service() {
         addDockItem(R.drawable.ic_ms_center_focus_strong, "lumi_dock_focus", "#38BDF8") { openMainScreen("gym") }
         addDockItem(R.drawable.ic_ms_target, "lumi_dock_track", "#A78BFA") { openMainScreen("pursuit") }
         addDockItem(R.drawable.ic_ms_snowflake, "lumi_dock_snowflake", "#2DD4BF") { shareLumiSnowflakeCardFromOverlay() }
-        addDockItem(R.drawable.ic_ms_favorite, "lumi_dock_cheer", "#FB923C") { shareLumiCheerRequestFromOverlay() }
+        addDockItem(R.drawable.ic_ms_favorite, "lumi_dock_cheer", "#FB923C") { openMainScreen("cheer") }
         container.addView(dockRow)
 
         // Subtle hairline divider between dock and footer text links
@@ -672,16 +669,6 @@ class IrisBuddyOverlayService : Service() {
             panelParams = params
             isVisibleNow = true
         }
-    }
-
-    /**
-     * Safely reads today's saved eye battery snapshot (non-blocking). Returns -1 / UNMEASURED
-     * when today has no measured snapshot yet, matching the floating quick menu fallback.
-     */
-    private fun readOverlayEyeBattery(): Pair<Int, EyeFatigueStatus> {
-        val snapshot = runCatching { EyeBatteryRepository.readToday(this) }.getOrNull()
-        val score = snapshot?.score?.takeIf { it in 0..100 } ?: -1
-        return score to EyeFatigueStatus.fromScore(score)
     }
 
     /** Collapses the overlay card back to the floating dust orb so the share sheet stays clear. */
@@ -738,30 +725,6 @@ class IrisBuddyOverlayService : Service() {
             subject = tr("cheer_share_subject"),
             body = body,
             chooserTitle = tr("cheer_share_chooser")
-        )
-    }
-
-    /** 1탭 응원 요청 — shares current eye battery % and status, or the unmeasured fallback line. */
-    private fun shareLumiCheerRequestFromOverlay() {
-        val (score, status) = readOverlayEyeBattery()
-        val requestMsg = if (status == EyeFatigueStatus.UNMEASURED || score < 0) {
-            tr("lumi_quick_cheer_request_msg_unmeasured")
-        } else {
-            tr("lumi_quick_cheer_request_msg_fmt").format(score, tr(status.labelKey))
-        }
-        val myHandle = GlobalCheerManager.getMyHandle(this)
-        val body = buildLumiCheerRequestBody(
-            requestMessage = requestMsg,
-            howToLine = myHandle.takeIf { it.isNotBlank() }?.let {
-                tr("lumi_quick_cheer_request_howto_fmt").format(it)
-            },
-            downloadLabel = tr("share_download")
-        )
-        collapsePanelForShare()
-        shareLumiTextFromOverlay(
-            subject = tr("lumi_quick_cheer_request_subject"),
-            body = body,
-            chooserTitle = tr("lumi_quick_cheer_request_chooser")
         )
     }
 
